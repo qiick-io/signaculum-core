@@ -80,7 +80,8 @@ class ProfileController extends Controller
     /**
      * Delete the user's profile.
      *
-     * Deactivates (tokens / sessions / principal), revokes API keys, then soft-deletes.
+     * Deactivates (tokens / sessions / principal), revokes API keys, then erases the account
+     * (DeleteUserAction), which sends `user.deleted` (the subject only) once it completes.
      */
     public function destroy(ProfileDeleteRequest $request, DeleteUserAction $deleteUserAction): RedirectResponse
     {
@@ -100,17 +101,10 @@ class ProfileController extends Controller
             ]);
         }
 
-        $payload = [
-            'id' => $user->subject,
-            'email' => $user->email,
-            'name' => $user->name,
-        ];
-
         Auth::logout();
 
+        // `user.deleted` is sent by the erasure when its case closes (ErasureOrchestratorService).
         $deleteUserAction->execute($user);
-
-        app(WebhookDispatcherService::class)->dispatch(WebhookEventEnum::UserDeleted, $payload);
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();

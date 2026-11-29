@@ -63,12 +63,6 @@
             "review_by": "2027-05-01",
             "issue": "https://github.com/qiick-io/signaculum-core/issues/219"
         },
-        "C17": {
-            "reason": "Erasure job with unique tombstones is not built yet; due before the first stable release",
-            "decision": "knowledge/decisions/2026-11-20-core-hardening",
-            "review_by": "2026-12-20",
-            "issue": "https://github.com/qiick-io/signaculum-core/issues/220"
-        },
         "C23": {
             "reason": "Throttle-header contract moves into qiick/laravel-http-basics",
             "decision": "knowledge/decisions/2026-11-20-fleet-contracts",

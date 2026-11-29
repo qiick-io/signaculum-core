@@ -8,6 +8,7 @@ use App\Enums\PrincipalTypeEnum;
 use App\Models\OrganizationMembership;
 use App\Models\Principal;
 use App\Models\User;
+use App\Services\ErasureOrchestratorService;
 use Illuminate\Support\Facades\DB;
 use Qiick\Access\Principals\DeactivationReason;
 
@@ -32,6 +33,8 @@ final class ReactivateUserAction
             // account and its principals change together.
             // The transition is written on the locked row, never on the caller's copy, which may
             // already read `true` and make Eloquent skip the write.
+            // An account being erased stays locked out until its case completes (#220).
+            app(ErasureOrchestratorService::class)->lockLiveUser($user);
             User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail()->forceFill(['is_active' => true])->save();
 
             // One statement, bound to the memberships that exist when it runs: a removal committed

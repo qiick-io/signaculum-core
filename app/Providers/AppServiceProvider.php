@@ -31,6 +31,7 @@ use App\Services\Access\AccessTwoFactorPolicyService;
 use App\Services\Access\AccessTwoFactorResponderService;
 use App\Services\ActivityOrganisationResolverService;
 use App\Services\ApiKeyAuthorizerService;
+use App\Services\ApiKeyErasureRepositoryService;
 use App\Services\ApiKeyExpiryRecipientService;
 use App\Services\ApiKeyLifetimeService;
 use App\Services\ApiKeyRepositoryService;
@@ -80,6 +81,7 @@ use Qiick\Access\Contracts\TwoFactorResponder;
 use Qiick\Access\Laravel\ContainerActorResolver;
 use Qiick\ApiKeys\ApiKeyAuthenticator;
 use Qiick\ApiKeys\Audit;
+use Qiick\ApiKeys\Contracts\ApiKeyErasureRepositoryContract;
 use Qiick\ApiKeys\Contracts\ApiKeyRepository;
 use Qiick\ApiKeys\Contracts\AttemptLimiter;
 use Qiick\ApiKeys\Contracts\Clock;
@@ -127,6 +129,8 @@ class AppServiceProvider extends ServiceProvider
     protected function registerApiKeys(): void
     {
         $this->app->singleton(ApiKeyRepository::class, ApiKeyRepositoryService::class);
+        // Only ErasureOrchestratorService resolves it (ApiKeysEraser), never the request path.
+        $this->app->bind(ApiKeyErasureRepositoryContract::class, ApiKeyErasureRepositoryService::class);
         $this->app->singleton(KeyAuthorizer::class, ApiKeyAuthorizerService::class);
         $this->app->singleton(ScopeVocabulary::class, ApiKeyScopeVocabularyService::class);
         $this->app->singleton(ExpiryRecipientResolver::class, ApiKeyExpiryRecipientService::class);

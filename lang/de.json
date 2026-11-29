@@ -14,5 +14,6 @@
     "This slug is reserved. Choose another one.": "Dieser Slug ist reserviert. Wähle einen anderen.",
     "The super-admin role cannot be combined with other roles, and only a super-admin can grant it.": "Die Super-Admin-Rolle kann nicht mit anderen Rollen kombiniert werden, und nur ein Super-Admin kann sie vergeben.",
     "At least one super-admin must remain.": "Mindestens ein Super-Admin muss bleiben.",
-    "The super-admin role cannot be combined with other roles.": "Die Super-Admin-Rolle kann nicht mit anderen Rollen kombiniert werden."
+    "The super-admin role cannot be combined with other roles.": "Die Super-Admin-Rolle kann nicht mit anderen Rollen kombiniert werden.",
+    "This account is being deleted.": "Dieses Konto wird gerade gelöscht."
 }

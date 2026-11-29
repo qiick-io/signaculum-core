@@ -9,6 +9,7 @@ use App\Jobs\EndOrganizationMemberOidcSessionsJob;
 use App\Models\Organization;
 use App\Models\OrganizationMembership;
 use App\Models\User;
+use App\Services\ErasureOrchestratorService;
 use App\Services\WebhookDispatcherService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -46,7 +47,8 @@ final class AddOrganizationMemberAction
             // The user-row lock the principal reads the account state under, taken before the
             // membership insert: that insert's foreign key takes a key-share lock on the same row,
             // and two adds for one user would each wait on the other's (a PostgreSQL deadlock).
-            User::query()->whereKey($user->getKey())->lockForUpdate()->first();
+            // The same lock, and no membership for an account being erased (#220).
+            app(ErasureOrchestratorService::class)->lockLiveUser($user);
 
             $alreadyMember = OrganizationMembership::query()
                 ->where('organization_id', $organization->getKey())
