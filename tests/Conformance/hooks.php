@@ -38,15 +38,19 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Fortify;
+use Qiick\Access\Contracts\ActorContext;
+use Qiick\Access\Contracts\ActorKind;
+use Qiick\Access\EffectivePermissionResolver;
+use Qiick\Access\Laravel\AccessContext;
 use Qiick\Outbound\Delivery\WebhookDeliveryCoordinator;
 use Qiick\Outbound\Models\WebhookEndpointSecret;
 use Qiick\Outbound\Ssrf\RemoteUrlGuard;
-use Qiick\Access\EffectivePermissionResolver;
 use Qiick\Standards\Conformance\Support\ConformanceBehaviourProbe;
 use Spatie\Permission\Models\Role;
 
@@ -632,6 +636,28 @@ return [
         }
 
         $probe->pass();
+    },
+
+    // C77: the same super-admin is allowed by the product policy on the web and denied as an API actor.
+    'policySuperAdminDecisions' => static function (): array {
+        syncPermissions();
+
+        $superAdmin = User::factory()->instanceAdmin()->create();
+        $group = UserGroup::factory()->create(['name' => 'conformance-policy-'.uniqid()]);
+        $group->roles()->attach(Role::findByName(RoleEnum::SuperAdmin->value, 'web')->getKey());
+
+        AccessContext::clear();
+        $webAllowed = Gate::forUser($superAdmin)->allows('update', $group);
+
+        AccessContext::enter(new ActorContext(ActorKind::ApiKey, $superAdmin, 'conformance-c77'));
+
+        try {
+            $apiAllowed = Gate::forUser($superAdmin)->allows('update', $group);
+        } finally {
+            AccessContext::clear();
+        }
+
+        return ['web' => $webAllowed, 'api' => $apiAllowed];
     },
 
     // C73: an expired group membership grants nothing, super-admin included.
