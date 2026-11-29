@@ -66,7 +66,8 @@ it('erases a user in every step and closes the case without the person', functio
         ->and($erasureRequest->getRawOriginal('subject'))->toBeNull()
         ->and($erasureRequest->user_id)->toBeNull()
         ->and(collect($erasureRequest->steps)->pluck('status')->unique()->all())->toBe(['done'])
-        ->and(array_keys($erasureRequest->steps))->toBe(ErasureOrchestratorService::STEPS)
+        // MySQL's JSON type stores object keys in its own order; run() follows STEPS.
+        ->and(array_keys($erasureRequest->steps))->toEqualCanonicalizing(ErasureOrchestratorService::STEPS)
         ->and($apiKey->isRevoked())->toBeTrue()
         ->and($apiKey->uuid)->not->toBe($originalKeyUuid)
         ->and($apiKey->name)->toBe('[erased]')
