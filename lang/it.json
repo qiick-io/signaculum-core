@@ -15,5 +15,8 @@
     "The super-admin role cannot be combined with other roles, and only a super-admin can grant it.": "Il ruolo super-admin non può essere combinato con altri ruoli e solo un super-admin può assegnarlo.",
     "At least one super-admin must remain.": "Deve restare almeno un super-admin.",
     "The super-admin role cannot be combined with other roles.": "Il ruolo super-admin non può essere combinato con altri ruoli.",
-    "This account is being deleted.": "Questo account è in fase di eliminazione."
+    "This account is being deleted.": "Questo account è in fase di eliminazione.",
+    "Agent created.": "Agente creato.",
+    "Agent suspended.": "Agente sospeso.",
+    "The owner must be an active member of the organisation.": "Il proprietario deve essere un membro attivo dell'organizzazione."
 }

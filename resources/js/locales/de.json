@@ -101,6 +101,7 @@
         "activityLog": "Aktivitätsprotokoll",
         "organizations": "Organisationen",
         "apiKeys": "API-Schlüssel",
+        "agents": "Agenten",
         "groups": "Gruppen"
     },
     "realtime": {
@@ -652,6 +653,33 @@
             "expiresAtHint": "Jeder Schlüssel läuft ab. Das späteste erlaubte Datum ist {{date}}.",
             "expiresOn": "Läuft ab am {{date}}"
         },
+        "agents": {
+            "head": "Agenten",
+            "title": "Agenten",
+            "description": "Agenten- und Dienstkonten einer Organisation. Sie haben kein Passwort: Jedes meldet sich mit eigener Client-ID und eigenem Secret an (client_credentials) und erhält kurzlebige Tokens.",
+            "add": "Agent erstellen",
+            "empty": "Noch keine Agenten.",
+            "secretTitle": "Client-Zugangsdaten (das Secret wird nur einmal angezeigt)",
+            "clientId": "Client-ID",
+            "clientSecret": "Client-Secret",
+            "createTitle": "Agent erstellen",
+            "formDescription": "Der Agent handelt in einer Organisation. Mit einem Besitzer wird er gesperrt, wenn der Besitzer austritt oder gelöscht wird.",
+            "type": "Typ",
+            "types": {
+                "agent": "Agent",
+                "service": "Dienst"
+            },
+            "organisation": "Organisation",
+            "organisationPlaceholder": "Organisation wählen",
+            "ownerEmail": "E-Mail des Besitzers (optional)",
+            "ownerEmailHint": "Ein aktives Mitglied der Organisation.",
+            "owner": "Besitzer: {{name}}",
+            "active": "Aktiv",
+            "suspended": "Gesperrt",
+            "suspend": "Sperren",
+            "suspendTitle": "{{name}} sperren?",
+            "suspendDescription": "Der Client und alle seine Tokens funktionieren sofort nicht mehr. Ein gesperrter Agent lässt sich nicht reaktivieren: Erstelle einen neuen."
+        },
         "groups": {
             "head": "Gruppen",
             "title": "Gruppen",
@@ -745,6 +773,7 @@
             "secret_rotated": "Geheimnis rotiert",
             "rotated": "Rotiert",
             "revoked": "Widerrufen",
+            "suspended": "Gesperrt",
             "user_impersonation_started": "Imitation gestartet",
             "user_impersonation_stopped": "Imitation beendet",
             "user_impersonation_expired": "Imitation abgelaufen",
@@ -771,6 +800,7 @@
             "settings": "Einstellungen",
             "organizations": "Organisationen",
             "api-keys": "API-Schlüssel",
+            "agents": "Agenten",
             "ldap": "LDAP"
         },
         "ipAddress": "IP"

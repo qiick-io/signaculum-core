@@ -122,7 +122,8 @@ return [
     'principals' => [
         // Signaculum's subclass adds the API key relation.
         'model' => Principal::class,
-        'types' => ['user', 'service'],
+        // `agent` and `service`: non-human principals with their own client_credentials client (#317).
+        'types' => ['user', 'service', 'agent'],
         // Every principal belongs to an organisation except the singleton Admin API owner
         // (decision 2026-11-22, Signaculum instance service principal). Read when the migration
         // runs: never change it after migrating.

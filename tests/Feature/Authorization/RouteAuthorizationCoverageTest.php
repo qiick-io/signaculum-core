@@ -2,14 +2,17 @@
 
 declare(strict_types=1);
 
+use App\Enums\PrincipalTypeEnum;
 use App\Http\Middleware\AuthenticateApiKeyMiddleware;
 use App\Models\OrganizationInvitation;
+use App\Models\Principal;
 use App\Models\User;
 use App\Models\UserGroup;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
+use Qiick\Access\Principals\PrincipalDirectory;
 
 /**
  * Every route of the app, with every method it answers, is either refused to a signed-in user
@@ -160,6 +163,8 @@ beforeEach(function (): void {
     $apiKey = adminApiKey()['apiKey'];
     $webhook = existingWebhook();
     $target = User::factory()->create();
+    $agentPrincipalId = app(PrincipalDirectory::class)->createService(PrincipalTypeEnum::Agent->value, (string) $organization->getKey(), 'Fixture agent')->getKey();
+    $agent = Principal::query()->findOrFail($agentPrincipalId);
 
     // Organisation routes take their member as `user`; every other route any user.
     $this->fixturesByParameter = [
@@ -173,6 +178,7 @@ beforeEach(function (): void {
         'organization' => fn (): Model => $organization,
         'invitation' => fn (): Model => $invitation,
         'webhook' => fn (): Model => $webhook,
+        'agent' => fn (): Model => $agent,
     ];
     $this->payloadsByRouteName = [
         'admin.groups.bulk' => ['action' => 'force_delete', 'ids' => [$this->group->getKey()]],

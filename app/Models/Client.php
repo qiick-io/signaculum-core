@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Traits\LogsApplicationActivityTrait;
 use App\Traits\RejectsInvalidUuidRouteKeysTrait;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Laravel\Passport\Client as PassportClient;
 use Laravel\Passport\Scope;
@@ -32,6 +33,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property bool $is_backchannel_logout_session_required
  * @property string|null $frontchannel_logout_uri
  * @property bool $is_frontchannel_logout_session_required
+ * @property string|null $principal_id the agent or service principal that owns this client (#317)
  */
 class Client extends PassportClient
 {
@@ -89,5 +91,16 @@ class Client extends PassportClient
     public function clientSessions(): HasMany
     {
         return $this->hasMany(ClientSession::class, 'client_id');
+    }
+
+    /**
+     * The agent or service principal behind a client_credentials-only client (#317); null for an
+     * application.
+     *
+     * @return BelongsTo<Principal, $this>
+     */
+    public function principal(): BelongsTo
+    {
+        return $this->belongsTo(Principal::class, 'principal_id');
     }
 }

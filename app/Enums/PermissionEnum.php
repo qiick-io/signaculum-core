@@ -21,6 +21,7 @@ namespace App\Enums;
  * | SettingPolicy update (instance settings, LDAP, webhooks, email templates, branding, security) | can-manage-settings |
  * | ApiKeyPolicy * (+ AuthenticateApiKeyMiddleware owner gate) | can-show-api-keys / can-manage-api-keys |
  * | ActivityPolicy viewAny | can-show-activity-logs |
+ * | PrincipalPolicy * (agent and service principals, new, #317) | can-show-agents / can-manage-agents |
  * | User groups (new) | can-show/create/edit/delete/restore/force-delete-groups |
  */
 enum PermissionEnum: string
@@ -49,6 +50,9 @@ enum PermissionEnum: string
 
     case CanShowApiKeys = 'can-show-api-keys';
     case CanManageApiKeys = 'can-manage-api-keys';
+
+    case CanShowAgents = 'can-show-agents';
+    case CanManageAgents = 'can-manage-agents';
 
     case CanShowActivityLogs = 'can-show-activity-logs';
 

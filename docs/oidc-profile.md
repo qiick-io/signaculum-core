@@ -82,6 +82,15 @@ OAuth 2.0 client credentials (`grant_type=client_credentials`) is for **machine-
 
 Opt-in per confidential application (Admin → Applications → “Allow client credentials”). Public clients cannot enable it. Passport already registers the grant; Signaculum only adds `client_credentials` to that client's `grant_types`. Dynamic registration stays out of scope.
 
+### Agent and service principals (#317)
+
+Admin → Agents creates an `agent` or `service` principal of an organisation (qiick/laravel-access `PrincipalDirectory::createService()`), optionally owned by a member's `user` principal, with its own confidential client whose only grant is `client_credentials` (no redirect URI, no password, no login). The client ID and secret are shown once.
+
+- Tokens live `OIDC_AGENT_ACCESS_TOKEN_TTL` (default `PT15M`), never longer than `OIDC_ACCESS_TOKEN_TTL`; application clients keep the normal lifetime.
+- The token endpoint checks the principal at use time (`PrincipalDirectory::isActive()`: not suspended, not expired, every owner active) and answers `invalid_client` otherwise (RFC 6749 §5.2).
+- Suspending the principal, or deactivating its owner (leaving the organisation, account erasure, organisation deletion), revokes its client and every access token issued to it at once, logged as `suspended` in the `agents` activity log. Suspension is final.
+- Tokens carry the client's ID as today; no new claim (the wire contract with `qiick/laravel-oidc` is unchanged).
+
 ## Device authorization (RFC 8628)
 
 Opt-in per application (Admin → Applications → “Allow device authorization”). The client calls `POST /oauth/device/code`, shows `user_code` / `verification_uri` to the person, who signs in at `/oauth/device` and approves. The client then polls `POST /oauth/token` with `grant_type=urn:ietf:params:oauth:grant-type:device_code`. Passport owns the grant and storage (`oauth_device_codes`); Signaculum supplies the Inertia verification UI, discovery fields, and an `id_token` when `openid` was requested.
