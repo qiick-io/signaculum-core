@@ -247,7 +247,7 @@ describe('the other instance admins are told about the keys', function (): void 
                     ApiKeyCreatorDemotedNotification::class,
                     fn (ApiKeyCreatorDemotedNotification $notification): bool => $notification->apiKey->is($workingKey)
                         && ! $notification->isRevoked
-                        && $notification->creatorLabel === "Ada Keys ({$this->creator->email})",
+                        && $notification->creatorLabel === "Ada Keys ({$this->creator->subject})",
                 );
             }
         }
@@ -272,7 +272,7 @@ describe('the other instance admins are told about the keys', function (): void 
 
                 expect($mail->subject)->toBe('API key Sync key 1: its creator is no longer an instance admin')
                     ->and($mail->introLines)->toBe([
-                        "The API key Sync key 1 ({$apiKey->key_prefix}) on Signaculum was created by Ada Keys ({$this->creator->email}), who is no longer an instance admin.",
+                        "The API key Sync key 1 ({$apiKey->key_prefix}) on Signaculum was created by Ada Keys ({$this->creator->subject}), who is no longer an instance admin.",
                         'The key still works. Revoke it in the console if nobody should use it any more.',
                     ])
                     ->and($mail->actionUrl)->toBe(route('admin.api-keys.index'))

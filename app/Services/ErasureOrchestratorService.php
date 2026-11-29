@@ -23,6 +23,8 @@ use Qiick\Access\Erasure\AccessEraser;
 use Qiick\Access\Principals\PrincipalDirectory;
 use Qiick\ApiKeys\Erasure\ApiKeysEraser;
 use Qiick\Outbound\Erasure\OutboundEraser;
+use Qiick\Outbound\Models\WebhookDelivery;
+use Qiick\Outbound\Models\WebhookEndpoint;
 use Throwable;
 
 /**
@@ -269,9 +271,14 @@ final class ErasureOrchestratorService
 
             // A step left `committed` by a crash already changed rows: its replay adds to that count.
             $earlierChanged = ($stored->steps[$step]['status'] ?? null) === 'committed' ? (int) ($stored->steps[$step]['changed'] ?? 0) : 0;
+            // Art. 19: the webhook endpoints the person's data went to, read before the outbound
+            // eraser removes the deliveries that name them (kept across a replay).
+            $recipients = $step === 'outbound'
+                ? array_values(array_unique([...($stored->steps[$step]['recipients'] ?? []), ...$this->webhookRecipientsOf($subject['userPublicId'])]))
+                : null;
             $changed = $earlierChanged + $this->runStep($step, $subject);
             $stored->forceFill([
-                'steps' => [...$stored->steps, $step => ['status' => 'committed', 'changed' => $changed]],
+                'steps' => [...$stored->steps, $step => ['status' => 'committed', 'changed' => $changed, ...($recipients === null ? [] : ['recipients' => $recipients])]],
                 'claimed_until' => now()->addMinutes(self::LEASE_MINUTES),
             ])->save();
             $erasureRequest->setRawAttributes($stored->getAttributes(), true);
@@ -280,8 +287,25 @@ final class ErasureOrchestratorService
         });
 
         return $isHeld && $this->checkpoint($erasureRequest, $claimToken, [
-            'steps' => [...$erasureRequest->steps, $step => ['status' => 'done', 'changed' => $erasureRequest->steps[$step]['changed'] ?? 0]],
+            'steps' => [...$erasureRequest->steps, $step => [...$erasureRequest->steps[$step], 'status' => 'done']],
         ]);
+    }
+
+    /**
+     * Public ids of the webhook endpoints that hold or were sent a delivery about the person: the
+     * recipients the operator tells of the erasure (GDPR Art. 19). Endpoint ids only, no personal
+     * data; deliveries already pruned (90 days) are no longer known.
+     *
+     * @return list<string>
+     */
+    private function webhookRecipientsOf(string $userPublicId): array
+    {
+        return array_values(WebhookEndpoint::query()
+            ->whereIn('id', WebhookDelivery::query()->where('subject_public_id', strtolower($userPublicId))->select('endpoint_id'))
+            ->orderBy('public_id')
+            ->pluck('public_id')
+            ->map(static fn (mixed $publicId): string => (string) $publicId)
+            ->all());
     }
 
     /**
@@ -599,6 +623,8 @@ final class ErasureOrchestratorService
                 'properties' => json_encode([
                     'erasure_request_id' => $stored->id,
                     'changed' => array_map(static fn (array $step): int => $step['changed'] ?? 0, $stored->steps),
+                    // GDPR Art. 19: the endpoints to tell; they also receive `user.deleted` when subscribed.
+                    'webhook_recipient_endpoint_ids' => $stored->steps['outbound']['recipients'] ?? [],
                 ], JSON_THROW_ON_ERROR),
                 'created_at' => now(),
                 'updated_at' => now(),

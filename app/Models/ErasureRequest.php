@@ -19,7 +19,7 @@ use Illuminate\Support\Carbon;
  * @property string $mode
  * @property string|null $organisation_id
  * @property string $status
- * @property array<string, array{status: string, changed?: int}> $steps
+ * @property array<string, array{status: string, changed?: int, recipients?: list<string>}> $steps
  * @property ErasureSubject|null $subject
  * @property int|null $user_id
  * @property string|null $claim_token

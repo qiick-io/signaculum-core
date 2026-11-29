@@ -59,9 +59,9 @@ final class NotifyAdminsOfDemotedApiKeyCreatorListener
             return;
         }
 
-        // A deleted creator is being erased (#220): the mail and its queued payload name the
-        // account by its public subject only, never by name or email.
-        $creatorLabel = $isRevoked ? (string) $creator->subject : "{$creator->name} ({$creator->email})";
+        // Never the email (it would sit in the queued payload and in mailboxes): a demoted creator
+        // by name and public subject, a deleted one (being erased, #220) by the subject only.
+        $creatorLabel = $isRevoked ? (string) $creator->subject : "{$creator->name} ({$creator->subject})";
         $otherAdmins = $this->instanceAdminPresenceService->activeInstanceAdmins()
             ->reject(static fn (User $admin): bool => $admin->is($creator));
 

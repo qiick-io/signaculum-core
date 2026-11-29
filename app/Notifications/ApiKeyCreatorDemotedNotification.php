@@ -17,8 +17,9 @@ use Illuminate\Notifications\Notification;
  * the creator's deletion the key was revoked and the mail says so. Copy lives in
  * `lang/<locale>/api_keys.php`.
  *
- * Carries the key's public details and the creator as text (name and email): a deleted
- * creator could not be restored from the queue, and no secret travels here.
+ * Carries the key's public details and the creator as text (name and public subject, or the
+ * subject alone after a deletion): a deleted creator could not be restored from the queue, and
+ * no email or secret travels here.
  */
 final class ApiKeyCreatorDemotedNotification extends Notification implements ShouldQueue
 {
