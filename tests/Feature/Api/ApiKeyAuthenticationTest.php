@@ -335,7 +335,7 @@ it('throttles an address on its own setting, before the key is checked', functio
         ->assertTooManyRequests()
         ->assertHeader('Retry-After')
         ->assertHeader('X-RateLimit-Limit', '2')
-        ->assertJsonPath('error', 'rate_limit_exceeded');
+        ->assertJsonPath('error', 'too_many_requests');
 });
 
 // The address throttle runs before route-model binding: a lookup of a record that does not exist
@@ -348,7 +348,7 @@ it('counts requests for missing records against the address throttle', function 
     $this->withToken($plain)->getJson('/api/v1/users/'.Str::uuid())->assertNotFound();
     $this->withToken($plain)->getJson('/api/v1/users')
         ->assertTooManyRequests()
-        ->assertJsonPath('error', 'rate_limit_exceeded');
+        ->assertJsonPath('error', 'too_many_requests');
 });
 
 it('switches the address throttle off at zero', function (): void {
@@ -399,7 +399,7 @@ it('brakes an address after too many wrong guesses, the right key included', fun
     $this->withToken($plain)->getJson('/api/v1/users')
         ->assertStatus(429)
         ->assertHeader('Retry-After')
-        ->assertJsonPath('error', 'rate_limit_exceeded');
+        ->assertJsonPath('error', 'too_many_requests');
 });
 
 it('records the user agent of the last use, truncated', function (): void {

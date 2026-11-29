@@ -37,7 +37,7 @@ use Qiick\Access\Principals\PrincipalDirectory;
  * an organisation that is already deleted does nothing.
  *
  * Side effects: the activity entries of the two member actions, `organization_deleted` with
- * `organisation_id`; `PrincipalDeactivated` per principal, whose listener revokes their API keys
+ * `organisation_id`; `PrincipalDeactivatedEvent` per principal, whose listener revokes their API keys
  * after commit; queues one `EndOrganizationMemberOidcSessionsJob` per member; after commit, the
  * webhooks' first-send job, and removes uploaded branding files under `branding/organizations/{id}/`.
  */
@@ -74,7 +74,7 @@ final class DeleteOrganizationAction
                 ->pluck('subject')
                 ->all();
 
-            // Through the directory: principals they own follow, and PrincipalDeactivated revokes
+            // Through the directory: principals they own follow, and PrincipalDeactivatedEvent revokes
             // their API keys after commit (RevokeDeactivatedPrincipalApiKeysListener).
             Principal::query()
                 ->where('organisation_id', $organizationId)

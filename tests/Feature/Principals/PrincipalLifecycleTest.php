@@ -237,7 +237,7 @@ test('reactivating a user does not revive a principal deactivated for another re
         ->and($principal->deactivation_reason?->value)->toBe($otherReason);
 })->with(['owner deactivated' => 'owner_deactivated', 'expired' => 'expired']);
 
-// qiick/laravel-access: a deactivated principal's API keys stop, through the PrincipalDeactivated
+// qiick/laravel-access: a deactivated principal's API keys stop, through the PrincipalDeactivatedEvent
 // listener, including every Admin API key when the instance_service principal is deactivated.
 test('deactivating the instance service principal revokes the Admin API keys it owns', function (): void {
     ['apiKey' => $apiKey] = adminApiKey([ApiKeyScopeEnum::UsersRead->value]);

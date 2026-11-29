@@ -64,7 +64,7 @@ final class DeactivateUserAction
             $lockedUser = User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
             $lockedUser->forceFill(['is_active' => false])->save();
 
-            // Through the directory, so owned principals follow and PrincipalDeactivated revokes keys.
+            // Through the directory, so owned principals follow and PrincipalDeactivatedEvent revokes keys.
             Principal::query()
                 ->where('user_id', $user->getKey())
                 ->whereNull('deactivated_at')
