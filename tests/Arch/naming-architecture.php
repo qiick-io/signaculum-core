@@ -44,6 +44,11 @@ return [
             'App\Http\Middleware\HandleAppearance',
             'App\Http\Middleware\HandleInertiaRequests',
         ],
+        'Services' => [
+            // Copyable F35 upgrade helpers from app-ui standards/php/upgrade/; their names are fixed there.
+            'App\Services\Upgrade\ConfigurationCache',
+            'App\Services\Upgrade\UpgradeCacheWorkflow',
+        ],
         'traits' => [
             // Starter-kit validation-rule traits, never renamed.
             'App\Concerns',

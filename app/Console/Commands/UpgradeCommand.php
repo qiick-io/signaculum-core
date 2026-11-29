@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Traits\EnsuresFreshConfigurationForUpgradeTrait;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -14,12 +15,15 @@ use Illuminate\Support\Facades\Process;
  * Post-update steps for a tree that already has the new code and its dependencies.
  *
  * Does not run Composer or npm. `--sync-upstream` is opt-in and can overwrite
- * local files with a tag from the official repository.
+ * local files with a tag from the official repository. A build-time config cache
+ * is cleared before any step and never rebuilt here (fleet convention F35).
  */
 #[Signature('signaculum:upgrade {--force : Allow production and a dirty git working tree} {--no-migrate : Skip migrations} {--sync-upstream= : Merge a release tag from the official repository} {--dry-run : With --sync-upstream, list files and do not merge} {--yes : Skip the confirmation before merging upstream}')]
-#[Description('Migrate and clear caches after an update')]
+#[Description('Migrate, check packages and restart queues after an update')]
 final class UpgradeCommand extends Command
 {
+    use EnsuresFreshConfigurationForUpgradeTrait;
+
     public const string UPSTREAM_REMOTE = 'upstream';
 
     public const string UPSTREAM_URL = 'https://github.com/qiick-io/signaculum-core.git';
@@ -64,6 +68,10 @@ final class UpgradeCommand extends Command
             return self::FAILURE;
         }
 
+        if (($exitCode = $this->beginUpgradeWithFreshConfiguration()) !== null) {
+            return $exitCode;
+        }
+
         $this->components->warn('signaculum:upgrade does not run Composer or npm.');
         $this->line('After the new code is in place: composer install --no-dev --optimize-autoloader && npm ci && npm run build');
         $this->newLine();
@@ -86,13 +94,42 @@ final class UpgradeCommand extends Command
 
         $this->runVersionSteps();
 
+        $this->components->info('Checking API keys…');
+        $checkCode = $this->call('api-keys:check');
+
+        if ($checkCode !== self::SUCCESS) {
+            return $checkCode;
+        }
+
         $this->components->info('Clearing caches…');
         $this->call('optimize:clear');
+
+        $this->components->info('Restarting queue workers…');
+        $this->call('queue:restart');
 
         $this->newLine();
         $this->components->info('Upgrade complete.');
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Artisan name used by the fresh-process upgrade worker (F35).
+     */
+    protected function upgradeCommandName(): string
+    {
+        return 'signaculum:upgrade';
+    }
+
+    /**
+     * Boolean options forwarded to the fresh-process upgrade worker (F35).
+     * `--sync-upstream` is never forwarded: the parent applies it before the worker starts.
+     *
+     * @return list<string>
+     */
+    protected function upgradeRerunOptionNames(): array
+    {
+        return ['force', 'no-migrate'];
     }
 
     /**

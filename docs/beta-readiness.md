@@ -69,15 +69,15 @@ Signaculum is public, has one pre-release (`v1.0.0-beta.1`, 2026-11-22) and no s
 
 ## 5. Distribution (self-hosted products only)
 
-| #   | Item                                                                                                                               | Gate | Signaculum                                                                                     |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------- | ---- | ---------------------------------------------------------------------------------------------- |
-| 5.1 | `composer create-project qiick/<app>` works from Packagist.                                                                        | Beta | ❌ `qiick/signaculum-core` is not on Packagist (404 on 2026-11-24)                             |
-| 5.2 | `php artisan <app>:install` (interactive and `--no-interaction --force`) and `<app>:upgrade`.                                      | Beta | ✅ `signaculum:install`, `signaculum:upgrade` (with `--sync-upstream`)                         |
-| 5.3 | The CI smoke test: `create-project`, non-interactive install, health endpoints, upgrade from the previous tag.                     | Beta | ✅ check `distribution-smoke / smoke`                                                          |
-| 5.4 | A release workflow publishes `ghcr.io/qiick-io/<repo>` for linux/amd64 and arm64 on a `v*` tag (`X.Y.Z-beta.N` for a pre-release). | Beta | ❌ `Dockerfile` and `docker-bake.hcl` exist, but no release workflow publishes an image        |
-| 5.5 | Docs: installation (Composer, Docker), configuration, upgrade, backup.                                                             | Beta | ✅ `docs/install.md`, `docs/upgrade.md`, `docs/key-rotation-and-backup.md`                     |
-| 5.6 | Health endpoints for orchestration.                                                                                                | Beta | ✅ `/health/live`, `/health/ready`                                                             |
-| 5.7 | Repository visibility and the agent rules agree.                                                                                   | Beta | ❌ the repository is public, but `AGENTS.md` still says "private until the maintainer decides" |
+| #   | Item                                                                                                                               | Gate | Signaculum                                                                                                                 |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------- | ---- | -------------------------------------------------------------------------------------------------------------------------- |
+| 5.1 | `composer create-project qiick/<app>` works from Packagist.                                                                        | Beta | ❌ `qiick/signaculum-core` is not on Packagist (404 on 2026-11-24)                                                         |
+| 5.2 | `php artisan <app>:install` (interactive and `--no-interaction --force`) and `<app>:upgrade`.                                      | Beta | ✅ `signaculum:install`, `signaculum:upgrade` (clear-first config cache, package checks, queue restart, `--sync-upstream`) |
+| 5.3 | The CI smoke test: `create-project`, non-interactive install, health endpoints, upgrade from the previous tag.                     | Beta | ✅ check `distribution-smoke / smoke`                                                                                      |
+| 5.4 | A release workflow publishes `ghcr.io/qiick-io/<repo>` for linux/amd64 and arm64 on a `v*` tag (`X.Y.Z-beta.N` for a pre-release). | Beta | ❌ `Dockerfile` and `docker-bake.hcl` exist, but no release workflow publishes an image                                    |
+| 5.5 | Docs: installation (Composer, Docker), configuration, upgrade, backup.                                                             | Beta | ✅ `docs/install.md`, `docs/upgrade.md`, `docs/key-rotation-and-backup.md`, `docs/runbooks/deploy.md`                      |
+| 5.6 | Health endpoints for orchestration.                                                                                                | Beta | ✅ `/health/live`, `/health/ready`                                                                                         |
+| 5.7 | Repository visibility and the agent rules agree.                                                                                   | Beta | ❌ the repository is public, but `AGENTS.md` still says "private until the maintainer decides"                             |
 
 ## 6. UI
 
