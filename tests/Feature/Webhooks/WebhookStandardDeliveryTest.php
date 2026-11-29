@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\WebhookEventEnum;
 use App\Jobs\SendWebhookDeliveriesJob;
+use App\Models\User;
 use App\Services\WebhookDispatcherService;
 use App\Services\WebhookEndpointUrlService;
 use Illuminate\Database\QueryException;
@@ -20,7 +21,7 @@ use Qiick\Outbound\Webhooks\WebhookSecret;
 
 /**
  * Signaculum's events go out through qiick/laravel-outbound (C27): stored per subscribed endpoint,
- * sent by `outbound:webhooks:work` as Standard Webhooks (`webhook-id`, `webhook-timestamp`,
+ * sent by `outbound:work-deliveries` as Standard Webhooks (`webhook-id`, `webhook-timestamp`,
  * `webhook-signature` with the endpoint's `whsec_` secret, body `{type, timestamp, data}`), and
  * only to a public address unless the instance allows private webhook URLs.
  */
@@ -39,12 +40,31 @@ test('an event is stored once per active endpoint subscribed to its type', funct
         ->and($deliveries->first()?->event_type)->toBe('user.created');
 });
 
+test('a delivery about a person carries the user subject for erasure, an application event none', function (): void {
+    existingWebhook(['events' => [
+        WebhookEventEnum::UserCreated->value,
+        WebhookEventEnum::OrganizationMembershipChanged->value,
+        WebhookEventEnum::ApplicationCreated->value,
+    ]]);
+    $user = User::factory()->create();
+
+    app(WebhookDispatcherService::class)->dispatch(WebhookEventEnum::UserCreated, ['id' => $user->subject]);
+    app(WebhookDispatcherService::class)->dispatch(WebhookEventEnum::OrganizationMembershipChanged, ['user_id' => $user->subject]);
+    app(WebhookDispatcherService::class)->dispatch(WebhookEventEnum::ApplicationCreated, ['id' => 'client-1']);
+
+    expect(WebhookDelivery::query()->pluck('subject_public_id', 'event_type')->all())->toBe([
+        'user.created' => $user->subject,
+        'organization.membership_changed' => $user->subject,
+        'application.created' => null,
+    ]);
+});
+
 test('the worker sends a Standard Webhooks request that verifies with the endpoint secret', function (): void {
     $http = fakeWebhookNetwork();
     $endpoint = existingWebhook();
     app(WebhookDispatcherService::class)->dispatch(WebhookEventEnum::UserCreated, ['user_id' => 'subject-1']);
 
-    $this->artisan('outbound:webhooks:work')->assertSuccessful();
+    $this->artisan('outbound:work-deliveries')->assertSuccessful();
 
     /** @var Request $request */
     $request = $http->recorded()[0][0];
@@ -73,7 +93,7 @@ test('a private destination is refused unless the instance allows private webhoo
     existingWebhook(['url' => 'https://hooks.internal.test/hook']);
     app(WebhookDispatcherService::class)->dispatch(WebhookEventEnum::UserCreated, ['user_id' => 'subject-1']);
 
-    $this->artisan('outbound:webhooks:work')->assertSuccessful();
+    $this->artisan('outbound:work-deliveries')->assertSuccessful();
 
     expect($http->recorded())->toBeEmpty()
         ->and(WebhookDelivery::query()->sole()->status)->not->toBe(DeliveryStatus::Delivered);
@@ -81,7 +101,7 @@ test('a private destination is refused unless the instance allows private webhoo
     app(WebhookEndpointUrlService::class)->savePrivateHostsSetting(true);
     WebhookDelivery::query()->update(['next_attempt_at' => now()->subSecond()]);
 
-    $this->artisan('outbound:webhooks:work')->assertSuccessful();
+    $this->artisan('outbound:work-deliveries')->assertSuccessful();
 
     expect($http->recorded())->toHaveCount(1);
 });
@@ -120,7 +140,7 @@ test('turning private webhook URLs off stops deliveries to a private endpoint al
     app(WebhookDispatcherService::class)->dispatch(WebhookEventEnum::UserCreated, ['user_id' => 'subject-1']);
 
     $this->actingAs($admin)->put(route('instance.webhooks.private-urls.update'), ['webhooks_allow_private_urls' => '0'])->assertRedirect();
-    $this->artisan('outbound:webhooks:work')->assertSuccessful();
+    $this->artisan('outbound:work-deliveries')->assertSuccessful();
 
     expect($http->recorded())->toBeEmpty();
 });
@@ -136,7 +156,7 @@ test('an edit that moves and disables an endpoint holds its pending delivery', f
         'events' => [WebhookEventEnum::UserCreated->value],
         'is_active' => false,
     ])->assertRedirect();
-    $this->artisan('outbound:webhooks:work')->assertSuccessful();
+    $this->artisan('outbound:work-deliveries')->assertSuccessful();
 
     expect($http->recorded())->toBeEmpty()
         ->and(WebhookDelivery::query()->sole()->status)->toBe(DeliveryStatus::Pending);
