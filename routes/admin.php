@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\PermissionEnum;
 use App\Http\Controllers\Admin\ActivityLogController;
+use App\Http\Controllers\Admin\AgentController;
 use App\Http\Controllers\Admin\ApiKeyController;
 use App\Http\Controllers\Admin\ApiKeySecretController;
 use App\Http\Controllers\Admin\ApplicationController;
@@ -55,4 +56,8 @@ Route::middleware(['auth', 'verified'])->prefix('admin')->name('admin.')->group(
     Route::post('api-keys', [ApiKeyController::class, 'store'])->name('api-keys.store');
     Route::put('api-keys/{apiKey}/secret', [ApiKeySecretController::class, 'update'])->name('api-keys.secret.update')->middleware('permission:'.PermissionEnum::CanManageApiKeys->value);
     Route::delete('api-keys/{apiKey}', [ApiKeyController::class, 'destroy'])->name('api-keys.destroy')->middleware('permission:'.PermissionEnum::CanManageApiKeys->value);
+
+    Route::get('agents', [AgentController::class, 'index'])->name('agents.index');
+    Route::post('agents', [AgentController::class, 'store'])->name('agents.store');
+    Route::delete('agents/{agent}', [AgentController::class, 'destroy'])->name('agents.destroy')->middleware('permission:'.PermissionEnum::CanManageAgents->value)->whereUuid('agent');
 });

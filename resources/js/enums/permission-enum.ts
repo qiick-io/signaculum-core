@@ -21,5 +21,7 @@ export enum PermissionEnum {
     CanManageSettings = 'can-manage-settings',
     CanShowApiKeys = 'can-show-api-keys',
     CanManageApiKeys = 'can-manage-api-keys',
+    CanShowAgents = 'can-show-agents',
+    CanManageAgents = 'can-manage-agents',
     CanShowActivityLogs = 'can-show-activity-logs',
 }

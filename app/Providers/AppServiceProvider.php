@@ -19,6 +19,7 @@ use App\Models\User;
 use App\Oidc\IdTokenResponse;
 use App\Oidc\OidcAuthCodeGrant;
 use App\Oidc\OidcAuthCodeRepository;
+use App\Oidc\OidcClientCredentialsGrant;
 use App\Oidc\OidcDeviceCodeGrant;
 use App\Oidc\OidcDeviceCodeRepository;
 use App\Oidc\OidcRefreshTokenGrant;
@@ -79,6 +80,7 @@ use Qiick\Access\Contracts\RoleCatalog;
 use Qiick\Access\Contracts\TwoFactorPolicy;
 use Qiick\Access\Contracts\TwoFactorResponder;
 use Qiick\Access\Laravel\ContainerActorResolver;
+use Qiick\Access\Principals\PrincipalDirectory;
 use Qiick\ApiKeys\ApiKeyAuthenticator;
 use Qiick\ApiKeys\Audit;
 use Qiick\ApiKeys\Contracts\ApiKeyErasureRepositoryContract;
@@ -584,7 +586,7 @@ class AppServiceProvider extends ServiceProvider
         Passport::tokensCan(OidcScopeEnum::descriptions());
         Passport::useAuthorizationServerResponseType(new IdTokenResponse);
 
-        // Replaces Passport's own authorization_code, refresh_token and device_code grants (same identifiers).
+        // Replaces Passport's own authorization_code, refresh_token, client_credentials and device_code grants (same identifiers).
         $this->app->extend(AuthorizationServer::class, function (AuthorizationServer $authorizationServer): AuthorizationServer {
             $authCodeGrant = new OidcAuthCodeGrant(
                 $this->app->make(AuthCodeRepository::class),
@@ -604,6 +606,15 @@ class AppServiceProvider extends ServiceProvider
             $refreshTokenGrant->setRefreshTokenTTL(Passport::refreshTokensExpireIn());
 
             $authorizationServer->enableGrantType($refreshTokenGrant, Passport::tokensExpireIn());
+
+            // Agent and service principals (#317): active at use time, short-lived tokens.
+            $authorizationServer->enableGrantType(
+                new OidcClientCredentialsGrant(
+                    $this->app->make(PrincipalDirectory::class),
+                    new DateInterval((string) config('oidc.agent_access_token_ttl', 'PT15M')),
+                ),
+                Passport::clientCredentialsTokensExpireIn(),
+            );
 
             if (Passport::$deviceCodeGrantEnabled && Route::has('passport.device')) {
                 $deviceCodeGrant = new OidcDeviceCodeGrant(

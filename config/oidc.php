@@ -31,6 +31,13 @@ return [
     'access_token_ttl' => (string) env('OIDC_ACCESS_TOKEN_TTL', 'PT1H'),
 
     /*
+     * client_credentials access-token lifetime for agent and service principals (#317), as an
+     * ISO 8601 duration. Short by default: a principal has no refresh token, and a suspension
+     * revokes its tokens at once anyway. Never longer than access_token_ttl.
+     */
+    'agent_access_token_ttl' => (string) env('OIDC_AGENT_ACCESS_TOKEN_TTL', 'PT15M'),
+
+    /*
      * Refresh-token lifetime as an ISO 8601 duration (Passport `refreshTokensExpireIn`).
      * Default P30D; Passport rotates refresh tokens on use (reuse → invalid_grant).
      */

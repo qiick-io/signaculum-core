@@ -34,7 +34,7 @@ Instance-level groups on qiick/laravel-access' tables (`user_groups` with `publi
 
 ## Principals
 
-`principals` is qiick/laravel-access' table with `access.principals.organisation_required = true` and `instance_types = ['instance_service']` (read when the migration runs: never change them afterwards). Signaculum adds the restrict foreign key to `organizations`. Principals are created and deactivated through `PrincipalDirectory`; deactivating one revokes its Admin API keys (`RevokeDeactivatedPrincipalApiKeysListener`). Reactivating a user reactivates only the membership principals deactivated as `admin` by the user deactivation.
+`principals` is qiick/laravel-access' table with `access.principals.organisation_required = true` and `instance_types = ['instance_service']` (read when the migration runs: never change them afterwards). Signaculum adds the restrict foreign key to `organizations`. Principals are created and deactivated through `PrincipalDirectory`; deactivating one revokes its Admin API keys (`RevokeDeactivatedPrincipalApiKeysListener`). Types are `user`, `service` and `agent`: agent and service principals (#317, Admin → Agents, `can-show-agents` / `can-manage-agents`) own a `client_credentials`-only client, and deactivating one, or its owner, also revokes that client and its tokens (`RevokeDeactivatedPrincipalClientsListener`). Reactivating a user reactivates only the membership principals deactivated as `admin` by the user deactivation.
 
 ## Former `is_instance_admin`
 

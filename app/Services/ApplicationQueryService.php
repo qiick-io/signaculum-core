@@ -23,7 +23,8 @@ final class ApplicationQueryService
      */
     public function paginate(ApplicationFilterData $filters): LengthAwarePaginator
     {
-        $query = Client::query()->where('revoked', false);
+        // Agent and service clients (#317) are managed on Admin → Agents, never as applications.
+        $query = Client::query()->where('revoked', false)->whereNull('principal_id');
 
         if ($filters->search !== '') {
             $term = '%'.$filters->search.'%';

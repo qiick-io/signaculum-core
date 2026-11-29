@@ -7,7 +7,7 @@ namespace App\Enums;
 /**
  * Activity-log event names offered by the activity log filter: Spatie's model events plus the
  * manual events written for auth, second-factor changes, consent, token revocation, secret
- * rotation, organisation MFA, settings and API keys.
+ * rotation, organisation MFA, settings, API keys and agents.
  *
  * Every case needs an `activityLog.events.<value>` label in each locale file
  * (tests/Feature/Admin/ActivityEventLabelsTest.php).
@@ -33,6 +33,7 @@ enum ActivityEventEnum: string
     case SecretRotated = 'secret_rotated';
     case Rotated = 'rotated';
     case Revoked = 'revoked';
+    case Suspended = 'suspended';
     case OrganizationCreated = 'organization_created';
     case OrganizationUpdated = 'organization_updated';
     case OrganizationDeleted = 'organization_deleted';
