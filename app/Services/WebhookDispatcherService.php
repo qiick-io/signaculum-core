@@ -18,7 +18,11 @@ use Qiick\Outbound\Webhooks\WebhookMessage;
  *
  * Side effects: stores one pending delivery per subscribed endpoint, with the exact body every
  * attempt signs, and queues one {@see SendWebhookDeliveriesJob} (after commit) for the first
- * attempt; `outbound:webhooks:work`, scheduled every minute, sends the retries.
+ * attempt; `outbound:work-deliveries`, scheduled every minute, sends the retries.
+ *
+ * Every delivery about a person carries that user's `subject` (the fleet public id) as
+ * `subject_public_id`, so the erasure orchestrator's OutboundEraser can cancel it and clear
+ * its body; a delivery without one would keep the body until the payload retention expires.
  */
 final class WebhookDispatcherService
 {
@@ -27,16 +31,26 @@ final class WebhookDispatcherService
     ) {}
 
     /**
-     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>  $data  `id` (user.*) or `user_id` (membership) is the user's subject
      */
     public function dispatch(WebhookEventEnum $event, array $data): void
     {
-        $deliveries = $this->webhookDeliveryCoordinator->dispatch(new WebhookMessage(
-            'msg_'.Str::ulid(),
-            $event->value,
-            now()->toDateTimeImmutable(),
-            $data,
-        ));
+        $subjectKey = match ($event) {
+            WebhookEventEnum::OrganizationMembershipChanged => 'user_id',
+            WebhookEventEnum::ApplicationCreated, WebhookEventEnum::ApplicationDeleted => null,
+            default => 'id',
+        };
+        $subjectPublicId = $subjectKey === null ? null : $data[$subjectKey] ?? null;
+
+        $deliveries = $this->webhookDeliveryCoordinator->dispatch(
+            new WebhookMessage(
+                'msg_'.Str::ulid(),
+                $event->value,
+                now()->toDateTimeImmutable(),
+                $data,
+            ),
+            subjectPublicId: is_string($subjectPublicId) ? $subjectPublicId : null,
+        );
 
         if ($deliveries->isNotEmpty()) {
             SendWebhookDeliveriesJob::dispatch();

@@ -4,7 +4,7 @@ Instance admins register HTTPS (or http) endpoints under **Settings → Webhooks
 Signaculum POSTs a signed [Standard Webhooks](https://www.standardwebhooks.com/)
 request when a subscribed domain event occurs. Delivery, signing, retries and
 the SSRF guard come from [`qiick/laravel-outbound`](https://github.com/qiick-io/laravel-outbound)
-(`^0.2.0-beta.3`, `config/outbound.php`).
+(`^0.2.0-beta.4`, `config/outbound.php`).
 
 This is not telemetry: deliveries go only to URLs an admin registers. Private,
 loopback and link-local hosts are refused unless **Allow private webhook URLs**
@@ -84,7 +84,7 @@ as the change it reports, and queues a small job (`SendWebhookDeliveriesJob`,
 after the database commit) that sends the first attempts at once. The job starts
 no new send after 20 seconds, so with a send taking at most 30 seconds it ends
 inside a queue worker's default 60-second timeout; what is left stays due. The
-scheduler runs `outbound:webhooks:work` **once a minute** (`onOneServer()`, up
+scheduler runs `outbound:work-deliveries` **once a minute** (`onOneServer()`, up
 to 50 attempts a run, a run still busy skips the next), for the retries and for
 anything a lost job left behind; nothing polls more often, so an idle instance
 costs nothing between events. Each delivery is leased just before its send, so
@@ -116,7 +116,7 @@ still an active instance admin, otherwise to every active instance admin.
 Disabling an endpoint by hand while changing its URL holds its pending
 deliveries before the new URL is saved. Turning it back on
 in the settings resumes its pending deliveries. Request bodies are kept for 30
-days and delivery records for 90 (`outbound:webhooks:prune`, daily, on one
+days and delivery records for 90 (`outbound:prune-deliveries`, scheduled by the package daily, on one
 server). The five most recent deliveries of each endpoint appear on the
 Webhooks settings page.
 

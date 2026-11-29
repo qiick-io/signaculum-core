@@ -92,6 +92,21 @@ final class UpgradeCommand extends Command
             return $syncCode;
         }
 
+        // F2: qiick/laravel-outbound validates its config, schema and schedule (old command
+        // names fail it), so a broken webhook setup stops the deploy here.
+        $this->components->info('Checking outbound webhooks…');
+        $outboundCode = $this->call('outbound:check');
+
+        if ($outboundCode !== self::SUCCESS) {
+            return $outboundCode;
+        }
+
+        $webhookSchemaCode = $this->call('signaculum:check-webhook-schema');
+
+        if ($webhookSchemaCode !== self::SUCCESS) {
+            return $webhookSchemaCode;
+        }
+
         $this->runVersionSteps();
 
         $this->components->info('Checking API keys…');
