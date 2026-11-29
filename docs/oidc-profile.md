@@ -90,6 +90,8 @@ Admin → Agents creates an `agent` or `service` principal of an organisation (q
 - The token endpoint checks the principal at use time (`PrincipalDirectory::isActive()`: not suspended, not expired, every owner active) and answers `invalid_client` otherwise (RFC 6749 §5.2).
 - Suspending the principal, or deactivating its owner (leaving the organisation, account erasure, organisation deletion), revokes its client and every access token issued to it at once, logged as `suspended` in the `agents` activity log. Suspension is final.
 - Tokens carry the client's ID as today; no new claim (the wire contract with `qiick/laravel-oidc` is unchanged).
+- An agent token grants **no Signaculum permission**: userinfo needs a user, introspection answers only the token's own client, and the Admin API (`/api/v1`) accepts API keys only. Any future surface that accepts agent tokens must bound them by the owner with qiick/laravel-access `PrincipalCeiling::allows()` (an agent never exceeds its owner), as API keys do.
+- Erasing the owner suspends the agent, renames the principal (laravel-access `AccessEraser`) and sets its client's name to `[erased]`.
 
 ## Device authorization (RFC 8628)
 

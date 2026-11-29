@@ -391,6 +391,17 @@ final class ErasureOrchestratorService
             + DB::table('organization_user')->where('user_id', $userId)->delete()
             + DB::table('notifications')->where('notifiable_type', $morphClass)->where('notifiable_id', $userId)->delete();
 
+        // Agents the person owned (#317) are suspended by markErased(), and the access step renames
+        // the principals; the name an admin typed ("Ann's report bot") also sits on their client.
+        // shortcut: directly owned agents only, the only kind Admin → Agents creates.
+        $changed += DB::table('oauth_clients')
+            ->whereIn('principal_id', Principal::query()
+                ->select('id')
+                ->whereIn('type', PrincipalTypeEnum::agentValues())
+                ->whereIn('owner_principal_id', Principal::query()->select('id')->where('user_id', $userId)))
+            ->where('name', '!=', self::ERASED_TEXT)
+            ->update(['name' => self::ERASED_TEXT]);
+
         $activities = Activity::query()->where(fn ($query) => $query
             ->where(fn ($subjectQuery) => $subjectQuery->where('subject_type', $morphClass)->where('subject_id', $userId))
             ->orWhere(fn ($causerQuery) => $causerQuery->where('causer_type', $morphClass)->where('causer_id', $userId)));

@@ -27,6 +27,9 @@ use Qiick\Access\Principals\PrincipalDirectory;
  *   (§4.4.3), so a short lifetime bounds a leaked token.
  *
  * Application clients with client_credentials enabled keep the normal access-token lifetime.
+ *
+ * An agent token grants no Signaculum permission today. A surface that starts accepting one
+ * must bound it by the owner with PrincipalCeiling::allows() (docs/oidc-profile.md).
  */
 final class OidcClientCredentialsGrant extends ClientCredentialsGrant
 {
