@@ -24,8 +24,13 @@ class UserGroupTrashController extends Controller
         Gate::authorize('restoreAny', UserGroup::class);
         $userGroup = UserGroup::onlyTrashed()->findOrFail($group);
         Gate::authorize('restore', $userGroup);
-        $userGroup->restore();
-        app(EffectivePermissionResolver::class)->forget();
+        // A restored group grants its roles again: the same rules as any other role write.
+        app(SuperAdminGuardService::class)->guardRoleWrite(
+            app(SuperAdminGuardService::class)->usersByIds($userGroup->users()->pluck('users.id')->all()),
+            fn (): bool => $userGroup->restore(),
+            request()->user(),
+            'group',
+        );
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Group restored.')]);
 
@@ -72,7 +77,9 @@ class UserGroupTrashController extends Controller
             Gate::authorize($ability, $group);
         }
 
-        UserGroup::query()->getConnection()->transaction(function () use ($groups, $action): void {
+        $memberIds = $groups->flatMap(fn (UserGroup $group) => $group->users()->pluck('users.id'))->all();
+
+        app(SuperAdminGuardService::class)->guardRoleWrite(app(SuperAdminGuardService::class)->usersByIds($memberIds), function () use ($groups, $action): void {
             foreach ($groups as $group) {
                 if ($action === 'restore') {
                     $group->restore();
@@ -80,7 +87,7 @@ class UserGroupTrashController extends Controller
                     $group->forceDelete();
                 }
             }
-        });
+        }, $request->user(), 'ids');
 
         app(EffectivePermissionResolver::class)->forget();
 

@@ -8,6 +8,7 @@ use App\Actions\CreateUserAction;
 use App\Enums\RoleEnum;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Authorization\SuperAdminGuardService;
 use App\Services\InitialSuperAdminPasswordService;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -108,7 +109,8 @@ final class CreateUserCommand extends Command
             $validated['email'],
             $validated['password'],
         );
-        $user->assignRole($validated['role']);
+        // A trusted console write (no actor), still through the package's role-write rules.
+        app(SuperAdminGuardService::class)->guardRoleWrite([$user], fn (): User => $user->assignRole($validated['role']), null, 'role');
 
         $this->components->info("Created user {$user->email} with role {$validated['role']}.");
 
