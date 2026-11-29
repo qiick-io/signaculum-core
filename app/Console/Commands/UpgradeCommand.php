@@ -93,6 +93,12 @@ final class UpgradeCommand extends Command
             return $outboundCode;
         }
 
+        $webhookSchemaCode = $this->call('signaculum:check-webhook-schema');
+
+        if ($webhookSchemaCode !== self::SUCCESS) {
+            return $webhookSchemaCode;
+        }
+
         $this->runVersionSteps();
 
         $this->components->info('Clearing caches…');
