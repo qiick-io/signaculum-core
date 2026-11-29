@@ -334,6 +334,7 @@ describe('the other instance admins are told about the keys', function (): void 
         );
     });
 
+    // The deleted creator is being erased: named by the public subject only, never by name or email.
     it('tells the admins which keys a deletion revoked', function (): void {
         [$apiKey] = keysCreatedBy($this->creator);
         [$alreadyRevokedKey] = keysCreatedBy($this->creator);
@@ -352,7 +353,7 @@ describe('the other instance admins are told about the keys', function (): void 
                     ->and($notification->isRevoked)->toBeTrue()
                     ->and($mail->subject)->toBe('API key Sync key 1 was revoked')
                     ->and($mail->introLines[0])->toBe(
-                        "The API key Sync key 1 ({$apiKey->key_prefix}) on Signaculum was revoked because its creator Ada Keys ({$this->creator->email}) was deleted.",
+                        "The API key Sync key 1 ({$apiKey->key_prefix}) on Signaculum was revoked because its creator {$this->creator->subject} was deleted.",
                     );
 
                 return true;

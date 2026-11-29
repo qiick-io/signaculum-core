@@ -9,6 +9,8 @@ use App\Services\ErasureOrchestratorService;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Retries the user erasures (#220) left `pending`, `running` (a crashed worker) or `failed`, from
@@ -31,7 +33,15 @@ final class ResumeErasuresCommand extends Command
         $failedCount = 0;
 
         foreach ($openRequests as $openRequest) {
-            if (! $erasureOrchestrator->run($openRequest, $isDryRun)) {
+            try {
+                $isResumed = $erasureOrchestrator->run($openRequest, $isDryRun);
+            } catch (Throwable $exception) {
+                // One broken case never stops the batch; the log names the case only.
+                Log::warning('A user erasure could not be resumed.', ['erasure_request_id' => $openRequest->id, 'exception' => $exception::class]);
+                $isResumed = false;
+            }
+
+            if (! $isResumed) {
                 $failedCount++;
                 $this->components->warn("Erasure {$openRequest->id} failed: {$openRequest->last_error_code}");
             }

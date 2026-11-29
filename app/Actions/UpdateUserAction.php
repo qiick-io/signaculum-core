@@ -6,7 +6,9 @@ namespace App\Actions;
 
 use App\Enums\WebhookEventEnum;
 use App\Models\User;
+use App\Services\ErasureOrchestratorService;
 use App\Services\WebhookDispatcherService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -25,7 +27,7 @@ final class UpdateUserAction
     ) {}
 
     /**
-     * @throws ValidationException when setting a password on an LDAP-sourced user
+     * @throws ValidationException when setting a password on an LDAP-sourced user, or the account is being erased
      */
     public function execute(
         User $user,
@@ -43,37 +45,43 @@ final class UpdateUserAction
             ]);
         }
 
-        $user->forceFill([
-            'first_name' => $firstName,
-            'last_name' => $lastName,
-            'email' => $email,
-        ]);
+        // Under the user lock, refused once the account's erasure began (#220): a webhook queued
+        // after the outbound step would keep the person's email past the erasure.
+        DB::transaction(function () use ($user, $firstName, $lastName, $email, $password, $timezone, $username, $hasUsername): void {
+            app(ErasureOrchestratorService::class)->lockLiveUser($user);
 
-        if ($hasUsername) {
-            $user->username = $username;
-        }
+            $user->forceFill([
+                'first_name' => $firstName,
+                'last_name' => $lastName,
+                'email' => $email,
+            ]);
 
-        if ($timezone !== null) {
-            $user->timezone = $timezone;
-        }
+            if ($hasUsername) {
+                $user->username = $username;
+            }
 
-        $didChangePassword = $password !== null;
+            if ($timezone !== null) {
+                $user->timezone = $timezone;
+            }
 
-        if ($didChangePassword) {
-            $user->password = $password;
-        }
+            $didChangePassword = $password !== null;
 
-        $user->save();
+            if ($didChangePassword) {
+                $user->password = $password;
+            }
 
-        if ($didChangePassword) {
-            $this->revokeOnPasswordChangeAction->execute($user);
-        }
+            $user->save();
 
-        $this->webhookDispatcher->dispatch(WebhookEventEnum::UserUpdated, [
-            'id' => $user->subject,
-            'email' => $user->email,
-            'name' => $user->name,
-        ]);
+            if ($didChangePassword) {
+                $this->revokeOnPasswordChangeAction->execute($user);
+            }
+
+            $this->webhookDispatcher->dispatch(WebhookEventEnum::UserUpdated, [
+                'id' => $user->subject,
+                'email' => $user->email,
+                'name' => $user->name,
+            ]);
+        });
 
         return $user;
     }

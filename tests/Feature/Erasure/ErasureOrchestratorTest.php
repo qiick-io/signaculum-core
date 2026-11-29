@@ -2,16 +2,23 @@
 
 declare(strict_types=1);
 
+use App\Actions\AddOrganizationMemberAction;
 use App\Actions\DeleteUserAction;
+use App\Actions\ReactivateUserAction;
+use App\Actions\UpdateUserAction;
 use App\Enums\ActivityEventEnum;
+use App\Enums\OrganizationRoleEnum;
 use App\Enums\WebhookEventEnum;
 use App\Models\Activity;
 use App\Models\ApiKey;
 use App\Models\ErasureRequest;
+use App\Models\Organization;
+use App\Models\OrganizationMembership;
 use App\Models\User;
 use App\Services\ErasureOrchestratorService;
 use App\Services\WebhookDispatcherService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Laravel\Passport\Passport;
 use Qiick\Outbound\Models\WebhookDelivery;
 
@@ -198,4 +205,120 @@ it('scrubs the person from their own model events and keeps the rows', function 
         ->and($payloads)->not->toContain('Erasmus')
         ->and($payloads)->not->toContain('Renamed')
         ->and($payloads)->not->toContain('erase-me');
+});
+
+/*
+ * Review of #314: the case commits with the lock-out, an open case keeps the account locked and
+ * frozen, the deletion is announced only when the case closes, and stores outside the person's
+ * own rows are scrubbed too.
+ */
+
+/**
+ * Makes every insert into `$table` fail while the flag is set, whatever the engine's quoting.
+ */
+function failInsertsIntoWhile(string $table, ArrayObject $flag): void
+{
+    DB::connection()->beforeExecuting(function (string $query) use ($table, $flag): void {
+        if ($flag['down'] && str_starts_with(strtolower($query), 'insert into') && str_contains($query, $table)) {
+            throw new RuntimeException('store unavailable');
+        }
+    });
+}
+
+it('rolls the deactivation back when the case cannot be written', function (): void {
+    $user = erasableUser();
+    $flag = new ArrayObject(['down' => true]);
+    failInsertsIntoWhile('erasure_requests', $flag);
+
+    expect(fn () => app(DeleteUserAction::class)->execute($user))->toThrow(RuntimeException::class);
+
+    $flag['down'] = false;
+
+    expect($user->fresh()?->is_active)->toBeTrue()
+        ->and(ErasureRequest::query()->count())->toBe(0)
+        ->and(ApiKey::query()->sole()->isRevoked())->toBeFalse();
+});
+
+it('keeps an account with an open case locked and frozen, and announces nothing until it closes', function (): void {
+    existingWebhook(['events' => [WebhookEventEnum::UserUpdated->value, WebhookEventEnum::UserDeleted->value]]);
+    $user = erasableUser();
+    $flag = new ArrayObject(['down' => true]);
+    failPasskeysWhile($flag);
+
+    expect(app(DeleteUserAction::class)->execute($user))->toBeFalse();
+
+    expect(fn () => app(ReactivateUserAction::class)->execute($user))->toThrow(ValidationException::class)
+        ->and(fn () => app(UpdateUserAction::class)->execute($user, 'Back', null, 'back@example.test', null))->toThrow(ValidationException::class)
+        ->and(fn () => app(AddOrganizationMemberAction::class)->execute(Organization::factory()->create(), $user, [OrganizationRoleEnum::Member->value]))->toThrow(ValidationException::class)
+        ->and($user->fresh()?->is_active)->toBeFalse()
+        ->and($user->fresh()?->email)->toBe('erase-me@example.test')
+        ->and(WebhookDelivery::query()->where('event_type', 'user.deleted')->count())->toBe(0);
+
+    $flag['down'] = false;
+    $this->artisan('signaculum:resume-erasures')->assertSuccessful();
+
+    expect(WebhookDelivery::query()->where('event_type', 'user.deleted')->sole()->subject_public_id)->toBe($user->subject)
+        ->and(WebhookDelivery::query()->where('event_type', 'user.updated')->count())->toBe(0);
+});
+
+it('scrubs the person from audit rows someone else caused', function (): void {
+    $inviter = User::factory()->create();
+    $user = erasableUser();
+    $organization = Organization::factory()->create();
+    activity('organizations')->causedBy($inviter)->performedOn($organization)->event('organization_invitation_created')
+        ->withProperties(['email' => 'Erase-Me@example.test', 'roles' => ['member']])->log('Invitation created');
+    activity('organizations')->causedBy($inviter)->performedOn($organization)->event('organization_invitation_created')
+        ->withProperties(['email' => 'erase_me@example.test'])->log('Invitation created');
+
+    app(DeleteUserAction::class)->execute($user);
+
+    $rows = Activity::query()->where('event', 'organization_invitation_created')->orderBy('id')->get();
+
+    expect($rows[0]->properties['email'])->toBe('[erased]')
+        // The request data belongs to whoever acted.
+        ->and($rows[0]->properties['ip'])->not->toBe('[erased]')
+        // `_` is a LIKE wildcard: a similar address of someone else stays.
+        ->and($rows[1]->properties['email'])->toBe('erase_me@example.test');
+});
+
+it('removes the memberships and survives a taken tombstone value', function (): void {
+    $user = erasableUser();
+    $organization = Organization::factory()->create();
+    app(AddOrganizationMemberAction::class)->execute($organization, $user, [OrganizationRoleEnum::Owner->value]);
+    User::factory()->create(['email' => 'deleted+'.$user->subject.'@example.invalid', 'username' => 'deleted_'.str_replace('-', '', $user->subject)]);
+
+    expect(app(DeleteUserAction::class)->execute($user))->toBeTrue();
+
+    $tombstone = User::withTrashed()->findOrFail($user->id);
+
+    expect(OrganizationMembership::query()->where('user_id', $user->id)->count())->toBe(0)
+        ->and($tombstone->email)->toStartWith('deleted+'.$user->subject.'.')
+        ->and($tombstone->email)->toEndWith('@example.invalid')
+        ->and($tombstone->username)->toStartWith('deleted_'.str_replace('-', '', $user->subject).'_');
+});
+
+it('fails a case whose close fails and closes it on resume, counting a committed step once more', function (): void {
+    $user = erasableUser();
+    $erasureRequest = DB::transaction(fn (): ErasureRequest => app(ErasureOrchestratorService::class)->begin($user));
+    // A crash after the api-keys step committed: its rows changed, `done` was never written.
+    DB::table('erasure_requests')->where('id', $erasureRequest->id)->update(['steps' => json_encode([
+        'api-keys' => ['status' => 'committed', 'changed' => 5],
+        'outbound' => ['status' => 'pending'],
+        'product' => ['status' => 'pending'],
+        'access' => ['status' => 'pending'],
+    ], JSON_THROW_ON_ERROR)]);
+    $flag = new ArrayObject(['down' => true]);
+    // The completion entry is the only activity row a run inserts.
+    failInsertsIntoWhile('activity_log', $flag);
+
+    expect(app(ErasureOrchestratorService::class)->run($erasureRequest->fresh()))->toBeFalse()
+        ->and($erasureRequest->fresh()?->last_error_code)->toBe('close_failed');
+
+    $flag['down'] = false;
+    $this->artisan('signaculum:resume-erasures')->assertSuccessful();
+
+    $audit = Activity::query()->where('event', ActivityEventEnum::ErasureCompleted->value)->sole();
+
+    expect($erasureRequest->fresh()?->status)->toBe(ErasureRequest::STATUS_COMPLETED)
+        ->and($audit->properties['changed']['api-keys'])->toBeGreaterThanOrEqual(5);
 });

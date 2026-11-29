@@ -83,6 +83,11 @@ return [
         app(WebhookDispatcherService::class)->dispatch(WebhookEventEnum::UserUpdated, ['id' => $subject, 'email' => $email]);
         $delivery = WebhookDelivery::query()->where('subject_public_id', $subject)->sole();
 
+        // A row someone else caused that names the person (an invitation to their email).
+        activity('organizations')->causedBy(User::factory()->create())->performedOn($organization)
+            ->event('organization_invitation_created')->withProperties(['email' => $email])->log('Invitation created');
+        $otherCausedId = Activity::query()->where('event', 'organization_invitation_created')->value('id');
+
         $activityIds = Activity::query()
             ->where('subject_type', $owner->getMorphClass())
             ->where('subject_id', $databaseKey)
@@ -120,7 +125,7 @@ return [
 
         $needles = [$email, $username, $firstName, $lastName, $ip];
 
-        foreach ($activityIds as $activityId) {
+        foreach ([...$activityIds, $otherCausedId] as $activityId) {
             $activity = Activity::query()->findOrFail($activityId);
             $payload = json_encode([
                 'properties' => $activity->properties?->toArray() ?? [],
@@ -134,7 +139,9 @@ return [
             }
 
             // Anonymised, never deleted: the audit link to the tombstone stays.
-            expect($activity->subject_id)->toBe($databaseKey);
+            if ($activityId !== $otherCausedId) {
+                expect($activity->subject_id)->toBe($databaseKey);
+            }
         }
 
         // Unique tombstones: the email and username can be registered again.

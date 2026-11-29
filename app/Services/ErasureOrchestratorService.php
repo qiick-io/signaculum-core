@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Enums\ActivityEventEnum;
 use App\Enums\PrincipalTypeEnum;
+use App\Enums\WebhookEventEnum;
 use App\Models\Activity;
 use App\Models\ApiKey;
 use App\Models\ErasureRequest;
@@ -15,6 +16,7 @@ use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Laravel\Passport\Passport;
 use LogicException;
 use Qiick\Access\Erasure\AccessEraser;
@@ -42,8 +44,9 @@ use Throwable;
  *    caused, failed logins under their email or username);
  * 4. access: AccessEraser, `anonymise` (principals tombstoned, group memberships and role grants
  *    deleted), then the user row becomes an anonymised, soft-deleted tombstone;
- * 5. close: one `erasure_completed` activity entry (case id and counts), then `completed` with
- *    the snapshot and the user link dropped, in one transaction.
+ * 5. close: the `user.deleted` webhook (subject only), one `erasure_completed` activity entry
+ *    (case id and counts), then `completed` with the snapshot and the user link dropped, in one
+ *    transaction.
  *
  * Deviation from the standard's step 5, as in Excubia: the user row is kept as an anonymised
  * soft-deleted tombstone instead of a forceDelete, because API keys (`owner_id`, RESTRICT) and
@@ -79,6 +82,7 @@ final class ErasureOrchestratorService
         private readonly ApiKeysEraser $apiKeysEraser,
         private readonly OutboundEraser $outboundEraser,
         private readonly AccessEraser $accessEraser,
+        private readonly WebhookDispatcherService $webhookDispatcher,
     ) {}
 
     /**
@@ -170,7 +174,15 @@ final class ErasureOrchestratorService
 
         $claimToken = Str::random(40);
 
-        if (! $this->claim($erasureRequest, $claimToken)) {
+        try {
+            $isClaimed = $this->claim($erasureRequest, $claimToken);
+        } catch (Throwable $exception) {
+            Log::warning('A user erasure could not be claimed.', ['erasure_request_id' => $erasureRequest->id, 'exception' => $exception::class]);
+
+            return false;
+        }
+
+        if (! $isClaimed) {
             return true;
         }
 
@@ -194,9 +206,46 @@ final class ErasureOrchestratorService
             }
         }
 
-        $this->close($erasureRequest, $claimToken);
+        try {
+            $this->close($erasureRequest, $claimToken);
+        } catch (Throwable $exception) {
+            Log::warning('A user erasure could not be closed.', ['erasure_request_id' => $erasureRequest->id, 'exception' => $exception::class]);
+            $this->checkpoint($erasureRequest, $claimToken, ['status' => ErasureRequest::STATUS_FAILED, 'last_error_code' => 'close_failed', 'claim_token' => null, 'claimed_until' => null]);
+
+            return false;
+        }
 
         return true;
+    }
+
+    /**
+     * Whether the user's erasure began: an open case, or the tombstone it left. Reactivation and
+     * writes to the person's data refuse such a user (call it under the user's row lock, which
+     * begin() holds too, so a write either commits before the case or is refused).
+     */
+    public function isBeingErased(User $user): bool
+    {
+        return User::withTrashed()->whereKey($user->getKey())->whereNotNull('deleted_at')->exists()
+            || ErasureRequest::query()->where('user_id', $user->getKey())->where('status', '!=', ErasureRequest::STATUS_COMPLETED)->exists();
+    }
+
+    /**
+     * Locks the user's row and refuses the write once their erasure began. Call it first in the
+     * transaction of a write that would bring the person back or store their data again
+     * (reactivation, a profile edit, a new membership): a step already done is never replayed,
+     * so data written after it would outlive the erasure.
+     *
+     * @throws ValidationException when the user is being erased
+     */
+    public function lockLiveUser(User $user): void
+    {
+        User::withTrashed()->whereKey($user->getKey())->lockForUpdate()->first();
+
+        if ($this->isBeingErased($user)) {
+            throw ValidationException::withMessages([
+                'user' => __('This account is being deleted.'),
+            ]);
+        }
     }
 
     /**
@@ -218,7 +267,9 @@ final class ErasureOrchestratorService
                 return false;
             }
 
-            $changed = $this->runStep($step, $subject);
+            // A step left `committed` by a crash already changed rows: its replay adds to that count.
+            $earlierChanged = ($stored->steps[$step]['status'] ?? null) === 'committed' ? (int) ($stored->steps[$step]['changed'] ?? 0) : 0;
+            $changed = $earlierChanged + $this->runStep($step, $subject);
             $stored->forceFill([
                 'steps' => [...$stored->steps, $step => ['status' => 'committed', 'changed' => $changed]],
                 'claimed_until' => now()->addMinutes(self::LEASE_MINUTES),
@@ -335,6 +386,9 @@ final class ErasureOrchestratorService
             + DB::table('email_login_codes')->where('email', $email)->delete()
             + DB::table('password_reset_tokens')->where('email', $email)->delete()
             + DB::table('organization_invitations')->where('email', $email)->delete()
+            // Rows that exist only for the person: the erased tombstone must not stay a member, an
+            // owner the last-owner rule would count, of any organisation.
+            + DB::table('organization_user')->where('user_id', $userId)->delete()
             + DB::table('notifications')->where('notifiable_type', $morphClass)->where('notifiable_id', $userId)->delete();
 
         $activities = Activity::query()->where(fn ($query) => $query
@@ -358,6 +412,45 @@ final class ErasureOrchestratorService
             if (is_string($typedIdentifier) && in_array(mb_strtolower($typedIdentifier), $loginIdentifiers, true)) {
                 $changed += $this->scrubActivity($failedLogin, [$email, ...$identifiers], false, true);
             }
+        }
+
+        return $changed + $this->scrubActivityNamingPerson([$email, ...$identifiers]);
+    }
+
+    /**
+     * Rows someone else caused can still name the person (an invitation logs the invitee's email
+     * on the organisation, attributed to the inviter): every row whose payload holds an
+     * identifier, found by its text as stored (plain or JSON-escaped), has it replaced. Request
+     * data of those rows stays: it belongs to whoever acted.
+     *
+     * @param  list<string>  $identifiers
+     */
+    private function scrubActivityNamingPerson(array $identifiers): int
+    {
+        $identifiers = array_values(array_unique($identifiers));
+        $changed = 0;
+        $searchTexts = [];
+
+        foreach ($identifiers as $identifier) {
+            $searchTexts[] = $identifier;
+            $searchTexts[] = substr(json_encode($identifier, JSON_THROW_ON_ERROR), 1, -1);
+        }
+
+        // JSON columns compare as text: PostgreSQL has no LIKE on json, MySQL wants a cast.
+        $textType = DB::connection()->getDriverName() === 'mysql' || DB::connection()->getDriverName() === 'mariadb' ? 'CHAR' : 'TEXT';
+        $rows = Activity::query()->where(function ($query) use ($searchTexts, $textType): void {
+            foreach (array_unique($searchTexts) as $searchText) {
+                // `!` escapes the wildcards on every engine (SQLite has no default escape).
+                $pattern = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $searchText).'%';
+
+                foreach (['properties', 'attribute_changes'] as $column) {
+                    $query->orWhereRaw("LOWER(CAST({$column} AS {$textType})) LIKE ? ESCAPE '!'", [mb_strtolower($pattern)]);
+                }
+            }
+        });
+
+        foreach ($rows->cursor() as $activity) {
+            $changed += $this->scrubActivity($activity, $identifiers, false, false);
         }
 
         return $changed;
@@ -426,12 +519,25 @@ final class ErasureOrchestratorService
             return 0;
         }
 
+        // Unique tombstones from the subject; should another account already hold one (the
+        // values are valid input), a random suffix keeps the step from failing on every retry.
+        $email = 'deleted+'.$userPublicId.'@example.invalid';
+        $username = 'deleted_'.str_replace('-', '', $userPublicId);
+
+        if (User::withTrashed()->whereKeyNot($user->getKey())->where('email', $email)->exists()) {
+            $email = 'deleted+'.$userPublicId.'.'.Str::lower(Str::random(8)).'@example.invalid';
+        }
+
+        if (User::withTrashed()->whereKeyNot($user->getKey())->where('username', $username)->exists()) {
+            $username .= '_'.Str::lower(Str::random(8));
+        }
+
         // Quiet: erasing the row must not log a new activity entry with the old values.
         $user->forceFill([
             'first_name' => 'Deleted',
             'last_name' => null,
-            'email' => 'deleted+'.$userPublicId.'@example.invalid',
-            'username' => 'deleted_'.str_replace('-', '', $userPublicId),
+            'email' => $email,
+            'username' => $username,
             'locale' => null,
             'timezone' => 'UTC',
             'ldap_guid' => null,
@@ -465,6 +571,14 @@ final class ErasureOrchestratorService
 
             if ($stored === null) {
                 return;
+            }
+
+            $userPublicId = $stored->readSubject()['userPublicId'] ?? null;
+
+            // Relying parties hear of the deletion only once it is complete, from the same
+            // transaction (an outbox), so a resumed case announces it too and a failed one never.
+            if (is_string($userPublicId)) {
+                $this->webhookDispatcher->dispatch(WebhookEventEnum::UserDeleted, ['id' => $userPublicId]);
             }
 
             DB::table((new Activity)->getTable())->insert([
