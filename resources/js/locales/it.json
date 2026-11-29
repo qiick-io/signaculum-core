@@ -101,6 +101,7 @@
         "activityLog": "Registro attività",
         "organizations": "Organizzazioni",
         "apiKeys": "Chiavi API",
+        "agents": "Agenti",
         "groups": "Gruppi"
     },
     "realtime": {
@@ -652,6 +653,33 @@
             "expiresAtHint": "Ogni chiave scade. La data più lontana consentita è {{date}}.",
             "expiresOn": "Scade il {{date}}"
         },
+        "agents": {
+            "head": "Agenti",
+            "title": "Agenti",
+            "description": "Account di agenti e servizi di un'organizzazione. Non hanno password: ognuno accede con il proprio client ID e segreto (client_credentials) e riceve token di breve durata.",
+            "add": "Crea agente",
+            "empty": "Nessun agente.",
+            "secretTitle": "Credenziali del client (il segreto è mostrato una sola volta)",
+            "clientId": "Client ID",
+            "clientSecret": "Segreto del client",
+            "createTitle": "Crea agente",
+            "formDescription": "L'agente opera in una sola organizzazione. Con un proprietario, viene sospeso quando il proprietario esce o viene cancellato.",
+            "type": "Tipo",
+            "types": {
+                "agent": "Agente",
+                "service": "Servizio"
+            },
+            "organisation": "Organizzazione",
+            "organisationPlaceholder": "Scegli un'organizzazione",
+            "ownerEmail": "Email del proprietario (facoltativa)",
+            "ownerEmailHint": "Un membro attivo dell'organizzazione.",
+            "owner": "Proprietario: {{name}}",
+            "active": "Attivo",
+            "suspended": "Sospeso",
+            "suspend": "Sospendi",
+            "suspendTitle": "Sospendere {{name}}?",
+            "suspendDescription": "Il client e tutti i suoi token smettono subito di funzionare. Un agente sospeso non si può riattivare: creane uno nuovo."
+        },
         "groups": {
             "head": "Gruppi",
             "title": "Gruppi",
@@ -745,6 +773,7 @@
             "secret_rotated": "Segreto ruotato",
             "rotated": "Ruotata",
             "revoked": "Revocata",
+            "suspended": "Sospeso",
             "user_impersonation_started": "Impersonazione avviata",
             "user_impersonation_stopped": "Impersonazione interrotta",
             "user_impersonation_expired": "Impersonazione scaduta",
@@ -771,6 +800,7 @@
             "settings": "Impostazioni",
             "organizations": "Organizzazioni",
             "api-keys": "Chiavi API",
+            "agents": "Agenti",
             "ldap": "LDAP"
         },
         "ipAddress": "IP"

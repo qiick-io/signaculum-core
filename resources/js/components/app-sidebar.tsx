@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import {
     AppWindow,
     BookOpen,
+    Bot,
     Building2,
     FolderGit2,
     House,
@@ -30,6 +31,7 @@ import { PermissionEnum } from '@/enums/permission-enum';
 import { useCan } from '@/hooks/use-can';
 import { dashboard } from '@/routes';
 import { index as adminActivityLogsIndex } from '@/routes/admin/activity-logs';
+import { index as adminAgentsIndex } from '@/routes/admin/agents';
 import { index as adminApiKeysIndex } from '@/routes/admin/api-keys';
 import { index as adminApplicationsIndex } from '@/routes/admin/applications';
 import { index as adminUsersIndex } from '@/routes/admin/users';
@@ -114,6 +116,16 @@ export function AppSidebar() {
                       href: adminApiKeysIndex(),
                       icon: KeyRound,
                       activePrefix: '/admin/api-keys',
+                  } satisfies MainNavItem,
+              ]
+            : []),
+        ...(can(PermissionEnum.CanShowAgents)
+            ? [
+                  {
+                      title: t('nav.agents'),
+                      href: adminAgentsIndex(),
+                      icon: Bot,
+                      activePrefix: '/admin/agents',
                   } satisfies MainNavItem,
               ]
             : []),

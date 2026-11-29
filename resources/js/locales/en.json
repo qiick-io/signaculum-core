@@ -101,6 +101,7 @@
         "activityLog": "Activity Log",
         "organizations": "Organisations",
         "apiKeys": "API keys",
+        "agents": "Agents",
         "groups": "Groups"
     },
     "realtime": {
@@ -652,6 +653,33 @@
             "expiresAtHint": "Every key expires. The latest allowed date is {{date}}.",
             "expiresOn": "Expires {{date}}"
         },
+        "agents": {
+            "head": "Agents",
+            "title": "Agents",
+            "description": "Agent and service accounts of an organisation. They have no password: each signs in with its own client ID and secret (client_credentials) and gets short-lived tokens.",
+            "add": "Create agent",
+            "empty": "No agents yet.",
+            "secretTitle": "Client credentials (the secret is shown once)",
+            "clientId": "Client ID",
+            "clientSecret": "Client secret",
+            "createTitle": "Create agent",
+            "formDescription": "The agent acts in one organisation. With an owner, it is suspended when the owner leaves or is erased.",
+            "type": "Type",
+            "types": {
+                "agent": "Agent",
+                "service": "Service"
+            },
+            "organisation": "Organisation",
+            "organisationPlaceholder": "Choose an organisation",
+            "ownerEmail": "Owner email (optional)",
+            "ownerEmailHint": "An active member of the organisation.",
+            "owner": "Owner: {{name}}",
+            "active": "Active",
+            "suspended": "Suspended",
+            "suspend": "Suspend",
+            "suspendTitle": "Suspend {{name}}?",
+            "suspendDescription": "Its client and every token it holds stop working at once. A suspended agent cannot be resumed: create a new one instead."
+        },
         "groups": {
             "head": "Groups",
             "title": "Groups",
@@ -745,6 +773,7 @@
             "secret_rotated": "Secret rotated",
             "rotated": "Rotated",
             "revoked": "Revoked",
+            "suspended": "Suspended",
             "user_impersonation_started": "Impersonation started",
             "user_impersonation_stopped": "Impersonation stopped",
             "user_impersonation_expired": "Impersonation expired",
@@ -771,6 +800,7 @@
             "settings": "Settings",
             "organizations": "Organisations",
             "api-keys": "API keys",
+            "agents": "Agents",
             "ldap": "LDAP"
         },
         "ipAddress": "IP"

@@ -33,6 +33,10 @@ return new class extends Migration
             // OIDC Front-Channel Logout 1.0 §3; the session flag defaults to false (§3).
             $table->string('frontchannel_logout_uri')->nullable();
             $table->boolean('is_frontchannel_logout_session_required')->default(false);
+            // The agent or service principal this client belongs to (#317): such a client only
+            // uses client_credentials. Unique: one client per principal. The foreign key is added
+            // with the principals table (2026_11_24_100050), which is created later.
+            $table->uuid('principal_id')->nullable()->unique();
             $table->timestamps();
         });
     }

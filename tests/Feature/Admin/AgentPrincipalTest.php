@@ -1,0 +1,215 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Actions\AddOrganizationMemberAction;
+use App\Actions\DeleteUserAction;
+use App\Actions\RemoveOrganizationMemberAction;
+use App\Enums\PrincipalTypeEnum;
+use App\Models\Client;
+use App\Models\Organization;
+use App\Models\Principal;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
+use Laravel\Passport\Passport;
+use Qiick\Access\Principals\DeactivationReason;
+use Spatie\Activitylog\Models\Activity;
+
+/**
+ * Agent and service principals (#317): created on Admin → Agents with their own
+ * client_credentials client, short-lived tokens (RFC 6749 §4.4), checked at use time, and
+ * suspended at once with every token, also when their owner is offboarded or erased.
+ */
+beforeEach(function (): void {
+    config(['oidc.issuer' => 'https://id.example.test']);
+});
+
+/**
+ * @return array{admin: User, organisation: Organization, owner: User}
+ */
+function agentFixture(): array
+{
+    $admin = instanceAdmin();
+    $organisation = Organization::factory()->create();
+    $owner = User::factory()->create(['email' => 'owner@example.test']);
+    app(AddOrganizationMemberAction::class)->execute($organisation, $owner, ['member']);
+
+    return ['admin' => $admin, 'organisation' => $organisation, 'owner' => $owner];
+}
+
+/**
+ * @param  array{admin: User, organisation: Organization, owner: User}  $fixture
+ * @return array{principal: Principal, client: Client, secret: string}
+ */
+function createAgentThroughAdmin(array $fixture, ?string $ownerEmail = 'owner@example.test'): array
+{
+    test()->actingAs($fixture['admin'])
+        ->post(route('admin.agents.store'), [
+            'name' => 'Report bot',
+            'type' => PrincipalTypeEnum::Agent->value,
+            'organisation_id' => $fixture['organisation']->getKey(),
+            'owner_email' => $ownerEmail,
+        ])
+        ->assertRedirect(route('admin.agents.index'))
+        ->assertSessionHasNoErrors();
+
+    /** @var array{client_id: string, client_secret: string} $credentials */
+    $credentials = session('issued_agent_credentials');
+    $principal = Principal::query()->where('type', PrincipalTypeEnum::Agent->value)->sole();
+
+    return ['principal' => $principal, 'client' => Client::query()->findOrFail($credentials['client_id']), 'secret' => $credentials['client_secret']];
+}
+
+function requestAgentToken(Client $client, string $secret): TestResponse
+{
+    return test()->post('/oauth/token', [
+        'grant_type' => 'client_credentials',
+        'client_id' => $client->getKey(),
+        'client_secret' => $secret,
+        'scope' => '',
+    ]);
+}
+
+it('creates an owned agent with a client_credentials-only client and shows the secret once', function (): void {
+    $fixture = agentFixture();
+    $agent = createAgentThroughAdmin($fixture);
+    $ownerPrincipal = Principal::query()->where('type', PrincipalTypeEnum::User->value)->where('user_id', $fixture['owner']->getKey())->sole();
+
+    expect($agent['principal']->organisation_id)->toBe($fixture['organisation']->getKey())
+        ->and($agent['principal']->owner_principal_id)->toBe($ownerPrincipal->getKey())
+        ->and($agent['principal']->user_id)->toBeNull()
+        ->and($agent['principal']->created_by)->toBe($fixture['admin']->getKey())
+        ->and($agent['client']->principal_id)->toBe($agent['principal']->getKey())
+        ->and($agent['client']->grant_types)->toBe(['client_credentials'])
+        ->and($agent['client']->redirect_uris)->toBe([])
+        ->and($agent['client']->secret)->not->toBe($agent['secret'])
+        ->and(json_encode(DB::table('activity_log')->get(), JSON_THROW_ON_ERROR))->not->toContain($agent['secret']);
+
+    expect(Activity::query()->where('log_name', 'agents')->where('event', 'created')->sole()->subject_id)
+        ->toBe($agent['principal']->getKey());
+
+    $this->actingAs($fixture['admin'])->get(route('admin.agents.index'))
+        ->assertInertia(fn ($page) => $page->component('admin/agents/index')
+            ->where('agents.0.name', 'Report bot')
+            ->where('agents.0.is_active', true)
+            ->where('issuedCredentials.client_secret', $agent['secret']));
+
+    $this->actingAs($fixture['admin'])->get(route('admin.agents.index'))
+        ->assertInertia(fn ($page) => $page->where('issuedCredentials', null));
+});
+
+it('refuses an owner who is not a member of the organisation', function (): void {
+    $fixture = agentFixture();
+    User::factory()->create(['email' => 'stranger@example.test']);
+
+    $this->actingAs($fixture['admin'])
+        ->post(route('admin.agents.store'), [
+            'name' => 'Stray bot',
+            'type' => PrincipalTypeEnum::Agent->value,
+            'organisation_id' => $fixture['organisation']->getKey(),
+            'owner_email' => 'stranger@example.test',
+        ])
+        ->assertSessionHasErrors('owner_email');
+
+    expect(Principal::query()->where('type', PrincipalTypeEnum::Agent->value)->exists())->toBeFalse()
+        ->and(Client::query()->whereNotNull('principal_id')->exists())->toBeFalse();
+});
+
+it('issues short-lived client_credentials tokens to an agent only', function (): void {
+    $agent = createAgentThroughAdmin(agentFixture(), ownerEmail: null);
+
+    $response = requestAgentToken($agent['client'], $agent['secret'])->assertOk();
+
+    expect($response->json('expires_in'))->toBeLessThanOrEqual(900)
+        ->and($response->json())->not->toHaveKey('refresh_token')
+        ->and($response->json())->not->toHaveKey('id_token');
+
+    // An application with client_credentials keeps the normal lifetime.
+    $application = createOidcClient(isConfidential: true);
+    $application->forceFill(['grant_types' => ['authorization_code', 'client_credentials']])->save();
+
+    expect(requestAgentToken($application, (string) $application->plainSecret)->assertOk()->json('expires_in'))->toBeGreaterThan(900);
+});
+
+it('suspends an agent at once: client, tokens and new token requests', function (): void {
+    $fixture = agentFixture();
+    $agent = createAgentThroughAdmin($fixture);
+    requestAgentToken($agent['client'], $agent['secret'])->assertOk();
+
+    $this->actingAs($fixture['admin'])
+        ->delete(route('admin.agents.destroy', $agent['principal']))
+        ->assertRedirect(route('admin.agents.index'));
+
+    expect($agent['principal']->fresh()?->deactivated_at)->not->toBeNull()
+        ->and($agent['principal']->fresh()?->deactivation_reason)->toBe(DeactivationReason::Admin)
+        ->and($agent['client']->fresh()?->revoked)->toBeTrue()
+        ->and(Passport::token()->newQuery()->where('client_id', $agent['client']->getKey())->where('revoked', false)->exists())->toBeFalse()
+        ->and(Activity::query()->where('log_name', 'agents')->where('event', 'suspended')->sole()->causer_id)->toEqual($fixture['admin']->getKey());
+
+    requestAgentToken($agent['client'], $agent['secret'])->assertStatus(401)->assertJson(['error' => 'invalid_client']);
+});
+
+it('refuses a token for an expired agent at use time', function (): void {
+    $agent = createAgentThroughAdmin(agentFixture(), ownerEmail: null);
+    // Expiry fires no event: only the grant's use-time check stops it.
+    $agent['principal']->forceFill(['expires_at' => now()->subMinute()])->save();
+
+    requestAgentToken($agent['client'], $agent['secret'])->assertStatus(401)->assertJson(['error' => 'invalid_client']);
+});
+
+it('suspends an agent when its owner leaves the organisation', function (): void {
+    $fixture = agentFixture();
+    $agent = createAgentThroughAdmin($fixture);
+    requestAgentToken($agent['client'], $agent['secret'])->assertOk();
+
+    app(RemoveOrganizationMemberAction::class)->execute($fixture['organisation'], $fixture['owner']);
+
+    expect($agent['principal']->fresh()?->deactivation_reason)->toBe(DeactivationReason::OwnerDeactivated)
+        ->and($agent['client']->fresh()?->revoked)->toBeTrue()
+        ->and(Passport::token()->newQuery()->where('client_id', $agent['client']->getKey())->where('revoked', false)->exists())->toBeFalse();
+
+    requestAgentToken($agent['client'], $agent['secret'])->assertStatus(401);
+});
+
+it('suspends an agent when its owner is erased', function (): void {
+    $fixture = agentFixture();
+    $agent = createAgentThroughAdmin($fixture);
+    requestAgentToken($agent['client'], $agent['secret'])->assertOk();
+
+    app(DeleteUserAction::class)->execute($fixture['owner']);
+
+    expect($agent['principal']->fresh()?->deactivated_at)->not->toBeNull()
+        ->and($agent['client']->fresh()?->revoked)->toBeTrue()
+        ->and(Passport::token()->newQuery()->where('client_id', $agent['client']->getKey())->where('revoked', false)->exists())->toBeFalse();
+
+    requestAgentToken($agent['client'], $agent['secret'])->assertStatus(401);
+});
+
+it('keeps agent clients out of Applications', function (): void {
+    $fixture = agentFixture();
+    $agent = createAgentThroughAdmin($fixture);
+
+    $this->actingAs($fixture['admin'])->get(route('admin.applications.index'))
+        ->assertInertia(fn ($page) => $page->where('applications.data', fn ($applications): bool => collect($applications)->pluck('id')->doesntContain($agent['client']->getKey())));
+
+    $this->actingAs($fixture['admin'])
+        ->delete(route('admin.applications.destroy', $agent['client']))
+        ->assertForbidden();
+});
+
+it('lets a reader list agents but not create or suspend them, and never suspends a member principal', function (): void {
+    $fixture = agentFixture();
+    $agent = createAgentThroughAdmin($fixture);
+    $reader = permissionReader();
+
+    $this->actingAs($reader)->get(route('admin.agents.index'))->assertOk();
+    $this->actingAs($reader)->post(route('admin.agents.store'), [])->assertForbidden();
+    $this->actingAs($reader)->delete(route('admin.agents.destroy', $agent['principal']))->assertForbidden();
+
+    $memberPrincipal = Principal::query()->where('type', PrincipalTypeEnum::User->value)->firstOrFail();
+
+    $this->actingAs($fixture['admin'])->delete(route('admin.agents.destroy', $memberPrincipal))->assertForbidden();
+
+    expect($memberPrincipal->fresh()?->deactivated_at)->toBeNull();
+});

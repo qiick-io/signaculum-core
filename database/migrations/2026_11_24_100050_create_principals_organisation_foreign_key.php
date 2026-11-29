@@ -16,6 +16,9 @@ use Qiick\Access\Laravel\AccessSchema;
  *
  * SQLite rebuilds the table to add the key and drops the package's triggers with it, so the
  * migration restores them (AccessSchema::ensureConstraints() is idempotent).
+ *
+ * It also links `oauth_clients.principal_id` (an agent or service principal's own client, #317),
+ * created before `principals` existed. Restrict as well: principals are never deleted.
  */
 return new class extends Migration
 {
@@ -25,11 +28,19 @@ return new class extends Migration
             $table->foreign('organisation_id')->references('id')->on('organizations')->restrictOnDelete();
         });
 
+        Schema::table('oauth_clients', function (Blueprint $table): void {
+            $table->foreign('principal_id')->references('id')->on('principals')->restrictOnDelete();
+        });
+
         AccessSchema::ensureConstraints();
     }
 
     public function down(): void
     {
+        Schema::table('oauth_clients', function (Blueprint $table): void {
+            $table->dropForeign(['principal_id']);
+        });
+
         Schema::table('principals', function (Blueprint $table): void {
             $table->dropForeign(['organisation_id']);
         });
