@@ -52,5 +52,10 @@
         "radix-ui",
         "vaul"
     ],
-    "ignoreBinaries": ["oxlint"]
+    "ignoreBinaries": ["oxlint"],
+    "ignoreIssues": {
+        "resources/js/lib/filter-bar.ts": ["exports", "types"],
+        "resources/js/components/admin/filter-bar-fields.tsx": ["types"],
+        "resources/js/components/admin/filter-bar.tsx": ["types"]
+    }
 }

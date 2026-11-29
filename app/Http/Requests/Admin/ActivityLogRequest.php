@@ -70,18 +70,26 @@ final class ActivityLogRequest extends FormRequest
     }
 
     /**
-     * Causer ids from `user_ids[]`, or the single `user_id` of a deep link.
+     * Causer ids from `user_ids[]`, a comma-separated `user_ids` string (FilterBar), or the
+     * single `user_id` of a deep link.
      *
      * @return list<int>
      */
     private function userIds(): array
     {
         $raw = $this->input('user_ids', $this->input('user_id'));
-        $ids = is_array($raw) ? $raw : [$raw];
+
+        if (is_string($raw)) {
+            $ids = explode(',', $raw);
+        } elseif (is_array($raw)) {
+            $ids = $raw;
+        } else {
+            $ids = [$raw];
+        }
 
         return array_values(array_unique(array_filter(
-            array_map('intval', $ids),
-            fn (int $id): bool => $id > 0,
+            array_map(static fn (mixed $id): int => (int) $id, $ids),
+            static fn (int $id): bool => $id > 0,
         )));
     }
 }

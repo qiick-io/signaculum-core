@@ -914,5 +914,30 @@
             "ready": "Join {{name}} as {{email}}?",
             "confirm": "Accept invitation"
         }
+    },
+    "filterBar": {
+        "activeCount_one": "{{count}} active filter",
+        "activeCount_other": "{{count}} active filters",
+        "activeFilters": "Active filters",
+        "apply": "Apply",
+        "atLeast": "from {{value}}",
+        "atMost": "up to {{value}}",
+        "back": "Back to fields",
+        "between": "{{from}} – {{to}}",
+        "clearAll": "Clear all",
+        "customRange": "Custom range",
+        "customView": "Custom",
+        "done": "Done",
+        "filterBy": "Filter by…",
+        "filters": "Filters",
+        "from": "From",
+        "pickDates": "Pick dates",
+        "remove": "Remove filter {{filter}}",
+        "savedViews": "Saved views",
+        "searchField": "Search {{field}}…",
+        "selected": "Selected",
+        "sheetDescription": "Pick a field, then its values. Changes apply right away.",
+        "timeRange": "Time range",
+        "to": "To"
     }
 }
