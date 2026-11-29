@@ -20,13 +20,63 @@ test('upgrade refuses production without --force', function () {
         ->assertFailed();
 });
 
-test('upgrade clears caches with --force and without migrating', function () {
+test('upgrade clears a stale config cache, checks packages and restarts queues', function () {
+    fakeUpgradeProcesses();
+
     $this->artisan(UpgradeCommand::class, [
         '--force' => true,
         '--no-migrate' => true,
     ])
+        ->expectsOutputToContain('Checking API keys…')
+        ->expectsOutputToContain('API keys configuration is ready.')
+        ->expectsOutputToContain('Restarting queue workers…')
         ->expectsOutputToContain('Upgrade complete.')
         ->assertSuccessful();
+
+    Process::assertRanTimes(fn (PendingProcess $process): bool => upgradeIsChildCommand($process, 'config:clear'), 1);
+    Process::assertRanTimes(fn (PendingProcess $process): bool => upgradeIsChildCommand($process, 'config:cache'), 0);
+});
+
+test('upgrade re-runs in a fresh process when the parent booted from a cached configuration', function () {
+    $cachePath = upgradeFixtureConfigCachePath();
+    file_put_contents($cachePath, "<?php return ['app' => ['env' => 'production']];\n");
+    upgradePointConfigCacheAt($cachePath);
+    $this->app->instance('config_loaded_from_cache', true);
+    fakeUpgradeProcesses();
+
+    try {
+        $this->artisan(UpgradeCommand::class, [
+            '--force' => true,
+            '--no-migrate' => true,
+        ])
+            ->expectsOutputToContain('cleared it and continuing in a fresh process')
+            ->assertSuccessful();
+    } finally {
+        upgradeForgetConfigCachePath($cachePath);
+    }
+
+    Process::assertRan(fn (PendingProcess $process): bool => upgradeIsChildCommand($process, 'signaculum:upgrade'));
+});
+
+test('upgrade worker refuses to migrate when it booted from a configuration cache', function () {
+    $cachePath = upgradeFixtureConfigCachePath();
+    file_put_contents($cachePath, "<?php return ['app' => ['env' => 'production']];\n");
+    upgradePointConfigCacheAt($cachePath);
+    $this->app->instance('config_loaded_from_cache', true);
+    $_ENV['QIICK_UPGRADE_CACHE_WORKER'] = '1';
+    fakeUpgradeProcesses();
+
+    try {
+        $this->artisan(UpgradeCommand::class, [
+            '--force' => true,
+            '--no-migrate' => true,
+        ])
+            ->expectsOutputToContain('worker booted from a configuration cache')
+            ->assertFailed();
+    } finally {
+        unset($_ENV['QIICK_UPGRADE_CACHE_WORKER']);
+        upgradeForgetConfigCachePath($cachePath);
+    }
 });
 
 test('upgrade refuses --dry-run without --sync-upstream', function () {
@@ -39,7 +89,7 @@ test('upgrade refuses --dry-run without --sync-upstream', function () {
 });
 
 test('upgrade refuses --sync-upstream when this is not a git repository', function () {
-    fakeUpgradeGit([
+    fakeUpgradeProcesses([
         'rev-parse --is-inside-work-tree' => Process::result(output: "false\n", exitCode: 128),
     ]);
 
@@ -53,7 +103,7 @@ test('upgrade refuses --sync-upstream when this is not a git repository', functi
 });
 
 test('upgrade dry-runs --sync-upstream without merging', function () {
-    fakeUpgradeGit([
+    fakeUpgradeProcesses([
         'rev-parse --is-inside-work-tree' => Process::result("true\n"),
         'status --porcelain' => Process::result(''),
         'remote' => Process::result("origin\nupstream\n"),
@@ -74,7 +124,7 @@ test('upgrade dry-runs --sync-upstream without merging', function () {
 });
 
 test('upgrade refuses a dirty tree without --force', function () {
-    fakeUpgradeGit([
+    fakeUpgradeProcesses([
         'rev-parse --is-inside-work-tree' => Process::result("true\n"),
         'status --porcelain' => Process::result(" M README.md\n"),
     ]);
@@ -87,7 +137,7 @@ test('upgrade refuses a dirty tree without --force', function () {
 });
 
 test('upgrade refuses --sync-upstream with a dirty tree without --force', function () {
-    fakeUpgradeGit([
+    fakeUpgradeProcesses([
         'rev-parse --is-inside-work-tree' => Process::result("true\n"),
         'status --porcelain' => Process::result(" M README.md\n"),
     ]);
@@ -102,7 +152,7 @@ test('upgrade refuses --sync-upstream with a dirty tree without --force', functi
 });
 
 test('upgrade reports a failed git fetch during --sync-upstream', function () {
-    fakeUpgradeGit([
+    fakeUpgradeProcesses([
         'rev-parse --is-inside-work-tree' => Process::result("true\n"),
         'status --porcelain' => Process::result(''),
         'remote' => Process::result("origin\nupstream\n"),
@@ -119,7 +169,7 @@ test('upgrade reports a failed git fetch during --sync-upstream', function () {
 });
 
 test('upgrade reports a missing tag after fetch', function () {
-    fakeUpgradeGit([
+    fakeUpgradeProcesses([
         'rev-parse --is-inside-work-tree' => Process::result("true\n"),
         'status --porcelain' => Process::result(''),
         'remote' => Process::result("origin\nupstream\n"),
@@ -137,7 +187,7 @@ test('upgrade reports a missing tag after fetch', function () {
 });
 
 test('upgrade dry-run reports when HEAD already matches the tag', function () {
-    fakeUpgradeGit([
+    fakeUpgradeProcesses([
         'rev-parse --is-inside-work-tree' => Process::result("true\n"),
         'status --porcelain' => Process::result(''),
         'remote' => Process::result("origin\nupstream\n"),
@@ -156,7 +206,7 @@ test('upgrade dry-run reports when HEAD already matches the tag', function () {
 });
 
 test('upgrade adds the upstream remote when it is missing then merges with --yes', function () {
-    fakeUpgradeGit([
+    fakeUpgradeProcesses([
         'rev-parse --is-inside-work-tree' => Process::result("true\n"),
         'status --porcelain' => Process::result(''),
         'remote' => Process::result("origin\n"),
@@ -178,7 +228,7 @@ test('upgrade adds the upstream remote when it is missing then merges with --yes
 });
 
 test('upgrade reports a failed merge during --sync-upstream', function () {
-    fakeUpgradeGit([
+    fakeUpgradeProcesses([
         'rev-parse --is-inside-work-tree' => Process::result("true\n"),
         'status --porcelain' => Process::result(''),
         'remote' => Process::result("origin\nupstream\n"),
@@ -209,7 +259,7 @@ test('upgrade refuses --sync-upstream without a tag value', function () {
 });
 
 test('upgrade reports when git remotes cannot be listed', function () {
-    fakeUpgradeGit([
+    fakeUpgradeProcesses([
         'rev-parse --is-inside-work-tree' => Process::result("true\n"),
         'status --porcelain' => Process::result(''),
         'remote' => Process::result(errorOutput: 'denied', exitCode: 1),
@@ -225,7 +275,7 @@ test('upgrade reports when git remotes cannot be listed', function () {
 });
 
 test('upgrade reports when adding the upstream remote fails', function () {
-    fakeUpgradeGit([
+    fakeUpgradeProcesses([
         'rev-parse --is-inside-work-tree' => Process::result("true\n"),
         'status --porcelain' => Process::result(''),
         'remote' => Process::result("origin\n"),
@@ -242,7 +292,7 @@ test('upgrade reports when adding the upstream remote fails', function () {
 });
 
 test('upgrade reports when diff against the tag fails', function () {
-    fakeUpgradeGit([
+    fakeUpgradeProcesses([
         'rev-parse --is-inside-work-tree' => Process::result("true\n"),
         'status --porcelain' => Process::result(''),
         'remote' => Process::result("origin\nupstream\n"),
@@ -261,7 +311,7 @@ test('upgrade reports when diff against the tag fails', function () {
 });
 
 test('upgrade aborts the merge when the confirmation is declined', function () {
-    fakeUpgradeGit([
+    fakeUpgradeProcesses([
         'rev-parse --is-inside-work-tree' => Process::result("true\n"),
         'status --porcelain' => Process::result(''),
         'remote' => Process::result("origin\nupstream\n"),
@@ -281,20 +331,68 @@ test('upgrade aborts the merge when the confirmation is declined', function () {
 });
 
 /**
- * @param  array<string, ProcessResult>  $map
+ * Fakes both the git calls of `--sync-upstream` and the clear-first cache child processes.
+ *
+ * @param  array<string, ProcessResult>  $gitMap
  */
-function fakeUpgradeGit(array $map): void
+function fakeUpgradeProcesses(array $gitMap = []): void
 {
     Process::preventStrayProcesses();
-    Process::fake(function (PendingProcess $process) use ($map): ProcessResult {
-        $key = implode(' ', upgradeGitArguments($process));
+    Process::fake(function (PendingProcess $process) use ($gitMap): ProcessResult {
+        $arguments = upgradeProcessArguments($process);
+        $binary = $arguments[0] ?? '';
 
-        if (! array_key_exists($key, $map)) {
-            throw new RuntimeException('Unexpected git invocation: git '.$key);
+        if ($binary === 'git') {
+            $key = implode(' ', array_slice($arguments, 1));
+
+            if (! array_key_exists($key, $gitMap)) {
+                throw new RuntimeException('Unexpected git invocation: git '.$key);
+            }
+
+            return $gitMap[$key];
         }
 
-        return $map[$key];
+        if (($arguments[1] ?? '') === 'artisan' && in_array($arguments[2] ?? '', ['config:clear', 'signaculum:upgrade'], true)) {
+            return Process::result('');
+        }
+
+        throw new RuntimeException('Unexpected process: '.implode(' ', $arguments));
     });
+}
+
+/**
+ * True when the fake process is the given child Artisan step.
+ */
+function upgradeIsChildCommand(PendingProcess $process, string $command): bool
+{
+    $arguments = upgradeProcessArguments($process);
+
+    return ($arguments[1] ?? '') === 'artisan' && ($arguments[2] ?? '') === $command;
+}
+
+function upgradeFixtureConfigCachePath(): string
+{
+    return sys_get_temp_dir().'/signaculum-upgrade-config-'.bin2hex(random_bytes(6)).'.php';
+}
+
+/**
+ * Points Laravel's cache path at a fixture file for one test (F35 worker cases).
+ */
+function upgradePointConfigCacheAt(string $path): void
+{
+    putenv('APP_CONFIG_CACHE='.$path);
+    $_ENV['APP_CONFIG_CACHE'] = $path;
+    $_SERVER['APP_CONFIG_CACHE'] = $path;
+}
+
+function upgradeForgetConfigCachePath(string $path): void
+{
+    putenv('APP_CONFIG_CACHE');
+    unset($_ENV['APP_CONFIG_CACHE'], $_SERVER['APP_CONFIG_CACHE']);
+
+    if (is_file($path)) {
+        @unlink($path);
+    }
 }
 
 /**
@@ -302,13 +400,19 @@ function fakeUpgradeGit(array $map): void
  */
 function upgradeGitArguments(PendingProcess $process): array
 {
+    return array_values(array_slice(upgradeProcessArguments($process), 1));
+}
+
+/**
+ * @return list<string>
+ */
+function upgradeProcessArguments(PendingProcess $process): array
+{
     $command = $process->command;
 
     if (is_string($command)) {
-        $parts = preg_split('/\s+/', trim($command)) ?: [];
-
-        return array_values(array_slice($parts, 1));
+        return preg_split('/\s+/', trim($command)) ?: [];
     }
 
-    return array_values(array_slice($command, 1));
+    return array_values($command);
 }
