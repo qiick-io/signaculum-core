@@ -3,10 +3,14 @@
 declare(strict_types=1);
 
 use App\Console\Commands\UpgradeCommand;
+use Illuminate\Console\Command;
+use Illuminate\Console\OutputStyle;
 use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Process;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\BufferedOutput;
 
 test('signaculum:upgrade is registered', function () {
     expect(Artisan::all())->toHaveKey('signaculum:upgrade');
@@ -76,6 +80,197 @@ test('upgrade worker refuses to migrate when it booted from a configuration cach
     } finally {
         unset($_ENV['QIICK_UPGRADE_CACHE_WORKER']);
         upgradeForgetConfigCachePath($cachePath);
+    }
+});
+
+test('upgrade worker clears a stale cache and continues when it booted without one', function () {
+    $_ENV['QIICK_UPGRADE_CACHE_WORKER'] = '1';
+    fakeUpgradeProcesses();
+
+    try {
+        $this->artisan(UpgradeCommand::class, [
+            '--force' => true,
+            '--no-migrate' => true,
+        ])
+            ->expectsOutputToContain('Checking API keys…')
+            ->assertSuccessful();
+    } finally {
+        unset($_ENV['QIICK_UPGRADE_CACHE_WORKER']);
+    }
+
+    Process::assertRan(fn (PendingProcess $process): bool => upgradeIsChildCommand($process, 'config:clear'));
+});
+
+test('upgrade refuses a cached environment that disagrees with the process target', function () {
+    $cachePath = upgradeFixtureConfigCachePath();
+    file_put_contents($cachePath, "<?php return ['app' => ['env' => 'production']];\n");
+    upgradePointConfigCacheAt($cachePath);
+    $this->app->instance('config_loaded_from_cache', true);
+
+    $previousEnvironment = $_ENV['APP_ENV'] ?? null;
+    $_ENV['APP_ENV'] = 'staging';
+    $_SERVER['APP_ENV'] = 'staging';
+    putenv('APP_ENV=staging');
+    fakeUpgradeProcesses();
+
+    try {
+        $this->artisan(UpgradeCommand::class, [
+            '--force' => true,
+            '--no-migrate' => true,
+        ])
+            ->expectsOutputToContain('disagrees with the cached configuration')
+            ->assertSuccessful();
+    } finally {
+        if ($previousEnvironment === null) {
+            unset($_ENV['APP_ENV'], $_SERVER['APP_ENV']);
+            putenv('APP_ENV');
+        } else {
+            $_ENV['APP_ENV'] = $previousEnvironment;
+            $_SERVER['APP_ENV'] = $previousEnvironment;
+            putenv('APP_ENV='.$previousEnvironment);
+        }
+
+        upgradeForgetConfigCachePath($cachePath);
+    }
+});
+
+test('upgrade reports a configuration cache it cannot remove', function () {
+    $root = sys_get_temp_dir().'/signaculum-upgrade-cache-'.bin2hex(random_bytes(6));
+    mkdir($root, 0777, true);
+    $cachePath = $root.'/config.php';
+    file_put_contents($cachePath, "<?php return ['app' => ['env' => 'production']];\n");
+    chmod($root, 0555);
+    upgradePointConfigCacheAt($cachePath);
+    fakeUpgradeProcesses();
+
+    try {
+        $this->artisan(UpgradeCommand::class, [
+            '--force' => true,
+            '--no-migrate' => true,
+        ])
+            ->expectsOutputToContain('Could not remove the configuration cache')
+            ->assertFailed();
+    } finally {
+        chmod($root, 0755);
+        upgradeForgetConfigCachePath($cachePath);
+        rmdir($root);
+    }
+});
+
+test('upgrade reports a failed config clear before migrating', function () {
+    $cachePath = upgradeFixtureConfigCachePath();
+    file_put_contents($cachePath, "<?php return ['app' => ['env' => 'testing']];\n");
+    upgradePointConfigCacheAt($cachePath);
+
+    Process::preventStrayProcesses();
+    Process::fake(function (PendingProcess $process): ProcessResult {
+        $arguments = upgradeProcessArguments($process);
+
+        if (($arguments[2] ?? '') === 'config:clear') {
+            return Process::result(errorOutput: 'clear failed', exitCode: 1);
+        }
+
+        if (($arguments[2] ?? '') === 'signaculum:upgrade') {
+            return Process::result('');
+        }
+
+        throw new RuntimeException('Unexpected process: '.implode(' ', $arguments));
+    });
+
+    try {
+        $this->artisan(UpgradeCommand::class, [
+            '--force' => true,
+            '--no-migrate' => true,
+        ])
+            ->expectsOutputToContain('config:clear failed')
+            ->assertFailed();
+    } finally {
+        upgradeForgetConfigCachePath($cachePath);
+    }
+});
+
+test('upgrade refuses to migrate when the configuration cache reappears while clearing', function () {
+    $cachePath = upgradeFixtureConfigCachePath();
+    file_put_contents($cachePath, "<?php return ['app' => ['env' => 'testing']];\n");
+    upgradePointConfigCacheAt($cachePath);
+
+    Process::preventStrayProcesses();
+    Process::fake(function (PendingProcess $process) use ($cachePath): ProcessResult {
+        $arguments = upgradeProcessArguments($process);
+
+        if (($arguments[2] ?? '') === 'config:clear') {
+            file_put_contents($cachePath, "<?php return ['app' => ['env' => 'production']];\n");
+
+            return Process::result('');
+        }
+
+        throw new RuntimeException('Unexpected process: '.implode(' ', $arguments));
+    });
+
+    try {
+        $this->artisan(UpgradeCommand::class, [
+            '--force' => true,
+            '--no-migrate' => true,
+        ])
+            ->expectsOutputToContain('configuration cache is still present')
+            ->assertFailed();
+    } finally {
+        upgradeForgetConfigCachePath($cachePath);
+    }
+});
+
+test('upgrade refuses to migrate when the final gate still sees a cached configuration', function () {
+    $cachePath = upgradeFixtureConfigCachePath();
+    upgradePointConfigCacheAt($cachePath);
+    $test = $this;
+
+    Process::preventStrayProcesses();
+    Process::fake(function (PendingProcess $process) use ($test): ProcessResult {
+        $arguments = upgradeProcessArguments($process);
+
+        if (($arguments[2] ?? '') === 'config:clear') {
+            $test->app->instance('config_loaded_from_cache', true);
+
+            return Process::result('');
+        }
+
+        if (($arguments[2] ?? '') === 'signaculum:upgrade') {
+            return Process::result('');
+        }
+
+        throw new RuntimeException('Unexpected process: '.implode(' ', $arguments));
+    });
+
+    try {
+        $this->artisan(UpgradeCommand::class, [
+            '--force' => true,
+            '--no-migrate' => true,
+        ])
+            ->expectsOutputToContain('still has a cached configuration loaded')
+            ->assertFailed();
+    } finally {
+        upgradeForgetConfigCachePath($cachePath);
+    }
+});
+
+test('the final upgrade gate refuses a cache file that reappears and cannot be removed', function () {
+    $root = sys_get_temp_dir().'/signaculum-upgrade-cache-'.bin2hex(random_bytes(6));
+    mkdir($root, 0777, true);
+    $cachePath = $root.'/config.php';
+    file_put_contents($cachePath, "<?php return ['app' => ['env' => 'production']];\n");
+    $this->app->instance('config_loaded_from_cache', false);
+    chmod($root, 0555);
+
+    try {
+        $command = Artisan::all()['signaculum:upgrade'];
+        $command->setOutput(new OutputStyle(new ArrayInput([]), new BufferedOutput));
+        $method = new ReflectionMethod($command, 'assertReadyToMigrateWithoutConfigurationCache');
+
+        expect($method->invoke($command, $cachePath))->toBe(Command::FAILURE);
+    } finally {
+        chmod($root, 0755);
+        @unlink($cachePath);
+        rmdir($root);
     }
 });
 
