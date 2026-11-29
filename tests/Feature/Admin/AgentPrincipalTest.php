@@ -42,11 +42,11 @@ function agentFixture(): array
  * @param  array{admin: User, organisation: Organization, owner: User}  $fixture
  * @return array{principal: Principal, client: Client, secret: string}
  */
-function createAgentThroughAdmin(array $fixture, ?string $ownerEmail = 'owner@example.test'): array
+function createAgentThroughAdmin(array $fixture, ?string $ownerEmail = 'owner@example.test', string $name = 'Report bot'): array
 {
     test()->actingAs($fixture['admin'])
         ->post(route('admin.agents.store'), [
-            'name' => 'Report bot',
+            'name' => $name,
             'type' => PrincipalTypeEnum::Agent->value,
             'organisation_id' => $fixture['organisation']->getKey(),
             'owner_email' => $ownerEmail,
@@ -56,9 +56,10 @@ function createAgentThroughAdmin(array $fixture, ?string $ownerEmail = 'owner@ex
 
     /** @var array{client_id: string, client_secret: string} $credentials */
     $credentials = session('issued_agent_credentials');
-    $principal = Principal::query()->where('type', PrincipalTypeEnum::Agent->value)->sole();
+    $client = Client::query()->findOrFail($credentials['client_id']);
+    $principal = Principal::query()->findOrFail($client->principal_id);
 
-    return ['principal' => $principal, 'client' => Client::query()->findOrFail($credentials['client_id']), 'secret' => $credentials['client_secret']];
+    return ['principal' => $principal, 'client' => $client, 'secret' => $credentials['client_secret']];
 }
 
 function requestAgentToken(Client $client, string $secret): TestResponse
@@ -212,4 +213,37 @@ it('lets a reader list agents but not create or suspend them, and never suspends
     $this->actingAs($fixture['admin'])->delete(route('admin.agents.destroy', $memberPrincipal))->assertForbidden();
 
     expect($memberPrincipal->fresh()?->deactivated_at)->toBeNull();
+});
+
+it('reports a suspended agent token inactive on introspection', function (): void {
+    $fixture = agentFixture();
+    $agent = createAgentThroughAdmin($fixture);
+    $accessToken = (string) requestAgentToken($agent['client'], $agent['secret'])->assertOk()->json('access_token');
+    $introspect = fn (): TestResponse => $this->post('/oauth/introspect', [
+        'token' => $accessToken,
+        'client_id' => $agent['client']->getKey(),
+        'client_secret' => $agent['secret'],
+    ]);
+
+    $introspect()->assertOk()->assertJson(['active' => true, 'client_id' => $agent['client']->getKey()]);
+
+    $this->actingAs($fixture['admin'])->delete(route('admin.agents.destroy', $agent['principal']));
+
+    // The revoked client can no longer even authenticate; the token row is revoked either way.
+    expect($introspect()->json('active'))->not->toBeTrue()
+        ->and(Passport::token()->newQuery()->where('client_id', $agent['client']->getKey())->sole()->revoked)->toBeTrue();
+});
+
+it('erases the names of the agents an erased owner had', function (): void {
+    $fixture = agentFixture();
+    $agent = createAgentThroughAdmin($fixture);
+    $unownedAgent = createAgentThroughAdmin($fixture, ownerEmail: null, name: 'Shared bot');
+
+    app(DeleteUserAction::class)->execute($fixture['owner']);
+
+    // The access step renames the principal (laravel-access); the product step the client.
+    expect($agent['principal']->fresh()?->name)->toBe('Erased owner')
+        ->and($agent['client']->fresh()?->name)->toBe('[erased]')
+        ->and($unownedAgent['principal']->fresh()?->name)->toBe('Shared bot')
+        ->and($unownedAgent['client']->fresh()?->name)->toBe('Shared bot');
 });
