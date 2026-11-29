@@ -1,5 +1,4 @@
 {
     "resources/css/qiick-theme.css": "The standards pin (bb41916) requires the semantic chart tokens that the ui-quality check validates, but components.json still points at registry v0.6.1, which predates them. This copy comes from the same app-ui develop commit as the standards pin; drop this entry when a registry release includes the tokens.",
-    "resources/js/components/admin/truncated-text.tsx": "Renames abbreviated locals (`el` → `element`) to match the qiick full-word naming rule (#115). Propose upstream in app-ui; drop this entry when the registry ships the rename.",
-    "resources/js/components/admin/data-table-toolbar.tsx": "Renames abbreviated change-handler parameter (`e` → `event`) to match the qiick full-word naming rule (#115). Propose upstream in app-ui; drop this entry when the registry ships the rename."
+    "resources/js/components/admin/truncated-text.tsx": "Renames abbreviated locals (`el` → `element`) to match the qiick full-word naming rule (#115). Propose upstream in app-ui; drop this entry when the registry ships the rename."
 }
