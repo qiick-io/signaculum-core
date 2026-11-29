@@ -1,0 +1,200 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Actions\DeleteUserAction;
+use App\Enums\ActivityEventEnum;
+use App\Enums\WebhookEventEnum;
+use App\Models\Activity;
+use App\Models\ApiKey;
+use App\Models\ErasureRequest;
+use App\Models\User;
+use App\Services\ErasureOrchestratorService;
+use App\Services\WebhookDispatcherService;
+use Illuminate\Support\Facades\DB;
+use Laravel\Passport\Passport;
+use Qiick\Outbound\Models\WebhookDelivery;
+
+/*
+ * The resumable user erasure (#220, C17): one request per case, every step from the encrypted
+ * snapshot, a failed step resumed by signaculum:resume-erasures, the case closed without the
+ * person.
+ */
+
+beforeEach(function (): void {
+    syncPermissions();
+    // Never the last super-admin, so every deletion here is allowed.
+    User::factory()->instanceAdmin()->create();
+});
+
+/**
+ * Makes every statement on `passkeys` (the product step) fail while the flag is set, on any
+ * engine and without DDL, which would end the test's transaction on MySQL.
+ */
+function failPasskeysWhile(ArrayObject $flag): void
+{
+    DB::connection()->beforeExecuting(function (string $query) use ($flag): void {
+        if ($flag['down'] && str_contains($query, 'passkeys')) {
+            throw new RuntimeException('passkeys unavailable');
+        }
+    });
+}
+
+function erasableUser(): User
+{
+    $created = adminApiKey();
+    /** @var User $user */
+    $user = $created['admin'];
+    $user->forceFill(['email' => 'erase-me@example.test', 'username' => 'erase-me', 'first_name' => 'Erasmus', 'last_name' => 'Gone'])->save();
+
+    return $user;
+}
+
+it('erases a user in every step and closes the case without the person', function (): void {
+    $user = erasableUser();
+    $apiKey = ApiKey::query()->sole();
+    $originalKeyUuid = $apiKey->uuid;
+    DB::table('email_login_codes')->insert(['email' => $user->email, 'code_hash' => 'x', 'expires_at' => now()->addMinutes(5), 'created_at' => now(), 'updated_at' => now()]);
+    DB::table('password_reset_tokens')->insert(['email' => $user->email, 'token' => 'x', 'created_at' => now()]);
+
+    app(DeleteUserAction::class)->execute($user);
+
+    $erasureRequest = ErasureRequest::query()->sole();
+    $apiKey->refresh();
+
+    expect($erasureRequest->status)->toBe(ErasureRequest::STATUS_COMPLETED)
+        ->and($erasureRequest->getRawOriginal('subject'))->toBeNull()
+        ->and($erasureRequest->user_id)->toBeNull()
+        ->and(collect($erasureRequest->steps)->pluck('status')->unique()->all())->toBe(['done'])
+        ->and(array_keys($erasureRequest->steps))->toBe(ErasureOrchestratorService::STEPS)
+        ->and($apiKey->isRevoked())->toBeTrue()
+        ->and($apiKey->uuid)->not->toBe($originalKeyUuid)
+        ->and($apiKey->name)->toBe('[erased]')
+        ->and(DB::table('email_login_codes')->count())->toBe(0)
+        ->and(DB::table('password_reset_tokens')->count())->toBe(0)
+        ->and(DB::table('model_has_roles')->where('model_id', $user->id)->where('model_type', $user->getMorphClass())->count())->toBe(0)
+        ->and(User::withTrashed()->findOrFail($user->id)->trashed())->toBeTrue();
+
+    $audit = Activity::query()->where('event', ActivityEventEnum::ErasureCompleted->value)->sole();
+
+    expect($audit->properties['erasure_request_id'])->toBe($erasureRequest->id)
+        ->and($audit->causer_id)->toBeNull()
+        ->and(json_encode($audit->properties))->not->toContain('erase-me');
+});
+
+it('deletes the OAuth tokens and OIDC sessions and scrubs failed logins under the email', function (): void {
+    $user = erasableUser();
+    $client = Passport::client()->newQuery()->create(['name' => 'App', 'secret' => null, 'redirect_uris' => ['https://app.example.com/cb'], 'grant_types' => ['authorization_code'], 'revoked' => false]);
+    DB::table('oauth_access_tokens')->insert(['id' => 'token-1', 'user_id' => $user->id, 'client_id' => $client->getKey(), 'scopes' => '[]', 'revoked' => false, 'created_at' => now(), 'updated_at' => now(), 'expires_at' => now()->addHour()]);
+    DB::table('oauth_refresh_tokens')->insert(['id' => 'refresh-1', 'access_token_id' => 'token-1', 'revoked' => false, 'expires_at' => now()->addDay()]);
+    activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier' => 'Erase-Me@example.test', 'ip' => '203.0.113.5'])->log('Failed login attempt');
+    activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier' => 'someone@example.test'])->log('Failed login attempt');
+
+    app(DeleteUserAction::class)->execute($user);
+
+    $failedLogins = Activity::query()->where('event', 'failed')->orderBy('id')->get();
+
+    expect(DB::table('oauth_access_tokens')->count())->toBe(0)
+        ->and(DB::table('oauth_refresh_tokens')->count())->toBe(0)
+        ->and($failedLogins[0]->properties['identifier'])->toBe('[erased]')
+        ->and($failedLogins[0]->properties['ip'])->toBe('[erased]')
+        ->and($failedLogins[1]->properties['identifier'])->toBe('someone@example.test');
+});
+
+it('cancels pending deliveries about the person and sends user.deleted with the subject only', function (): void {
+    existingWebhook(['events' => [WebhookEventEnum::UserUpdated->value, WebhookEventEnum::UserDeleted->value]]);
+    $user = erasableUser();
+    $subject = $user->subject;
+    app(WebhookDispatcherService::class)->dispatch(WebhookEventEnum::UserUpdated, ['id' => $subject, 'email' => $user->email]);
+
+    $this->actingAs($user)
+        ->delete(route('profile.destroy'), ['password' => 'password'])
+        ->assertRedirect('/');
+
+    $updated = WebhookDelivery::query()->where('event_type', 'user.updated')->sole();
+    $deleted = WebhookDelivery::query()->where('event_type', 'user.deleted')->sole();
+
+    expect($updated->status->value)->toBe('cancelled')
+        ->and($updated->getRawOriginal('payload'))->toBeNull()
+        ->and($deleted->subject_public_id)->toBe($subject)
+        ->and($deleted->payload)->not->toContain('erase-me');
+});
+
+it('locks the person out when a step fails and finishes the case on resume', function (): void {
+    $user = erasableUser();
+    $flag = new ArrayObject(['down' => true]);
+    failPasskeysWhile($flag);
+
+    app(DeleteUserAction::class)->execute($user);
+
+    $erasureRequest = ErasureRequest::query()->sole();
+    $lockedOut = User::withTrashed()->findOrFail($user->id);
+
+    expect($erasureRequest->status)->toBe(ErasureRequest::STATUS_FAILED)
+        ->and($erasureRequest->last_error_code)->toBe('step_failed:product')
+        ->and($erasureRequest->steps['api-keys']['status'])->toBe('done')
+        ->and($erasureRequest->steps['access']['status'])->toBe('pending')
+        ->and($lockedOut->is_active)->toBeFalse()
+        ->and($lockedOut->trashed())->toBeFalse();
+
+    $this->artisan('signaculum:resume-erasures', ['--dry-run' => true])->assertSuccessful();
+
+    expect($erasureRequest->fresh()?->status)->toBe(ErasureRequest::STATUS_FAILED);
+
+    $flag['down'] = false;
+    $this->artisan('signaculum:resume-erasures')->assertSuccessful();
+
+    expect($erasureRequest->fresh()?->status)->toBe(ErasureRequest::STATUS_COMPLETED)
+        ->and($erasureRequest->fresh()?->attempts)->toBe(2)
+        ->and(User::withTrashed()->findOrFail($user->id)->email)->toBe('deleted+'.$user->subject.'@example.invalid');
+});
+
+it('marks an unreadable snapshot and never retries it', function (): void {
+    $user = erasableUser();
+    $erasureRequest = DB::transaction(fn (): ErasureRequest => app(ErasureOrchestratorService::class)->begin($user));
+    DB::table('erasure_requests')->where('id', $erasureRequest->id)->update(['subject' => 'not-encrypted']);
+
+    expect(app(ErasureOrchestratorService::class)->run($erasureRequest->fresh()))->toBeFalse()
+        ->and($erasureRequest->fresh()?->last_error_code)->toBe(ErasureRequest::ERROR_SNAPSHOT_UNREADABLE);
+
+    $this->artisan('signaculum:resume-erasures')->assertFailed();
+
+    expect($erasureRequest->fresh()?->attempts)->toBe(0);
+});
+
+it('keeps one open case per user', function (): void {
+    $user = erasableUser();
+    $orchestrator = app(ErasureOrchestratorService::class);
+
+    $first = DB::transaction(fn (): ErasureRequest => $orchestrator->begin($user));
+    $second = DB::transaction(fn (): ErasureRequest => $orchestrator->begin($user));
+
+    expect($second->id)->toBe($first->id)
+        ->and(ErasureRequest::query()->count())->toBe(1);
+});
+
+it('leaves a case another executor holds alone', function (): void {
+    $user = erasableUser();
+    $erasureRequest = DB::transaction(fn (): ErasureRequest => app(ErasureOrchestratorService::class)->begin($user));
+    DB::table('erasure_requests')->where('id', $erasureRequest->id)->update(['status' => ErasureRequest::STATUS_RUNNING, 'claim_token' => 'other', 'claimed_until' => now()->addMinutes(5)]);
+
+    expect(app(ErasureOrchestratorService::class)->run($erasureRequest->fresh()))->toBeTrue()
+        ->and($erasureRequest->fresh()?->claim_token)->toBe('other')
+        ->and(collect($erasureRequest->fresh()?->steps)->pluck('status')->unique()->all())->toBe(['pending']);
+});
+
+it('scrubs the person from their own model events and keeps the rows', function (): void {
+    $user = erasableUser();
+    $user->update(['first_name' => 'Renamed']);
+    $ownEventIds = Activity::query()->where('subject_type', $user->getMorphClass())->where('subject_id', (string) $user->id)->pluck('id');
+
+    app(DeleteUserAction::class)->execute($user);
+
+    $payloads = Activity::query()->whereKey($ownEventIds)->get()->map(fn (Activity $activity): string => json_encode([$activity->properties, $activity->attribute_changes], JSON_THROW_ON_ERROR))->implode(' ');
+
+    expect($ownEventIds)->not->toBeEmpty()
+        ->and(Activity::query()->whereKey($ownEventIds)->count())->toBe($ownEventIds->count())
+        ->and($payloads)->not->toContain('Erasmus')
+        ->and($payloads)->not->toContain('Renamed')
+        ->and($payloads)->not->toContain('erase-me');
+});

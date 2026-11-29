@@ -21,16 +21,16 @@ address must be written in dotted decimal.
 
 ## Events
 
-| Type                              | When                                   |
-| --------------------------------- | -------------------------------------- |
-| `user.created`                    | Admin create or self-registration      |
-| `user.updated`                    | Admin or profile update                |
-| `user.deleted`                    | Account deletion                       |
-| `user.locked`                     | Login lockout after failed attempts    |
-| `user.signed_in`                  | Successful login                       |
-| `organization.membership_changed` | Member added, removed or roles changed |
-| `application.created`             | OIDC application registered            |
-| `application.deleted`             | OIDC application revoked               |
+| Type                              | When                                            |
+| --------------------------------- | ----------------------------------------------- |
+| `user.created`                    | Admin create or self-registration               |
+| `user.updated`                    | Admin or profile update                         |
+| `user.deleted`                    | Account deletion (after the erasure: `id` only) |
+| `user.locked`                     | Login lockout after failed attempts             |
+| `user.signed_in`                  | Successful login                                |
+| `organization.membership_changed` | Member added, removed or roles changed          |
+| `application.created`             | OIDC application registered                     |
+| `application.deleted`             | OIDC application revoked                        |
 
 ## Payload
 

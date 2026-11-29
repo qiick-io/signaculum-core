@@ -50,6 +50,7 @@ enum ActivityEventEnum: string
     case UserImpersonationExpired = 'user_impersonation_expired';
     case LdapSyncCompleted = 'ldap_sync_completed';
     case LdapSyncConflict = 'ldap_sync_conflict';
+    case ErasureCompleted = 'erasure_completed';
 
     /**
      * @return list<string>

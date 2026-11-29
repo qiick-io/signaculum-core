@@ -41,3 +41,6 @@ Schedule::job(new SyncLdapUsersJob)->everyMinute()->name('ldap:sync');
 // loss) and anything a lost job left behind. Once a minute, on one server: no polling cost.
 // The package schedules `outbound:prune-deliveries` itself (outbound.webhooks.schedule).
 Schedule::command('outbound:work-deliveries')->everyMinute()->withoutOverlapping()->onOneServer();
+
+// Resumable user erasure (#220): retries cases a failed step or a crashed worker left open.
+Schedule::command('signaculum:resume-erasures')->hourly()->withoutOverlapping()->onOneServer();

@@ -762,7 +762,8 @@
             "organization_member_tokens_revoked": "Token dei membri revocati",
             "organization_member_backchannel_logout_dispatched": "Logout back-channel dei membri inviato",
             "ldap_sync_completed": "Sincronizzazione LDAP completata",
-            "ldap_sync_conflict": "Conflitto sincronizzazione LDAP"
+            "ldap_sync_conflict": "Conflitto sincronizzazione LDAP",
+            "erasure_completed": "Utente cancellato"
         },
         "logs": {
             "default": "Applicazione",

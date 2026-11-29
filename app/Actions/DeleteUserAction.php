@@ -8,28 +8,32 @@ use App\Enums\InstanceAdminDemotionReasonEnum;
 use App\Events\ApiKeyCreatorDeletedEvent;
 use App\Models\ApiKey;
 use App\Models\User;
+use App\Services\ErasureOrchestratorService;
 use App\Services\InstanceAdminDemotionService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Soft-delete an IdP account after tearing down its live credentials.
+ * Delete an IdP account through the resumable erasure (#220, C17, ErasureOrchestratorService).
  *
  * Deactivates first (Passport tokens revoked, browser sessions cleared, membership
  * principals deactivated, back-channel logout), then revokes every Admin API key this
- * user created (`created_by`), then soft-deletes. Self-service profile destroy and any
- * future admin delete share this path so a refresh token cannot mint access after the
- * account is gone.
+ * user created (`created_by`) and writes the erasure request in the same transaction, then
+ * runs every eraser. The user row ends as an anonymised, soft-deleted tombstone. Self-service
+ * profile destroy and any future admin delete share this path, the only one that erases a user.
  */
 final class DeleteUserAction
 {
     public function __construct(
         private readonly DeactivateUserAction $deactivateUserAction,
         private readonly InstanceAdminDemotionService $instanceAdminDemotionService,
+        private readonly ErasureOrchestratorService $erasureOrchestrator,
     ) {}
 
     /**
-     * Side effects: deactivation, API-key revocation, soft delete; one InstanceAdminDemotedEvent
+     * Side effects: deactivation, API-key revocation, the erasure (a step that fails after the
+     * commit leaves the case `failed` for `signaculum:resume-erasures`; the person is locked out
+     * already); one InstanceAdminDemotedEvent
      * (`deleted`, never also `deactivated`) when the user was an instance admin; and
      * ApiKeyCreatorDeletedEvent whenever a key that still worked was revoked, admin or not, so
      * the other admins always hear which working keys the deletion revoked. Keys that had
@@ -50,7 +54,7 @@ final class DeleteUserAction
     {
         $this->deactivateUserAction->execute($user);
 
-        $revokedApiKeyIds = DB::transaction(function () use ($user): array {
+        [$revokedApiKeyIds, $erasureRequest] = DB::transaction(function () use ($user): array {
             $apiKeys = ApiKey::query()
                 ->where('created_by', $user->getKey())
                 ->whereNull('revoked_at')
@@ -71,16 +75,20 @@ final class DeleteUserAction
                     ->log('API key revoked on account deletion');
             }
 
-            $user->delete();
-
-            return array_values($apiKeys
-                ->reject(static fn (ApiKey $apiKey): bool => $apiKey->isExpired())
-                ->map(static fn (ApiKey $apiKey): int => $apiKey->id)
-                ->all());
+            return [
+                array_values($apiKeys
+                    ->reject(static fn (ApiKey $apiKey): bool => $apiKey->isExpired())
+                    ->map(static fn (ApiKey $apiKey): int => $apiKey->id)
+                    ->all()),
+                $this->erasureOrchestrator->begin($user),
+            ];
         });
 
+        // Before the erasers run: the listener names the creator to the other admins.
         if ($revokedApiKeyIds !== []) {
             ApiKeyCreatorDeletedEvent::dispatch($user, $revokedApiKeyIds);
         }
+
+        $this->erasureOrchestrator->run($erasureRequest);
     }
 }

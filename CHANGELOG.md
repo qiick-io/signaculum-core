@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Resumable user erasure** (#220, conformance C17, the fleet erasure standard): deleting an account writes an `erasure_requests` case with an encrypted snapshot, locks the person out, then runs `ApiKeysEraser` (anonymise), `OutboundEraser`, the product step (passkeys, OAuth tokens and codes, OIDC sessions, email login codes, reset tokens, invitations to their email, notifications; the person's values replaced by `[erased]` in the activity log) and `AccessEraser`, and leaves the user row as an anonymised soft-deleted tombstone whose email and username can be registered again. `signaculum:resume-erasures` (`--dry-run`) runs hourly on one server and finishes failed cases. **`user.deleted` webhooks now carry only `id`** (no `email` or `name`). New table `erasure_requests`: `php artisan migrate`.
+
 ### Changed
 
 - **`qiick/laravel-outbound` `^0.2.0-beta.4`:** the scheduler runs `outbound:work-deliveries` (was `outbound:webhooks:work`); the package schedules `outbound:prune-deliveries` itself, daily on one server; `signaculum:upgrade` and the Docker entrypoint (with `RUN_MIGRATIONS=true`) run `outbound:check` and stop when it fails. Deliveries about a person (`user.*`, `organization.membership_changed`) record the user's `subject` as `subject_public_id` for erasure. `config/outbound.php` is refreshed from the package template (strict boolean and integer parsing). The package's `webhook_deliveries` and `webhook_delivery_attempts` tables changed: **recreate beta databases with `php artisan migrate:fresh --seed`.**

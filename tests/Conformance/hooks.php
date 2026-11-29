@@ -3,6 +3,16 @@
 declare(strict_types=1);
 
 use App\Actions\CreateApiKeyAction;
+use App\Actions\AddOrganizationMemberAction;
+use App\Actions\DeleteUserAction;
+use App\Enums\OrganizationRoleEnum;
+use App\Models\Activity;
+use App\Models\ErasureRequest;
+use App\Models\Organization;
+use App\Models\Principal;
+use Qiick\Access\Principals\DeactivationReason;
+use Qiick\Outbound\Delivery\DeliveryStatus;
+use Qiick\Outbound\Models\WebhookDelivery;
 use App\Data\ApiKeyData;
 use App\Data\LdapSettingsData;
 use App\Enums\ApiErrorCodeEnum;
@@ -38,7 +48,6 @@ use Qiick\Outbound\Models\WebhookEndpointSecret;
 use Qiick\Outbound\Ssrf\RemoteUrlGuard;
 use Qiick\Access\EffectivePermissionResolver;
 use Qiick\Standards\Conformance\Support\ConformanceBehaviourProbe;
-use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Role;
 
 /**
@@ -47,6 +56,91 @@ use Spatie\Permission\Models\Role;
  * @return array<string, callable(): void>
  */
 return [
+    'assertErasure' => static function (): void {
+        syncPermissions();
+        // Not the last super-admin, so the deletion is allowed.
+        User::factory()->instanceAdmin()->create();
+
+        $email = 'erase-me-conformance@example.test';
+        $username = 'erase-me-conformance';
+        $firstName = 'Erase';
+        $lastName = 'Conformance';
+        $ip = '203.0.113.77';
+        $created = adminApiKey([ApiKeyScopeEnum::UsersRead->value]);
+        /** @var User $owner */
+        $owner = $created['admin'];
+        $owner->forceFill(['email' => $email, 'username' => $username, 'last_name' => $lastName, 'last_login_ip' => $ip])->save();
+        // A real update makes Spatie write an `updated` row whose `attribute_changes` holds the
+        // old values too: both it and the `created` row must be clean after the erasure.
+        $owner->update(['first_name' => $firstName]);
+        $subject = $owner->subject;
+        $databaseKey = (string) $owner->getKey();
+        $apiKey = $created['apiKey'];
+        $organization = Organization::factory()->create();
+        app(AddOrganizationMemberAction::class)->execute($organization, $owner, [OrganizationRoleEnum::Member->value]);
+        $principal = Principal::query()->where('user_id', $owner->getKey())->sole();
+        existingWebhook(['events' => [WebhookEventEnum::UserUpdated->value]]);
+        app(WebhookDispatcherService::class)->dispatch(WebhookEventEnum::UserUpdated, ['id' => $subject, 'email' => $email]);
+        $delivery = WebhookDelivery::query()->where('subject_public_id', $subject)->sole();
+
+        $activityIds = Activity::query()
+            ->where('subject_type', $owner->getMorphClass())
+            ->where('subject_id', $databaseKey)
+            ->whereIn('event', ['created', 'updated'])
+            ->pluck('id')
+            ->all();
+
+        if ($activityIds === []) {
+            throw new RuntimeException('C17 needs the user\'s own model events to prove the scrub.');
+        }
+
+        app(DeleteUserAction::class)->execute($owner);
+
+        $erased = User::withTrashed()->find($owner->getKey());
+        $erasureRequest = ErasureRequest::query()->sole();
+
+        expect($erased)->not->toBeNull()
+            ->and($erased?->trashed())->toBeTrue()
+            ->and($erased?->email)->toBe('deleted+'.$subject.'@example.invalid')
+            ->and($erased?->username)->toBe('deleted_'.str_replace('-', '', $subject))
+            ->and($erased?->first_name)->toBe('Deleted')
+            ->and($erased?->last_name)->toBeNull()
+            ->and($erased?->last_login_ip)->toBeNull()
+            ->and($erased?->is_active)->toBeFalse()
+            // Not cascade-deleted: the key stays, revoked and inert, on the tombstone.
+            ->and($apiKey->fresh())->not->toBeNull()
+            ->and($apiKey->fresh()?->isRevoked())->toBeTrue()
+            ->and($apiKey->fresh()?->owner_id)->toBe($owner->getKey())
+            ->and($principal->fresh()?->deactivation_reason)->toBe(DeactivationReason::Erased)
+            ->and($principal->fresh()?->deactivated_at)->not->toBeNull()
+            ->and($delivery->fresh()?->status)->toBe(DeliveryStatus::Cancelled)
+            ->and($erasureRequest->status)->toBe(ErasureRequest::STATUS_COMPLETED)
+            ->and($erasureRequest->getRawOriginal('subject'))->toBeNull()
+            ->and($erasureRequest->user_id)->toBeNull();
+
+        $needles = [$email, $username, $firstName, $lastName, $ip];
+
+        foreach ($activityIds as $activityId) {
+            $activity = Activity::query()->findOrFail($activityId);
+            $payload = json_encode([
+                'properties' => $activity->properties?->toArray() ?? [],
+                'attribute_changes' => $activity->attribute_changes?->toArray() ?? [],
+            ], JSON_THROW_ON_ERROR);
+
+            foreach ($needles as $needle) {
+                if (str_contains($payload, $needle)) {
+                    throw new RuntimeException("C17 activity {$activityId} still contains a value of the erased person.");
+                }
+            }
+
+            // Anonymised, never deleted: the audit link to the tombstone stays.
+            expect($activity->subject_id)->toBe($databaseKey);
+        }
+
+        // Unique tombstones: the email and username can be registered again.
+        User::factory()->create(['email' => $email, 'username' => $username]);
+    },
+
     'assertSoftDeletedGroupGrantsNothing' => static function (): void {
         syncPermissions();
 
