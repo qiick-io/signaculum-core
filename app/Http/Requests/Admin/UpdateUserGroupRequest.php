@@ -63,6 +63,10 @@ class UpdateUserGroupRequest extends FormRequest
             if ($guard->hasSuperAdminRole($roleIds) && ! $guard->canManageSuperAdmins($this->user())) {
                 $validator->errors()->add('role_ids', __('Only a super-admin may attach the super-admin role to a group.'));
             }
+
+            foreach ($guard->exclusiveRoleErrors($roleIds) as $message) {
+                $validator->errors()->add('role_ids', $message);
+            }
         });
     }
 }

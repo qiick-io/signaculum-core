@@ -7,9 +7,17 @@ namespace App\Services\Authorization;
 use App\Enums\RoleEnum;
 use App\Models\User;
 use App\Models\UserGroup;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Qiick\Access\Contracts\ActorResolver;
 use Qiick\Access\EffectivePermissionResolver;
+use Qiick\Access\ExclusiveSuperAdmin;
+use Qiick\Access\ExclusiveSuperAdminException;
+use Qiick\Access\Rules\ExclusiveSuperAdminRoleRule;
+use Qiick\Access\SuperAdminGuard;
 use Spatie\Permission\Models\Role;
 
 /**
@@ -28,7 +36,78 @@ class SuperAdminGuardService
     public function __construct(
         private EffectivePermissionResolver $permissionResolver,
         private ActorResolver $actorResolver,
+        private ExclusiveSuperAdmin $exclusiveSuperAdmin,
+        private SuperAdminGuard $packageGuard,
     ) {}
+
+    /**
+     * Runs a role or group write the way qiick/laravel-access 0.1.0-beta.3 requires
+     * (ExclusiveSuperAdmin::write()): every affected user locked, super-admin held alone or not
+     * at all afterwards, and a write that makes someone an effective super-admin refused unless
+     * the actor may manage super-admins (`null` only for trusted console writes). Around it,
+     * SuperAdminGuard::wouldLeaveNoActiveSuperAdmin() rolls the write back when it would leave
+     * no active effective super-admin. Both checks read the state the write produced, so a mixed
+     * holder (no bypass) never counts as the remaining super-admin.
+     *
+     * @param  list<User>  $affectedUsers  every user whose roles the write changes: for a group, every member before and after
+     * @param  Closure(): mixed  $write
+     *
+     * @throws ValidationException under `$errorKey`, after the rollback
+     */
+    public function guardRoleWrite(array $affectedUsers, Closure $write, ?User $actor, string $errorKey): void
+    {
+        $affectedUsers = array_values(collect($affectedUsers)->unique(fn (User $user): int => (int) $user->getKey())->all());
+
+        try {
+            $wouldLeaveNone = $this->packageGuard->wouldLeaveNoActiveSuperAdmin(
+                fn (): mixed => $affectedUsers === []
+                    ? DB::transaction($write)
+                    : $this->exclusiveSuperAdmin->write($affectedUsers, $write, $actor),
+            );
+        } catch (ExclusiveSuperAdminException) {
+            $this->permissionResolver->forget();
+
+            throw ValidationException::withMessages([
+                $errorKey => __('The super-admin role cannot be combined with other roles, and only a super-admin can grant it.'),
+            ]);
+        }
+
+        $this->permissionResolver->forget();
+
+        if ($wouldLeaveNone) {
+            throw ValidationException::withMessages([
+                $errorKey => __('At least one super-admin must remain.'),
+            ]);
+        }
+    }
+
+    /**
+     * The input-boundary half of the rule (ExclusiveSuperAdminRoleRule): a group's role list,
+     * given as ids, resolved to names, must not hold super-admin next to another role, since
+     * every member would hold both. guardRoleWrite() still checks each member's whole state.
+     *
+     * @param  array<int, mixed>  $roleIds
+     * @return list<string> the validation messages
+     */
+    public function exclusiveRoleErrors(array $roleIds): array
+    {
+        $roleNames = Role::query()->whereIn('id', $this->integerIds($roleIds))->pluck('name')->all();
+
+        return array_values(Validator::make(['roles' => $roleNames], ['roles' => ['array', new ExclusiveSuperAdminRoleRule]])->errors()->all());
+    }
+
+    /**
+     * The users a group write affects, from member ids (strings or ints), for guardRoleWrite().
+     *
+     * @param  array<int, mixed>  $userIds
+     * @return list<User>
+     */
+    public function usersByIds(array $userIds): array
+    {
+        $userIds = array_values(array_unique($this->integerIds($userIds)));
+
+        return $userIds === [] ? [] : array_values(User::query()->whereKey($userIds)->get()->all());
+    }
 
     /**
      * Whether the actor may grant, revoke, or manage super-admin access. Never for an API actor
@@ -49,11 +128,15 @@ class SuperAdminGuardService
      */
     public function isProtectedFrom(?User $actor, User $target): bool
     {
-        return ! $this->canManageSuperAdmins($actor) && $this->permissionResolver->isSuperAdmin($target);
+        // The assignment, not the bypass (as the package guard): a mixed holder whose bypass is
+        // withheld stays out of an ordinary admin's reach.
+        return ! $this->canManageSuperAdmins($actor) && $this->permissionResolver->holdsSuperAdminRole($target);
     }
 
     /**
-     * Active users who hold super-admin directly or via a (non-trashed) group.
+     * Active effective super-admins (directly or via a live group): a holder of super-admin
+     * together with another role gets no bypass since qiick/laravel-access 0.1.0-beta.3, so it
+     * never counts as a remaining super-admin.
      *
      * @param  list<int>  $exceptUserIds
      */
@@ -67,6 +150,8 @@ class SuperAdminGuardService
             ->where(fn (Builder $userQuery) => $userQuery
                 ->whereHas('roles', $isSuperAdminRole)
                 ->orWhereHas('groups', fn (Builder $groupQuery) => $this->grantingSuperAdmin($groupQuery)))
+            ->get()
+            ->filter(fn (User $holder): bool => $this->permissionResolver->isSuperAdmin($holder))
             ->count();
     }
 

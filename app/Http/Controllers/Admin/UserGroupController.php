@@ -24,7 +24,6 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
-use Qiick\Access\EffectivePermissionResolver;
 
 /**
  * Admin list, create, edit and soft-delete for user groups and their memberships.
@@ -114,15 +113,21 @@ class UserGroupController extends Controller
     {
         $validated = $request->validated();
 
-        $group = UserGroup::query()->create([
-            'name' => $validated['name'],
-            'description' => $validated['description'] ?? null,
-        ]);
+        app(SuperAdminGuardService::class)->guardRoleWrite(
+            app(SuperAdminGuardService::class)->usersByIds($validated['user_ids'] ?? []),
+            function () use ($validated): void {
+                $group = UserGroup::query()->create([
+                    'name' => $validated['name'],
+                    'description' => $validated['description'] ?? null,
+                ]);
 
-        // sync() takes the ids as values, whatever the keys or their string form.
-        $group->users()->sync($validated['user_ids'] ?? []);
-        $group->roles()->sync($validated['role_ids'] ?? []);
-        app(EffectivePermissionResolver::class)->forget();
+                // sync() takes the ids as values, whatever the keys or their string form.
+                $group->users()->sync($validated['user_ids'] ?? []);
+                $group->roles()->sync($validated['role_ids'] ?? []);
+            },
+            $request->user(),
+            'role_ids',
+        );
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Group created.')]);
 
@@ -151,8 +156,10 @@ class UserGroupController extends Controller
             ]);
         }
 
-        $this->groupMemberDemotions($group, function () use ($group, $validated, $nextUserIds, $nextRoleIds): void {
-            $group->getConnection()->transaction(function () use ($group, $validated, $nextUserIds, $nextRoleIds): void {
+        $affectedUsers = app(SuperAdminGuardService::class)->usersByIds([...$group->users()->pluck('users.id')->all(), ...($nextUserIds ?? [])]);
+
+        $this->groupMemberDemotions($group, function () use ($group, $validated, $nextUserIds, $nextRoleIds, $affectedUsers, $request): void {
+            app(SuperAdminGuardService::class)->guardRoleWrite($affectedUsers, function () use ($group, $validated, $nextUserIds, $nextRoleIds): void {
                 $group->fill([
                     'name' => $validated['name'],
                     'description' => $validated['description'] ?? null,
@@ -165,7 +172,7 @@ class UserGroupController extends Controller
                 if ($nextRoleIds !== null) {
                     $group->roles()->sync($nextRoleIds);
                 }
-            });
+            }, $request->user(), $nextRoleIds !== null ? 'role_ids' : 'user_ids');
         });
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Group updated.')]);
@@ -184,7 +191,12 @@ class UserGroupController extends Controller
         }
 
         $this->groupMemberDemotions($group, function () use ($group): void {
-            $group->delete();
+            app(SuperAdminGuardService::class)->guardRoleWrite(
+                app(SuperAdminGuardService::class)->usersByIds($group->users()->pluck('users.id')->all()),
+                fn (): ?bool => $group->delete(),
+                request()->user(),
+                'group',
+            );
         });
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Group deleted.')]);
