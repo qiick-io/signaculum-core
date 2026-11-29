@@ -19,6 +19,8 @@ if [[ "${RUN_MIGRATIONS:-false}" == "true" ]]; then
   php artisan migrate --force --no-interaction
   # Roles/permissions are not seeded by migrate; sync before the app serves traffic.
   php artisan signaculum:sync-permissions --no-interaction
+  # F2: webhook config, schema and schedule; a broken setup stops the container here.
+  php artisan outbound:check --no-interaction
 fi
 
 php-fpm -D

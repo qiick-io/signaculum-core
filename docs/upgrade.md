@@ -25,7 +25,7 @@ How to move an existing Signaculum install to a newer release. **Do not** run `c
     php artisan signaculum:upgrade --force
     ```
 
-`signaculum:upgrade` migrates (unless `--no-migrate`), runs any version-specific data steps, and clears caches. It does **not** run Composer or npm.
+`signaculum:upgrade` migrates (unless `--no-migrate`), syncs permissions, runs `outbound:check` (webhook config, schema and schedule; a failure stops the upgrade), runs any version-specific data steps, and clears caches. It does **not** run Composer or npm.
 
 ### Opt-in upstream sync
 
