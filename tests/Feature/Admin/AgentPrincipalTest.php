@@ -247,3 +247,13 @@ it('erases the names of the agents an erased owner had', function (): void {
         ->and($unownedAgent['principal']->fresh()?->name)->toBe('Shared bot')
         ->and($unownedAgent['client']->fresh()?->name)->toBe('Shared bot');
 });
+
+it('grants an agent token no Signaculum surface: neither the Admin API nor userinfo', function (): void {
+    // The rule PrincipalCeiling would enforce has nothing to bound yet; a surface that starts
+    // accepting agent tokens must call PrincipalCeiling::allows() against the owner first.
+    $agent = createAgentThroughAdmin(agentFixture());
+    $accessToken = (string) requestAgentToken($agent['client'], $agent['secret'])->assertOk()->json('access_token');
+
+    $this->withToken($accessToken)->getJson(route('api.v1.users.index'))->assertUnauthorized();
+    $this->withToken($accessToken)->getJson(route('oidc.userinfo'))->assertUnauthorized();
+});
