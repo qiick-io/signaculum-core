@@ -322,3 +322,16 @@ it('fails a case whose close fails and closes it on resume, counting a committed
     expect($erasureRequest->fresh()?->status)->toBe(ErasureRequest::STATUS_COMPLETED)
         ->and($audit->properties['changed']['api-keys'])->toBeGreaterThanOrEqual(5);
 });
+
+it('records the webhook endpoints the person was sent to, for Art. 19', function (): void {
+    $recipient = existingWebhook(['events' => [WebhookEventEnum::UserUpdated->value]]);
+    existingWebhook(['url' => 'https://hooks.example.com/other', 'events' => [WebhookEventEnum::ApplicationCreated->value]]);
+    $user = erasableUser();
+    app(WebhookDispatcherService::class)->dispatch(WebhookEventEnum::UserUpdated, ['id' => $user->subject]);
+
+    app(DeleteUserAction::class)->execute($user);
+
+    $audit = Activity::query()->where('event', ActivityEventEnum::ErasureCompleted->value)->sole();
+
+    expect($audit->properties['webhook_recipient_endpoint_ids'])->toBe([$recipient->public_id]);
+});
