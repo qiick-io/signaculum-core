@@ -8,7 +8,7 @@ use App\Models\ApiKey;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
-use Qiick\Access\Principals\PrincipalDeactivated;
+use Qiick\Access\Events\PrincipalDeactivatedEvent;
 use Qiick\ApiKeys\RevocationReason;
 
 /**
@@ -21,7 +21,7 @@ use Qiick\ApiKeys\RevocationReason;
  */
 final class RevokeDeactivatedPrincipalApiKeysListener
 {
-    public function handle(PrincipalDeactivated $event): void
+    public function handle(PrincipalDeactivatedEvent $event): void
     {
         $principalIds = [(string) $event->principal->getKey(), ...$event->ownedIds];
         $actor = Auth::user();

@@ -15,7 +15,7 @@ use Symfony\Component\HttpFoundation\Response;
  * client address counts, whatever key it carries. It has its own setting
  * (`api.address_rate_limit_per_minute`, 0 switches it off) so the per-key limits of
  * qiick/laravel-api-keys keep their own meaning, and it answers in the package's shapes: 429
- * `rate_limit_exceeded`, and 503 `service_unavailable` when the rate-limit store is down.
+ * `too_many_requests`, and 503 `service_unavailable` when the rate-limit store is down.
  *
  * Side effects: counts the request on the default cache store (Laravel's rate limiter).
  */

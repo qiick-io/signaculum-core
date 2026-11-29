@@ -84,6 +84,15 @@ final class UpgradeCommand extends Command
             return $syncCode;
         }
 
+        // F2: qiick/laravel-access checks its config, the permission resolver and its tables,
+        // and lists accounts holding super-admin with another role (no bypass since beta.3).
+        $this->components->info('Checking access…');
+        $accessCode = $this->call('access:check');
+
+        if ($accessCode !== self::SUCCESS) {
+            return $accessCode;
+        }
+
         $this->runVersionSteps();
 
         $this->components->info('Clearing caches…');

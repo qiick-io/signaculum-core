@@ -14,7 +14,7 @@ use Qiick\Access\Principals\PrincipalDirectory;
 /**
  * Deactivates the human principal as `offboarded` when a user leaves an organisation, through
  * qiick/laravel-access' {@see PrincipalDirectory::deactivate()}: the row stays for audit, the
- * principals it owns are deactivated too, and `PrincipalDeactivated` revokes their API keys
+ * principals it owns are deactivated too, and `PrincipalDeactivatedEvent` revokes their API keys
  * (RevokeDeactivatedPrincipalApiKeysListener). A principal already deactivated with the account
  * becomes `offboarded` as well. Runs in the caller's transaction with the membership delete.
  */
