@@ -1,8 +1,6 @@
 import type { ColumnDef } from '@tanstack/react-table';
 import { Head, router, usePage } from '@inertiajs/react';
 import {
-    ArrowDownAZ,
-    ArrowUpAZ,
     KeyRound,
     LockOpen,
     Pencil,
@@ -24,7 +22,7 @@ import {
 import { DataTable } from '@/components/admin/data-table';
 import type { DataTableSort } from '@/components/admin/data-table';
 import { DataTableColumnHeader } from '@/components/admin/data-table-column-header';
-import { DataTableToolbar } from '@/components/admin/data-table-toolbar';
+import { FilterBar } from '@/components/admin/filter-bar';
 import { HeaderIconButton } from '@/components/admin/header-icon-button';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import { TruncatedText } from '@/components/admin/truncated-text';
@@ -37,16 +35,11 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ButtonGroup } from '@/components/ui/button-group';
 import { Drawer } from '@/components/ui/drawer';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search';
+import { useFilterBarVisit } from '@/hooks/use-filter-bar-visit';
 import AppLayout from '@/layouts/app-layout';
+import { filterValuesToParams, parseFilterValues } from '@/lib/filter-bar';
+import type { FilterDefinition, FilterValues } from '@/lib/filter-bar';
 import { listPerPageQuery } from '@/lib/list-per-page';
 import { normalizePaginated } from '@/lib/pagination';
 import type { LaravelPaginated } from '@/lib/pagination';
@@ -87,9 +80,8 @@ type Filters = {
 };
 
 /**
- * Admin → Users: list with search, active/deactivated filter, sort, pagination
- * and a create/edit drawer. Pattern from app-ui `list-page.md` (externa-core
- * `pages/admin/users/index.tsx`).
+ * Admin → Users: list with search, status filter, sort and pagination and a
+ * create/edit drawer. Filters use the shared FilterBar (app-ui list-page rule).
  */
 export default function AdminUsersIndex({
     users: usersProp,
@@ -102,17 +94,29 @@ export default function AdminUsersIndex({
     const { t } = useTranslation();
     const { canManageUsers } = usePage().props.auth;
 
-    const userSortFields: { value: UserSortField; label: string }[] = [
-        { value: 'name', label: t('common.name') },
-        { value: 'email', label: t('common.email') },
-        { value: 'created_at', label: t('admin.users.columns.created') },
-        { value: 'updated_at', label: t('admin.users.columns.updated') },
-    ];
+    const filterDefinitions = useMemo<FilterDefinition[]>(
+        () => [
+            {
+                key: 'status',
+                label: t('admin.users.columns.status'),
+                type: 'select',
+                defaultValue: 'active',
+                options: [
+                    {
+                        value: 'active',
+                        label: t('admin.users.status.active'),
+                    },
+                    {
+                        value: 'deactivated',
+                        label: t('admin.users.status.inactive'),
+                    },
+                ],
+            },
+        ],
+        [t],
+    );
 
     const [search, setSearch] = useState(filters.search ?? '');
-    const [status, setStatus] = useState<UserStatusFilter>(
-        filters.status ?? 'active',
-    );
     const [sort, setSort] = useState<UserSortField>(
         filters.sort ?? 'created_at',
     );
@@ -129,11 +133,13 @@ export default function AdminUsersIndex({
         [t],
     );
 
+    const visitFilters = useFilterBarVisit({ only: ['users', 'filters'] });
+
     const visit = useCallback(
         (overrides: Partial<Filters> = {}) => {
             const nextSearch =
                 overrides.search !== undefined ? overrides.search : search;
-            const nextStatus = overrides.status ?? status;
+            const nextStatus = overrides.status ?? filters.status ?? 'active';
             const nextSort = overrides.sort ?? sort;
             const nextDirection = overrides.direction ?? direction;
 
@@ -151,24 +157,34 @@ export default function AdminUsersIndex({
                 { preserveState: true, preserveScroll: true },
             );
         },
-        [direction, users.per_page, search, sort, status],
+        [direction, filters.status, search, sort, users.per_page],
     );
 
     useEffect(() => {
         setSearch(filters.search ?? '');
-        setStatus(filters.status ?? 'active');
         setSort(filters.sort ?? 'created_at');
         setDirection(filters.direction ?? 'desc');
-    }, [filters.search, filters.status, filters.sort, filters.direction]);
+    }, [filters.search, filters.sort, filters.direction]);
 
     const onDebouncedSearch = useCallback(
         (value: string): void => {
-            visit({ search: value || undefined });
+            visitFilters({ search: value || null });
         },
-        [visit],
+        [visitFilters],
     );
 
     useDebouncedServerSearch(search, filters.search ?? '', onDebouncedSearch);
+
+    const filterValues = useMemo<FilterValues>(
+        () =>
+            parseFilterValues(
+                filterDefinitions,
+                new URLSearchParams(
+                    typeof window === 'undefined' ? '' : window.location.search,
+                ),
+            ),
+        [filterDefinitions, filters.status],
+    );
 
     const openCreate = (): void => {
         setEditing(null);
@@ -195,7 +211,9 @@ export default function AdminUsersIndex({
         setEditing(null);
     };
 
-    const hasActiveFilters = search.trim() !== '' || status !== 'active';
+    const activeStatus =
+        (filterValues.status as UserStatusFilter | undefined) ?? 'active';
+    const hasActiveFilters = search.trim() !== '' || activeStatus !== 'active';
     const isListEmpty = users.data.length === 0;
     const hideListChrome = isListEmpty && !hasActiveFilters;
 
@@ -483,94 +501,23 @@ export default function AdminUsersIndex({
                 <PageLayout
                     filters={
                         hideListChrome ? undefined : (
-                            <DataTableToolbar
+                            <FilterBar
                                 search={search}
                                 onSearchChange={setSearch}
                                 searchPlaceholder={t(
                                     'admin.users.searchPlaceholder',
                                 )}
+                                filters={filterDefinitions}
+                                values={filterValues}
+                                onValuesChange={(next: FilterValues) =>
+                                    visitFilters(
+                                        filterValuesToParams(
+                                            filterDefinitions,
+                                            next,
+                                        ),
+                                    )
+                                }
                             />
-                        )
-                    }
-                    filtersRight={
-                        hideListChrome ? null : (
-                            <div className="flex items-center gap-1.5">
-                                <ToggleGroup
-                                    type="single"
-                                    variant="outline"
-                                    value={status}
-                                    onValueChange={(value) => {
-                                        if (
-                                            value === 'active' ||
-                                            value === 'deactivated'
-                                        ) {
-                                            setStatus(value);
-                                            visit({ status: value });
-                                        }
-                                    }}
-                                >
-                                    <ToggleGroupItem value="active">
-                                        {t('admin.users.status.active')}
-                                    </ToggleGroupItem>
-                                    <ToggleGroupItem value="deactivated">
-                                        {t('admin.users.status.inactive')}
-                                    </ToggleGroupItem>
-                                </ToggleGroup>
-                                <Select
-                                    value={sort}
-                                    onValueChange={(value) => {
-                                        if (isUserSortField(value)) {
-                                            setSort(value);
-                                            visit({ sort: value });
-                                        }
-                                    }}
-                                >
-                                    <SelectTrigger
-                                        aria-label={t('admin.users.sortBy')}
-                                        className="w-[7.5rem]"
-                                    >
-                                        <SelectValue
-                                            placeholder={t(
-                                                'admin.users.sortBy',
-                                            )}
-                                        />
-                                    </SelectTrigger>
-                                    <SelectContent align="end">
-                                        {userSortFields.map((field) => (
-                                            <SelectItem
-                                                key={field.value}
-                                                value={field.value}
-                                            >
-                                                {field.label}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="icon"
-                                    aria-label={
-                                        direction === 'asc'
-                                            ? t('common.sortAscending')
-                                            : t('common.sortDescending')
-                                    }
-                                    onClick={() => {
-                                        const nextDirection =
-                                            direction === 'asc'
-                                                ? 'desc'
-                                                : 'asc';
-                                        setDirection(nextDirection);
-                                        visit({ direction: nextDirection });
-                                    }}
-                                >
-                                    {direction === 'asc' ? (
-                                        <ArrowUpAZ className="size-4" />
-                                    ) : (
-                                        <ArrowDownAZ className="size-4" />
-                                    )}
-                                </Button>
-                            </div>
                         )
                     }
                 >
@@ -595,10 +542,9 @@ export default function AdminUsersIndex({
                                         type="button"
                                         onClick={() => {
                                             setSearch('');
-                                            setStatus('active');
-                                            visit({
-                                                search: undefined,
-                                                status: 'active',
+                                            visitFilters({
+                                                search: null,
+                                                status: null,
                                             });
                                         }}
                                     >

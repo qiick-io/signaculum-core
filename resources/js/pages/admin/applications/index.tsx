@@ -1,20 +1,13 @@
 import type { ColumnDef } from '@tanstack/react-table';
 import { Head, router, usePage } from '@inertiajs/react';
-import {
-    AppWindow,
-    ArrowDownAZ,
-    ArrowUpAZ,
-    Pencil,
-    Plus,
-    SearchX,
-} from 'lucide-react';
+import { AppWindow, Pencil, Plus, SearchX } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApplicationFormDrawer } from '@/components/admin/application-form-drawer';
 import { DataTable } from '@/components/admin/data-table';
 import type { DataTableSort } from '@/components/admin/data-table';
 import { DataTableColumnHeader } from '@/components/admin/data-table-column-header';
-import { DataTableToolbar } from '@/components/admin/data-table-toolbar';
+import { FilterBar } from '@/components/admin/filter-bar';
 import { HeaderIconButton } from '@/components/admin/header-icon-button';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import { TruncatedText } from '@/components/admin/truncated-text';
@@ -27,14 +20,8 @@ import { ButtonGroup } from '@/components/ui/button-group';
 import { Drawer } from '@/components/ui/drawer';
 import { Input } from '@/components/ui/input';
 import { useClipboard } from '@/hooks/use-clipboard';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search';
+import { useFilterBarVisit } from '@/hooks/use-filter-bar-visit';
 import AppLayout from '@/layouts/app-layout';
 import { listPerPageQuery } from '@/lib/list-per-page';
 import { normalizePaginated } from '@/lib/pagination';
@@ -63,7 +50,7 @@ type Filters = {
 
 /**
  * Admin → Applications: OIDC clients list with search, sort, pagination and a
- * create/edit drawer. Pattern from app-ui `list-page.md` (same as Admin → Users).
+ * create/edit drawer. Filters use the shared FilterBar (app-ui list-page rule).
  */
 export default function AdminApplicationsIndex({
     applications: applicationsProp,
@@ -80,21 +67,6 @@ export default function AdminApplicationsIndex({
     const { t } = useTranslation();
     const { canManageApplications } = usePage().props.auth;
     const [, copy] = useClipboard();
-
-    const applicationSortFields: {
-        value: ApplicationSortField;
-        label: string;
-    }[] = [
-        { value: 'name', label: t('common.name') },
-        {
-            value: 'created_at',
-            label: t('admin.applications.columns.created'),
-        },
-        {
-            value: 'updated_at',
-            label: t('admin.applications.columns.updated'),
-        },
-    ];
 
     const [search, setSearch] = useState(filters.search ?? '');
     const [sort, setSort] = useState<ApplicationSortField>(
@@ -115,6 +87,25 @@ export default function AdminApplicationsIndex({
         ],
         [t],
     );
+
+    const visitFilters = useFilterBarVisit({
+        only: ['applications', 'filters'],
+    });
+
+    useEffect(() => {
+        setSearch(filters.search ?? '');
+        setSort(filters.sort ?? 'created_at');
+        setDirection(filters.direction ?? 'desc');
+    }, [filters.search, filters.sort, filters.direction]);
+
+    const onDebouncedSearch = useCallback(
+        (value: string): void => {
+            visitFilters({ search: value || null });
+        },
+        [visitFilters],
+    );
+
+    useDebouncedServerSearch(search, filters.search ?? '', onDebouncedSearch);
 
     const visit = useCallback(
         (overrides: Partial<Filters> = {}) => {
@@ -138,21 +129,6 @@ export default function AdminApplicationsIndex({
         },
         [applications.per_page, direction, search, sort],
     );
-
-    useEffect(() => {
-        setSearch(filters.search ?? '');
-        setSort(filters.sort ?? 'created_at');
-        setDirection(filters.direction ?? 'desc');
-    }, [filters.search, filters.sort, filters.direction]);
-
-    const onDebouncedSearch = useCallback(
-        (value: string): void => {
-            visit({ search: value || undefined });
-        },
-        [visit],
-    );
-
-    useDebouncedServerSearch(search, filters.search ?? '', onDebouncedSearch);
 
     const openCreate = (): void => {
         setEditing(null);
@@ -287,75 +263,13 @@ export default function AdminApplicationsIndex({
                 <PageLayout
                     filters={
                         hideListChrome ? undefined : (
-                            <DataTableToolbar
+                            <FilterBar
                                 search={search}
                                 onSearchChange={setSearch}
                                 searchPlaceholder={t(
                                     'admin.applications.searchPlaceholder',
                                 )}
                             />
-                        )
-                    }
-                    filtersRight={
-                        hideListChrome ? null : (
-                            <div className="flex items-center gap-1.5">
-                                <Select
-                                    value={sort}
-                                    onValueChange={(value) => {
-                                        if (isApplicationSortField(value)) {
-                                            setSort(value);
-                                            visit({ sort: value });
-                                        }
-                                    }}
-                                >
-                                    <SelectTrigger
-                                        aria-label={t(
-                                            'admin.applications.sortBy',
-                                        )}
-                                        className="w-[7.5rem]"
-                                    >
-                                        <SelectValue
-                                            placeholder={t(
-                                                'admin.applications.sortBy',
-                                            )}
-                                        />
-                                    </SelectTrigger>
-                                    <SelectContent align="end">
-                                        {applicationSortFields.map((field) => (
-                                            <SelectItem
-                                                key={field.value}
-                                                value={field.value}
-                                            >
-                                                {field.label}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="icon"
-                                    aria-label={
-                                        direction === 'asc'
-                                            ? t('common.sortAscending')
-                                            : t('common.sortDescending')
-                                    }
-                                    onClick={() => {
-                                        const nextDirection =
-                                            direction === 'asc'
-                                                ? 'desc'
-                                                : 'asc';
-                                        setDirection(nextDirection);
-                                        visit({ direction: nextDirection });
-                                    }}
-                                >
-                                    {direction === 'asc' ? (
-                                        <ArrowUpAZ className="size-4" />
-                                    ) : (
-                                        <ArrowDownAZ className="size-4" />
-                                    )}
-                                </Button>
-                            </div>
                         )
                     }
                 >
@@ -415,7 +329,7 @@ export default function AdminApplicationsIndex({
                                         type="button"
                                         onClick={() => {
                                             setSearch('');
-                                            visit({ search: undefined });
+                                            visitFilters({ search: null });
                                         }}
                                     >
                                         {t('common.clearFilters')}

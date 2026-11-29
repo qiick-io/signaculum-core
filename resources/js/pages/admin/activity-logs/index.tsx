@@ -1,26 +1,22 @@
 import type { ColumnDef } from '@tanstack/react-table';
-import { Head, router } from '@inertiajs/react';
-import { useCallback, useMemo, useState } from 'react';
+import { Head } from '@inertiajs/react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
     DataTable,
     dataTableExpandColumn,
 } from '@/components/admin/data-table';
+import { FilterBar } from '@/components/admin/filter-bar';
 import { TruncatedText } from '@/components/admin/truncated-text';
-import {
-    FilterSearch,
-    filterSelectClassName,
-} from '@/components/layout/page-header';
 import { PageLayout } from '@/components/layout/page-layout';
 import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
-import { NativeSelect } from '@/components/ui/native-select';
 import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search';
+import { useFilterBarVisit } from '@/hooks/use-filter-bar-visit';
 import AppLayout from '@/layouts/app-layout';
-import { listPerPageQuery } from '@/lib/list-per-page';
+import { filterValuesToParams, parseFilterValues } from '@/lib/filter-bar';
+import type { FilterDefinition, FilterValues } from '@/lib/filter-bar';
 import { normalizePaginated } from '@/lib/pagination';
 import type { LaravelPaginated } from '@/lib/pagination';
-import { cn } from '@/lib/utils';
 import { index as activityLogsIndex } from '@/routes/admin/activity-logs';
 import type {
     AdminActivityLogRow,
@@ -39,30 +35,22 @@ type Filters = {
     date_to?: string;
 };
 
-type VisitOverrides = {
-    search?: string;
-    user_id?: string;
-    event?: string;
-    log_name?: string;
-    date_from?: string;
-    date_to?: string;
-};
-
-function resolveInitialUserId(filters: Filters): string {
+function resolveInitialUserId(filters: Filters): string[] {
     if (Array.isArray(filters.user_ids) && filters.user_ids.length > 0) {
-        return String(filters.user_ids[0]);
+        return filters.user_ids.map(String);
     }
 
     if (filters.user_id) {
-        return String(filters.user_id);
+        return [String(filters.user_id)];
     }
 
-    return '';
+    return [];
 }
 
 /**
  * Searchable activity log for instance admins with user, action, log and date
- * filters and expandable details. Copied from qiick-io/excubia-app.
+ * filters and expandable details. Filters use the shared FilterBar (app-ui
+ * list-page rule).
  */
 export default function AdminActivityLogsIndex({
     activityLogs: activityLogsProp,
@@ -83,11 +71,10 @@ export default function AdminActivityLogsIndex({
     const activityLogs = normalizePaginated(activityLogsProp);
     const users = useMemo(() => usersProp ?? [], [usersProp]);
     const [search, setSearch] = useState(filters.search ?? '');
-    const [userId, setUserId] = useState(() => resolveInitialUserId(filters));
-    const [event, setEvent] = useState(filters.event ?? '');
-    const [logName, setLogName] = useState(filters.log_name ?? '');
-    const [dateFrom, setDateFrom] = useState(filters.date_from ?? '');
-    const [dateTo, setDateTo] = useState(filters.date_to ?? '');
+
+    useEffect(() => {
+        setSearch(filters.search ?? '');
+    }, [filters.search]);
 
     const breadcrumbs: BreadcrumbItem[] = useMemo(
         () => [
@@ -99,59 +86,15 @@ export default function AdminActivityLogsIndex({
         [t],
     );
 
-    const visit = useCallback(
-        (overrides: VisitOverrides = {}) => {
-            const nextUserId =
-                overrides.user_id !== undefined ? overrides.user_id : userId;
-            const nextSearch =
-                overrides.search !== undefined ? overrides.search : search;
-            const nextEvent =
-                overrides.event !== undefined ? overrides.event : event;
-            const nextLogName =
-                overrides.log_name !== undefined ? overrides.log_name : logName;
-            const nextDateFrom =
-                overrides.date_from !== undefined
-                    ? overrides.date_from
-                    : dateFrom;
-            const nextDateTo =
-                overrides.date_to !== undefined ? overrides.date_to : dateTo;
-            const parsedUserId = Number(nextUserId);
-
-            router.get(
-                activityLogsIndex.url({
-                    query: {
-                        search: nextSearch || undefined,
-                        user_id:
-                            nextUserId && parsedUserId > 0
-                                ? parsedUserId
-                                : undefined,
-                        event: nextEvent || undefined,
-                        log_name: nextLogName || undefined,
-                        date_from: nextDateFrom || undefined,
-                        date_to: nextDateTo || undefined,
-                        per_page: listPerPageQuery(activityLogs.per_page),
-                    },
-                }),
-                {},
-                { preserveState: true, preserveScroll: true },
-            );
-        },
-        [
-            search,
-            userId,
-            event,
-            logName,
-            dateFrom,
-            dateTo,
-            activityLogs.per_page,
-        ],
-    );
+    const visitFilters = useFilterBarVisit({
+        only: ['activityLogs', 'filters', 'users', 'events', 'logNames'],
+    });
 
     const onDebouncedSearch = useCallback(
         (value: string): void => {
-            visit({ search: value || undefined });
+            visitFilters({ search: value || null });
         },
-        [visit],
+        [visitFilters],
     );
 
     useDebouncedServerSearch(search, filters.search ?? '', onDebouncedSearch);
@@ -159,18 +102,92 @@ export default function AdminActivityLogsIndex({
     const formatDate = (value: string): string =>
         new Date(value).toLocaleString();
 
-    const eventLabel = (eventName: string | null | undefined): string => {
-        if (!eventName) {
-            return '—';
+    const eventLabel = useCallback(
+        (eventName: string | null | undefined): string => {
+            if (!eventName) {
+                return '—';
+            }
+
+            return t(`activityLog.events.${eventName}`, {
+                defaultValue: eventName,
+            });
+        },
+        [t],
+    );
+
+    const logNameLabel = useCallback(
+        (name: string): string =>
+            t(`activityLog.logs.${name}`, { defaultValue: name }),
+        [t],
+    );
+
+    const filterDefinitions = useMemo<FilterDefinition[]>(
+        () => [
+            {
+                key: 'user',
+                param: 'user_ids',
+                label: t('activityLog.columns.user'),
+                type: 'multiSelect',
+                options: users.map((user) => ({
+                    value: String(user.id),
+                    label: user.name || user.email,
+                })),
+            },
+            {
+                key: 'event',
+                label: t('activityLog.columns.action'),
+                type: 'select',
+                options: events.map((eventName) => ({
+                    value: eventName,
+                    label: eventLabel(eventName),
+                })),
+            },
+            {
+                key: 'log_name',
+                label: t('activityLog.logName'),
+                type: 'select',
+                options: logNames.map((name) => ({
+                    value: name,
+                    label: logNameLabel(name),
+                })),
+            },
+            {
+                key: 'date',
+                label: t('activityLog.columns.date'),
+                type: 'dateRange',
+            },
+        ],
+        [eventLabel, events, logNameLabel, logNames, t, users],
+    );
+
+    const filterValues = useMemo<FilterValues>(() => {
+        const query = new URLSearchParams(
+            typeof window === 'undefined' ? '' : window.location.search,
+        );
+        const values = parseFilterValues(filterDefinitions, query);
+        const userIds = resolveInitialUserId(filters);
+
+        if (userIds.length > 0) {
+            values.user = userIds;
         }
 
-        return t(`activityLog.events.${eventName}`, {
-            defaultValue: eventName,
-        });
-    };
+        if (filters.event) {
+            values.event = filters.event;
+        }
 
-    const logNameLabel = (name: string): string =>
-        t(`activityLog.logs.${name}`, { defaultValue: name });
+        if (filters.log_name) {
+            values.log_name = filters.log_name;
+        }
+
+        if (filters.date_from || filters.date_to) {
+            values.date = {
+                from: filters.date_from ?? '',
+                to: filters.date_to ?? '',
+            };
+        }
+
+        return values;
+    }, [filterDefinitions, filters]);
 
     const renderChanges = (row: AdminActivityLogRow): string => {
         const hasChanges = row.changes && Object.keys(row.changes).length > 0;
@@ -253,116 +270,36 @@ export default function AdminActivityLogsIndex({
             <Head title={t('activityLog.title')} />
 
             <PageLayout
-                description={t('activityLog.description')}
                 filters={
-                    <>
-                        <FilterSearch
-                            value={search}
-                            onChange={setSearch}
-                            placeholder={t('activityLog.searchPlaceholder')}
-                            className="max-w-[12rem] min-w-[8rem] flex-none"
-                        />
-                        <NativeSelect
-                            value={userId}
-                            onChange={(changeEvent) => {
-                                setUserId(changeEvent.target.value);
-                                visit({
-                                    user_id: changeEvent.target.value,
-                                });
-                            }}
-                            className={cn(
-                                filterSelectClassName,
-                                'max-w-[12rem] min-w-[8rem] shrink-0',
-                            )}
-                            aria-label={t('activityLog.columns.user')}
-                        >
-                            <option value="">
-                                {t('activityLog.allUsers')}
-                            </option>
-                            {users.map((user) => (
-                                <option key={user.id} value={user.id}>
-                                    {user.name}
-                                </option>
-                            ))}
-                        </NativeSelect>
-                        <NativeSelect
-                            value={event}
-                            onChange={(changeEvent) => {
-                                setEvent(changeEvent.target.value);
-                                visit({
-                                    event:
-                                        changeEvent.target.value || undefined,
-                                });
-                            }}
-                            className="max-w-[10rem] min-w-[7rem] shrink-0"
-                            aria-label={t('activityLog.filterByAction')}
-                            title={
-                                event
-                                    ? eventLabel(event)
-                                    : t('activityLog.allActions')
+                    <FilterBar
+                        search={search}
+                        onSearchChange={setSearch}
+                        searchPlaceholder={t('activityLog.searchPlaceholder')}
+                        filters={filterDefinitions}
+                        values={filterValues}
+                        onValuesChange={(next: FilterValues) => {
+                            const params = filterValuesToParams(
+                                filterDefinitions,
+                                next,
+                            );
+                            const dateValue = next.date;
+
+                            if (
+                                typeof dateValue === 'object' &&
+                                !Array.isArray(dateValue) &&
+                                dateValue !== null
+                            ) {
+                                params.date_from = dateValue.from || null;
+                                params.date_to = dateValue.to || null;
+                            } else {
+                                params.date_from = null;
+                                params.date_to = null;
                             }
-                        >
-                            <option value="">
-                                {t('activityLog.allActions')}
-                            </option>
-                            {events.map((eventName) => (
-                                <option key={eventName} value={eventName}>
-                                    {eventLabel(eventName)}
-                                </option>
-                            ))}
-                        </NativeSelect>
-                        <NativeSelect
-                            value={logName}
-                            onChange={(changeEvent) => {
-                                setLogName(changeEvent.target.value);
-                                visit({
-                                    log_name:
-                                        changeEvent.target.value || undefined,
-                                });
-                            }}
-                            className="max-w-[10rem] min-w-[7rem] shrink-0"
-                            aria-label={t('activityLog.filterByLog')}
-                            title={
-                                logName
-                                    ? logNameLabel(logName)
-                                    : t('activityLog.allLogs')
-                            }
-                        >
-                            <option value="">{t('activityLog.allLogs')}</option>
-                            {logNames.map((name) => (
-                                <option key={name} value={name}>
-                                    {logNameLabel(name)}
-                                </option>
-                            ))}
-                        </NativeSelect>
-                        <Input
-                            type="date"
-                            value={dateFrom}
-                            onChange={(changeEvent) => {
-                                setDateFrom(changeEvent.target.value);
-                                visit({
-                                    date_from:
-                                        changeEvent.target.value || undefined,
-                                });
-                            }}
-                            className="h-control w-auto shrink-0"
-                            title={dateFrom || undefined}
-                            aria-label={t('activityLog.dateFrom')}
-                        />
-                        <Input
-                            type="date"
-                            value={dateTo}
-                            onChange={(changeEvent) => {
-                                setDateTo(changeEvent.target.value);
-                                visit({
-                                    date_to:
-                                        changeEvent.target.value || undefined,
-                                });
-                            }}
-                            className="h-control w-auto shrink-0"
-                            aria-label={t('activityLog.dateTo')}
-                        />
-                    </>
+
+                            delete params.date;
+                            visitFilters(params);
+                        }}
+                    />
                 }
             >
                 <DataTable

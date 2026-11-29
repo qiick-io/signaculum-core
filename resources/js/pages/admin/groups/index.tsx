@@ -1,8 +1,6 @@
 import type { ColumnDef } from '@tanstack/react-table';
 import { Head, router } from '@inertiajs/react';
 import {
-    ArrowDownAZ,
-    ArrowUpAZ,
     Pencil,
     Plus,
     RotateCcw,
@@ -19,7 +17,7 @@ import {
 import { DataTable } from '@/components/admin/data-table';
 import type { DataTableSort } from '@/components/admin/data-table';
 import { DataTableColumnHeader } from '@/components/admin/data-table-column-header';
-import { DataTableToolbar } from '@/components/admin/data-table-toolbar';
+import { FilterBar } from '@/components/admin/filter-bar';
 import { GroupFormDrawer } from '@/components/admin/group-form-drawer';
 import { HeaderIconButton } from '@/components/admin/header-icon-button';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
@@ -30,18 +28,13 @@ import { PageLayout } from '@/components/layout/page-layout';
 import { Button } from '@/components/ui/button';
 import { ButtonGroup } from '@/components/ui/button-group';
 import { Drawer } from '@/components/ui/drawer';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { PermissionEnum } from '@/enums/permission-enum';
 import { useCan } from '@/hooks/use-can';
 import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search';
+import { useFilterBarVisit } from '@/hooks/use-filter-bar-visit';
 import AppLayout from '@/layouts/app-layout';
+import { filterValuesToParams, parseFilterValues } from '@/lib/filter-bar';
+import type { FilterDefinition, FilterValues } from '@/lib/filter-bar';
 import { listPerPageQuery } from '@/lib/list-per-page';
 import { normalizePaginated } from '@/lib/pagination';
 import type { LaravelPaginated } from '@/lib/pagination';
@@ -85,8 +78,8 @@ type Filters = {
 };
 
 /**
- * Admin → Groups: list with search, trash toggle, sort, pagination and a
- * create/edit drawer (Signaculum users-list shape / app-ui list-page).
+ * Admin → Groups: list with search, trash filter, sort, pagination and a
+ * create/edit drawer. Filters use the shared FilterBar (app-ui list-page rule).
  */
 export default function AdminGroupsIndex({
     groups: groupsProp,
@@ -103,14 +96,19 @@ export default function AdminGroupsIndex({
     const { t } = useTranslation();
     const { can } = useCan();
 
-    const groupSortFields: { value: GroupSortField; label: string }[] = [
-        { value: 'name', label: t('common.name') },
-        { value: 'created_at', label: t('admin.groups.columns.created') },
-        { value: 'updated_at', label: t('admin.groups.columns.updated') },
-    ];
+    const filterDefinitions = useMemo<FilterDefinition[]>(
+        () => [
+            {
+                key: 'trashed',
+                label: t('admin.groups.status.trashed'),
+                type: 'boolean',
+                queryValue: '1',
+            },
+        ],
+        [t],
+    );
 
     const [search, setSearch] = useState(filters.search ?? '');
-    const [isTrashed, setIsTrashed] = useState(filters.trashed ?? false);
     const [sort, setSort] = useState<GroupSortField>(filters.sort ?? 'name');
     const [direction, setDirection] = useState<GroupSortDirection>(
         filters.direction ?? 'asc',
@@ -132,19 +130,46 @@ export default function AdminGroupsIndex({
         [t],
     );
 
+    const visitFilters = useFilterBarVisit({ only: ['groups', 'filters'] });
+
+    useEffect(() => {
+        setSearch(filters.search ?? '');
+        setSort(filters.sort ?? 'name');
+        setDirection(filters.direction ?? 'asc');
+    }, [filters.search, filters.sort, filters.direction]);
+
+    const onDebouncedSearch = useCallback(
+        (value: string): void => {
+            visitFilters({ search: value || null });
+        },
+        [visitFilters],
+    );
+
+    useDebouncedServerSearch(search, filters.search ?? '', onDebouncedSearch);
+
+    const filterValues = useMemo<FilterValues>(
+        () =>
+            parseFilterValues(
+                filterDefinitions,
+                new URLSearchParams(
+                    typeof window === 'undefined' ? '' : window.location.search,
+                ),
+            ),
+        [filterDefinitions, filters.trashed],
+    );
+
+    const isTrashed = filterValues.trashed === true;
+
     const visit = useCallback(
         (overrides: Partial<Filters> = {}) => {
-            const nextSearch =
-                overrides.search !== undefined ? overrides.search : search;
-            const nextTrashed = overrides.trashed ?? isTrashed;
             const nextSort = overrides.sort ?? sort;
             const nextDirection = overrides.direction ?? direction;
 
             router.get(
                 groupsIndex.url({
                     query: {
-                        search: nextSearch || undefined,
-                        trashed: nextTrashed ? 1 : undefined,
+                        search: search || undefined,
+                        trashed: isTrashed ? 1 : undefined,
                         sort: nextSort,
                         direction: nextDirection,
                         per_page: listPerPageQuery(groups.per_page),
@@ -156,22 +181,6 @@ export default function AdminGroupsIndex({
         },
         [direction, groups.per_page, isTrashed, search, sort],
     );
-
-    useEffect(() => {
-        setSearch(filters.search ?? '');
-        setIsTrashed(filters.trashed ?? false);
-        setSort(filters.sort ?? 'name');
-        setDirection(filters.direction ?? 'asc');
-    }, [filters.search, filters.trashed, filters.sort, filters.direction]);
-
-    const onDebouncedSearch = useCallback(
-        (value: string): void => {
-            visit({ search: value || undefined });
-        },
-        [visit],
-    );
-
-    useDebouncedServerSearch(search, filters.search ?? '', onDebouncedSearch);
 
     const openCreate = (): void => {
         setEditing(null);
@@ -404,96 +413,23 @@ export default function AdminGroupsIndex({
                 <PageLayout
                     filters={
                         hideListChrome ? undefined : (
-                            <DataTableToolbar
+                            <FilterBar
                                 search={search}
                                 onSearchChange={setSearch}
                                 searchPlaceholder={t(
                                     'admin.groups.searchPlaceholder',
                                 )}
+                                filters={filterDefinitions}
+                                values={filterValues}
+                                onValuesChange={(next: FilterValues) =>
+                                    visitFilters(
+                                        filterValuesToParams(
+                                            filterDefinitions,
+                                            next,
+                                        ),
+                                    )
+                                }
                             />
-                        )
-                    }
-                    filtersRight={
-                        hideListChrome ? null : (
-                            <div className="flex items-center gap-1.5">
-                                <ToggleGroup
-                                    type="single"
-                                    variant="outline"
-                                    value={isTrashed ? 'trashed' : 'active'}
-                                    onValueChange={(value) => {
-                                        if (
-                                            value === 'active' ||
-                                            value === 'trashed'
-                                        ) {
-                                            const nextTrashed =
-                                                value === 'trashed';
-                                            setIsTrashed(nextTrashed);
-                                            visit({ trashed: nextTrashed });
-                                        }
-                                    }}
-                                >
-                                    <ToggleGroupItem value="active">
-                                        {t('admin.groups.status.active')}
-                                    </ToggleGroupItem>
-                                    <ToggleGroupItem value="trashed">
-                                        {t('admin.groups.status.trashed')}
-                                    </ToggleGroupItem>
-                                </ToggleGroup>
-                                <Select
-                                    value={sort}
-                                    onValueChange={(value) => {
-                                        if (isGroupSortField(value)) {
-                                            setSort(value);
-                                            visit({ sort: value });
-                                        }
-                                    }}
-                                >
-                                    <SelectTrigger
-                                        aria-label={t('admin.groups.sortBy')}
-                                        className="w-[7.5rem]"
-                                    >
-                                        <SelectValue
-                                            placeholder={t(
-                                                'admin.groups.sortBy',
-                                            )}
-                                        />
-                                    </SelectTrigger>
-                                    <SelectContent align="end">
-                                        {groupSortFields.map((field) => (
-                                            <SelectItem
-                                                key={field.value}
-                                                value={field.value}
-                                            >
-                                                {field.label}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="icon"
-                                    aria-label={
-                                        direction === 'asc'
-                                            ? t('common.sortAscending')
-                                            : t('common.sortDescending')
-                                    }
-                                    onClick={() => {
-                                        const nextDirection =
-                                            direction === 'asc'
-                                                ? 'desc'
-                                                : 'asc';
-                                        setDirection(nextDirection);
-                                        visit({ direction: nextDirection });
-                                    }}
-                                >
-                                    {direction === 'asc' ? (
-                                        <ArrowUpAZ className="size-4" />
-                                    ) : (
-                                        <ArrowDownAZ className="size-4" />
-                                    )}
-                                </Button>
-                            </div>
                         )
                     }
                 >
@@ -520,10 +456,9 @@ export default function AdminGroupsIndex({
                                         type="button"
                                         onClick={() => {
                                             setSearch('');
-                                            setIsTrashed(false);
-                                            visit({
-                                                search: undefined,
-                                                trashed: false,
+                                            visitFilters({
+                                                search: null,
+                                                trashed: null,
                                             });
                                         }}
                                     >
@@ -545,23 +480,19 @@ export default function AdminGroupsIndex({
                             sort={{ id: sort, direction }}
                             onSortChange={changeSort}
                             pagination={groups}
-                            onRowClick={isTrashed ? undefined : openEdit}
-                            getRowProps={() => ({
-                                className:
-                                    !isTrashed && canEdit
-                                        ? 'cursor-pointer'
-                                        : undefined,
-                            })}
+                            onRowClick={
+                                canEdit && !isTrashed ? openEdit : undefined
+                            }
                         />
                     )}
                 </PageLayout>
 
                 <GroupFormDrawer
                     editing={editing}
-                    roles={roles}
-                    users={users}
                     open={drawerOpen}
                     readOnly={editing ? !canEdit : !canCreate}
+                    roles={roles}
+                    users={users}
                     onCancel={() => handleDrawerOpenChange(false)}
                     onSuccess={() => {
                         setDrawerOpen(false);
