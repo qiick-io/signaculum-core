@@ -21,6 +21,8 @@ if [[ "${RUN_MIGRATIONS:-false}" == "true" ]]; then
   php artisan signaculum:sync-permissions --no-interaction
   # F2: webhook config, schema and schedule; a broken setup stops the container here.
   php artisan outbound:check --no-interaction
+  # outbound:check checks tables only: refuse a pre-beta.4 webhook schema (needs a reset).
+  php artisan signaculum:check-webhook-schema --no-interaction
 fi
 
 php-fpm -D

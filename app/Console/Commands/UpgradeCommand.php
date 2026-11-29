@@ -93,6 +93,12 @@ final class UpgradeCommand extends Command
             return $outboundCode;
         }
 
+        $webhookSchemaCode = $this->call('signaculum:check-webhook-schema');
+
+        if ($webhookSchemaCode !== self::SUCCESS) {
+            return $webhookSchemaCode;
+        }
+
         // F2: qiick/laravel-access checks its config, the permission resolver and its tables,
         // and lists accounts holding super-admin with another role (no bypass since beta.3).
         $this->components->info('Checking access…');
