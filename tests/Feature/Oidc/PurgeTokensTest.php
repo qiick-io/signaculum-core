@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use Illuminate\Console\Scheduling\Schedule;
 use Laravel\Passport\Passport;
 
 /**
@@ -117,4 +118,14 @@ test('revoked tokens outside a code family are purged as before', function () {
 
     expect(Passport::token()->newQuery()->whereKey(str_repeat('a', 80))->exists())->toBeFalse()
         ->and(Passport::token()->newQuery()->count())->toBe(2);
+});
+
+it('purges revoked and expired tokens and codes daily, on one server', function (): void {
+    $purge = collect(app(Schedule::class)->events())
+        ->first(fn ($scheduledEvent): bool => str_ends_with((string) $scheduledEvent->command, "artisan' passport:purge"));
+
+    expect($purge)->not->toBeNull()
+        ->and($purge->expression)->toBe('0 0 * * *')
+        ->and($purge->onOneServer)->toBeTrue()
+        ->and($purge->withoutOverlapping)->toBeTrue();
 });

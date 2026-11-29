@@ -27,6 +27,10 @@ Schedule::command('model:prune', [
     '--model' => [EmailLoginCode::class, PushedAuthorizationRequest::class],
 ])->daily();
 
+// OAuth tokens and codes (PurgeOAuthTokensCommand): revoked and expired families go once the
+// retention (`--hours`, 168 by default) has passed and no token of the family is usable.
+Schedule::command('passport:purge')->daily()->withoutOverlapping()->onOneServer();
+
 // qiick/laravel-api-keys: one notice per key and expiry, claimed under a lease (api-keys.expiry.*).
 Schedule::command('api-keys:notify-expiring')->daily();
 
