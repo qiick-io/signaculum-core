@@ -30,7 +30,7 @@ final class SetInstanceAdminAction
 
     /**
      * @throws AuthorizationException when the actor may not manage super-admins
-     * @throws ValidationException when revoking the last active super-admin
+     * @throws ValidationException when revoking the last active super-admin, or promoting a user who holds another role
      */
     public function execute(User $user, bool $isInstanceAdmin, ?User $actor = null): void
     {
@@ -48,14 +48,16 @@ final class SetInstanceAdminAction
             ]);
         }
 
-        $this->instanceAdminDemotionService->track([$user->getKey()], InstanceAdminDemotionReasonEnum::RoleRevoked, function () use ($user, $isInstanceAdmin): void {
-            if ($isInstanceAdmin) {
-                $user->assignRole(RoleEnum::SuperAdmin->value);
-            } else {
-                $user->removeRole(RoleEnum::SuperAdmin->value);
-            }
-
-            // Spatie forgets its permission cache itself; the tracker refreshes the resolver.
+        $this->instanceAdminDemotionService->track([$user->getKey()], InstanceAdminDemotionReasonEnum::RoleRevoked, function () use ($user, $isInstanceAdmin, $actor): void {
+            // Super-admin stands alone and the last effective one stays (qiick/laravel-access):
+            // promoting a user who holds another role is refused until that role is removed.
+            $this->superAdminGuard->guardRoleWrite([$user], function () use ($user, $isInstanceAdmin): void {
+                if ($isInstanceAdmin) {
+                    $user->assignRole(RoleEnum::SuperAdmin->value);
+                } else {
+                    $user->removeRole(RoleEnum::SuperAdmin->value);
+                }
+            }, $actor, 'user');
         });
     }
 }
