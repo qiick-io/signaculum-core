@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **The filter bar never disappears on an empty list** (#337, qiick-io/app-ui#333): applications, users and groups no longer hide the bar while the list is empty, so nothing jumps when the first record arrives and the status and trash filters stay reachable. A search or filter that matches nothing keeps every control enabled and shows "No results for these filters" with **Clear all filters**. Before the first application the search stays in place, disabled (`aria-disabled`). The `@qiick` registry pin moves to app-ui#333.
+
 ### Added
 
 - **Filter bar priority+ overflow and always-visible row actions** (#326, qiick-io/app-ui#328): the search sits left, Filters is always last, and controls move into the Filters menu as the bar narrows. The menu shows chevrons on fields with a list, checkboxes for booleans, values only while a field filters, and ends with **Clear all filters**; Clear all resets the filters and the search in one visit on Users, Groups and Activity log. Row actions are always visible, and pinned and scrolling cells highlight together. Re-pulls `filter-bar`, `data-table` and the theme, adds the `filterBar.clearAllFilters`, `cleared` and `defaultValue` locale keys, and pins `@qiick` to `71f30d52240a88345dc6929bb6206c9828f81070` (app-ui develop after #328).

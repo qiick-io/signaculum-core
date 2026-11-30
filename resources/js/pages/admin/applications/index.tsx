@@ -1,17 +1,16 @@
 import type { ColumnDef } from '@tanstack/react-table';
 import { Head, router, usePage } from '@inertiajs/react';
-import { AppWindow, Pencil, Plus, SearchX } from 'lucide-react';
+import { AppWindow, Pencil, Plus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApplicationFormDrawer } from '@/components/admin/application-form-drawer';
 import { DataTable } from '@/components/admin/data-table';
 import type { DataTableSort } from '@/components/admin/data-table';
 import { DataTableColumnHeader } from '@/components/admin/data-table-column-header';
-import { FilterBar } from '@/components/admin/filter-bar';
+import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
 import { HeaderIconButton } from '@/components/admin/header-icon-button';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import { TruncatedText } from '@/components/admin/truncated-text';
-import { EmptyStatus } from '@/components/empty-status';
 import { PageLayout } from '@/components/layout/page-layout';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -157,7 +156,8 @@ export default function AdminApplicationsIndex({
 
     const hasActiveFilters = search.trim() !== '';
     const isListEmpty = applications.data.length === 0;
-    const hideListChrome = isListEmpty && !hasActiveFilters;
+    // Empty with no search: no application yet, so the search cannot change the result.
+    const isFirstUse = isListEmpty && !hasActiveFilters;
 
     const changeSort = (nextSort: DataTableSort): void => {
         if (!isApplicationSortField(nextSort.id)) {
@@ -262,15 +262,14 @@ export default function AdminApplicationsIndex({
             >
                 <PageLayout
                     filters={
-                        hideListChrome ? undefined : (
-                            <FilterBar
-                                search={search}
-                                onSearchChange={setSearch}
-                                searchPlaceholder={t(
-                                    'admin.applications.searchPlaceholder',
-                                )}
-                            />
-                        )
+                        <FilterBar
+                            isDisabled={isFirstUse}
+                            search={search}
+                            onSearchChange={setSearch}
+                            searchPlaceholder={t(
+                                'admin.applications.searchPlaceholder',
+                            )}
+                        />
                     }
                 >
                     {plainTextSecret ? (
@@ -304,37 +303,22 @@ export default function AdminApplicationsIndex({
                         </Alert>
                     ) : null}
 
-                    {isListEmpty ? (
+                    {isListEmpty && hasActiveFilters ? (
+                        <FilterBarNoResults
+                            onClearAll={() => {
+                                setSearch('');
+                                visitFilters({ search: null });
+                            }}
+                        />
+                    ) : isListEmpty ? (
                         <PageEmptyState
-                            icon={hasActiveFilters ? SearchX : AppWindow}
-                            title={
-                                <EmptyStatus>
-                                    {hasActiveFilters
-                                        ? t(
-                                              'admin.applications.empty.filteredTitle',
-                                          )
-                                        : t('admin.applications.empty.title')}
-                                </EmptyStatus>
-                            }
-                            description={
-                                hasActiveFilters
-                                    ? t(
-                                          'admin.applications.empty.filteredDescription',
-                                      )
-                                    : t('admin.applications.empty.description')
-                            }
+                            icon={AppWindow}
+                            title={t('admin.applications.empty.title')}
+                            description={t(
+                                'admin.applications.empty.description',
+                            )}
                             action={
-                                hasActiveFilters ? (
-                                    <Button
-                                        type="button"
-                                        onClick={() => {
-                                            setSearch('');
-                                            visitFilters({ search: null });
-                                        }}
-                                    >
-                                        {t('common.clearFilters')}
-                                    </Button>
-                                ) : canManageApplications ? (
+                                canManageApplications ? (
                                     <Button type="button" onClick={openCreate}>
                                         <Plus className="size-4" />
                                         {t('admin.applications.empty.cta')}

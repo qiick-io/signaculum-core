@@ -560,8 +560,6 @@
             "empty": {
                 "title": "Nessun utente",
                 "description": "Crea il primo account per questa istanza Signaculum.",
-                "filteredTitle": "Nessun utente corrisponde",
-                "filteredDescription": "Prova un'altra ricerca o cancella i filtri.",
                 "cta": "Nuovo utente"
             }
         },
@@ -631,8 +629,6 @@
             "empty": {
                 "title": "Nessuna applicazione",
                 "description": "Registra il primo client OIDC per questa istanza Signaculum.",
-                "filteredTitle": "Nessuna applicazione corrisponde",
-                "filteredDescription": "Prova un'altra ricerca o cancella i filtri.",
                 "cta": "Nuova applicazione"
             }
         },
@@ -718,8 +714,6 @@
             "empty": {
                 "title": "Nessun gruppo ancora",
                 "description": "Crea un gruppo per assegnare gli stessi ruoli a più utenti.",
-                "filteredTitle": "Nessun gruppo corrispondente",
-                "filteredDescription": "Prova un’altra ricerca o azzera i filtri.",
                 "cta": "Nuovo gruppo"
             },
             "confirm": {
@@ -934,6 +928,9 @@
         "filterBy": "Filtra per…",
         "filters": "Filtri",
         "from": "Da",
+        "noResultsDescription": "Modifica o rimuovi i filtri e la ricerca.",
+        "noResultsTitle": "Nessun risultato per questi filtri",
+        "noResultsWidenRange": "Modifica o rimuovi i filtri e la ricerca, oppure allarga l'intervallo di tempo.",
         "pickDates": "Scegli le date",
         "remove": "Rimuovi filtro {{filter}}",
         "savedViews": "Viste salvate",

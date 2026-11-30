@@ -4,7 +4,6 @@ import {
     KeyRound,
     LockOpen,
     Pencil,
-    SearchX,
     Shield,
     ShieldOff,
     UserCheck,
@@ -22,14 +21,13 @@ import {
 import { DataTable } from '@/components/admin/data-table';
 import type { DataTableSort } from '@/components/admin/data-table';
 import { DataTableColumnHeader } from '@/components/admin/data-table-column-header';
-import { FilterBar } from '@/components/admin/filter-bar';
+import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
 import { HeaderIconButton } from '@/components/admin/header-icon-button';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import { TruncatedText } from '@/components/admin/truncated-text';
 import { UserAvatar } from '@/components/admin/user-avatar';
 import { UserFormDrawer } from '@/components/admin/user-form-drawer';
 import { ConfirmDestructiveDialog } from '@/components/confirm-destructive-dialog';
-import { EmptyStatus } from '@/components/empty-status';
 import { PageLayout } from '@/components/layout/page-layout';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -218,8 +216,19 @@ export default function AdminUsersIndex({
     const activeStatus =
         (filterValues.status as UserStatusFilter | undefined) ?? 'active';
     const hasActiveFilters = search.trim() !== '' || activeStatus !== 'active';
+    // Every filter back to its default and the search emptied in ONE visit (the bar's Clear all
+    // and the no results state).
+    const clearAllFilters = (): void => {
+        setSearch('');
+        visitFilters({
+            ...filterValuesToParams(
+                filterDefinitions,
+                defaultFilterValues(filterDefinitions),
+            ),
+            search: null,
+        });
+    };
     const isListEmpty = users.data.length === 0;
-    const hideListChrome = isListEmpty && !hasActiveFilters;
 
     const changeSort = (nextSort: DataTableSort): void => {
         if (!isUserSortField(nextSort.id)) {
@@ -504,70 +513,35 @@ export default function AdminUsersIndex({
             >
                 <PageLayout
                     filters={
-                        hideListChrome ? undefined : (
-                            <FilterBar
-                                search={search}
-                                onSearchChange={setSearch}
-                                searchPlaceholder={t(
-                                    'admin.users.searchPlaceholder',
-                                )}
-                                filters={filterDefinitions}
-                                values={filterValues}
-                                onValuesChange={(next: FilterValues) =>
-                                    visitFilters(
-                                        filterValuesToParams(
-                                            filterDefinitions,
-                                            next,
-                                        ),
-                                    )
-                                }
-                                // Clear all: every filter back to its default and the search emptied in ONE visit.
-                                onClearAll={() => {
-                                    setSearch('');
-                                    visitFilters({
-                                        ...filterValuesToParams(
-                                            filterDefinitions,
-                                            defaultFilterValues(
-                                                filterDefinitions,
-                                            ),
-                                        ),
-                                        search: null,
-                                    });
-                                }}
-                            />
-                        )
+                        <FilterBar
+                            search={search}
+                            onSearchChange={setSearch}
+                            searchPlaceholder={t(
+                                'admin.users.searchPlaceholder',
+                            )}
+                            filters={filterDefinitions}
+                            values={filterValues}
+                            onValuesChange={(next: FilterValues) =>
+                                visitFilters(
+                                    filterValuesToParams(
+                                        filterDefinitions,
+                                        next,
+                                    ),
+                                )
+                            }
+                            onClearAll={clearAllFilters}
+                        />
                     }
                 >
-                    {isListEmpty ? (
+                    {isListEmpty && hasActiveFilters ? (
+                        <FilterBarNoResults onClearAll={clearAllFilters} />
+                    ) : isListEmpty ? (
                         <PageEmptyState
-                            icon={hasActiveFilters ? SearchX : Users}
-                            title={
-                                <EmptyStatus>
-                                    {hasActiveFilters
-                                        ? t('admin.users.empty.filteredTitle')
-                                        : t('admin.users.empty.title')}
-                                </EmptyStatus>
-                            }
-                            description={
-                                hasActiveFilters
-                                    ? t('admin.users.empty.filteredDescription')
-                                    : t('admin.users.empty.description')
-                            }
+                            icon={Users}
+                            title={t('admin.users.empty.title')}
+                            description={t('admin.users.empty.description')}
                             action={
-                                hasActiveFilters ? (
-                                    <Button
-                                        type="button"
-                                        onClick={() => {
-                                            setSearch('');
-                                            visitFilters({
-                                                search: null,
-                                                status: null,
-                                            });
-                                        }}
-                                    >
-                                        {t('common.clearFilters')}
-                                    </Button>
-                                ) : canManageUsers ? (
+                                canManageUsers ? (
                                     <Button type="button" onClick={openCreate}>
                                         <UserPlus className="size-4" />
                                         {t('admin.users.empty.cta')}

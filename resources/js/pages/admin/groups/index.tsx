@@ -1,13 +1,6 @@
 import type { ColumnDef } from '@tanstack/react-table';
 import { Head, router } from '@inertiajs/react';
-import {
-    Pencil,
-    Plus,
-    RotateCcw,
-    SearchX,
-    Trash2,
-    UsersRound,
-} from 'lucide-react';
+import { Pencil, Plus, RotateCcw, Trash2, UsersRound } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -17,13 +10,12 @@ import {
 import { DataTable } from '@/components/admin/data-table';
 import type { DataTableSort } from '@/components/admin/data-table';
 import { DataTableColumnHeader } from '@/components/admin/data-table-column-header';
-import { FilterBar } from '@/components/admin/filter-bar';
+import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
 import { GroupFormDrawer } from '@/components/admin/group-form-drawer';
 import { HeaderIconButton } from '@/components/admin/header-icon-button';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import { TruncatedText } from '@/components/admin/truncated-text';
 import { ConfirmDestructiveDialog } from '@/components/confirm-destructive-dialog';
-import { EmptyStatus } from '@/components/empty-status';
 import { PageLayout } from '@/components/layout/page-layout';
 import { Button } from '@/components/ui/button';
 import { ButtonGroup } from '@/components/ui/button-group';
@@ -212,8 +204,19 @@ export default function AdminGroupsIndex({
     };
 
     const hasActiveFilters = search.trim() !== '' || isTrashed;
+    // Every filter back to its default and the search emptied in ONE visit (the bar's Clear all
+    // and the no results state).
+    const clearAllFilters = (): void => {
+        setSearch('');
+        visitFilters({
+            ...filterValuesToParams(
+                filterDefinitions,
+                defaultFilterValues(filterDefinitions),
+            ),
+            search: null,
+        });
+    };
     const isListEmpty = groups.data.length === 0;
-    const hideListChrome = isListEmpty && !hasActiveFilters;
 
     const changeSort = (nextSort: DataTableSort): void => {
         if (!isGroupSortField(nextSort.id)) {
@@ -416,72 +419,35 @@ export default function AdminGroupsIndex({
             >
                 <PageLayout
                     filters={
-                        hideListChrome ? undefined : (
-                            <FilterBar
-                                search={search}
-                                onSearchChange={setSearch}
-                                searchPlaceholder={t(
-                                    'admin.groups.searchPlaceholder',
-                                )}
-                                filters={filterDefinitions}
-                                values={filterValues}
-                                onValuesChange={(next: FilterValues) =>
-                                    visitFilters(
-                                        filterValuesToParams(
-                                            filterDefinitions,
-                                            next,
-                                        ),
-                                    )
-                                }
-                                // Clear all: every filter back to its default and the search emptied in ONE visit.
-                                onClearAll={() => {
-                                    setSearch('');
-                                    visitFilters({
-                                        ...filterValuesToParams(
-                                            filterDefinitions,
-                                            defaultFilterValues(
-                                                filterDefinitions,
-                                            ),
-                                        ),
-                                        search: null,
-                                    });
-                                }}
-                            />
-                        )
+                        <FilterBar
+                            search={search}
+                            onSearchChange={setSearch}
+                            searchPlaceholder={t(
+                                'admin.groups.searchPlaceholder',
+                            )}
+                            filters={filterDefinitions}
+                            values={filterValues}
+                            onValuesChange={(next: FilterValues) =>
+                                visitFilters(
+                                    filterValuesToParams(
+                                        filterDefinitions,
+                                        next,
+                                    ),
+                                )
+                            }
+                            onClearAll={clearAllFilters}
+                        />
                     }
                 >
-                    {isListEmpty ? (
+                    {isListEmpty && hasActiveFilters ? (
+                        <FilterBarNoResults onClearAll={clearAllFilters} />
+                    ) : isListEmpty ? (
                         <PageEmptyState
-                            icon={hasActiveFilters ? SearchX : UsersRound}
-                            title={
-                                <EmptyStatus>
-                                    {hasActiveFilters
-                                        ? t('admin.groups.empty.filteredTitle')
-                                        : t('admin.groups.empty.title')}
-                                </EmptyStatus>
-                            }
-                            description={
-                                hasActiveFilters
-                                    ? t(
-                                          'admin.groups.empty.filteredDescription',
-                                      )
-                                    : t('admin.groups.empty.description')
-                            }
+                            icon={UsersRound}
+                            title={t('admin.groups.empty.title')}
+                            description={t('admin.groups.empty.description')}
                             action={
-                                hasActiveFilters ? (
-                                    <Button
-                                        type="button"
-                                        onClick={() => {
-                                            setSearch('');
-                                            visitFilters({
-                                                search: null,
-                                                trashed: null,
-                                            });
-                                        }}
-                                    >
-                                        {t('common.clearFilters')}
-                                    </Button>
-                                ) : canCreate ? (
+                                canCreate ? (
                                     <Button type="button" onClick={openCreate}>
                                         <Plus className="size-4" />
                                         {t('admin.groups.empty.cta')}
