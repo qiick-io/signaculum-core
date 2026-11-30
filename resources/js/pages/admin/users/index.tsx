@@ -38,7 +38,11 @@ import { Drawer } from '@/components/ui/drawer';
 import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search';
 import { useFilterBarVisit } from '@/hooks/use-filter-bar-visit';
 import AppLayout from '@/layouts/app-layout';
-import { filterValuesToParams, parseFilterValues } from '@/lib/filter-bar';
+import {
+    defaultFilterValues,
+    filterValuesToParams,
+    parseFilterValues,
+} from '@/lib/filter-bar';
 import type { FilterDefinition, FilterValues } from '@/lib/filter-bar';
 import { listPerPageQuery } from '@/lib/list-per-page';
 import { normalizePaginated } from '@/lib/pagination';
@@ -517,6 +521,19 @@ export default function AdminUsersIndex({
                                         ),
                                     )
                                 }
+                                // Clear all: every filter back to its default and the search emptied in ONE visit.
+                                onClearAll={() => {
+                                    setSearch('');
+                                    visitFilters({
+                                        ...filterValuesToParams(
+                                            filterDefinitions,
+                                            defaultFilterValues(
+                                                filterDefinitions,
+                                            ),
+                                        ),
+                                        search: null,
+                                    });
+                                }}
                             />
                         )
                     }
