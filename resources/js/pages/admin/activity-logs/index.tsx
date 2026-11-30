@@ -13,7 +13,11 @@ import { Badge } from '@/components/ui/badge';
 import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search';
 import { useFilterBarVisit } from '@/hooks/use-filter-bar-visit';
 import AppLayout from '@/layouts/app-layout';
-import { filterValuesToParams, parseFilterValues } from '@/lib/filter-bar';
+import {
+    defaultFilterValues,
+    filterValuesToParams,
+    parseFilterValues,
+} from '@/lib/filter-bar';
 import type { FilterDefinition, FilterValues } from '@/lib/filter-bar';
 import { normalizePaginated } from '@/lib/pagination';
 import type { LaravelPaginated } from '@/lib/pagination';
@@ -298,6 +302,19 @@ export default function AdminActivityLogsIndex({
 
                             delete params.date;
                             visitFilters(params);
+                        }}
+                        // Clear all: every filter back to its default and the search emptied in ONE visit.
+                        onClearAll={() => {
+                            setSearch('');
+                            visitFilters({
+                                ...filterValuesToParams(
+                                    filterDefinitions,
+                                    defaultFilterValues(filterDefinitions),
+                                ),
+                                search: null,
+                                date_from: null,
+                                date_to: null,
+                            });
                         }}
                     />
                 }
