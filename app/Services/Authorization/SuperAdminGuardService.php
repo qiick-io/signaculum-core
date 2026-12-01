@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
-use Qiick\Access\Contracts\ActorResolver;
+use Qiick\Access\Contracts\ActorResolverContract;
 use Qiick\Access\EffectivePermissionResolver;
 use Qiick\Access\ExclusiveSuperAdmin;
 use Qiick\Access\ExclusiveSuperAdminException;
@@ -35,7 +35,7 @@ class SuperAdminGuardService
 {
     public function __construct(
         private EffectivePermissionResolver $permissionResolver,
-        private ActorResolver $actorResolver,
+        private ActorResolverContract $actorResolver,
         private ExclusiveSuperAdmin $exclusiveSuperAdmin,
         private SuperAdminGuard $packageGuard,
     ) {}

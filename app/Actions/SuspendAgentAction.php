@@ -6,7 +6,7 @@ namespace App\Actions;
 
 use App\Listeners\RevokeDeactivatedPrincipalClientsListener;
 use App\Models\Principal;
-use Qiick\Access\Principals\DeactivationReason;
+use Qiick\Access\Enums\DeactivationReasonEnum;
 use Qiick\Access\Principals\PrincipalDirectory;
 
 /**
@@ -24,6 +24,6 @@ final class SuspendAgentAction
 
     public function execute(Principal $principal): void
     {
-        $this->principalDirectory->deactivate($principal, DeactivationReason::Admin);
+        $this->principalDirectory->deactivate($principal, DeactivationReasonEnum::Admin);
     }
 }

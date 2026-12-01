@@ -187,7 +187,7 @@ it('records the service account, the key and its creator for every entry every A
 
             expect($entry->causer_type)->toBe($servicePrincipal->getMorphClass(), $context)
                 ->and((string) $entry->causer_id)->toBe((string) $servicePrincipal->getKey(), $context)
-                ->and($entry->properties?->get('api_key_id'))->toBe($issued['apiKey']->uuid, $context)
+                ->and($entry->properties?->get('api_key_id'))->toBe($issued['apiKey']->public_id, $context)
                 ->and($entry->properties?->get('api_key_prefix'))->toBe($issued['apiKey']->key_prefix, $context)
                 ->and($entry->properties?->get('api_key_created_by'))->toBe($issued['admin']->getKey(), $context);
         }

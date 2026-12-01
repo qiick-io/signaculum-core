@@ -37,7 +37,7 @@ use Lcobucci\JWT\UnencryptedToken;
 use Lcobucci\JWT\Validation\Constraint\SignedWith;
 use Lcobucci\JWT\Validation\Validator;
 use LdapRecord\Laravel\Testing\DirectoryEmulator;
-use Qiick\Outbound\Contracts\HostResolver;
+use Qiick\Outbound\Contracts\HostResolverContract;
 use Qiick\Outbound\Delivery\WebhookDeliveryCoordinator;
 use Qiick\Outbound\Http\OutboundHttpLimits;
 use Qiick\Outbound\Http\PinnedHttpClient;
@@ -533,7 +533,7 @@ function fakeWebhookNetwork(array $hosts = ['hooks.example.com' => ['93.184.216.
         $resolver = $resolver->with($host, $addresses);
     }
 
-    app()->instance(HostResolver::class, $resolver);
+    app()->instance(HostResolverContract::class, $resolver);
     app()->forgetInstance(RemoteUrlGuard::class);
 
     $factory = FakeOutboundHttpFactory::fake($response ?? ['*' => HttpFactory::response('', 204)]);

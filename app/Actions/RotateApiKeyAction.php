@@ -13,12 +13,12 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
-use Qiick\ApiKeys\Contracts\Clock;
+use Qiick\ApiKeys\Contracts\ClockContract;
 use Qiick\ApiKeys\RotationService;
 use Qiick\ApiKeys\TokenCodec;
 
 /**
- * Issues a new secret for an existing key: same row, `uuid`, `key_prefix`, scopes and audit
+ * Issues a new secret for an existing key: same row, `public_id`, `key_prefix`, scopes and audit
  * trail. The replaced secret keeps working until `previous_key_valid_until`
  * (`api.key_rotation_grace_hours`), so an integration can switch without downtime.
  *
@@ -34,7 +34,7 @@ final class RotateApiKeyAction
     public function __construct(
         private readonly RotationService $rotationService,
         private readonly TokenCodec $tokenCodec,
-        private readonly Clock $clock,
+        private readonly ClockContract $clock,
         private readonly ApiKeyLifetimeService $apiKeyLifetimeService,
     ) {}
 

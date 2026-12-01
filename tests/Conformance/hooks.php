@@ -10,8 +10,8 @@ use App\Models\Activity;
 use App\Models\ErasureRequest;
 use App\Models\Organization;
 use App\Models\Principal;
-use Qiick\Access\Principals\DeactivationReason;
-use Qiick\Outbound\Delivery\DeliveryStatus;
+use Qiick\Access\Enums\DeactivationReasonEnum;
+use Qiick\Outbound\Enums\WebhookDeliveryStatusEnum;
 use Qiick\Outbound\Models\WebhookDelivery;
 use App\Data\ApiKeyData;
 use App\Data\LdapSettingsData;
@@ -44,8 +44,8 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Fortify;
-use Qiick\Access\Contracts\ActorContext;
-use Qiick\Access\Contracts\ActorKind;
+use Qiick\Access\Data\ActorContextData;
+use Qiick\Access\Enums\ActorKindEnum;
 use Qiick\Access\EffectivePermissionResolver;
 use Qiick\Access\Laravel\AccessContext;
 use Qiick\Outbound\Delivery\WebhookDeliveryCoordinator;
@@ -120,9 +120,9 @@ return [
             ->and($apiKey->fresh())->not->toBeNull()
             ->and($apiKey->fresh()?->isRevoked())->toBeTrue()
             ->and($apiKey->fresh()?->owner_id)->toBe($owner->getKey())
-            ->and($principal->fresh()?->deactivation_reason)->toBe(DeactivationReason::Erased)
+            ->and($principal->fresh()?->deactivation_reason)->toBe(DeactivationReasonEnum::Erased)
             ->and($principal->fresh()?->deactivated_at)->not->toBeNull()
-            ->and($delivery->fresh()?->status)->toBe(DeliveryStatus::Cancelled)
+            ->and($delivery->fresh()?->status)->toBe(WebhookDeliveryStatusEnum::Cancelled)
             ->and($erasureRequest->status)->toBe(ErasureRequest::STATUS_COMPLETED)
             ->and($erasureRequest->getRawOriginal('subject'))->toBeNull()
             ->and($erasureRequest->user_id)->toBeNull();
@@ -233,7 +233,7 @@ return [
         $properties = json_decode((string) $activity->properties, true, 512, JSON_THROW_ON_ERROR);
         $recorded = $properties['api_key_id'] ?? null;
 
-        if (! is_string($recorded) || ! Str::isUuid($recorded) || $recorded !== $created['apiKey']->uuid) {
+        if (! is_string($recorded) || ! Str::isUuid($recorded) || $recorded !== $created['apiKey']->public_id) {
             throw new RuntimeException('activity properties.api_key_id must be the key public UUID.');
         }
     },
@@ -649,7 +649,7 @@ return [
         AccessContext::clear();
         $webAllowed = Gate::forUser($superAdmin)->allows('update', $group);
 
-        AccessContext::enter(new ActorContext(ActorKind::ApiKey, $superAdmin, 'conformance-c77'));
+        AccessContext::enter(new ActorContextData(ActorKindEnum::ApiKey, $superAdmin, 'conformance-c77'));
 
         try {
             $apiAllowed = Gate::forUser($superAdmin)->allows('update', $group);

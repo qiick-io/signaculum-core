@@ -214,7 +214,7 @@ it('lets write satisfy a read check on the same resource only', function (): voi
 it('keeps the old secret working through the grace window after a rotation, then refuses it', function (): void {
     ['plain' => $oldToken, 'apiKey' => $apiKey, 'admin' => $admin] = adminApiKey([ApiKeyScopeEnum::UsersRead->value]);
 
-    $this->actingAs($admin, 'web')->put(route('admin.api-keys.secret.update', $apiKey->uuid), ['expires_at' => apiKeyExpiryInput()])->assertRedirect();
+    $this->actingAs($admin, 'web')->put(route('admin.api-keys.secret.update', $apiKey->public_id), ['expires_at' => apiKeyExpiryInput()])->assertRedirect();
     $newToken = session('plain_text_api_key');
 
     expect($newToken)->toBeString()->toStartWith($apiKey->key_prefix)->not->toBe($oldToken);
@@ -231,8 +231,8 @@ it('keeps the old secret working through the grace window after a rotation, then
 it('ends the grace window when a rotated key is revoked', function (): void {
     ['plain' => $oldToken, 'apiKey' => $apiKey, 'admin' => $admin] = adminApiKey([ApiKeyScopeEnum::UsersRead->value]);
 
-    $this->actingAs($admin, 'web')->put(route('admin.api-keys.secret.update', $apiKey->uuid), ['expires_at' => apiKeyExpiryInput()]);
-    $this->actingAs($admin, 'web')->delete(route('admin.api-keys.destroy', $apiKey->uuid));
+    $this->actingAs($admin, 'web')->put(route('admin.api-keys.secret.update', $apiKey->public_id), ['expires_at' => apiKeyExpiryInput()]);
+    $this->actingAs($admin, 'web')->delete(route('admin.api-keys.destroy', $apiKey->public_id));
 
     // The replaced secret no longer matches anything, so it is simply an invalid key.
     expect($apiKey->fresh()?->previous_key_hash)->toBeNull();
@@ -279,7 +279,7 @@ it('cannot reach key management with an api key', function (): void {
         ->assertUnauthorized();
 
     $this->withoutMiddleware(VerifyCsrfTokenMiddleware::class)->withToken($plain)
-        ->putJson(route('admin.api-keys.secret.update', $apiKey->uuid))
+        ->putJson(route('admin.api-keys.secret.update', $apiKey->public_id))
         ->assertUnauthorized();
 
     expect(DB::table('api_keys')->where('name', 'Minted')->exists())->toBeFalse()
@@ -302,7 +302,7 @@ it('names the key that authorised an admin api write in the activity log', funct
 
     $userCreatedActivity = Activity::query()->where('event', 'created')->where('subject_type', (new User)->getMorphClass())->latest('id')->first();
 
-    expect($userCreatedActivity?->properties?->get('api_key_id'))->toBe($apiKey->uuid);
+    expect($userCreatedActivity?->properties?->get('api_key_id'))->toBe($apiKey->public_id);
 });
 
 it('treats a stored rate limit of zero as the default, never as unlimited', function (): void {

@@ -73,24 +73,24 @@ use Laravel\Passport\Bridge\RefreshTokenRepository;
 use Laravel\Passport\Passport;
 use Laravel\Passport\Scope;
 use League\OAuth2\Server\AuthorizationServer;
-use Qiick\Access\Contracts\ActiveUsers;
-use Qiick\Access\Contracts\ActorResolver;
-use Qiick\Access\Contracts\AuthorizationResponder;
-use Qiick\Access\Contracts\RoleCatalog;
-use Qiick\Access\Contracts\TwoFactorPolicy;
-use Qiick\Access\Contracts\TwoFactorResponder;
+use Qiick\Access\Contracts\ActiveUsersContract;
+use Qiick\Access\Contracts\ActorResolverContract;
+use Qiick\Access\Contracts\AuthorizationResponderContract;
+use Qiick\Access\Contracts\RoleCatalogContract;
+use Qiick\Access\Contracts\TwoFactorPolicyContract;
+use Qiick\Access\Contracts\TwoFactorResponderContract;
 use Qiick\Access\Laravel\ContainerActorResolver;
 use Qiick\Access\Principals\PrincipalDirectory;
+use Qiick\ApiKeys\ApiKeyAuditProperties;
 use Qiick\ApiKeys\ApiKeyAuthenticator;
-use Qiick\ApiKeys\Audit;
 use Qiick\ApiKeys\Contracts\ApiKeyErasureRepositoryContract;
-use Qiick\ApiKeys\Contracts\ApiKeyRepository;
-use Qiick\ApiKeys\Contracts\AttemptLimiter;
-use Qiick\ApiKeys\Contracts\Clock;
-use Qiick\ApiKeys\Contracts\ExpiryRecipientResolver;
-use Qiick\ApiKeys\Contracts\KeyAuthorizer;
-use Qiick\ApiKeys\Contracts\LifetimePolicy;
-use Qiick\ApiKeys\Contracts\ScopeVocabulary;
+use Qiick\ApiKeys\Contracts\ApiKeyRepositoryContract;
+use Qiick\ApiKeys\Contracts\AttemptLimiterContract;
+use Qiick\ApiKeys\Contracts\ClockContract;
+use Qiick\ApiKeys\Contracts\ExpiryRecipientResolverContract;
+use Qiick\ApiKeys\Contracts\KeyAuthorizerContract;
+use Qiick\ApiKeys\Contracts\LifetimePolicyContract;
+use Qiick\ApiKeys\Contracts\ScopeVocabularyContract;
 use Qiick\ApiKeys\FailedAttemptLimiter;
 use Qiick\ApiKeys\IpAllowlist;
 use Qiick\ApiKeys\TokenCodec;
@@ -130,24 +130,24 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function registerApiKeys(): void
     {
-        $this->app->singleton(ApiKeyRepository::class, ApiKeyRepositoryService::class);
+        $this->app->singleton(ApiKeyRepositoryContract::class, ApiKeyRepositoryService::class);
         // Only ErasureOrchestratorService resolves it (ApiKeysEraser), never the request path.
         $this->app->bind(ApiKeyErasureRepositoryContract::class, ApiKeyErasureRepositoryService::class);
-        $this->app->singleton(KeyAuthorizer::class, ApiKeyAuthorizerService::class);
-        $this->app->singleton(ScopeVocabulary::class, ApiKeyScopeVocabularyService::class);
-        $this->app->singleton(ExpiryRecipientResolver::class, ApiKeyExpiryRecipientService::class);
+        $this->app->singleton(KeyAuthorizerContract::class, ApiKeyAuthorizerService::class);
+        $this->app->singleton(ScopeVocabularyContract::class, ApiKeyScopeVocabularyService::class);
+        $this->app->singleton(ExpiryRecipientResolverContract::class, ApiKeyExpiryRecipientService::class);
         // Signaculum's 90-day ceiling, which configuration may only lower (decision 2026-11-22).
-        $this->app->singleton(LifetimePolicy::class, ApiKeyLifetimeService::class);
+        $this->app->singleton(LifetimePolicyContract::class, ApiKeyLifetimeService::class);
 
         $this->app->singleton(ApiKeyAuthenticator::class, fn ($app): ApiKeyAuthenticator => new ApiKeyAuthenticator(
             codec: $app->make(TokenCodec::class),
-            repository: $app->make(ApiKeyRepository::class),
-            authorizer: $app->make(KeyAuthorizer::class),
-            vocabulary: $app->make(ScopeVocabulary::class),
+            repository: $app->make(ApiKeyRepositoryContract::class),
+            authorizer: $app->make(KeyAuthorizerContract::class),
+            vocabulary: $app->make(ScopeVocabularyContract::class),
             ipAllowlist: $app->make(IpAllowlist::class),
             usageRecorder: $app->make(UsageRecorder::class),
-            clock: $app->make(Clock::class),
-            attemptLimiter: $app->make(AttemptLimiter::class),
+            clock: $app->make(ClockContract::class),
+            attemptLimiter: $app->make(AttemptLimiterContract::class),
             failedAttemptLimiter: $app->make(FailedAttemptLimiter::class),
             usageThrottleSeconds: config()->integer('api-keys.usage_throttle_seconds'),
             bypassThrottleOnIpChange: config()->boolean('api-keys.usage_bypass_throttle_on_ip_change'),
@@ -165,12 +165,12 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function registerAccess(): void
     {
-        $this->app->singleton(ActorResolver::class, ContainerActorResolver::class);
-        $this->app->singleton(RoleCatalog::class, AccessRoleCatalogService::class);
-        $this->app->singleton(TwoFactorPolicy::class, AccessTwoFactorPolicyService::class);
-        $this->app->singleton(TwoFactorResponder::class, AccessTwoFactorResponderService::class);
-        $this->app->singleton(AuthorizationResponder::class, AccessAuthorizationResponderService::class);
-        $this->app->singleton(ActiveUsers::class, AccessActiveUsersService::class);
+        $this->app->singleton(ActorResolverContract::class, ContainerActorResolver::class);
+        $this->app->singleton(RoleCatalogContract::class, AccessRoleCatalogService::class);
+        $this->app->singleton(TwoFactorPolicyContract::class, AccessTwoFactorPolicyService::class);
+        $this->app->singleton(TwoFactorResponderContract::class, AccessTwoFactorResponderService::class);
+        $this->app->singleton(AuthorizationResponderContract::class, AccessAuthorizationResponderService::class);
+        $this->app->singleton(ActiveUsersContract::class, AccessActiveUsersService::class);
     }
 
     /**
@@ -717,7 +717,7 @@ class AppServiceProvider extends ServiceProvider
 
             if ($apiKey instanceof ApiKey) {
                 // The package's audit contract: the key's public UUID, lower case, never the bigint.
-                $activity->properties = collect(Audit::withApiKeyId($activity->properties->all(), $apiKey->uuid));
+                $activity->properties = collect(ApiKeyAuditProperties::withApiKeyId($activity->properties->all(), $apiKey->public_id));
             }
         });
     }

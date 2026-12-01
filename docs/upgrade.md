@@ -25,7 +25,7 @@ How to move an existing Signaculum install to a newer release. **Do not** run `c
     php artisan signaculum:upgrade --force
     ```
 
-`signaculum:upgrade` migrates (unless `--no-migrate`), syncs permissions, runs `outbound:check` (webhook config, tables and schedule) and `signaculum:check-webhook-schema` (refuses webhook tables older than `qiick/laravel-outbound` 0.2.0-beta.4: recreate the database with `php artisan migrate:fresh --seed`, or apply the package's UPGRADING column changes; a failure stops the upgrade), runs any version-specific data steps, runs `api-keys:check`, clears runtime caches and restarts the queue. It does **not** run Composer or npm.
+`signaculum:upgrade` migrates (unless `--no-migrate`), syncs permissions, runs `outbound:check` (webhook config, schedule, and the tables' columns: a schema from an older beta fails it and stops the upgrade; recreate the database with `php artisan migrate:fresh --seed`), runs `access:check`, runs any version-specific data steps, runs `api-keys:check`, clears runtime caches and restarts the queue. It does **not** run Composer or npm.
 
 The upgrade never trusts a configuration cache left by an earlier build: it clears one first, re-checks before migrating, and resolves the target from CLI `--env` or process `APP_ENV` only — never from a cached environment name. It **does not** rebuild `config:cache` (or route/event/view caches); the deploy pipeline owns that step and must use the same process `APP_ENV` for build, caching and runtime. If Artisan cannot boot on a stale cache, delete it with `php scripts/clear-config-cache.php` and retry. See the [deploy runbook](./runbooks/deploy.md) for the full order and rollback steps.
 

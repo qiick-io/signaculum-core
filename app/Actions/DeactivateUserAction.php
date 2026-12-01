@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Passport\Passport;
-use Qiick\Access\Principals\DeactivationReason;
+use Qiick\Access\Enums\DeactivationReasonEnum;
 use Qiick\Access\Principals\PrincipalDirectory;
 
 /**
@@ -69,7 +69,7 @@ final class DeactivateUserAction
                 ->where('user_id', $user->getKey())
                 ->whereNull('deactivated_at')
                 ->get()
-                ->each(fn (Principal $principal) => $this->principalDirectory->deactivate($principal, DeactivationReason::Admin));
+                ->each(fn (Principal $principal) => $this->principalDirectory->deactivate($principal, DeactivationReasonEnum::Admin));
 
             $accessTokenIds = Passport::token()->newQuery()
                 ->where('user_id', $user->getKey())

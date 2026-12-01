@@ -45,7 +45,7 @@ it('lists every field of each key, newest first', function (): void {
             ->where('plainTextSecret', null)
             ->where('apiKeys', [
                 [
-                    'uuid' => $sameSecondSecond->uuid,
+                    'uuid' => $sameSecondSecond->public_id,
                     'name' => 'Same second, second',
                     'key_prefix' => $sameSecondSecond->key_prefix,
                     'scopes' => [ApiKeyScopeEnum::UsersRead->value],
@@ -58,7 +58,7 @@ it('lists every field of each key, newest first', function (): void {
                     'created_at' => now()->toIso8601String(),
                 ],
                 [
-                    'uuid' => $sameSecondFirst->uuid,
+                    'uuid' => $sameSecondFirst->public_id,
                     'name' => 'Same second, first',
                     'key_prefix' => $sameSecondFirst->key_prefix,
                     'scopes' => [ApiKeyScopeEnum::UsersRead->value],
@@ -71,7 +71,7 @@ it('lists every field of each key, newest first', function (): void {
                     'created_at' => now()->toIso8601String(),
                 ],
                 [
-                    'uuid' => $oldestKey->uuid,
+                    'uuid' => $oldestKey->public_id,
                     'name' => 'Oldest',
                     'key_prefix' => $oldestKey->key_prefix,
                     'scopes' => [ApiKeyScopeEnum::UsersRead->value],
@@ -94,11 +94,11 @@ it('confirms creating, rotating and revoking a key', function (): void {
     $apiKey = ApiKey::query()->sole();
 
     $this->actingAs($this->admin)
-        ->put(route('admin.api-keys.secret.update', $apiKey->uuid), ['expires_at' => apiKeyExpiryInput()])
+        ->put(route('admin.api-keys.secret.update', $apiKey->public_id), ['expires_at' => apiKeyExpiryInput()])
         ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'API key rotated.']);
 
     $this->actingAs($this->admin)
-        ->delete(route('admin.api-keys.destroy', $apiKey->uuid))
+        ->delete(route('admin.api-keys.destroy', $apiKey->public_id))
         ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'API key revoked.']);
 });
 
@@ -106,7 +106,7 @@ it('refuses to revoke a key for a user who is not an instance admin', function (
     $apiKey = consoleKey($this->admin, 'Kept');
 
     $this->actingAs(User::factory()->create())
-        ->delete(route('admin.api-keys.destroy', $apiKey->uuid))
+        ->delete(route('admin.api-keys.destroy', $apiKey->public_id))
         ->assertForbidden();
 
     expect($apiKey->fresh()?->isRevoked())->toBeFalse();

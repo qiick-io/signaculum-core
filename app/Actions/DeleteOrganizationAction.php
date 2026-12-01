@@ -14,7 +14,7 @@ use App\Services\WebhookDispatcherService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Qiick\Access\Principals\DeactivationReason;
+use Qiick\Access\Enums\DeactivationReasonEnum;
 use Qiick\Access\Principals\PrincipalDirectory;
 
 /**
@@ -80,7 +80,7 @@ final class DeleteOrganizationAction
                 ->where('organisation_id', $organizationId)
                 ->whereNull('deactivated_at')
                 ->get()
-                ->each(fn (Principal $principal) => $this->principalDirectory->deactivate($principal, DeactivationReason::Offboarded));
+                ->each(fn (Principal $principal) => $this->principalDirectory->deactivate($principal, DeactivationReasonEnum::Offboarded));
 
             OrganizationMembership::query()->where('organization_id', $organizationId)->delete();
             OrganizationInvitation::query()->where('organization_id', $organizationId)->delete();

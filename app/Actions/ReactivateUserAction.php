@@ -10,7 +10,7 @@ use App\Models\Principal;
 use App\Models\User;
 use App\Services\ErasureOrchestratorService;
 use Illuminate\Support\Facades\DB;
-use Qiick\Access\Principals\DeactivationReason;
+use Qiick\Access\Enums\DeactivationReasonEnum;
 
 /**
  * Reactivate a previously deactivated IdP account so login is allowed again. Tokens and
@@ -48,7 +48,7 @@ final class ReactivateUserAction
                     ->whereHas('organization')
                     ->select('organization_id'))
                 ->whereNotNull('deactivated_at')
-                ->where('deactivation_reason', DeactivationReason::Admin->value)
+                ->where('deactivation_reason', DeactivationReasonEnum::Admin->value)
                 ->update(['deactivated_at' => null, 'deactivation_reason' => null]);
         });
 

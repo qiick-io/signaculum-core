@@ -11,8 +11,8 @@ use App\Models\User;
 use Qiick\Access\EffectivePermissionResolver;
 use Qiick\Access\Principals\PrincipalDirectory;
 use Qiick\ApiKeys\AuthorizationDecision;
-use Qiick\ApiKeys\Contracts\ApiKeyRecord;
-use Qiick\ApiKeys\Contracts\KeyAuthorizer;
+use Qiick\ApiKeys\Contracts\ApiKeyRecordContract;
+use Qiick\ApiKeys\Contracts\KeyAuthorizerContract;
 use Qiick\ApiKeys\KeyContext;
 use Qiick\ApiKeys\RateLimitDecision;
 use Qiick\ApiKeys\ResourceRestrictions;
@@ -20,7 +20,7 @@ use Qiick\ApiKeys\Scope;
 use Qiick\ApiKeys\ScopeSet;
 
 /**
- * Signaculum's rules on top of qiick/laravel-api-keys' verification ({@see KeyAuthorizer}).
+ * Signaculum's rules on top of qiick/laravel-api-keys' verification ({@see KeyAuthorizerContract}).
  *
  * Admin API keys are owned by the singleton `instance_service` principal (decision 2026-11-22 /
  * #229). A key acts only while that principal is active and at least one active instance admin
@@ -29,7 +29,7 @@ use Qiick\ApiKeys\ScopeSet;
  * Instance keys carry their powers in their scopes alone, so the scope ceiling is the scopes the
  * product knows; Signaculum stores no resource restrictions, so any it finds is refused.
  */
-final class ApiKeyAuthorizerService implements KeyAuthorizer
+final class ApiKeyAuthorizerService implements KeyAuthorizerContract
 {
     public function __construct(
         private readonly InstanceAdminPresenceService $instanceAdminPresenceService,
@@ -37,7 +37,7 @@ final class ApiKeyAuthorizerService implements KeyAuthorizer
         private readonly PrincipalDirectory $principalDirectory,
     ) {}
 
-    public function authorizeActor(ApiKeyRecord $record, KeyContext $context): AuthorizationDecision
+    public function authorizeActor(ApiKeyRecordContract $record, KeyContext $context): AuthorizationDecision
     {
         if (! $record instanceof ApiKey) {
             return AuthorizationDecision::deny(__('API key owner may not use the API.'));
@@ -58,7 +58,7 @@ final class ApiKeyAuthorizerService implements KeyAuthorizer
         return AuthorizationDecision::allow();
     }
 
-    public function authorizeScopes(ApiKeyRecord $record, ScopeSet $granted, ?Scope $required, KeyContext $context): AuthorizationDecision
+    public function authorizeScopes(ApiKeyRecordContract $record, ScopeSet $granted, ?Scope $required, KeyContext $context): AuthorizationDecision
     {
         return AuthorizationDecision::allow();
     }
@@ -67,7 +67,7 @@ final class ApiKeyAuthorizerService implements KeyAuthorizer
      * @param  list<string>  $knownScopes
      * @return list<string>
      */
-    public function scopesCreatorMayGrant(ApiKeyRecord $record, array $knownScopes, KeyContext $context): array
+    public function scopesCreatorMayGrant(ApiKeyRecordContract $record, array $knownScopes, KeyContext $context): array
     {
         return $knownScopes;
     }
@@ -78,12 +78,12 @@ final class ApiKeyAuthorizerService implements KeyAuthorizer
      *
      * @return list<RateLimitDecision>
      */
-    public function rateLimit(ApiKeyRecord $record, KeyContext $context): array
+    public function rateLimit(ApiKeyRecordContract $record, KeyContext $context): array
     {
         return [];
     }
 
-    public function authorizeResources(ApiKeyRecord $record, ResourceRestrictions $resources, KeyContext $context): AuthorizationDecision
+    public function authorizeResources(ApiKeyRecordContract $record, ResourceRestrictions $resources, KeyContext $context): AuthorizationDecision
     {
         return AuthorizationDecision::deny(__('API key restrictions are not supported.'));
     }

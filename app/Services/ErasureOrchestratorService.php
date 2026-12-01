@@ -109,7 +109,7 @@ final class ErasureOrchestratorService
 
         $principals = Principal::query()->where('user_id', $user->getKey())->get();
         /** @var array<string, int> $apiKeyIdsByPublicId */
-        $apiKeyIdsByPublicId = ApiKey::query()->where('owner_id', $user->getKey())->pluck('id', 'uuid')->all();
+        $apiKeyIdsByPublicId = ApiKey::query()->where('owner_id', $user->getKey())->pluck('id', 'public_id')->all();
 
         $erasureRequest = ErasureRequest::query()->create([
             'mode' => self::MODE,

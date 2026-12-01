@@ -60,7 +60,7 @@ function erasableUser(): User
 it('erases a user in every step and closes the case without the person', function (): void {
     $user = erasableUser();
     $apiKey = ApiKey::query()->sole();
-    $originalKeyUuid = $apiKey->uuid;
+    $originalKeyUuid = $apiKey->public_id;
     DB::table('email_login_codes')->insert(['email' => $user->email, 'code_hash' => 'x', 'expires_at' => now()->addMinutes(5), 'created_at' => now(), 'updated_at' => now()]);
     DB::table('password_reset_tokens')->insert(['email' => $user->email, 'token' => 'x', 'created_at' => now()]);
 
@@ -76,7 +76,7 @@ it('erases a user in every step and closes the case without the person', functio
         // MySQL's JSON type stores object keys in its own order; run() follows STEPS.
         ->and(array_keys($erasureRequest->steps))->toEqualCanonicalizing(ErasureOrchestratorService::STEPS)
         ->and($apiKey->isRevoked())->toBeTrue()
-        ->and($apiKey->uuid)->not->toBe($originalKeyUuid)
+        ->and($apiKey->public_id)->not->toBe($originalKeyUuid)
         ->and($apiKey->name)->toBe('[erased]')
         ->and(DB::table('email_login_codes')->count())->toBe(0)
         ->and(DB::table('password_reset_tokens')->count())->toBe(0)

@@ -6,25 +6,25 @@ namespace App\Services;
 
 use App\Models\ApiKey;
 use Illuminate\Support\Facades\DB;
-use Qiick\ApiKeys\Contracts\ApiKeyRecord;
-use Qiick\ApiKeys\Contracts\ApiKeyRepository;
-use Qiick\ApiKeys\CredentialKind;
+use Qiick\ApiKeys\Contracts\ApiKeyRecordContract;
+use Qiick\ApiKeys\Contracts\ApiKeyRepositoryContract;
+use Qiick\ApiKeys\Enums\CredentialKindEnum;
 use Qiick\ApiKeys\ExpiryNoticeClaimSql;
 
 /**
- * Signaculum's `api_keys` table behind qiick/laravel-api-keys' {@see ApiKeyRepository}: the
+ * Signaculum's `api_keys` table behind qiick/laravel-api-keys' {@see ApiKeyRepositoryContract}: the
  * package verifies tokens and runs the expiry notices, the product owns the rows.
  *
  * Side effects: `recordUsage()` writes `last_used_*` without touching `updated_at` (quiet save,
  * so no activity entry); the expiry methods write the claim lease and the notified stamp with
  * the package's compare-and-set statements, bound to the run's claim token and the selected expiry.
  */
-final class ApiKeyRepositoryService implements ApiKeyRepository
+final class ApiKeyRepositoryService implements ApiKeyRepositoryContract
 {
     /**
      * The key itself, or the key whose previous prefix is still inside its grace window.
      *
-     * @return iterable<ApiKeyRecord>
+     * @return iterable<ApiKeyRecordContract>
      */
     public function findCandidatesByPrefix(#[\SensitiveParameter] string $keyPrefix): iterable
     {
@@ -37,12 +37,12 @@ final class ApiKeyRepositoryService implements ApiKeyRepository
             ->get();
     }
 
-    public function findByPublicId(string $publicId): ?ApiKeyRecord
+    public function findByPublicId(string $publicId): ?ApiKeyRecordContract
     {
-        return ApiKey::query()->where('uuid', $publicId)->first();
+        return ApiKey::query()->where('public_id', $publicId)->first();
     }
 
-    public function recordUsage(ApiKeyRecord $record, ?string $ip, ?string $userAgent, \DateTimeImmutable $usedAt): void
+    public function recordUsage(ApiKeyRecordContract $record, ?string $ip, ?string $userAgent, \DateTimeImmutable $usedAt): void
     {
         ApiKey::query()->whereKey($record->id())->firstOrFail()->forceFill([
             'last_used_at' => $usedAt,
@@ -55,13 +55,13 @@ final class ApiKeyRepositoryService implements ApiKeyRepository
      * Keys still to expire inside the notice window: one that has already expired cannot be
      * rotated any more, so an "expires soon" notice would only mislead.
      *
-     * @return iterable<ApiKeyRecord>
+     * @return iterable<ApiKeyRecordContract>
      */
     public function expiringUnnotified(\DateTimeImmutable $until): iterable
     {
         return ApiKey::query()
             ->with(['owner', 'creator'])
-            ->where('credential_kind', CredentialKind::ApiKey->value)
+            ->where('credential_kind', CredentialKindEnum::ApiKey->value)
             ->whereNull('revoked_at')
             ->whereNull('expiry_notified_at')
             ->where('expires_at', '>', now())
@@ -69,7 +69,7 @@ final class ApiKeyRepositoryService implements ApiKeyRepository
             ->lazyById();
     }
 
-    public function claimExpiryNotice(ApiKeyRecord $record, \DateTimeImmutable $now, int $leaseSeconds, string $claimToken): bool
+    public function claimExpiryNotice(ApiKeyRecordContract $record, \DateTimeImmutable $now, int $leaseSeconds, string $claimToken): bool
     {
         $leaseCutoff = $now->sub(new \DateInterval('PT'.$leaseSeconds.'S'));
 
@@ -82,7 +82,7 @@ final class ApiKeyRepositoryService implements ApiKeyRepository
         ]) === 1;
     }
 
-    public function markExpiryNotified(ApiKeyRecord $record, \DateTimeImmutable $notifiedAt, string $claimToken): bool
+    public function markExpiryNotified(ApiKeyRecordContract $record, \DateTimeImmutable $notifiedAt, string $claimToken): bool
     {
         return DB::update(ExpiryNoticeClaimSql::markNotified(), [
             self::stored($notifiedAt),
@@ -92,7 +92,7 @@ final class ApiKeyRepositoryService implements ApiKeyRepository
         ]) === 1;
     }
 
-    public function releaseExpiryNotice(ApiKeyRecord $record, string $claimToken): void
+    public function releaseExpiryNotice(ApiKeyRecordContract $record, string $claimToken): void
     {
         DB::update(ExpiryNoticeClaimSql::release(), [$record->publicId(), ...self::selectedExpiryWindow($record), $claimToken]);
     }
@@ -100,7 +100,7 @@ final class ApiKeyRepositoryService implements ApiKeyRepository
     /**
      * Signaculum never issued a legacy token format.
      *
-     * @return iterable<ApiKeyRecord>
+     * @return iterable<ApiKeyRecordContract>
      */
     public function findActiveLegacy(): iterable
     {
@@ -114,7 +114,7 @@ final class ApiKeyRepositoryService implements ApiKeyRepository
      *
      * @return array{0: string, 1: string}
      */
-    private static function selectedExpiryWindow(ApiKeyRecord $record): array
+    private static function selectedExpiryWindow(ApiKeyRecordContract $record): array
     {
         [$expiresFrom, $expiresUntil] = ExpiryNoticeClaimSql::expiryWindow($record->expiresAt() ?? new \DateTimeImmutable('@0'));
 

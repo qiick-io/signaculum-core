@@ -7,16 +7,16 @@ namespace App\Services\Access;
 use App\Exceptions\SecondFactorUnavailableException;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
-use Qiick\Access\Contracts\TwoFactorResponder;
+use Qiick\Access\Contracts\TwoFactorResponderContract;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Signaculum's answers when the two-factor requirement stops a request ({@see TwoFactorResponder}):
+ * Signaculum's answers when the two-factor requirement stops a request ({@see TwoFactorResponderContract}):
  * the security page with a toast (keeping a GET, such as an OAuth authorization request, as the
  * intended URL so the login continues after enrolment), or a refusal with an explanation when no
  * second-factor method is enabled at all.
  */
-final class AccessTwoFactorResponderService implements TwoFactorResponder
+final class AccessTwoFactorResponderService implements TwoFactorResponderContract
 {
     public function enrol(Request $request): Response
     {

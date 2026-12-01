@@ -8,7 +8,7 @@ use App\Models\Organization;
 use App\Models\Principal;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Qiick\Access\Principals\DeactivationReason;
+use Qiick\Access\Enums\DeactivationReasonEnum;
 use Qiick\Access\Principals\PrincipalDirectory;
 
 /**
@@ -35,7 +35,7 @@ final class EnsureOrganizationMembershipPrincipalAction
             // A deactivated account's new membership stays inactive until the account is
             // reactivated, with the reason ReactivateUserAction undoes.
             if (! $isAccountActive) {
-                $this->principalDirectory->deactivate($principal, DeactivationReason::Admin);
+                $this->principalDirectory->deactivate($principal, DeactivationReasonEnum::Admin);
             }
 
             return Principal::query()->whereKey($principal->getKey())->firstOrFail();
