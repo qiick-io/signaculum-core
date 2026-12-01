@@ -99,6 +99,8 @@ final class ConformanceRunner
             'C75' => $this->c75AccessGroupMigrations(),
             'C76' => $this->c76ForeignKeysIndexed(),
             'C77' => $this->c77AccessPolicySuperAdminAuthority(),
+            'C78' => $this->c78UserEmailCaseInsensitive(),
+            'C79' => $this->c79UserDateColumns(),
             default => throw new \RuntimeException("No runner for {$check['id']}."),
         };
     }
@@ -145,8 +147,15 @@ final class ConformanceRunner
             }
         }
 
-        foreach (['username', 'locale', 'timezone', 'password', 'deleted_at', 'is_active', 'last_login_at', 'last_login_ip', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_confirmed_at'] as $column) {
+        foreach (['email', 'email_verified_at', 'username', 'locale', 'timezone', 'password', 'remember_token', 'deleted_at', 'is_active', 'last_login_at', 'last_login_ip', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_confirmed_at', 'created_at', 'updated_at'] as $column) {
             $this->schema->assertColumnExists('users', $column);
+        }
+
+        // A row without a public id or an email cannot be exposed or signed in (users standard).
+        foreach ([$publicIdColumn, 'email'] as $column) {
+            if ($this->schema->isNullable('users', $column)) {
+                throw new \RuntimeException("users.{$column} must be NOT NULL.");
+            }
         }
 
         if (! $this->schema->isNullable('users', 'username')) {
@@ -159,6 +168,115 @@ final class ConformanceRunner
 
         if (! $this->schema->defaultEquals('users', 'timezone', 'UTC')) {
             throw new \RuntimeException('users.timezone must default to UTC.');
+        }
+    }
+
+    /**
+     * The users standard: an email differs from another only when it differs after
+     * lower-casing. Proved on the migrated database (a raw case-variant insert must
+     * fail on every engine, so no write path can bypass it), on the user model (it
+     * stores the canonical form) and on Fortify (it looks the account up lower-case).
+     */
+    private function c78UserEmailCaseInsensitive(): void
+    {
+        $userModel = $this->hooks->userModel();
+
+        if (! class_exists($userModel)) {
+            throw new \RuntimeException("C78 needs conformance.userModel ({$userModel}) to exist.");
+        }
+
+        $probeUser = new $userModel();
+        $probeUser->email = '  Conformance.Case@Example.TEST ';
+
+        if ($probeUser->email !== 'conformance.case@example.test') {
+            throw new \RuntimeException(
+                "{$userModel} must store email lower-cased and trimmed: use App\\Traits\\NormalisesUserEmailTrait.",
+            );
+        }
+
+        if (class_exists(\Laravel\Fortify\Fortify::class) && config('fortify.lowercase_usernames') !== true) {
+            throw new \RuntimeException('fortify.lowercase_usernames must be true, so sign-in looks the email up lower-case.');
+        }
+
+        $fixtureUserKey = $this->insertFixtureUser();
+        $localPart = 'conformance-c78-'.bin2hex(random_bytes(4));
+        $this->schema->connection()->table('users')->where('id', $fixtureUserKey)->update(['email' => $localPart.'@example.test']);
+
+        /** @var array<string, mixed> $fixtureRow */
+        $fixtureRow = (array) $this->schema->connection()->table('users')->where('id', $fixtureUserKey)->first();
+
+        // Control: a copy with a different address must insert, so the red probe below
+        // fails on the email index and not on some other column of the product.
+        try {
+            $this->schema->isolate(fn () => $this->insertUserCopy($fixtureRow, 'other-'.$localPart.'@example.test'));
+        } catch (\Throwable $exception) {
+            throw new \RuntimeException('C78 could not insert a copy of its fixture user: '.$exception->getMessage(), 0, $exception);
+        }
+
+        foreach ([strtoupper($localPart).'@Example.Test', ucfirst($localPart).'@EXAMPLE.TEST'] as $caseVariant) {
+            $isRejected = false;
+
+            try {
+                $this->schema->isolate(fn () => $this->insertUserCopy($fixtureRow, $caseVariant));
+            } catch (QueryException) {
+                $isRejected = true;
+            }
+
+            if (! $isRejected) {
+                throw new \RuntimeException(
+                    'users.email must be unique case-insensitively on '.$this->schema->driver()
+                    .': a unique index on lower(email) on PostgreSQL, the NOCASE collation on SQLite, a _ci collation on MySQL and MariaDB.',
+                );
+            }
+        }
+    }
+
+    /**
+     * Insert a copy of a users row under another email. Every other unique column
+     * gets a fresh value (a UUID, or null when nullable) so only the email can clash.
+     *
+     * @param array<string, mixed> $row
+     */
+    private function insertUserCopy(array $row, string $email): void
+    {
+        unset($row['id']);
+        $row['email'] = $email;
+
+        foreach ($this->schema->indexes('users') as $index) {
+            if (! ($index['unique'] ?? false)) {
+                continue;
+            }
+
+            foreach ($index['columns'] ?? [] as $column) {
+                if (! is_string($column) || $column === 'email' || $column === 'id' || ! array_key_exists($column, $row)) {
+                    continue;
+                }
+
+                $row[$column] = $this->schema->isNullable('users', $column) ? null : (string) Str::uuid();
+            }
+        }
+
+        $this->schema->connection()->table('users')->insert($row);
+    }
+
+    /**
+     * MySQL TIMESTAMP ends on 2038-01-19 and converts through the session time zone;
+     * every date column of the users standard is dateTime (F8).
+     */
+    private function c79UserDateColumns(): void
+    {
+        if (! in_array($this->schema->driver(), ['mysql', 'mariadb'], true)) {
+            throw new ConformanceCheckNotApplicableException(
+                'C79 applies to MySQL and MariaDB only; '.$this->schema->driver().' stores DATETIME and TIMESTAMP alike.',
+            );
+        }
+
+        foreach (['email_verified_at', 'two_factor_confirmed_at', 'last_login_at', 'created_at', 'updated_at', 'deleted_at'] as $column) {
+            $this->schema->assertColumnExists('users', $column);
+
+            if (! $this->schema->isDateTimeNotTimestamp('users', $column)) {
+                throw new \RuntimeException("users.{$column} must be dateTime, not MySQL TIMESTAMP.");
+            }
         }
     }
 

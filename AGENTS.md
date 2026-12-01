@@ -188,6 +188,15 @@ GDPR erasure across qiick packages and products: one eraser of the same shape in
 
 **Details:** `.qiick/standards/erasure.md`. Read it before writing or changing an eraser, a package store that holds personal data, a user deletion path, the erasure orchestrator or tests/Erasure.
 
+## Users
+
+Every qiick product keeps its own `users` table, but the columns that carry security stay the same shape in every product (the maintainer, 2026-12-01; baseline in `knowledge/decisions/2026-11-19-fleet-core-schema`). Groups, memberships and roles are not part of this page: they live in `qiick/laravel-access`.
+
+- **Email:** stored lower-case and trimmed by `App\Traits\NormalisesUserEmailTrait` (synced, do not edit) on the user model, and unique case-insensitively in the database on every engine, so no write path (a FormRequest, an SSO or LDAP sync, a seeder) can create `Mario@x.it` next to `mario@x.it`. Fortify runs with `lowercase_usernames => true`.
+- **Shape:** copy the columns from the migration stub `standards/php/users/0001_01_01_000000_create_users_table.php` in app-ui; product-only columns are free. Conformance C1, C78 and C79 prove the migrated table.
+
+**Details:** `.qiick/standards/users.md`. Read it before creating or changing the users table, its migration, the User model, user factories or seeders, sign-in, registration, SSO or directory provisioning.
+
 ## Testing
 
 - Pest for PHP (`*Test.php`), Vitest or `node:test` for TypeScript / scripts. Test behaviour, not private structure.
@@ -290,7 +299,7 @@ Machines enforce these in CI; keep them green, and never silence one to get gree
 
 - **PHP quality floor:** PHPStan (Larastan) at level **8** at least in apps and **`max`** in packages; the level never drops and `phpstan-baseline.neon` only shrinks. Apps run Pest with line coverage in CI and fail below the committed `coverage-floor.txt`, which only rises; packages keep a fixed minimum per path. Both run in the reusable `php-quality.yml`.
 - **Fleet conformance:** every core-hardening decision ships with a check in `tests/Conformance` (synced from the pack). The suite runs on a freshly migrated database; engine-dependent checks need PostgreSQL and MySQL via the reusable `conformance.yml`. A product skips a check only with a `divergences` object (`reason`, `decision`, `review_by`). Catalogue: [`standards/CONFORMANCE.md`](../CONFORMANCE.md).
-- **Package compatibility matrix:** every qiick Composer package shares one Laravel / PHP matrix (`standards/package-matrix.json`, reusable [`package-matrix.yml`](../../.github/workflows/package-matrix.yml)): PHP 8.3 / 8.4 / 8.5 × Laravel 12 / 13 × `lowest` / `stable`, plus the database targets (SQLite, MySQL 8.4, MariaDB 11.4 LTS, PostgreSQL 17, digest-pinned). A package with a higher minimum PHP version excludes unsupported versions through the workflow input (laravel-audit excludes PHP 8.3). Adding a major is an app-ui release packages adopt on the next pin bump; dropping one is a **major** for each package. With `"package": true` in `qiick-standards.json`, the standards check fails when CI does not call the workflow and expand both outputs with `fromJSON`. Docs: [`docs/package-matrix.md`](../../docs/package-matrix.md).
+- **Package compatibility matrix:** every qiick Composer package shares one Laravel / PHP matrix (`standards/package-matrix.json`, reusable [`package-matrix.yml`](../../.github/workflows/package-matrix.yml)): PHP 8.4 / 8.5 × Laravel 12 / 13 × `lowest` / `stable`, plus the database targets (SQLite, MySQL 8.4, MariaDB 11.4 LTS, PostgreSQL 17, digest-pinned). A package with a higher minimum PHP version excludes unsupported versions through the workflow input. Adding a major is an app-ui release packages adopt on the next pin bump; dropping one is a **major** for each package. With `"package": true` in `qiick-standards.json`, the standards check fails when CI does not call the workflow and expand both outputs with `fromJSON`. Docs: [`docs/package-matrix.md`](../../docs/package-matrix.md).
 
 **Details:** `.qiick/standards/checks.md`. Read it before fixing a failing check, adding or changing a GitHub Actions workflow, or touching a baseline, `knip.json`, a ratchet, the conformance suite or the strict-model setup.
 
