@@ -1,6 +1,6 @@
 {
-    "$comment": "qiick standards pack: https://github.com/qiick-io/app-ui/tree/e538e6ae6d176c8435649d669f4b4e70f677763d/standards. Sync: node <app-ui>/scripts/sync-standards.mjs --target .",
-    "ref": "e538e6ae6d176c8435649d669f4b4e70f677763d",
+    "$comment": "qiick standards pack: https://github.com/qiick-io/app-ui/tree/764a4f17e6bafead00adee8f48ee8aed44da5ad6/standards. Sync: node <app-ui>/scripts/sync-standards.mjs --target .",
+    "ref": "764a4f17e6bafead00adee8f48ee8aed44da5ad6",
     "uiPreset": "Signaculum (rose, 348°) once app-ui ships it; until then the shared base theme",
     "php": true,
     "frontendRoots": ["resources/js"],

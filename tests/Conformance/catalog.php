@@ -21,7 +21,7 @@ return [
     [
         'id' => 'C1',
         'tag' => 'schema',
-        'description' => 'users baseline: bigint id; UUID public_id UNIQUE (or subject divergence); nullable unique lowercase username; locale; timezone default UTC; nullable password; deleted_at; is_active; last_login_*; Fortify 2FA columns',
+        'description' => 'users baseline: bigint id; NOT NULL UUID public_id UNIQUE (or subject divergence); NOT NULL email; email_verified_at; remember_token; created_at/updated_at; nullable unique lowercase username; locale; timezone default UTC; nullable password; deleted_at; is_active; last_login_*; Fortify 2FA columns',
         'decision' => 'knowledge/decisions/2026-11-19-fleet-core-schema',
     ],
     [
@@ -286,5 +286,17 @@ return [
         'tag' => 'behaviour',
         'description' => 'The same super-admin user passes a product policy exception as a web actor and is denied as a scoped API actor (usesLaravelAccess)',
         'decision' => 'knowledge/decisions/2026-11-22-laravel-access-package',
+    ],
+    [
+        'id' => 'C78',
+        'tag' => 'behaviour',
+        'description' => 'users.email unique case-insensitively on every engine (a raw case-variant insert fails); the user model stores email lower-cased and trimmed; fortify.lowercase_usernames on',
+        'decision' => 'knowledge/decisions/2026-11-19-fleet-core-schema',
+    ],
+    [
+        'id' => 'C79',
+        'tag' => 'schema',
+        'description' => 'users date columns (email_verified_at, two_factor_confirmed_at, last_login_at, created_at, updated_at, deleted_at) are dateTime, not MySQL TIMESTAMP (only MySQL and MariaDB tell the two apart; passes elsewhere)',
+        'decision' => 'knowledge/decisions/2026-11-24-fleet-conventions',
     ],
 ];
