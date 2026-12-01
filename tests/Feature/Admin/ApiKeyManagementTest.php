@@ -87,13 +87,13 @@ it('rotates a key in place: same row, prefix, scopes and audit trail', function 
     $before = $issuedApiKey->apiKey->fresh();
     $this->freezeSecond();
 
-    $this->actingAs($admin)->put(route('admin.api-keys.secret.update', $issuedApiKey->apiKey->uuid), ['expires_at' => apiKeyExpiryInput()])
+    $this->actingAs($admin)->put(route('admin.api-keys.secret.update', $issuedApiKey->apiKey->public_id), ['expires_at' => apiKeyExpiryInput()])
         ->assertRedirect(route('admin.api-keys.index'));
 
     $after = $issuedApiKey->apiKey->fresh();
 
     expect(ApiKey::query()->count())->toBe(1)
-        ->and($after?->uuid)->toBe($before?->uuid)
+        ->and($after?->public_id)->toBe($before?->public_id)
         ->and($after?->key_prefix)->toBe($before?->key_prefix)
         ->and($after?->scopes)->toBe($before?->scopes)
         ->and($after?->key_hash)->not->toBe($before?->key_hash)
@@ -108,7 +108,7 @@ it('refuses to rotate a revoked or expired key', function (array $keyState): voi
     $issuedApiKey->apiKey->forceFill($keyState)->saveQuietly();
     $keyHashBefore = $issuedApiKey->apiKey->key_hash;
 
-    $this->actingAs($admin)->put(route('admin.api-keys.secret.update', $issuedApiKey->apiKey->uuid), ['expires_at' => apiKeyExpiryInput()])->assertForbidden();
+    $this->actingAs($admin)->put(route('admin.api-keys.secret.update', $issuedApiKey->apiKey->public_id), ['expires_at' => apiKeyExpiryInput()])->assertForbidden();
 
     expect($issuedApiKey->apiKey->fresh()?->key_hash)->toBe($keyHashBefore);
 })->with([
@@ -121,12 +121,12 @@ it('lets any instance admin rotate or revoke an instance_service key', function 
     $otherAdmin = apiKeyIssuingAdmin();
     $issuedApiKey = app(CreateApiKeyAction::class)->execute($owner, new ApiKeyData('Mine', [ApiKeyScopeEnum::UsersRead->value], expiresAt: apiKeyExpiry()));
 
-    $this->actingAs($otherAdmin)->put(route('admin.api-keys.secret.update', $issuedApiKey->apiKey->uuid), ['expires_at' => apiKeyExpiryInput()])
+    $this->actingAs($otherAdmin)->put(route('admin.api-keys.secret.update', $issuedApiKey->apiKey->public_id), ['expires_at' => apiKeyExpiryInput()])
         ->assertRedirect(route('admin.api-keys.index'));
 
     expect($issuedApiKey->apiKey->fresh()?->isActive())->toBeTrue();
 
-    $this->actingAs($otherAdmin)->delete(route('admin.api-keys.destroy', $issuedApiKey->apiKey->uuid))
+    $this->actingAs($otherAdmin)->delete(route('admin.api-keys.destroy', $issuedApiKey->apiKey->public_id))
         ->assertRedirect(route('admin.api-keys.index'));
 
     expect($issuedApiKey->apiKey->fresh()?->isRevoked())->toBeTrue();
@@ -193,12 +193,12 @@ it('revokes a key and keeps the row', function (): void {
     $admin = apiKeyIssuingAdmin();
     $issuedApiKey = app(CreateApiKeyAction::class)->execute($admin, new ApiKeyData('Gone', [ApiKeyScopeEnum::UsersRead->value], expiresAt: apiKeyExpiry()));
 
-    $this->actingAs($admin)->delete(route('admin.api-keys.destroy', $issuedApiKey->apiKey->uuid))
+    $this->actingAs($admin)->delete(route('admin.api-keys.destroy', $issuedApiKey->apiKey->public_id))
         ->assertRedirect(route('admin.api-keys.index'));
 
     expect($issuedApiKey->apiKey->fresh()?->revoked_at)->not->toBeNull();
 
-    $this->actingAs($admin)->delete(route('admin.api-keys.destroy', $issuedApiKey->apiKey->uuid));
+    $this->actingAs($admin)->delete(route('admin.api-keys.destroy', $issuedApiKey->apiKey->public_id));
 
     expect(Activity::query()->where('log_name', 'api-keys')->where('event', 'revoked')->count())->toBe(1);
 });

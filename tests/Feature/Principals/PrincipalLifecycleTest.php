@@ -17,9 +17,9 @@ use App\Models\Principal;
 use App\Models\User;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
-use Qiick\Access\Principals\DeactivationReason;
+use Qiick\Access\Enums\DeactivationReasonEnum;
 use Qiick\Access\Principals\PrincipalDirectory;
-use Qiick\ApiKeys\RevocationReason;
+use Qiick\ApiKeys\Enums\ApiKeyRevocationReasonEnum;
 
 /**
  * Fleet principals: one human principal per organisation membership; Admin API
@@ -243,10 +243,10 @@ test('deactivating the instance service principal revokes the Admin API keys it 
     ['apiKey' => $apiKey] = adminApiKey([ApiKeyScopeEnum::UsersRead->value]);
     $instancePrincipal = Principal::query()->whereKey($apiKey->owner_principal_id)->firstOrFail();
 
-    app(PrincipalDirectory::class)->deactivate($instancePrincipal, DeactivationReason::Admin);
+    app(PrincipalDirectory::class)->deactivate($instancePrincipal, DeactivationReasonEnum::Admin);
 
     expect($apiKey->refresh()->revoked_at)->not->toBeNull()
-        ->and($apiKey->revokedReason())->toBe(RevocationReason::Owner);
+        ->and($apiKey->revocationReason())->toBe(ApiKeyRevocationReasonEnum::Owner);
 });
 
 // A membership principal is active exactly while the account is active and the membership
@@ -290,7 +290,7 @@ test('reactivating a user never revives the principal of a membership removed me
     app(ReactivateUserAction::class)->execute($member->refresh());
 
     expect($principal->refresh()->deactivated_at)->not->toBeNull()
-        ->and($principal->deactivation_reason)->toBe(DeactivationReason::Offboarded);
+        ->and($principal->deactivation_reason)->toBe(DeactivationReasonEnum::Offboarded);
 });
 
 // The account state is read under a lock on the user row, never from the caller's copy: a
@@ -309,7 +309,7 @@ test('a membership created from a stale copy of a since deactivated account gets
     $principal = Principal::query()->where('user_id', $member->getKey())->where('organisation_id', $organization->getKey())->firstOrFail();
 
     expect($principal->deactivated_at)->not->toBeNull()
-        ->and($principal->deactivation_reason)->toBe(DeactivationReason::Admin);
+        ->and($principal->deactivation_reason)->toBe(DeactivationReasonEnum::Admin);
 });
 
 // Deactivation and reactivation write the state on the row they locked, not on the caller's copy:

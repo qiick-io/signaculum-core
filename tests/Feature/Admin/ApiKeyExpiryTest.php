@@ -123,7 +123,7 @@ it('sets the expiry chosen at rotation, up to the maximum counted from the rotat
     $this->travel(20)->days();
 
     $this->actingAs($this->admin)
-        ->put(route('admin.api-keys.secret.update', $apiKey->uuid), ['expires_at' => now()->addDays(90)->toDateTimeString()])
+        ->put(route('admin.api-keys.secret.update', $apiKey->public_id), ['expires_at' => now()->addDays(90)->toDateTimeString()])
         ->assertSessionHasNoErrors()
         ->assertRedirect(route('admin.api-keys.index'));
 
@@ -135,7 +135,7 @@ it('refuses a rotation without an expiry or past the maximum', function (array $
     $keyHashBefore = $apiKey->key_hash;
 
     $this->actingAs($this->admin)
-        ->putJson(route('admin.api-keys.secret.update', $apiKey->uuid), $payload)
+        ->putJson(route('admin.api-keys.secret.update', $apiKey->public_id), $payload)
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['expires_at' => $message]);
 
@@ -211,13 +211,13 @@ it('checks and stores an expiry sent with an offset as the same instant, at rota
     $apiKey = issuedKeyToRotate($this->admin);
 
     $this->actingAs($this->admin)
-        ->putJson(route('admin.api-keys.secret.update', $apiKey->uuid), [
+        ->putJson(route('admin.api-keys.secret.update', $apiKey->public_id), [
             'expires_at' => now()->addDays(90)->addSecond()->setTimezone($offset)->toIso8601String(),
         ])
         ->assertUnprocessable();
 
     $this->actingAs($this->admin)
-        ->put(route('admin.api-keys.secret.update', $apiKey->uuid), [
+        ->put(route('admin.api-keys.secret.update', $apiKey->public_id), [
             'expires_at' => now()->addDays(90)->setTimezone($offset)->toIso8601String(),
         ])
         ->assertSessionHasNoErrors();

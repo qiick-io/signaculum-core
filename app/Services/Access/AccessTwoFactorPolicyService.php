@@ -8,14 +8,14 @@ use App\Models\User;
 use App\Services\SecondFactorAvailabilityService;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Contracts\Auth\Authenticatable;
-use Qiick\Access\Contracts\TwoFactorPolicy;
+use Qiick\Access\Contracts\TwoFactorPolicyContract;
 
 /**
  * The instance setting "require two-factor authentication" for qiick/laravel-access'
- * `EnsureTwoFactorIsEnabled` ({@see TwoFactorPolicy}). Only a factor this instance can challenge
+ * `EnsureTwoFactorIsEnabled` ({@see TwoFactorPolicyContract}). Only a factor this instance can challenge
  * counts (config/fortify.php decides which methods are enabled, #169).
  */
-final class AccessTwoFactorPolicyService implements TwoFactorPolicy
+final class AccessTwoFactorPolicyService implements TwoFactorPolicyContract
 {
     public function __construct(
         private readonly SettingsRepositoryService $settingsRepositoryService,

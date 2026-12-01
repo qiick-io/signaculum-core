@@ -6,27 +6,27 @@ namespace App\Services;
 
 use App\Models\ApiKey;
 use App\Models\User;
-use Qiick\ApiKeys\Contracts\ApiKeyRecord;
-use Qiick\ApiKeys\Contracts\ExpiryRecipientResolver;
-use Qiick\ApiKeys\ExpiryRecipient;
+use Qiick\ApiKeys\Contracts\ApiKeyRecordContract;
+use Qiick\ApiKeys\Contracts\ExpiryRecipientResolverContract;
+use Qiick\ApiKeys\Enums\ExpiryRecipientEnum;
 
 /**
  * Who `api-keys:notify-expiring` warns about an expiring Admin API key
- * ({@see ExpiryRecipientResolver}): the owner and the issuer while they are still active
+ * ({@see ExpiryRecipientResolverContract}): the owner and the issuer while they are still active
  * instance admins, and every active instance admin when neither is, so a key nobody can act on
  * never expires unannounced (decision 2026-11-22).
  */
-final class ApiKeyExpiryRecipientService implements ExpiryRecipientResolver
+final class ApiKeyExpiryRecipientService implements ExpiryRecipientResolverContract
 {
     public function __construct(
         private readonly InstanceAdminPresenceService $instanceAdminPresenceService,
     ) {}
 
     /**
-     * @param  list<ExpiryRecipient>  $roles
+     * @param  list<ExpiryRecipientEnum>  $roles
      * @return iterable<User>
      */
-    public function recipientsFor(ApiKeyRecord $record, array $roles): iterable
+    public function recipientsFor(ApiKeyRecordContract $record, array $roles): iterable
     {
         if (! $record instanceof ApiKey) {
             return [];
@@ -34,11 +34,11 @@ final class ApiKeyExpiryRecipientService implements ExpiryRecipientResolver
 
         $candidates = [];
 
-        if (in_array(ExpiryRecipient::Owner, $roles, true)) {
+        if (in_array(ExpiryRecipientEnum::Owner, $roles, true)) {
             $candidates[] = $record->owner;
         }
 
-        if (in_array(ExpiryRecipient::Issuer, $roles, true)) {
+        if (in_array(ExpiryRecipientEnum::Issuer, $roles, true)) {
             $candidates[] = $record->creator;
         }
 

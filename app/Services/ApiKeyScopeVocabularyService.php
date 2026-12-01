@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Enums\ApiKeyScopeEnum;
-use Qiick\ApiKeys\Contracts\ScopeVocabulary;
+use Qiick\ApiKeys\Contracts\ScopeVocabularyContract;
 
 /**
- * The Admin API scopes ({@see ApiKeyScopeEnum}) as qiick/laravel-api-keys' {@see ScopeVocabulary}:
+ * The Admin API scopes ({@see ApiKeyScopeEnum}) as qiick/laravel-api-keys' {@see ScopeVocabularyContract}:
  * a stored scope outside it makes the whole set unusable (fail closed).
  */
-final class ApiKeyScopeVocabularyService implements ScopeVocabulary
+final class ApiKeyScopeVocabularyService implements ScopeVocabularyContract
 {
     /**
      * @return list<string>

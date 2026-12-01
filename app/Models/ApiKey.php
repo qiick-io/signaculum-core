@@ -13,10 +13,10 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
-use Qiick\ApiKeys\Contracts\ApiKeyRecord;
-use Qiick\ApiKeys\CredentialKind;
+use Qiick\ApiKeys\Contracts\ApiKeyRecordContract;
+use Qiick\ApiKeys\Enums\ApiKeyRevocationReasonEnum;
+use Qiick\ApiKeys\Enums\CredentialKindEnum;
 use Qiick\ApiKeys\IpAllowlist;
-use Qiick\ApiKeys\RevocationReason;
 use Qiick\ApiKeys\Scope;
 use Qiick\ApiKeys\ScopeSet;
 use Spatie\Activitylog\Support\LogOptions;
@@ -26,14 +26,14 @@ use Spatie\Activitylog\Support\LogOptions;
  * (`docs/reference-schema.md`): looked up by its public `key_prefix`, the full token stored only
  * as a SHA-256 hash, and the secret replaced by the last rotation kept in `previous_key_hash`
  * until `previous_key_valid_until`. The package's `TokenCodec` issues and verifies tokens; this
- * model is the product-owned {@see ApiKeyRecord} it reads. The plain-text token is never an
+ * model is the product-owned {@see ApiKeyRecordContract} it reads. The plain-text token is never an
  * attribute.
  *
  * Nothing is mass assignable: every write names its columns through `forceFill()` in an action,
  * so a request payload can never reach a hash, an owner or an expiry by accident.
  *
  * @property int $id
- * @property string $uuid
+ * @property string $public_id
  * @property string $name
  * @property string|null $description
  * @property string $key_prefix
@@ -67,13 +67,13 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string|null $exposure_source
  * @property Carbon|null $revoked_at
  * @property int|null $revoked_by
- * @property string|null $revoked_reason
+ * @property string|null $revocation_reason
  * @property string|null $revocation_note
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
 #[Hidden(['key_hash', 'previous_key_hash', 'expiry_notice_claim_token'])]
-class ApiKey extends Model implements ApiKeyRecord
+class ApiKey extends Model implements ApiKeyRecordContract
 {
     use HasUuids, LogsApplicationActivityTrait, RejectsInvalidUuidRouteKeysTrait;
 
@@ -82,12 +82,12 @@ class ApiKey extends Model implements ApiKeyRecord
      */
     public function uniqueIds(): array
     {
-        return ['uuid'];
+        return ['public_id'];
     }
 
     public function getRouteKeyName(): string
     {
-        return 'uuid';
+        return 'public_id';
     }
 
     /**
@@ -189,7 +189,7 @@ class ApiKey extends Model implements ApiKeyRecord
 
     public function publicId(): string
     {
-        return $this->uuid;
+        return $this->public_id;
     }
 
     public function keyPrefix(): string
@@ -227,10 +227,10 @@ class ApiKey extends Model implements ApiKeyRecord
         return $this->previous_key_valid_until?->toDateTimeImmutable();
     }
 
-    public function credentialKind(): CredentialKind
+    public function credentialKind(): CredentialKindEnum
     {
         // An unknown stored value reads as an OAuth grant, which the authenticator refuses.
-        return CredentialKind::tryFrom($this->credential_kind) ?? CredentialKind::OauthGrant;
+        return CredentialKindEnum::tryFrom($this->credential_kind) ?? CredentialKindEnum::OauthGrant;
     }
 
     public function oauthClientId(): ?string
@@ -314,9 +314,9 @@ class ApiKey extends Model implements ApiKeyRecord
         return $this->revoked_by;
     }
 
-    public function revokedReason(): ?RevocationReason
+    public function revocationReason(): ?ApiKeyRevocationReasonEnum
     {
-        return $this->revoked_reason === null ? null : RevocationReason::tryFrom($this->revoked_reason);
+        return $this->revocation_reason === null ? null : ApiKeyRevocationReasonEnum::tryFrom($this->revocation_reason);
     }
 
     public function revocationNote(): ?string

@@ -13,7 +13,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Laravel\Passport\Passport;
-use Qiick\Access\Principals\DeactivationReason;
+use Qiick\Access\Enums\DeactivationReasonEnum;
 use Spatie\Activitylog\Models\Activity;
 
 /**
@@ -143,7 +143,7 @@ it('suspends an agent at once: client, tokens and new token requests', function 
         ->assertRedirect(route('admin.agents.index'));
 
     expect($agent['principal']->fresh()?->deactivated_at)->not->toBeNull()
-        ->and($agent['principal']->fresh()?->deactivation_reason)->toBe(DeactivationReason::Admin)
+        ->and($agent['principal']->fresh()?->deactivation_reason)->toBe(DeactivationReasonEnum::Admin)
         ->and($agent['client']->fresh()?->revoked)->toBeTrue()
         ->and(Passport::token()->newQuery()->where('client_id', $agent['client']->getKey())->where('revoked', false)->exists())->toBeFalse()
         ->and(Activity::query()->where('log_name', 'agents')->where('event', 'suspended')->sole()->causer_id)->toEqual($fixture['admin']->getKey());
@@ -166,7 +166,7 @@ it('suspends an agent when its owner leaves the organisation', function (): void
 
     app(RemoveOrganizationMemberAction::class)->execute($fixture['organisation'], $fixture['owner']);
 
-    expect($agent['principal']->fresh()?->deactivation_reason)->toBe(DeactivationReason::OwnerDeactivated)
+    expect($agent['principal']->fresh()?->deactivation_reason)->toBe(DeactivationReasonEnum::OwnerDeactivated)
         ->and($agent['client']->fresh()?->revoked)->toBeTrue()
         ->and(Passport::token()->newQuery()->where('client_id', $agent['client']->getKey())->where('revoked', false)->exists())->toBeFalse();
 

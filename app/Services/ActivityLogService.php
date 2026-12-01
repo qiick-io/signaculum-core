@@ -29,7 +29,7 @@ final class ActivityLogService
             // Admin API actions are caused by the key's service account; filtering by a user also
             // shows those of the keys they created (`properties.api_key_id`, a UUID string, so
             // the JSON comparison behaves the same on every driver).
-            $apiKeyIds = ApiKey::query()->whereIn('created_by', $filters['user_ids'])->pluck('uuid')->all();
+            $apiKeyIds = ApiKey::query()->whereIn('created_by', $filters['user_ids'])->pluck('public_id')->all();
 
             $query->where(function (Builder $causers) use ($filters, $apiKeyIds): void {
                 // causer_id is a string column (UUID and integer keys share it); PostgreSQL

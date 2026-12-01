@@ -13,7 +13,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
-use Qiick\Outbound\Delivery\DeliveryStatus;
+use Qiick\Outbound\Enums\WebhookDeliveryStatusEnum;
 use Qiick\Outbound\Models\WebhookDelivery;
 use Qiick\Outbound\Models\WebhookEndpointSecret;
 use Qiick\Outbound\Webhooks\StandardWebhookVerifier;
@@ -36,7 +36,7 @@ test('an event is stored once per active endpoint subscribed to its type', funct
 
     expect($deliveries)->toHaveCount(1)
         ->and($deliveries->first()?->endpoint_id)->toBe($subscribed->id)
-        ->and($deliveries->first()?->status)->toBe(DeliveryStatus::Pending)
+        ->and($deliveries->first()?->status)->toBe(WebhookDeliveryStatusEnum::Pending)
         ->and($deliveries->first()?->event_type)->toBe('user.created');
 });
 
@@ -75,7 +75,7 @@ test('the worker sends a Standard Webhooks request that verifies with the endpoi
         ->and(array_keys($body))->toBe(['type', 'timestamp', 'data'])
         ->and($body['type'])->toBe('user.created')
         ->and($body['data'])->toBe(['user_id' => 'subject-1'])
-        ->and(WebhookDelivery::query()->sole()->status)->toBe(DeliveryStatus::Delivered);
+        ->and(WebhookDelivery::query()->sole()->status)->toBe(WebhookDeliveryStatusEnum::Delivered);
 
     app(StandardWebhookVerifier::class)->verify(
         $request->body(),
@@ -96,7 +96,7 @@ test('a private destination is refused unless the instance allows private webhoo
     $this->artisan('outbound:work-deliveries')->assertSuccessful();
 
     expect($http->recorded())->toBeEmpty()
-        ->and(WebhookDelivery::query()->sole()->status)->not->toBe(DeliveryStatus::Delivered);
+        ->and(WebhookDelivery::query()->sole()->status)->not->toBe(WebhookDeliveryStatusEnum::Delivered);
 
     app(WebhookEndpointUrlService::class)->savePrivateHostsSetting(true);
     WebhookDelivery::query()->update(['next_attempt_at' => now()->subSecond()]);
@@ -128,7 +128,7 @@ test('the send job delivers the first attempt at once', function (): void {
     app()->call([new SendWebhookDeliveriesJob, 'handle']);
 
     expect($http->recorded())->toHaveCount(1)
-        ->and(WebhookDelivery::query()->sole()->status)->toBe(DeliveryStatus::Delivered);
+        ->and(WebhookDelivery::query()->sole()->status)->toBe(WebhookDeliveryStatusEnum::Delivered);
 });
 
 test('turning private webhook URLs off stops deliveries to a private endpoint already registered', function (): void {
@@ -159,7 +159,7 @@ test('an edit that moves and disables an endpoint holds its pending delivery', f
     $this->artisan('outbound:work-deliveries')->assertSuccessful();
 
     expect($http->recorded())->toBeEmpty()
-        ->and(WebhookDelivery::query()->sole()->status)->toBe(DeliveryStatus::Pending);
+        ->and(WebhookDelivery::query()->sole()->status)->toBe(WebhookDeliveryStatusEnum::Pending);
 });
 
 // A queue worker stops a job after 60 seconds by default: the job starts no send once

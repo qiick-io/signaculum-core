@@ -8,7 +8,7 @@ use App\Enums\PrincipalTypeEnum;
 use App\Models\Organization;
 use App\Models\Principal;
 use App\Models\User;
-use Qiick\Access\Principals\DeactivationReason;
+use Qiick\Access\Enums\DeactivationReasonEnum;
 use Qiick\Access\Principals\PrincipalDirectory;
 
 /**
@@ -33,15 +33,15 @@ final class DeactivateOrganizationMembershipPrincipalAction
             ->first();
 
         if ($principal !== null) {
-            $this->principalDirectory->deactivate($principal, DeactivationReason::Offboarded);
+            $this->principalDirectory->deactivate($principal, DeactivationReasonEnum::Offboarded);
 
             // The package keeps an earlier reason. One deactivated with the account (`admin`) is
             // now offboarded too: the membership is gone, so reactivating the account must not
             // revive it, and rejoining (forMember()) reopens it.
             Principal::query()
                 ->whereKey($principal->getKey())
-                ->where('deactivation_reason', DeactivationReason::Admin->value)
-                ->update(['deactivation_reason' => DeactivationReason::Offboarded->value]);
+                ->where('deactivation_reason', DeactivationReasonEnum::Admin->value)
+                ->update(['deactivation_reason' => DeactivationReasonEnum::Offboarded->value]);
         }
     }
 }

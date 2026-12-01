@@ -7,7 +7,7 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
-use Qiick\ApiKeys\Exceptions\ApiKeyRejection;
+use Qiick\ApiKeys\Exceptions\ApiKeyRejectionException;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -33,7 +33,7 @@ final class ThrottleApiAddressMiddleware
 
         try {
             if (RateLimiter::tooManyAttempts($bucketKey, $maximumAttempts)) {
-                return ApiKeyRejection::rateLimited(RateLimiter::availableIn($bucketKey), $maximumAttempts, remaining: 0)->render();
+                return ApiKeyRejectionException::rateLimited(RateLimiter::availableIn($bucketKey), $maximumAttempts, remaining: 0)->render();
             }
 
             RateLimiter::hit($bucketKey);
@@ -41,7 +41,7 @@ final class ThrottleApiAddressMiddleware
             // An unreachable store fails closed like the package does, never as a bare 500.
             report($exception);
 
-            return ApiKeyRejection::serviceUnavailable()->render();
+            return ApiKeyRejectionException::serviceUnavailable()->render();
         }
 
         return $next($request);

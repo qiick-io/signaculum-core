@@ -43,7 +43,7 @@ final class ApiKeyController extends Controller
             ->orderByDesc('id')
             ->get()
             ->map(static fn (ApiKey $apiKey): array => [
-                'uuid' => $apiKey->uuid,
+                'uuid' => $apiKey->public_id,
                 'name' => $apiKey->name,
                 'key_prefix' => $apiKey->key_prefix,
                 'scopes' => $apiKey->scopes,

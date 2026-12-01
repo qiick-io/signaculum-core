@@ -10,11 +10,11 @@ use App\Services\ApiKeyAuthorizerService;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Qiick\Access\Contracts\ActorContext;
-use Qiick\Access\Contracts\ActorKind;
+use Qiick\Access\Data\ActorContextData;
+use Qiick\Access\Enums\ActorKindEnum;
 use Qiick\Access\Laravel\AccessContext;
 use Qiick\ApiKeys\ApiKeyAuthenticator;
-use Qiick\ApiKeys\Exceptions\ApiKeyRejection;
+use Qiick\ApiKeys\Exceptions\ApiKeyRejectionException;
 use Qiick\ApiKeys\Http\BearerTokenExtractor;
 use Qiick\ApiKeys\Http\KeyContextFactory;
 use Symfony\Component\HttpFoundation\Response;
@@ -53,7 +53,7 @@ final class AuthenticateApiKeyMiddleware
 
         try {
             $authentication = $this->apiKeyAuthenticator->authenticate($presentedToken, KeyContextFactory::fromRequest($request));
-        } catch (ApiKeyRejection $rejection) {
+        } catch (ApiKeyRejectionException $rejection) {
             return $rejection->render();
         }
 
@@ -71,7 +71,7 @@ final class AuthenticateApiKeyMiddleware
         Auth::shouldUse('api-key');
         // The verified actor for qiick/laravel-access: an API actor (no super-admin authority),
         // carried by the jobs this request queues.
-        AccessContext::enter(new ActorContext(ActorKind::ApiKey, $actingAdmin, $apiKey->uuid));
+        AccessContext::enter(new ActorContextData(ActorKindEnum::ApiKey, $actingAdmin, $apiKey->public_id));
 
         // The global locale middleware ran before key auth; apply the actor's locale here.
         SetLocaleMiddleware::applyPrincipalLocale($request, is_string($actingAdmin->locale) ? $actingAdmin->locale : null);

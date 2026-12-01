@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace App\Services\Access;
 
 use App\Enums\RoleEnum;
-use Qiick\Access\Contracts\RoleCatalog;
+use Qiick\Access\Contracts\RoleCatalogContract;
 
 /**
- * Signaculum's role names for qiick/laravel-access ({@see RoleCatalog}).
+ * Signaculum's role names for qiick/laravel-access ({@see RoleCatalogContract}).
  */
-final class AccessRoleCatalogService implements RoleCatalog
+final class AccessRoleCatalogService implements RoleCatalogContract
 {
     public function superAdminRoleName(): string
     {

@@ -7,14 +7,14 @@ namespace App\Http\Requests\Admin;
 use App\Enums\PermissionEnum;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
-use Qiick\Access\Http\Concerns\AuthorizesWithPermission;
+use Qiick\Access\Http\Concerns\AuthorizesWithPermissionTrait;
 
 /**
  * Validate bulk restore / force-delete of soft-deleted user groups.
  */
 class BulkUserGroupActionRequest extends FormRequest
 {
-    use AuthorizesWithPermission;
+    use AuthorizesWithPermissionTrait;
 
     public function authorize(): bool
     {
