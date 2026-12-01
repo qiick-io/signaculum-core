@@ -560,8 +560,6 @@
             "empty": {
                 "title": "Noch keine Benutzer",
                 "description": "Erstellen Sie das erste Konto für diese Signaculum-Instanz.",
-                "filteredTitle": "Keine Benutzer gefunden",
-                "filteredDescription": "Versuchen Sie eine andere Suche oder setzen Sie die Filter zurück.",
                 "cta": "Neuer Benutzer"
             }
         },
@@ -631,8 +629,6 @@
             "empty": {
                 "title": "Noch keine Anwendungen",
                 "description": "Registrieren Sie den ersten OIDC-Client für diese Signaculum-Instanz.",
-                "filteredTitle": "Keine Anwendungen gefunden",
-                "filteredDescription": "Versuchen Sie eine andere Suche oder setzen Sie die Filter zurück.",
                 "cta": "Neue Anwendung"
             }
         },
@@ -718,8 +714,6 @@
             "empty": {
                 "title": "Noch keine Gruppen",
                 "description": "Erstellen Sie eine Gruppe, um mehreren Benutzern dieselben Rollen zu geben.",
-                "filteredTitle": "Keine passenden Gruppen",
-                "filteredDescription": "Andere Suche versuchen oder Filter zurücksetzen.",
                 "cta": "Neue Gruppe"
             },
             "confirm": {
@@ -934,6 +928,9 @@
         "filterBy": "Filtern nach…",
         "filters": "Filter",
         "from": "Von",
+        "noResultsDescription": "Ändern oder entfernen Sie die Filter und die Suche.",
+        "noResultsTitle": "Keine Ergebnisse für diese Filter",
+        "noResultsWidenRange": "Ändern oder entfernen Sie die Filter und die Suche, oder erweitern Sie den Zeitraum.",
         "pickDates": "Daten wählen",
         "remove": "Filter {{filter}} entfernen",
         "savedViews": "Gespeicherte Ansichten",

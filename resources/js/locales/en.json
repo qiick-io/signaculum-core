@@ -560,8 +560,6 @@
             "empty": {
                 "title": "No users yet",
                 "description": "Create the first account for this Signaculum instance.",
-                "filteredTitle": "No users match",
-                "filteredDescription": "Try another search or clear the filters.",
                 "cta": "New user"
             }
         },
@@ -631,8 +629,6 @@
             "empty": {
                 "title": "No applications yet",
                 "description": "Register the first OIDC client for this Signaculum instance.",
-                "filteredTitle": "No applications match",
-                "filteredDescription": "Try another search or clear the filters.",
                 "cta": "New application"
             }
         },
@@ -718,8 +714,6 @@
             "empty": {
                 "title": "No groups yet",
                 "description": "Create a group to grant the same roles to several users at once.",
-                "filteredTitle": "No matching groups",
-                "filteredDescription": "Try a different search or clear the filters.",
                 "cta": "New group"
             },
             "confirm": {
@@ -934,6 +928,9 @@
         "filterBy": "Filter by…",
         "filters": "Filters",
         "from": "From",
+        "noResultsDescription": "Change or clear the filters and the search.",
+        "noResultsTitle": "No results for these filters",
+        "noResultsWidenRange": "Change or clear the filters and the search, or widen the time range.",
         "pickDates": "Pick dates",
         "remove": "Remove filter {{filter}}",
         "savedViews": "Saved views",
