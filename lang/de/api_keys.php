@@ -17,7 +17,7 @@ return [
     'creator_demoted' => [
         'subject' => 'API-Schlüssel :name: Ersteller ist kein Instanz-Admin mehr',
         'intro' => 'Der API-Schlüssel :name (:prefix) auf :app wurde von :creator erstellt, der kein Instanz-Admin mehr ist.',
-        'advice' => 'Der Schlüssel funktioniert weiterhin. Widerrufen Sie ihn in der Konsole, wenn ihn niemand mehr verwenden soll.',
+        'advice' => 'Der Schlüssel kann sich nicht authentifizieren, solange sein Ersteller keinen Instanzzugriff hat. Erstellen Sie einen neuen Schlüssel für Integrationen, die weiterhin Zugriff benötigen.',
         'action' => 'API-Schlüssel prüfen',
     ],
 

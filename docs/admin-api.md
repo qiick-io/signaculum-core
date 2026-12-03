@@ -14,8 +14,8 @@ rotation and expiry notices are the fleet's, and Signaculum adds its owner rule 
 1. Create a key in **Admin → API keys**. Select a managed organisation to issue a tenant key.
    The issuing human membership owns the key, and the credential ceiling follows that
    membership's live grants. A super-admin can also issue an installation key owned by the
-   singleton `instance_service` principal. The installer ceiling and the key's scopes govern
-   that credential. The token is shown once.
+   singleton `instance_service` principal. The issuer must retain live instance access, and the
+   installation ceiling and the key's scopes govern each request. The token is shown once.
 2. Send `Authorization: Bearer sig_live_…` (`sig_test_…` outside production). For a tenant key,
    also send `X-Organisation-Id` with that organisation's lower-case UUID.
 3. The token is `sig_<live|test>_<id><secret><checksum>`: the public part `sig_<env>_<id>`
@@ -27,7 +27,7 @@ rotation and expiry notices are the fleet's, and Signaculum adds its owner rule 
    and `{"message": "…", "error": "invalid_token"}`: missing, unknown, expired or revoked key, a key
    whose owner or live credential binding is unavailable, or a request with the wrong organisation.
    A tenant key loses access when its owner loses the relevant membership or grants. An installation
-   key follows its service principal and requires at least one active instance admin (#229).
+   key follows its service principal and stops authenticating as soon as its issuer loses instance access.
 5. A missing scope is `403` with `"error": "insufficient_scope"` and the `scope` it needed; a key
    whose stored scopes no longer parse is `403 insufficient_scope` too ("The API key holds no
    scopes."); an address outside the key's IP allowlist is `403` (`ip_not_allowed`); the per-key
@@ -57,25 +57,12 @@ rotation and expiry notices are the fleet's, and Signaculum adds its owner rule 
    The variable can only lower the 90-day ceiling: a value above 90 (or below 1) stops the
    application at boot. An expiry sent with a timezone offset is converted to the application
    timezone before it is checked and stored, and `api_keys.expires_at` is `NOT NULL`.
-10. **When the creator stops being an instance admin**, every other active instance admin gets
-    one mail per Admin API key the creator made that still works: "the key `name` was created
-    by `user`, who is no longer an instance admin", with a link to **Admin → API keys** to
-    revoke it. The paths differ in what happens to the key:
-
-    | Path                                                                           | Key         | Mail                                        |
-    | ------------------------------------------------------------------------------ | ----------- | ------------------------------------------- |
-    | Super-admin role revoked (console, `signaculum:make-admin --revoke`)           | stays valid | creator is no longer an instance admin      |
-    | Group edit or deletion removes the admin role they held through it             | stays valid | creator is no longer an instance admin      |
-    | Account deactivated (console, `POST /api/v1/users/{id}/deactivate`, LDAP sync) | stays valid | creator is no longer an instance admin      |
-    | Account deleted                                                                | **revoked** | key revoked because its creator was deleted |
-
-    Deletion revokes on purpose: it is deliberate and irreversible, and a key whose `created_by`
-    no longer names a person would weaken the audit trail. Every demotion path raises the domain
-    event `InstanceAdminDemotedEvent` once per demotion: a user demoted on one path and then
-    deactivated is reported once. A deletion always raises `ApiKeyCreatorDeletedEvent` for the
-    working keys it revoked and the admins are told about each of them, even when the creator
-    had already been demoted (and told about) earlier. Keys that had already expired are
-    revoked too, without a mail: no integration loses access.
+10. **When the issuer loses instance access**, demotion and deactivation cause their installation
+    keys to return `401 invalid_token` on the next request. The unexpired, unrevoked key records
+    stay available for review. The other active super-admins get one mail per affected key with
+    a link to **Admin → API keys**. An active super-admin can issue a replacement for any
+    integration that still needs access. Deleting the issuer permanently revokes their keys and
+    sends a separate notice, including for keys whose issuer had already been demoted.
 
 ## Scopes
 

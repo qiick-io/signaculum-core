@@ -26,7 +26,7 @@ final class UserQueryService
      */
     public function paginate(UserFilterData $filters, User $actor): LengthAwarePaginator
     {
-        $query = $this->perimeter->visibleUsers($actor);
+        $query = $this->perimeter->visibleUsers($actor, 'manage');
 
         if ($filters->search !== '') {
             $term = '%'.$filters->search.'%';

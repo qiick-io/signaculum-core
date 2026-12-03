@@ -29,9 +29,8 @@ use Symfony\Component\HttpFoundation\Response;
  * ({@see ApiKeyAuthorizerService}), IP allowlist, scopes, rate limits, then usage. Every refusal
  * keeps the package's RFC 6750 shape (`error`, `message`, `WWW-Authenticate`).
  *
- * Keys are owned by the singleton `instance_service` principal. They remain valid while that
- * principal is active and at least one active instance admin still exists; demoting the creating
- * admin alone does not revoke them (decision 2026-11-22 / #229).
+ * Installation keys use the singleton `instance_service` principal and require their issuer
+ * to retain instance access. Organisation keys use their owning member's live ceiling.
  *
  * Side effects: authenticates the acting admin on the separate `api-key` guard (never the
  * session guard), puts the key on the request as `apiKey`, records `last_used_*` (throttled by

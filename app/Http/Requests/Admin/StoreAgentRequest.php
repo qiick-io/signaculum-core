@@ -34,22 +34,19 @@ final class StoreAgentRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'type' => ['required', 'string', Rule::in(PrincipalTypeEnum::agentValues())],
             'organisation_id' => ['required', 'uuid', Rule::exists('organizations', 'id')->whereNull('deleted_at')],
-            'owner_email' => ['nullable', 'string', 'email', 'max:255', Rule::exists('users', 'email')],
+            'owner_email' => ['nullable', 'string', 'email', 'max:255'],
         ];
     }
 
     public function agentData(): AgentData
     {
         $ownerEmail = $this->validated('owner_email');
-        $ownerUserId = is_string($ownerEmail) && $ownerEmail !== ''
-            ? User::query()->where('email', $ownerEmail)->value('id')
-            : null;
 
         return new AgentData(
             name: (string) $this->validated('name'),
             type: PrincipalTypeEnum::from((string) $this->validated('type')),
             organisationId: (string) $this->validated('organisation_id'),
-            ownerUserId: is_numeric($ownerUserId) ? (int) $ownerUserId : null,
+            ownerEmail: is_string($ownerEmail) && $ownerEmail !== '' ? User::normaliseEmail($ownerEmail) : null,
         );
     }
 }

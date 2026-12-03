@@ -20,8 +20,8 @@ use Illuminate\Database\Eloquent\Collection;
  * Tells the remaining instance admins about the Admin API keys of a creator who no longer
  * answers for them, so such a key does not go unnoticed (decision 2026-11-22).
  *
- * - Demotion, a group change and deactivation leave the keys valid: the mail names each key
- *   that still works and links to the console to revoke it.
+ * - Demotion, a group change and deactivation deny authentication. The mail names each
+ *   unexpired, unrevoked key and links to the console for review.
  * - Deletion revokes the creator's keys ({@see DeleteUserAction}): the mail names every key the
  *   deletion revoked, whether or not the creator was still an admin. The demotion a deletion
  *   may also raise sends nothing, so no key is announced twice.
@@ -47,7 +47,7 @@ final class NotifyAdminsOfDemotedApiKeyCreatorListener
             return;
         }
 
-        $this->notifyOtherAdmins($event->user, $this->stillValidApiKeys($event), isRevoked: false);
+        $this->notifyOtherAdmins($event->user, $this->affectedInstallationKeys($event), isRevoked: false);
     }
 
     /**
@@ -73,11 +73,11 @@ final class NotifyAdminsOfDemotedApiKeyCreatorListener
     }
 
     /**
-     * Instance keys of the demoted creator that still work.
+     * Installation keys that were unexpired and unrevoked when access was lost.
      *
      * @return Collection<int, ApiKey>
      */
-    private function stillValidApiKeys(InstanceAdminDemotedEvent $event): Collection
+    private function affectedInstallationKeys(InstanceAdminDemotedEvent $event): Collection
     {
         return ApiKey::query()
             ->where('created_by', $event->user->getKey())

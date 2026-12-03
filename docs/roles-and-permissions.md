@@ -1,22 +1,24 @@
 # Roles and permissions
 
-Signaculum follows app-ui `docs/roles-and-permissions.md` with one declared divergence.
+Signaculum follows app-ui `docs/roles-and-permissions.md` and uses Laravel Access for organisation scoping.
 
 ## Package
 
-- `spatie/laravel-permission` with `teams => false` in `config/permission.php` (Spatie teams, C29, are a separate decision: #223).
+- `spatie/laravel-permission` enables teams in `config/permission.php` with `organisation_id` as the team column. Signaculum assigns built-in instance roles inside the reserved platform team (C29).
 - [`qiick/laravel-access`](https://github.com/qiick-io/laravel-access) (`^0.1@beta`, `config/access.php`) owns the effective-permission resolver, the one `Gate::before`, the `permission:` route middleware, the two-factor middleware, the FormRequest helper, the group tables and the `principals` table. Signaculum binds its role names, its two-factor rule and its refusals (`App\Services\Access\*Service`).
 - API actors (Admin API keys, Passport bearer tokens: `ACCESS_API_GUARDS=api,api-key`) never get the super-admin pass; model policies decide for them.
 - Direct `hasPermission()` calls outside Policies are listed in `qiick-standards.json` `access.direct_checks` and checked by `DirectPermissionChecksTest`.
-- Organisation membership roles stay JSON on `organization_user.roles` and feed the OIDC `orgs` claim. They are **not** Spatie team roles (decision 2026-11-19).
+- Organisation membership roles are stored in `organization_user.roles`. They provision live Laravel Access grants and feed the OIDC `orgs` claim.
 
 ## Built-in roles
 
-| Role          | Behaviour                                                                    |
-| ------------- | ---------------------------------------------------------------------------- |
-| `super-admin` | Everything, through qiick/laravel-access' `Gate::before` (web sessions only) |
-| `admin`       | Every `PermissionEnum` permission                                            |
-| `reader`      | Every `can-show-*` permission                                                |
+| Role          | Behaviour                                                                                           |
+| ------------- | --------------------------------------------------------------------------------------------------- |
+| `super-admin` | Instance access and the web permission bypass, subject to resource policy invariants.               |
+| `admin`       | Every `PermissionEnum` permission, with administration scoped to organisations the user can manage. |
+| `reader`      | Every `can-show-*` permission, subject to the same resource boundaries.                             |
+
+OAuth applications, instance settings, global user creation and installation key issuance require a `super-admin`. Admin user lists, the group member picker and the activity log require management access to the relevant organisations.
 
 ## Commands
 
@@ -30,7 +32,7 @@ Signaculum follows app-ui `docs/roles-and-permissions.md` with one declared dive
 
 ## User groups
 
-Instance-level groups on qiick/laravel-access' tables (`user_groups` with `public_id`, `is_instance`, soft deletes; `user_group_user` with an optional `expires_at`; `user_group_role`). Every Signaculum group is an instance group, the only kind whose super-admin role counts (C30). Effective permissions = user roles ∪ group roles (`Qiick\Access\EffectivePermissionResolver`). Admin UI under `/admin/groups`.
+Manage groups under **Admin → Groups**. Organisation groups have names unique within their organisation and accept only its members. Instance groups are managed by super-admins, and only instance groups can confer the super-admin role (C30). Laravel Access resolves direct roles and current group assignments, including membership expiration.
 
 ## Principals
 

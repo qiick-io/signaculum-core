@@ -743,7 +743,7 @@ class AppServiceProvider extends ServiceProvider
         });
     }
 
-    /** Bound admin users use the same perimeter as the collection, before exposing a record. */
+    /** Scope directory details to managed organisations and preserve policy decisions for writes. */
     protected function bindManagedUser(): void
     {
         Route::bind('user', function (string $identifier, MatchedRoute $route): User {
@@ -758,8 +758,9 @@ class AppServiceProvider extends ServiceProvider
             abort_if($field === 'id' && ! ctype_digit($identifier), 404);
             $actor = request()->user();
             abort_unless($actor instanceof User, 403);
+            $action = $name === 'api.v1.users.show' ? 'manage' : 'read';
 
-            return app(OrganisationPerimeterService::class)->visibleUsers($actor)->where($field, $identifier)->firstOrFail();
+            return app(OrganisationPerimeterService::class)->visibleUsers($actor, $action)->where($field, $identifier)->firstOrFail();
         });
     }
 

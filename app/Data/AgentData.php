@@ -8,8 +8,7 @@ use App\Enums\PrincipalTypeEnum;
 
 /**
  * A validated agent or service principal to create (#317): its name, kind, organisation and the
- * optional member who owns it. The owner is a user id; CreateAgentAction resolves it to the
- * member's active `user` principal in that organisation.
+ * optional owner's email. CreateAgentAction resolves the email within the organisation.
  */
 final readonly class AgentData
 {
@@ -17,6 +16,6 @@ final readonly class AgentData
         public string $name,
         public PrincipalTypeEnum $type,
         public string $organisationId,
-        public ?int $ownerUserId = null,
+        public ?string $ownerEmail = null,
     ) {}
 }

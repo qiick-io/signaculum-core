@@ -14,6 +14,7 @@ use App\Models\UserGroup;
 use App\Services\Access\OrganisationPerimeterService;
 use App\Services\Access\ResourceAccessGovernanceService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Qiick\Access\Resources\ResourceRegistryService;
 use Qiick\Access\Resources\WriteResourceGrantAction;
 use Qiick\Access\Testing\PerimeterConformanceService;
@@ -102,6 +103,62 @@ it('refuses global account changes when the target is also in an unmanaged organ
     expect($target->refresh()->is_active)->toBeTrue();
 });
 
+it('shows admin directory details only for organisations the actor manages', function (): void {
+    $actor = permissionAdmin();
+    $unmanagedUser = User::factory()->create();
+    $unmanagedOrganisation = createOrganizationWithOwner($unmanagedUser);
+    organisationMembershipFixture(['organization_id' => $unmanagedOrganisation->id, 'user_id' => $actor->id, 'roles' => ['member']]);
+    $managedUser = User::factory()->create();
+    sharedOrganisationFixture($actor, $managedUser);
+
+    $this->actingAs($actor)->get(route('admin.users.index'))->assertOk()
+        ->assertInertia(fn ($page) => $page->has('users.data', 2)
+            ->where('users.meta.total', 2));
+    $listedUsers = $this->get(route('admin.users.index'))->assertOk()->viewData('page')['props']['users']['data'];
+    $pickerUsers = $this->get(route('admin.groups.index'))->assertOk()->viewData('page')['props']['users'];
+
+    expect(array_column($listedUsers, 'id'))->toContain($managedUser->id)->not->toContain($unmanagedUser->id)
+        ->and(array_column($pickerUsers, 'id'))->toContain($managedUser->id)->not->toContain($unmanagedUser->id)
+        ->and(Gate::forUser($actor)->allows('view', $managedUser))->toBeTrue()
+        ->and(Gate::forUser($actor)->allows('view', $unmanagedUser))->toBeFalse();
+});
+
+it('hides the API directory when a key issuer retains only membership', function (): void {
+    $issuer = permissionAdmin();
+    $organisation = createOrganizationWithOwner($issuer);
+    $otherOwner = User::factory()->create();
+    organisationMembershipFixture(['organization_id' => $organisation->id, 'user_id' => $otherOwner->id, 'roles' => ['owner']]);
+    $issued = app(CreateApiKeyAction::class)->execute($issuer, new ApiKeyData(
+        'Directory key', ['users:read'], apiKeyExpiry(), organisationId: $organisation->id,
+    ));
+    $headers = ['Authorization' => 'Bearer '.$issued->plainTextToken, 'X-Organisation-Id' => $organisation->id];
+    $detailUrl = route('api.v1.users.show', ['user' => $otherOwner->subject]);
+    $this->getJson(route('api.v1.users.index'), $headers)->assertOk()->assertJsonCount(2, 'data');
+    $this->getJson($detailUrl, $headers)->assertOk()->assertJsonPath('data.id', $otherOwner->subject);
+
+    app(UpdateOrganizationMemberRolesAction::class)->execute($organisation, $issuer, [OrganizationRoleEnum::Member->value]);
+
+    $this->getJson(route('api.v1.users.index'), $headers)->assertOk()->assertJsonCount(0, 'data');
+    $this->getJson($detailUrl, $headers)->assertNotFound();
+});
+
+it('evaluates a super-admin installation grant once for a populated users page', function (): void {
+    $actor = instanceAdmin();
+    User::factory()->count(10)->create();
+    DB::enableQueryLog();
+
+    try {
+        $this->actingAs($actor)->get(route('admin.users.index'))->assertOk()
+            ->assertInertia(fn ($page) => $page->has('users.data', 11));
+        $installationQueries = collect(DB::getQueryLog())->filter(static fn (array $entry): bool => str_contains($entry['query'], 'resource_grant_registry') && str_contains($entry['query'], 'resource_grants'));
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
+    expect($installationQueries)->toHaveCount(1);
+});
+
 it('authorizes a membership grant only while its authoritative membership and role remain live', function (): void {
     $actor = User::factory()->create();
     $organisation = createOrganizationWithOwner(User::factory()->create());
@@ -150,6 +207,20 @@ it('passes the credential ceiling probe against the real Admin REST perimeter', 
         'X-Organisation-Id' => $organisation->id,
     ])->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $owner->subject)
         ->assertJsonPath('meta.total', 1);
+});
+
+it('rechecks the issuer installation grant independently of the key ceiling', function (): void {
+    $issuer = instanceAdmin();
+    $issued = app(CreateApiKeyAction::class)->execute($issuer, new ApiKeyData('Installation key', ['users:read'], apiKeyExpiry()));
+    $this->withToken($issued->plainTextToken)->getJson(route('api.v1.users.index'))->assertOk();
+
+    $grantId = DB::table('resource_grants')->where('resource_type', OrganisationPerimeterService::INSTALLATION)
+        ->where('action_key', 'administer')->soleValue('public_id');
+    $isRevoked = app(ResourceAccessGovernanceService::class)->provision(null, ['revoke'],
+        fn () => app(WriteResourceGrantAction::class)->revoke($grantId, null, 'security'));
+
+    expect($isRevoked)->toBeTrue();
+    $this->withToken($issued->plainTextToken)->getJson(route('api.v1.users.index'))->assertUnauthorized();
 });
 
 it('authenticates organisation keys after a worker resets its request scope', function (): void {

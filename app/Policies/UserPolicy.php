@@ -31,7 +31,7 @@ class UserPolicy
 
     public function view(User $actor, User $target): bool
     {
-        return $this->viewAny($actor) && $this->perimeter->visibleUsers($actor)->whereKey($target->id)->exists();
+        return $this->viewAny($actor) && $this->perimeter->visibleUsers($actor, 'manage')->whereKey($target->id)->exists();
     }
 
     public function create(User $actor): bool
