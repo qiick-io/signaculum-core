@@ -44,6 +44,9 @@ final class OrganisationPerimeterService implements PerimeterActorResolverContra
     /** @var array<int, bool> Web grant verdicts for the actors checked in this request. */
     private array $webInstallationAccess = [];
 
+    /** @var array<int, Builder<Organization>> Live query templates for the web directory. */
+    private array $directoryOrganisationsByActorId = [];
+
     public function __construct(private readonly EffectivePermissionResolver $permissions) {}
 
     public static function registry(): ResourceRegistryService
@@ -211,8 +214,44 @@ final class OrganisationPerimeterService implements PerimeterActorResolverContra
             return $users;
         }
 
+        return $this->usersInOrganisations($users, $this->organisations($actor, $action)->select('organizations.id'));
+    }
+
+    /** @return Builder<User> */
+    public function webDirectoryUsers(User $actor): Builder
+    {
+        $users = User::query()->useWritePdo()->select('users.*');
+
+        if ($this->hasInstanceAccess($actor)) {
+            return $users->selectRaw('0 as directory_has_unmanaged_membership');
+        }
+
+        // Both the list and the row's capability use the same live SQL constraint.
+        // Cache its construction only. Each query still checks every grant witness.
+        $users = $this->usersInOrganisations($users, $this->directoryOrganisations($actor));
+
+        return $users->withExists([
+            'organisationMemberships as directory_has_unmanaged_membership' => fn (Builder $memberships) => $memberships
+                ->whereNotIn('organization_id', $this->directoryOrganisations($actor)),
+        ]);
+    }
+
+    /** @return Builder<Organization> */
+    private function directoryOrganisations(User $actor): Builder
+    {
+        return clone ($this->directoryOrganisationsByActorId[$actor->id] ??= $this->organisations($actor, 'manage', shouldIncludeInstance: false)
+            ->select('organizations.id'));
+    }
+
+    /**
+     * @param  Builder<User>  $users
+     * @param  Builder<Organization>  $organisations
+     * @return Builder<User>
+     */
+    private function usersInOrganisations(Builder $users, Builder $organisations): Builder
+    {
         return $users->whereIn('users.id', OrganizationMembership::query()
-            ->whereIn('organization_id', $this->organisations($actor, $action)->select('organizations.id'))
+            ->whereIn('organization_id', $organisations)
             ->select('user_id'));
     }
 

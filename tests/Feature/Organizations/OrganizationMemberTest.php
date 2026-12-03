@@ -151,6 +151,26 @@ test('a plain member cannot manage other members', function () {
         ->assertForbidden();
 });
 
+test('an owner cannot add someone known only through a read-only organisation membership', function () {
+    $actor = User::factory()->create();
+    $managedOrganisation = organizationOwnedBy($actor);
+    $otherMember = User::factory()->create();
+    $readableOrganisation = organizationOwnedBy($otherMember);
+    organisationMembershipFixture([
+        'organization_id' => $readableOrganisation->id,
+        'user_id' => $actor->id,
+        'roles' => [OrganizationRoleEnum::Member->value],
+    ]);
+
+    $this->actingAs($actor)->get(route('organizations.show', $readableOrganisation))->assertOk();
+    $this->post(route('organizations.members.store', $managedOrganisation), [
+        'user_id' => $otherMember->id,
+        'roles' => [OrganizationRoleEnum::Member->value],
+    ])->assertNotFound();
+
+    $this->assertDatabaseMissing('organization_user', ['organization_id' => $managedOrganisation->id, 'user_id' => $otherMember->id]);
+});
+
 test('adding an existing member fails validation', function () {
     $owner = User::factory()->create();
     $organization = organizationOwnedBy($owner, ['slug' => 'duplicate']);

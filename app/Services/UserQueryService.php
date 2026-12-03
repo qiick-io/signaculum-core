@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Data\UserDirectoryEntryData;
 use App\Data\UserFilterData;
 use App\Models\User;
 use App\Services\Access\OrganisationPerimeterService;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 /**
  * Builds the admin users list query: search, active/deactivated filter, sort and pagination.
@@ -26,7 +28,40 @@ final class UserQueryService
      */
     public function paginate(UserFilterData $filters, User $actor): LengthAwarePaginator
     {
-        $query = $this->perimeter->visibleUsers($actor, 'manage');
+        return $this->paginateQuery($filters, $this->perimeter->visibleUsers($actor, 'manage'));
+    }
+
+    /** @return LengthAwarePaginator<int, UserDirectoryEntryData> */
+    public function paginateDirectory(UserFilterData $filters, User $actor): LengthAwarePaginator
+    {
+        $query = $this->perimeter->webDirectoryUsers($actor)->with(['groups:id', 'permissions:id']);
+        $user = $query->getModel();
+        $morphKey = config()->string('permission.column_names.model_morph_key');
+
+        // A role assignment in any team can affect the package's instance-role verdict.
+        $query->addSelect([
+            'directory_direct_role' => $user->getConnection()->table(config()->string('permission.table_names.model_has_roles'))
+                ->whereColumn($morphKey, 'users.id')
+                ->where('model_type', $user->getMorphClass())
+                ->select($morphKey)
+                ->limit(1),
+        ]);
+
+        return $this->paginateQuery($filters, $query)->through(static fn (User $user): UserDirectoryEntryData => new UserDirectoryEntryData(
+            $user,
+            isWithinManagedPerimeter: ! (bool) $user->getAttribute('directory_has_unmanaged_membership'),
+            hasAccessAssignments: $user->getAttribute('directory_direct_role') !== null
+                || $user->groups->isNotEmpty()
+                || $user->permissions->isNotEmpty(),
+        ));
+    }
+
+    /**
+     * @param  Builder<User>  $query
+     * @return LengthAwarePaginator<int, User>
+     */
+    private function paginateQuery(UserFilterData $filters, Builder $query): LengthAwarePaginator
+    {
 
         if ($filters->search !== '') {
             $term = '%'.$filters->search.'%';

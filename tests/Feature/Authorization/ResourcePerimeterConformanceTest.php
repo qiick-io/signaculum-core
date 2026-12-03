@@ -5,10 +5,14 @@ declare(strict_types=1);
 use App\Actions\CreateApiKeyAction;
 use App\Actions\UpdateOrganizationMemberRolesAction;
 use App\Data\ApiKeyData;
+use App\Enums\ApiKeyScopeEnum;
 use App\Enums\OrganizationRoleEnum;
+use App\Enums\PermissionEnum;
+use App\Enums\RoleEnum;
 use App\Models\Activity;
 use App\Models\OrganizationMembership;
 use App\Models\Principal;
+use App\Models\Role;
 use App\Models\User;
 use App\Models\UserGroup;
 use App\Services\Access\OrganisationPerimeterService;
@@ -157,6 +161,81 @@ it('evaluates a super-admin installation grant once for a populated users page',
     }
 
     expect($installationQueries)->toHaveCount(1);
+});
+
+it('keeps a delegated directory page of 50 users within a fixed query budget', function (): void {
+    $actor = permissionAdmin();
+    $ordinaryUsers = User::factory()->count(47)->create();
+    $sharedUser = User::factory()->create();
+    $privilegedUser = instanceAdmin();
+    $inactiveUser = User::factory()->create(['is_active' => false]);
+    sharedOrganisationFixture($actor, ...[...$ordinaryUsers, $sharedUser, $privilegedUser, $inactiveUser]);
+    $readableOrganisation = createOrganizationWithOwner($sharedUser);
+    organisationMembershipFixture(['organization_id' => $readableOrganisation->id, 'user_id' => $actor->id, 'roles' => ['member']]);
+    $hiddenUser = User::factory()->create();
+    organisationMembershipFixture(['organization_id' => $readableOrganisation->id, 'user_id' => $hiddenUser->id, 'roles' => ['member']]);
+
+    DB::enableQueryLog();
+
+    try {
+        $page = $this->actingAs($actor)->get(route('admin.users.index', ['per_page' => 50]))->assertOk()->viewData('page')['props']['users'];
+        $numberOfQueries = count(DB::getQueryLog());
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
+    $rows = collect($page['data'])->keyBy('id');
+    expect($numberOfQueries)->toBeLessThan(50)
+        ->and($page['meta']['total'])->toBe(50)
+        ->and($rows->has($hiddenUser->id))->toBeFalse()
+        ->and($rows[$ordinaryUsers->first()->id])->toMatchArray(['can_update' => true, 'can_impersonate' => true, 'is_instance_admin' => false])
+        ->and($rows[$sharedUser->id])->toMatchArray(['can_update' => false, 'can_impersonate' => false])
+        ->and($rows[$privilegedUser->id])->toMatchArray(['can_update' => false, 'can_impersonate' => false, 'is_instance_admin' => true]);
+
+    $inactiveRows = $this->get(route('admin.users.index', ['status' => 'deactivated']))->assertOk()->viewData('page')['props']['users']['data'];
+    expect($inactiveRows)->toHaveCount(1)
+        ->and($inactiveRows[0])->toMatchArray(['id' => $inactiveUser->id, 'can_update' => true, 'can_impersonate' => false]);
+});
+
+it('refuses member adds when the API key issuer only has read access to the organisation', function (): void {
+    $actor = permissionAdmin();
+    $organisation = createOrganizationWithOwner($actor);
+    $otherOwner = User::factory()->create();
+    organisationMembershipFixture(['organization_id' => $organisation->id, 'user_id' => $otherOwner->id, 'roles' => ['owner']]);
+    $outsider = User::factory()->create();
+    $issued = app(CreateApiKeyAction::class)->execute($actor, new ApiKeyData(
+        'Membership key', [ApiKeyScopeEnum::OrganizationsWrite->value], apiKeyExpiry(), organisationId: $organisation->id,
+    ));
+    app(UpdateOrganizationMemberRolesAction::class)->execute($organisation, $actor, [OrganizationRoleEnum::Member->value]);
+    $headers = ['Authorization' => 'Bearer '.$issued->plainTextToken, 'X-Organisation-Id' => $organisation->id];
+    $path = '/api/v1/organizations/'.$organisation->slug.'/memberships';
+
+    $this->getJson($path, $headers)->assertOk();
+    $this->postJson($path, ['user_id' => $outsider->subject, 'roles' => ['member']], $headers)->assertForbidden();
+
+    $this->assertDatabaseMissing('organization_user', ['organization_id' => $organisation->id, 'user_id' => $outsider->id]);
+});
+
+it('preserves directory row flags for group roles and direct permissions', function (): void {
+    syncPermissions();
+    $actor = User::factory()->create();
+    $actor->givePermissionTo(PermissionEnum::CanShowUsers->value, PermissionEnum::CanEditUsers->value, PermissionEnum::CanImpersonateUsers->value);
+    $groupSuperAdmin = User::factory()->create();
+    $instanceGroup = UserGroup::factory()->create(['is_instance' => true]);
+    accessFixtureWrite($instanceGroup, function () use ($instanceGroup, $groupSuperAdmin): void {
+        $role = Role::findByName(RoleEnum::SuperAdmin->value);
+        $instanceGroup->roles()->attach($role->id);
+        $instanceGroup->users()->attach($groupSuperAdmin->id);
+    });
+    $userWithDirectPermission = User::factory()->create();
+    $userWithDirectPermission->givePermissionTo(PermissionEnum::CanManageSettings->value);
+    sharedOrganisationFixture($actor, $groupSuperAdmin, $userWithDirectPermission);
+
+    $rows = collect($this->actingAs($actor)->get(route('admin.users.index'))->assertOk()->viewData('page')['props']['users']['data'])->keyBy('id');
+
+    expect($rows[$groupSuperAdmin->id])->toMatchArray(['is_instance_admin' => true, 'can_update' => false, 'can_impersonate' => false])
+        ->and($rows[$userWithDirectPermission->id])->toMatchArray(['is_instance_admin' => false, 'can_update' => true, 'can_impersonate' => false]);
 });
 
 it('authorizes a membership grant only while its authoritative membership and role remain live', function (): void {

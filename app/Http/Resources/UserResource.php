@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
+use App\Data\UserDirectoryEntryData;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * One row of the admin users list and the create/edit drawer payload.
- *
- * @mixin User
+ * One row of the admin users list and its create/edit drawer payload.
  */
 final class UserResource extends JsonResource
 {
@@ -36,8 +35,9 @@ final class UserResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
-        /** @var User $user */
-        $user = $this->resource;
+        /** @var UserDirectoryEntryData $entry */
+        $entry = $this->resource;
+        $user = $entry->user;
 
         return [
             'id' => $user->id,
@@ -48,13 +48,13 @@ final class UserResource extends JsonResource
             'username' => $user->username,
             'is_active' => (bool) $user->is_active,
             'is_locked' => $user->locked_until !== null && $user->locked_until->isFuture(),
-            'is_instance_admin' => $user->isSuperAdmin(), // derived from super-admin role (#206)
+            'is_instance_admin' => $entry->hasAccessAssignments && $user->isSuperAdmin(),
             'has_two_factor' => $user->hasEnabledTwoFactorAuthentication(),
             'email_verified_at' => $user->email_verified_at?->toIso8601String(),
             'created_at' => $user->created_at?->toIso8601String(),
             'updated_at' => $user->updated_at?->toIso8601String(),
-            'can_update' => Gate::allows('update', $user),
-            'can_impersonate' => Gate::allows('impersonate', $user),
+            'can_update' => Gate::allows('canUpdateDirectoryEntry', [User::class, $entry]),
+            'can_impersonate' => Gate::allows('canImpersonateDirectoryEntry', [User::class, $entry]),
         ];
     }
 }
