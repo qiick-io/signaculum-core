@@ -17,7 +17,6 @@ use Qiick\Access\Contracts\ResourceGrantGovernanceContract;
 use Qiick\Access\Contracts\ResourceRoleDelegationContract;
 use Qiick\Access\Data\ResourceGrantData;
 use Qiick\Access\Groups\UserGroup;
-use Qiick\Access\Principals\Principal;
 
 /** Authorizes only grant writes enclosed by Signaculum's transactional enrollment actions. */
 final class ResourceAccessGovernanceService implements ResourceGrantGovernanceContract, ResourceRoleDelegationContract
@@ -61,7 +60,7 @@ final class ResourceAccessGovernanceService implements ResourceGrantGovernanceCo
         throw new AuthorizationException;
     }
 
-    public function assertPrincipalActivation(Authenticatable $user, ?string $organisationId, ?Principal $principal): void
+    public function assertPrincipalActivation(Authenticatable $user, ?string $organisationId, ?string $principalPublicId): void
     {
         if (! $user instanceof User || $organisationId === null || ! OrganizationMembership::query()->useWritePdo()
             ->where('organization_id', $organisationId)->where('user_id', $user->id)->exists()) {
