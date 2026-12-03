@@ -13,6 +13,7 @@ use App\Http\Resources\Api\V1\OrganizationMembershipResource;
 use App\Models\Organization;
 use App\Models\OrganizationMembership;
 use App\Models\User;
+use App\Services\Access\OrganisationPerimeterService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -50,12 +51,15 @@ final class OrganizationMembershipController extends Controller
         Gate::authorize('manageMembers', $organization);
 
         $validated = $request->validate([
-            'user_id' => ['required', 'string', 'uuid', 'exists:users,subject'],
+            'user_id' => ['required', 'string', 'uuid'],
             'roles' => ['required', 'array', 'min:1'],
             'roles.*' => ['required', 'string', Rule::in(OrganizationRoleEnum::values())],
         ]);
 
-        $member = $this->memberBySubject($validated['user_id']);
+        $actor = $request->user();
+        abort_unless($actor instanceof User, 403);
+        $member = app(OrganisationPerimeterService::class)->visibleUsers($actor)
+            ->where('subject', $validated['user_id'])->firstOrFail();
 
         /** @var list<string> $roles */
         $roles = array_values(array_unique($validated['roles']));
@@ -81,7 +85,7 @@ final class OrganizationMembershipController extends Controller
             'roles.*' => ['required', 'string', Rule::in(OrganizationRoleEnum::values())],
         ]);
 
-        $member = $this->memberBySubject($userId);
+        $member = $this->memberBySubject($organization, $userId);
 
         /** @var list<string> $roles */
         $roles = array_values(array_unique($validated['roles']));
@@ -99,7 +103,7 @@ final class OrganizationMembershipController extends Controller
     ): JsonResponse {
         Gate::authorize('manageMembers', $organization);
 
-        $member = $this->memberBySubject($userId);
+        $member = $this->memberBySubject($organization, $userId);
 
         $removeOrganizationMemberAction->execute($organization, $member);
 
@@ -111,12 +115,12 @@ final class OrganizationMembershipController extends Controller
      *
      * @throws NotFoundHttpException
      */
-    private function memberBySubject(string $subject): User
+    private function memberBySubject(Organization $organization, string $subject): User
     {
         if (! Str::isUuid($subject)) {
             abort(404);
         }
 
-        return User::query()->where('subject', $subject)->firstOrFail();
+        return $organization->users()->where('subject', $subject)->firstOrFail();
     }
 }

@@ -43,6 +43,9 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string|null $previous_key_prefix
  * @property string|null $previous_key_hash
  * @property Carbon|null $previous_key_valid_until
+ * @property string|null $organisation_id
+ * @property string|null $ceiling_principal_id
+ * @property int $ceiling_version
  * @property string $credential_kind
  * @property string|null $oauth_client_id
  * @property int $owner_id
@@ -337,6 +340,16 @@ class ApiKey extends Model implements ApiKeyRecordContract
     public function lastRotatedAt(): ?\DateTimeImmutable
     {
         return $this->last_rotated_at?->toDateTimeImmutable();
+    }
+
+    public function organisationId(): ?string
+    {
+        return $this->organisation_id;
+    }
+
+    public function ceilingPrincipalId(): ?string
+    {
+        return $this->ceiling_principal_id;
     }
 
     public function ownerIdentifier(): string|int|null

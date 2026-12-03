@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace App\Actions;
 
 use App\Models\Organization;
+use App\Models\OrganizationMembership;
 use App\Models\Principal;
 use App\Models\User;
+use App\Services\Access\ResourceEnrollmentService;
 use Illuminate\Support\Facades\DB;
-use Qiick\Access\Enums\DeactivationReasonEnum;
 use Qiick\Access\Principals\PrincipalDirectory;
 
 /**
@@ -20,7 +21,7 @@ use Qiick\Access\Principals\PrincipalDirectory;
 final class EnsureOrganizationMembershipPrincipalAction
 {
     public function __construct(
-        private readonly PrincipalDirectory $principalDirectory,
+        private readonly ResourceEnrollmentService $enrollment,
     ) {}
 
     public function execute(Organization $organization, User $user): Principal
@@ -29,14 +30,10 @@ final class EnsureOrganizationMembershipPrincipalAction
             // The account state is read under the user-row lock that deactivation and reactivation
             // take, never from the caller's copy: a deactivation committed after the member was
             // loaded still counts.
-            $isAccountActive = (bool) User::query()->whereKey($user->getKey())->lockForUpdate()->value('is_active');
-            $principal = $this->principalDirectory->forMember($user, (string) $organization->getKey());
-
-            // A deactivated account's new membership stays inactive until the account is
-            // reactivated, with the reason ReactivateUserAction undoes.
-            if (! $isAccountActive) {
-                $this->principalDirectory->deactivate($principal, DeactivationReasonEnum::Admin);
-            }
+            $storedUser = User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
+            $membership = OrganizationMembership::query()->where('organization_id', $organization->id)
+                ->where('user_id', $user->id)->firstOrFail();
+            $principal = $this->enrollment->synchroniseMembership($membership, $storedUser);
 
             return Principal::query()->whereKey($principal->getKey())->firstOrFail();
         });

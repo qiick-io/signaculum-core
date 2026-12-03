@@ -12,6 +12,7 @@ import type { DataTableSort } from '@/components/admin/data-table';
 import { DataTableColumnHeader } from '@/components/admin/data-table-column-header';
 import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
 import { GroupFormDrawer } from '@/components/admin/group-form-drawer';
+import type { OrganisationOption } from '@/components/admin/organisation-field';
 import { HeaderIconButton } from '@/components/admin/header-icon-button';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import { TruncatedText } from '@/components/admin/truncated-text';
@@ -82,11 +83,15 @@ export default function AdminGroupsIndex({
     filters = {},
     roles = [],
     users = [],
+    organisations = [],
+    hasInstanceAccess = false,
 }: {
     groups: LaravelPaginated<AdminGroupRow> | Paginated<AdminGroupRow>;
     filters?: Filters;
     roles?: AdminRoleOption[];
     users?: AdminUserRef[];
+    organisations?: OrganisationOption[];
+    hasInstanceAccess?: boolean;
 }) {
     const groups = normalizePaginated(groupsProp);
     const { t } = useTranslation();
@@ -476,6 +481,8 @@ export default function AdminGroupsIndex({
                     readOnly={editing ? !canEdit : !canCreate}
                     roles={roles}
                     users={users}
+                    organisations={organisations}
+                    hasInstanceAccess={hasInstanceAccess}
                     onCancel={() => handleDrawerOpenChange(false)}
                     onSuccess={() => {
                         setDrawerOpen(false);

@@ -14,7 +14,7 @@ function invitationOrganizationOwnedBy(User $owner, array $attributes = []): Org
 {
     $organization = Organization::factory()->create($attributes);
 
-    OrganizationMembership::query()->create([
+    organisationMembershipFixture([
         'organization_id' => $organization->getKey(),
         'user_id' => $owner->getKey(),
         'roles' => [OrganizationRoleEnum::Owner->value],

@@ -25,6 +25,9 @@
         "stop": "Interrompi impersonazione"
     },
     "common": {
+        "organisation": "Organizzazione",
+        "chooseOrganisation": "Scegli un’organizzazione",
+        "instanceWide": "Intera installazione",
         "actions": "Azioni",
         "cancel": "Annulla",
         "confirmPassword": "Conferma password",
@@ -789,6 +792,7 @@
             "erasure_completed": "Utente cancellato"
         },
         "logs": {
+            "access": "Accesso",
             "default": "Applicazione",
             "auth": "Autenticazione",
             "settings": "Impostazioni",

@@ -65,8 +65,8 @@ function groupOnlyAdmin(): array
 {
     $user = User::factory()->create();
     $group = UserGroup::factory()->create();
-    $group->users()->attach($user);
-    $group->roles()->attach(Role::query()->where('name', RoleEnum::Admin->value)->sole());
+    accessFixtureWrite($group, fn () => $group->users()->attach($user));
+    accessFixtureWrite($group, fn () => $group->roles()->attach(Role::query()->where('name', RoleEnum::Admin->value)->sole()));
 
     return ['user' => $user, 'group' => $group];
 }
@@ -140,7 +140,7 @@ describe('every demotion path raises the event once', function (): void {
     it('raises it when the account is deactivated through the Admin API', function (): void {
         ['plain' => $plainTextToken] = adminApiKey([ApiKeyScopeEnum::UsersWrite->value]);
         // A key never acts on a super-admin, so the creator is an instance admin by the admin role.
-        $this->creator->syncRoles([RoleEnum::Admin->value]);
+        accessFixtureWrite($this->creator, fn () => $this->creator->syncRoles([RoleEnum::Admin->value]));
         app(EffectivePermissionResolver::class)->forget();
         Event::fake([InstanceAdminDemotedEvent::class]);
 
@@ -172,7 +172,7 @@ describe('every demotion path raises the event once', function (): void {
 
     it('does not raise it while another path still makes the user an admin', function (): void {
         ['user' => $groupAdmin, 'group' => $group] = groupOnlyAdmin();
-        $groupAdmin->assignRole(RoleEnum::SuperAdmin->value);
+        accessFixtureWrite($groupAdmin, fn () => $groupAdmin->assignRole(RoleEnum::SuperAdmin->value));
 
         app(SetInstanceAdminAction::class)->execute($groupAdmin, false, $this->actingSuperAdmin);
 
@@ -227,7 +227,7 @@ describe('the other instance admins are told about the keys', function (): void 
     });
 
     it('mails every other active admin once per key that still works, and keeps the keys', function (): void {
-        $otherAdmin = permissionAdmin();
+        $otherAdmin = User::factory()->instanceAdmin()->create();
         $inactiveAdmin = User::factory()->instanceAdmin()->create(['is_active' => false]);
         $regularUser = User::factory()->create();
         $workingKeys = keysCreatedBy($this->creator, 2);

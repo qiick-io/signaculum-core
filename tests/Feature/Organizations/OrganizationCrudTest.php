@@ -112,7 +112,7 @@ test('a member without manage rights cannot update the organisation', function (
     $member = User::factory()->create();
     $organization = createOrganizationWithOwner($owner, ['slug' => 'locked']);
 
-    OrganizationMembership::query()->create([
+    organisationMembershipFixture([
         'organization_id' => $organization->getKey(),
         'user_id' => $member->getKey(),
         'roles' => [OrganizationRoleEnum::Member->value],

@@ -8,6 +8,7 @@ use App\Enums\PermissionEnum;
 use App\Enums\PrincipalTypeEnum;
 use App\Models\ApiKey;
 use App\Models\User;
+use App\Services\Access\OrganisationPerimeterService;
 use Qiick\Access\EffectivePermissionResolver;
 use Qiick\Access\Principals\PrincipalDirectory;
 use Qiick\ApiKeys\AuthorizationDecision;
@@ -35,6 +36,7 @@ final class ApiKeyAuthorizerService implements KeyAuthorizerContract
         private readonly InstanceAdminPresenceService $instanceAdminPresenceService,
         private readonly EffectivePermissionResolver $effectivePermissionResolver,
         private readonly PrincipalDirectory $principalDirectory,
+        private readonly OrganisationPerimeterService $perimeter,
     ) {}
 
     public function authorizeActor(ApiKeyRecordContract $record, KeyContext $context): AuthorizationDecision
@@ -47,7 +49,10 @@ final class ApiKeyAuthorizerService implements KeyAuthorizerContract
 
         if (
             $ownerPrincipal === null
-            || $ownerPrincipal->type !== PrincipalTypeEnum::InstanceService->value
+            || $ownerPrincipal->organisation_id !== $record->organisation_id
+            || $ownerPrincipal->type !== ($record->organisation_id === null
+                ? PrincipalTypeEnum::InstanceService->value
+                : PrincipalTypeEnum::User->value)
             // The package's live check: not deactivated, not expired, and its owner chain active.
             || ! $this->principalDirectory->isActive((string) $ownerPrincipal->getKey())
             || $this->actingAdminFor($record) === null
@@ -61,6 +66,13 @@ final class ApiKeyAuthorizerService implements KeyAuthorizerContract
     public function authorizeScopes(ApiKeyRecordContract $record, ScopeSet $granted, ?Scope $required, KeyContext $context): AuthorizationDecision
     {
         return AuthorizationDecision::allow();
+    }
+
+    public function authorizeCredentialCeiling(ApiKeyRecordContract $record, ScopeSet $granted, ?Scope $required, KeyContext $context): AuthorizationDecision
+    {
+        return $record instanceof ApiKey && $this->perimeter->allowsAdminCredential($record)
+            ? AuthorizationDecision::allow()
+            : AuthorizationDecision::deny(__('API key owner may not use the API.'));
     }
 
     /**
@@ -94,6 +106,14 @@ final class ApiKeyAuthorizerService implements KeyAuthorizerContract
      */
     public function actingAdminFor(ApiKey $apiKey): ?User
     {
+        if ($apiKey->organisation_id !== null) {
+            $owner = $apiKey->owner()->useWritePdo()->first();
+            $principal = $apiKey->ownerPrincipal;
+
+            return $owner !== null && $principal?->user_id === $owner->id
+                && $this->instanceAdminPresenceService->isActiveInstanceAdmin($owner) ? $owner : null;
+        }
+
         $creator = $apiKey->creator;
 
         if (

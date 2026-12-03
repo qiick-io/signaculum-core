@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Actions\CreateApiKeyAction;
+use App\Actions\EnsureOrganizationMembershipPrincipalAction;
 use App\Actions\UpdateLdapSettingsAction;
 use App\Data\ApiKeyData;
 use App\Data\LdapSettingsData;
@@ -22,6 +23,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory as HttpFactory;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Laravel\Passport\Client;
@@ -37,6 +39,7 @@ use Lcobucci\JWT\UnencryptedToken;
 use Lcobucci\JWT\Validation\Constraint\SignedWith;
 use Lcobucci\JWT\Validation\Validator;
 use LdapRecord\Laravel\Testing\DirectoryEmulator;
+use Qiick\Access\Resources\ResourceRoleWriteContextService;
 use Qiick\Outbound\Contracts\HostResolverContract;
 use Qiick\Outbound\Delivery\WebhookDeliveryCoordinator;
 use Qiick\Outbound\Http\OutboundHttpLimits;
@@ -479,7 +482,7 @@ function permissionAdmin(): User
     syncPermissions();
 
     $user = User::factory()->create();
-    $user->assignRole(RoleEnum::Admin->value);
+    accessFixtureWrite($user, fn () => $user->assignRole(RoleEnum::Admin->value));
 
     return $user;
 }
@@ -492,7 +495,7 @@ function permissionReader(): User
     syncPermissions();
 
     $user = User::factory()->create();
-    $user->assignRole(RoleEnum::Reader->value);
+    accessFixtureWrite($user, fn () => $user->assignRole(RoleEnum::Reader->value));
 
     return $user;
 }
@@ -552,7 +555,7 @@ function createOrganizationWithOwner(User $owner, array $attributes = []): Organ
 {
     $organization = Organization::factory()->create($attributes);
 
-    OrganizationMembership::query()->create([
+    organisationMembershipFixture([
         'organization_id' => $organization->getKey(),
         'user_id' => $owner->getKey(),
         'roles' => [OrganizationRoleEnum::Owner->value],
@@ -638,4 +641,45 @@ function securitySettingsPayload(array $overrides = []): array
         'email_code_login_enabled' => '0',
         ...$overrides,
     ];
+}
+
+/**
+ * Build a role fixture without invoking an HTTP action. Production mutations still require
+ * the Access writer or Signaculum's exclusive super-admin writer.
+ */
+function accessFixtureWrite(Model $subject, Closure $write): void
+{
+    $subject->getConnection()->transaction(
+        fn () => app(ResourceRoleWriteContextService::class)->run($subject, $write),
+    );
+}
+
+/**
+ * Attach the fixture's membership and enroll its live grant while preserving the original fixture data.
+ *
+ * @param  array{organization_id: string, user_id: int, roles: list<string>}  $attributes
+ */
+function organisationMembershipFixture(array $attributes): OrganizationMembership
+{
+    return DB::transaction(function () use ($attributes): OrganizationMembership {
+        $membership = OrganizationMembership::query()->create($attributes);
+        app(EnsureOrganizationMembershipPrincipalAction::class)->execute(
+            Organization::query()->findOrFail($membership->organization_id),
+            User::query()->findOrFail($membership->user_id),
+        );
+
+        return $membership;
+    });
+}
+
+/** Creates a managed organisation and enrolls all listed fixture accounts in it. */
+function sharedOrganisationFixture(User $owner, User ...$members): Organization
+{
+    $organisation = createOrganizationWithOwner($owner);
+
+    foreach ($members as $member) {
+        organisationMembershipFixture(['organization_id' => $organisation->id, 'user_id' => $member->id, 'roles' => ['member']]);
+    }
+
+    return $organisation;
 }

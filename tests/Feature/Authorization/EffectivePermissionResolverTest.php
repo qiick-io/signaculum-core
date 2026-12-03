@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
+use App\Models\Role;
 use App\Models\User;
 use App\Models\UserGroup;
 use Qiick\Access\EffectivePermissionResolver;
-use Spatie\Permission\Models\Role;
 
 beforeEach(function (): void {
     syncPermissions();
@@ -18,8 +18,8 @@ it('grants a permission through a group role', function (): void {
     $group = UserGroup::factory()->create(['name' => 'Operators']);
     $adminRole = Role::findByName(RoleEnum::Admin->value);
 
-    $group->roles()->attach($adminRole->id);
-    $group->users()->attach($user->id);
+    accessFixtureWrite($group, fn () => $group->roles()->attach($adminRole->id));
+    accessFixtureWrite($group, fn () => $group->users()->attach($user->id));
 
     $resolver = app(EffectivePermissionResolver::class);
 

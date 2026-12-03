@@ -8,12 +8,12 @@ use App\Actions\AddOrganizationMemberAction;
 use App\Actions\CreateApplicationAction;
 use App\Actions\CreateOrganizationAction;
 use App\Actions\RegenerateApplicationSecretAction;
+use App\Actions\SetInstanceAdminAction;
 use App\Actions\UpdateOrganizationAction;
 use App\Actions\UpdateOrganizationBrandingAction;
 use App\Data\ApplicationData;
 use App\Data\OrganizationData;
 use App\Enums\OrganizationRoleEnum;
-use App\Enums\RoleEnum;
 use App\Models\User;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
@@ -112,7 +112,7 @@ final class DemoSeeder extends Seeder
         ]);
 
         if ($isInstanceAdmin) {
-            $user->assignRole(RoleEnum::SuperAdmin->value);
+            app(SetInstanceAdminAction::class)->execute($user, true);
         }
 
         return $user;

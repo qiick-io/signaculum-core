@@ -109,7 +109,7 @@ it('keeps a key valid when its creating admin loses permission if another instan
     ['plain' => $plain, 'admin' => $creator] = adminApiKey([ApiKeyScopeEnum::UsersRead->value]);
     instanceAdmin();
 
-    $creator->syncRoles([]);
+    accessFixtureWrite($creator, fn () => $creator->syncRoles([]));
     app(EffectivePermissionResolver::class)->forget($creator);
 
     $this->withToken($plain)->getJson('/api/v1/users')->assertOk();

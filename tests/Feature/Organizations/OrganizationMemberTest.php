@@ -11,7 +11,7 @@ function organizationOwnedBy(User $owner, array $attributes = []): Organization
 {
     $organization = Organization::factory()->create($attributes);
 
-    OrganizationMembership::query()->create([
+    organisationMembershipFixture([
         'organization_id' => $organization->getKey(),
         'user_id' => $owner->getKey(),
         'roles' => [OrganizationRoleEnum::Owner->value],
@@ -23,6 +23,7 @@ function organizationOwnedBy(User $owner, array $attributes = []): Organization
 test('an owner adds a member with several roles', function () {
     $owner = User::factory()->create();
     $newMember = User::factory()->create();
+    sharedOrganisationFixture($owner, $newMember);
     $organization = organizationOwnedBy($owner, ['slug' => 'multi-role']);
 
     $this->actingAs($owner)
@@ -51,7 +52,7 @@ test('an owner updates member roles', function () {
     $member = User::factory()->create();
     $organization = organizationOwnedBy($owner, ['slug' => 'roles-update']);
 
-    OrganizationMembership::query()->create([
+    organisationMembershipFixture([
         'organization_id' => $organization->getKey(),
         'user_id' => $member->getKey(),
         'roles' => [OrganizationRoleEnum::Member->value],
@@ -112,7 +113,7 @@ test('a second owner can be removed after another owner remains', function () {
     $coOwner = User::factory()->create();
     $organization = organizationOwnedBy($owner, ['slug' => 'two-owners']);
 
-    OrganizationMembership::query()->create([
+    organisationMembershipFixture([
         'organization_id' => $organization->getKey(),
         'user_id' => $coOwner->getKey(),
         'roles' => [OrganizationRoleEnum::Owner->value],
@@ -136,7 +137,7 @@ test('a plain member cannot manage other members', function () {
     $other = User::factory()->create();
     $organization = organizationOwnedBy($owner, ['slug' => 'no-manage']);
 
-    OrganizationMembership::query()->create([
+    organisationMembershipFixture([
         'organization_id' => $organization->getKey(),
         'user_id' => $member->getKey(),
         'roles' => [OrganizationRoleEnum::Member->value],

@@ -42,8 +42,13 @@ final class ApiKeyErasureRepositoryService implements ApiKeyErasureRepositoryCon
     /**
      * @return array<string, int|string>
      */
-    public function keyIdsFromSnapshot(#[SensitiveParameter] string $userPublicId): array
+    public function keyIdsFromSnapshot(#[SensitiveParameter] string $userPublicId, #[SensitiveParameter] ?string $organisationId = null): array
     {
+        if ($organisationId !== null) {
+            // Signaculum's resumable erasure requests cover the whole account.
+            return [];
+        }
+
         $openRequests = ErasureRequest::query()
             ->whereIn('status', [ErasureRequest::STATUS_PENDING, ErasureRequest::STATUS_RUNNING, ErasureRequest::STATUS_FAILED])
             ->whereNotNull('subject')
@@ -76,9 +81,15 @@ final class ApiKeyErasureRepositoryService implements ApiKeyErasureRepositoryCon
         #[SensitiveParameter] array $publicIds,
         #[SensitiveParameter] array $identifiers,
         bool $isDryRun,
+        ?string $organisationId = null,
     ): array {
-        $connection = $this->connection();
-        $ownedKeys = fn (): Builder => $connection->table('api_keys')->where(fn (Builder $keys) => $keys
+        $boundary = $this->connection()->table('api_keys');
+
+        if ($organisationId !== null) {
+            $boundary->where('organisation_id', $organisationId);
+        }
+
+        $ownedKeys = fn (): Builder => (clone $boundary)->where(fn (Builder $keys) => $keys
             ->where('owner_id', $userId)
             ->orWhereIn('public_id', $publicIds));
         /** @var array<string, int|string> $keyIdsByPublicId */
@@ -101,13 +112,14 @@ final class ApiKeyErasureRepositoryService implements ApiKeyErasureRepositoryCon
             ->orWhereNotNull('last_used_ip')
             ->orWhereNotNull('last_used_user_agent')
             ->orWhereNotNull('revocation_note')
-            ->orWhereNotNull('expiry_notice_claim_token'));
+            ->orWhereNotNull('expiry_notice_claim_token')
+            ->orWhereNotNull('ceiling_principal_id'));
         $ownedToChange = $mode === ApiKeysEraser::DELETE ? count($ownedIds) : $notYetErased()->count();
-        $attributed = $connection->table('api_keys')->whereNotIn('id', $ownedIds)
+        $attributed = (clone $boundary)->whereNotIn('id', $ownedIds)
             ->where(fn (Builder $keys) => $keys->where('created_by', $userId)->orWhere('revoked_by', $userId))
             ->pluck('id')
             ->all();
-        $textMatches = $this->freeTextMatches($connection, $ownedIds, $identifiers);
+        $textMatches = $this->freeTextMatches(clone $boundary, $ownedIds, $identifiers);
         $anonymisedOthers = count(array_unique([...$attributed, ...array_keys($textMatches)]));
 
         if ($isDryRun) {
@@ -118,22 +130,22 @@ final class ApiKeyErasureRepositoryService implements ApiKeyErasureRepositoryCon
             ];
         }
 
-        $connection->table('api_keys')->whereIn('id', $attributed)->where('created_by', $userId)->update(['created_by' => null]);
-        $connection->table('api_keys')->whereIn('id', $attributed)->where('revoked_by', $userId)->update(['revoked_by' => null]);
+        (clone $boundary)->whereIn('id', $attributed)->where('created_by', $userId)->update(['created_by' => null]);
+        (clone $boundary)->whereIn('id', $attributed)->where('revoked_by', $userId)->update(['revoked_by' => null]);
 
         foreach ($textMatches as $keyId => $scrubbedColumns) {
-            $connection->table('api_keys')->where('id', $keyId)->update($scrubbedColumns);
+            (clone $boundary)->where('id', $keyId)->update($scrubbedColumns);
         }
 
         if ($mode === ApiKeysEraser::DELETE) {
-            $connection->table('api_keys')->whereIn('id', $ownedIds)->delete();
+            (clone $boundary)->whereIn('id', $ownedIds)->delete();
 
             return ['deleted' => $ownedToChange, 'anonymised' => $anonymisedOthers, 'keyIdsByPublicId' => $keyIdsByPublicId];
         }
 
         // Row by row: each key gets its own new UUID and unusable hash (both are unique).
         foreach ($notYetErased()->pluck('id') as $ownedId) {
-            $connection->table('api_keys')->where('id', $ownedId)->update([
+            (clone $boundary)->where('id', $ownedId)->update([
                 'public_id' => (string) Str::uuid7(),
                 'name' => self::ERASED_TEXT,
                 'description' => null,
@@ -142,6 +154,7 @@ final class ApiKeyErasureRepositoryService implements ApiKeyErasureRepositoryCon
                 'previous_key_hash' => null,
                 'previous_key_valid_until' => null,
                 'created_by' => null,
+                'ceiling_principal_id' => null,
                 'ip_allowlist' => null,
                 'restrictions' => null,
                 'metadata' => null,
@@ -150,7 +163,7 @@ final class ApiKeyErasureRepositoryService implements ApiKeyErasureRepositoryCon
                 'last_used_ip' => null,
                 'last_used_user_agent' => null,
                 'exposure_source' => null,
-                'revoked_at' => $connection->table('api_keys')->where('id', $ownedId)->value('revoked_at') ?? now(),
+                'revoked_at' => (clone $boundary)->where('id', $ownedId)->value('revoked_at') ?? now(),
                 'revocation_reason' => ApiKeyRevocationReasonEnum::Owner->value,
                 'revoked_by' => null,
                 'revocation_note' => null,
@@ -168,14 +181,14 @@ final class ApiKeyErasureRepositoryService implements ApiKeyErasureRepositoryCon
      * @param  list<string>  $identifiers
      * @return array<int|string, array<string, string>>
      */
-    private function freeTextMatches(Connection $connection, array $ownedIds, array $identifiers): array
+    private function freeTextMatches(Builder $boundary, array $ownedIds, array $identifiers): array
     {
         if ($identifiers === []) {
             return [];
         }
 
         $matches = [];
-        $keys = $connection->table('api_keys')->whereNotIn('id', $ownedIds)->get(['id', 'name', 'description', 'revocation_note']);
+        $keys = $boundary->whereNotIn('id', $ownedIds)->get(['id', 'name', 'description', 'revocation_note']);
 
         foreach ($keys as $key) {
             $scrubbedColumns = [];

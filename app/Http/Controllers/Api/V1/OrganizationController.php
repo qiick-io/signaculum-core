@@ -11,6 +11,7 @@ use App\Http\Resources\Api\V1\OrganizationResource;
 use App\Models\Organization;
 use App\Models\User;
 use App\Rules\ReservedOrganizationSlugRule;
+use App\Services\Access\OrganisationPerimeterService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -21,7 +22,7 @@ use Illuminate\Support\Facades\Gate;
  */
 final class OrganizationController extends Controller
 {
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(Request $request, OrganisationPerimeterService $perimeter): AnonymousResourceCollection
     {
         Gate::authorize('viewAny', Organization::class);
 
@@ -30,7 +31,9 @@ final class OrganizationController extends Controller
             (int) config('api.max_per_page', 100),
         );
 
-        $query = Organization::query()->orderBy('name');
+        /** @var User $actor */
+        $actor = $request->user();
+        $query = $perimeter->organisations($actor)->orderBy('name');
 
         $search = trim((string) $request->query('search', ''));
 
@@ -58,6 +61,8 @@ final class OrganizationController extends Controller
 
         /** @var User $creator */
         $creator = $request->user();
+
+        abort_unless(app(OrganisationPerimeterService::class)->hasInstanceAccess($creator), 403);
 
         // A slug derived from the name is validated like a typed one (unique, not reserved).
         $request->merge(['slug' => OrganizationData::slugOrDerived($request->input('slug'), $request->input('name'))]);

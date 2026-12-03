@@ -96,8 +96,15 @@ return [
 
     'migrations' => [
         'groups' => true,
-        'principals' => true,
+        'principals' => false,
         'locks' => true,
+    ],
+
+    'resource_grants' => [
+        'enabled' => true,
+        'migrations' => true,
+        'prune_days' => 365,
+        'schedule' => true,
     ],
 
     /*
@@ -125,7 +132,7 @@ return [
         // Signaculum's subclass adds the API key relation.
         'model' => Principal::class,
         // `agent` and `service`: non-human principals with their own client_credentials client (#317).
-        'types' => ['user', 'service', 'agent'],
+        'types' => ['user', 'service', 'agent', 'ceiling'],
         // Every principal belongs to an organisation except the singleton Admin API owner
         // (decision 2026-11-22, Signaculum instance service principal). Read when the migration
         // runs: never change it after migrating.

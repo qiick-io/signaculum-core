@@ -34,11 +34,12 @@ it('refuses a user without the permission on every former instance-admin GET', f
     $this->actingAs($user)->get(route($routeName))->assertForbidden();
 })->with(array_map(fn (array $pair): string => $pair[0], formerInstanceAdminGetRoutes()));
 
-it('admits an admin role on every former instance-admin GET', function (string $routeName): void {
+it('allows delegated admins to open tenant surfaces and refuses installation settings', function (string $routeName): void {
     $admin = User::factory()->create();
-    $admin->assignRole(RoleEnum::Admin->value);
+    accessFixtureWrite($admin, fn () => $admin->assignRole(RoleEnum::Admin->value));
 
-    $this->actingAs($admin)->get(route($routeName))->assertOk();
+    $instanceRoutes = ['admin.applications.index', 'instance.edit'];
+    $this->actingAs($admin)->get(route($routeName))->assertStatus(in_array($routeName, $instanceRoutes, true) ? 403 : 200);
 })->with(array_map(fn (array $pair): string => $pair[0], formerInstanceAdminGetRoutes()));
 
 it('admits a super-admin on every former instance-admin GET', function (string $routeName): void {

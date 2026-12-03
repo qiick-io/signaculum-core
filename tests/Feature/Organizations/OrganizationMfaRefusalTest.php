@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Enums\AuthenticationMethodEnum;
 use App\Enums\OrganizationRoleEnum;
 use App\Models\Organization;
-use App\Models\OrganizationMembership;
 use App\Models\User;
 use Laravel\Passkeys\Actions\VerifyPasskey;
 use Laravel\Passkeys\Contracts\PasskeyUser;
@@ -24,7 +23,7 @@ function mfaRequiredMember(?User $member = null): User
     $member ??= User::factory()->withTwoFactor()->create();
     $organization = Organization::factory()->create(['is_mfa_required' => true]);
 
-    OrganizationMembership::query()->create([
+    organisationMembershipFixture([
         'organization_id' => $organization->getKey(),
         'user_id' => $member->getKey(),
         'roles' => [OrganizationRoleEnum::Member->value],

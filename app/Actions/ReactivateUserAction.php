@@ -8,6 +8,7 @@ use App\Enums\PrincipalTypeEnum;
 use App\Models\OrganizationMembership;
 use App\Models\Principal;
 use App\Models\User;
+use App\Services\Access\ResourceEnrollmentService;
 use App\Services\ErasureOrchestratorService;
 use Illuminate\Support\Facades\DB;
 use Qiick\Access\Enums\DeactivationReasonEnum;
@@ -26,6 +27,8 @@ use Qiick\Access\Enums\DeactivationReasonEnum;
  */
 final class ReactivateUserAction
 {
+    public function __construct(private readonly ResourceEnrollmentService $enrollment) {}
+
     public function execute(User $user): void
     {
         DB::transaction(function () use ($user): void {
@@ -35,7 +38,8 @@ final class ReactivateUserAction
             // already read `true` and make Eloquent skip the write.
             // An account being erased stays locked out until its case completes (#220).
             app(ErasureOrchestratorService::class)->lockLiveUser($user);
-            User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail()->forceFill(['is_active' => true])->save();
+            $lockedUser = User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
+            $lockedUser->forceFill(['is_active' => true])->save();
 
             // One statement, bound to the memberships that exist when it runs: a removal committed
             // meanwhile (which also marks the principal `offboarded`) is never revived. whereHas
@@ -50,6 +54,11 @@ final class ReactivateUserAction
                 ->whereNotNull('deactivated_at')
                 ->where('deactivation_reason', DeactivationReasonEnum::Admin->value)
                 ->update(['deactivated_at' => null, 'deactivation_reason' => null]);
+
+            OrganizationMembership::query()->where('user_id', $lockedUser->id)->whereHas('organization')
+                ->whereIn('organization_id', $lockedUser->principals()->where('type', PrincipalTypeEnum::User->value)
+                    ->whereNull('deactivated_at')->select('organisation_id'))
+                ->eachById(fn (OrganizationMembership $membership) => $this->enrollment->synchroniseMembership($membership, $lockedUser));
         });
 
         $user->refresh();

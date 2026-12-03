@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Actions\EnsureInstanceServicePrincipalAction;
 use App\Http\Resources\ActivityLogResource;
 use App\Models\Activity;
+use App\Models\OrganizationInvitation;
 use App\Models\Principal;
 use App\Models\User;
 use App\Models\UserGroup;
@@ -91,7 +92,8 @@ it('shows no causer, subject, date, changes or properties for a bare system entr
 });
 
 it('labels a subject by its trimmed name or url, and by its id when that is empty', function (): void {
-    expect(subjectLabelOf((new UserGroup)->forceFill(['id' => 5, 'name' => '  Operators  '])))->toBe('Operators')
+    expect(subjectLabelOf((new Principal)->forceFill(['name' => 'Agent'])))->toBe('Agent')
+        ->and(subjectLabelOf((new UserGroup)->forceFill(['id' => 5, 'name' => '  Operators  '])))->toBe('Operators')
         ->and(subjectLabelOf((new UserGroup)->forceFill(['id' => 5, 'name' => '   '])))->toBe('#5')
         ->and(subjectLabelOf((new UserGroup)->forceFill(['id' => 6, 'name' => null])))->toBe('#6')
         ->and(subjectLabelOf((new WebhookEndpoint)->forceFill(['id' => 7, 'url' => ' https://hooks.example.test/in '])))->toBe('https://hooks.example.test/in')
@@ -99,5 +101,5 @@ it('labels a subject by its trimmed name or url, and by its id when that is empt
 });
 
 it('refuses to label a subject it has no arm for', function (): void {
-    subjectLabelOf(new Principal);
-})->throws(LogicException::class, 'No activity subject label for App\Models\Principal; add an arm in ActivityLogResource::subjectLabel().');
+    subjectLabelOf(new OrganizationInvitation);
+})->throws(LogicException::class, 'No activity subject label for App\Models\OrganizationInvitation; add an arm in ActivityLogResource::subjectLabel().');

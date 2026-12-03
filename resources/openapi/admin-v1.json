@@ -3,7 +3,7 @@
     "info": {
         "title": "Signaculum Admin API",
         "version": "1.0.0",
-        "description": "Instance-admin REST API authenticated with Bearer API keys."
+        "description": "Administration REST API authenticated with Bearer API keys. Requests using a tenant key require the X-Organisation-Id header with its organisation UUID."
     },
     "servers": [
         {

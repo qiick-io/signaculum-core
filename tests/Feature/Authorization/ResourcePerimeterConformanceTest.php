@@ -1,0 +1,177 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Actions\CreateApiKeyAction;
+use App\Actions\UpdateOrganizationMemberRolesAction;
+use App\Data\ApiKeyData;
+use App\Enums\OrganizationRoleEnum;
+use App\Models\Activity;
+use App\Models\OrganizationMembership;
+use App\Models\Principal;
+use App\Models\User;
+use App\Models\UserGroup;
+use App\Services\Access\OrganisationPerimeterService;
+use App\Services\Access\ResourceAccessGovernanceService;
+use Illuminate\Support\Facades\DB;
+use Qiick\Access\Resources\ResourceRegistryService;
+use Qiick\Access\Resources\WriteResourceGrantAction;
+use Qiick\Access\Testing\PerimeterConformanceService;
+use Qiick\ApiKeys\Testing\CredentialCeilingConformanceService;
+
+it('keeps neighbouring administration, activity and export records unobservable', function (): void {
+    $actor = permissionAdmin();
+    $ownOrganisation = createOrganizationWithOwner($actor);
+    $localUser = User::factory()->create(['first_name' => 'Fleet', 'email' => 'local@example.test']);
+    organisationMembershipFixture(['organization_id' => $ownOrganisation->id, 'user_id' => $localUser->id, 'roles' => ['member']]);
+
+    $foreignUser = User::factory()->create(['first_name' => 'Fleet', 'email' => 'foreign@example.test']);
+    $foreignOrganisation = createOrganizationWithOwner($foreignUser);
+    $visible = activity()->performedOn($ownOrganisation)->causedBy($localUser)->log('Fleet fixture');
+    $hidden = activity()->performedOn($foreignOrganisation)->causedBy($foreignUser)->log('Fleet fixture');
+    activity()->causedBy($foreignUser)->log('Fleet instance event');
+
+    $this->actingAs($actor)->withSession(['auth.password_confirmed_at' => time()]);
+    $inventory = [
+        'admin.users.index',
+        'admin.users.update',
+        'admin.activity-logs.index',
+        'organizations.index',
+        'profile.export',
+    ];
+    $adapters = [
+        'admin.users.index' => function (): array {
+            $page = $this->get(route('admin.users.index', ['search' => 'Fleet']))->assertOk()->viewData('page')['props']['users'];
+
+            return ['ids' => array_column($page['data'], 'id'), 'total' => $page['meta']['total']];
+        },
+        'admin.users.update' => fn (): array => ['status' => $this->put(route('admin.users.update', $foreignUser), [
+            'first_name' => 'Unauthorized',
+            'email' => $foreignUser->email,
+        ])->status()],
+        'admin.activity-logs.index' => function () use ($foreignUser): array {
+            $path = route('admin.activity-logs.index', ['search' => 'Fleet', 'per_page' => 1]);
+            $page = $this->get($path)->assertOk()->viewData('page')['props'];
+            $filtered = $this->get(route('admin.activity-logs.index', ['user_id' => $foreignUser->id]))
+                ->assertOk()->viewData('page')['props']['activityLogs'];
+
+            return [
+                'ids' => array_column($page['activityLogs']['data'], 'id'),
+                'total' => $page['activityLogs']['meta']['total'],
+                'foreignMatches' => $filtered['meta']['total'],
+                'userOptions' => array_column($page['users'], 'id'),
+            ];
+        },
+        'organizations.index' => fn (): array => [
+            'ids' => array_column($this->get(route('organizations.index'))->assertOk()->viewData('page')['props']['organizations'], 'id'),
+        ],
+        'profile.export' => fn (): array => [
+            'ids' => array_column(json_decode($this->get(route('profile.export'))->assertOk()->streamedContent(), true, flags: JSON_THROW_ON_ERROR)['organisations'], 'id'),
+        ],
+    ];
+
+    $kit = app(PerimeterConformanceService::class);
+    $kit->assertGuardedUserGroupRelation($actor->groups());
+    $kit->assertHiddenRowsAreUnobservable($inventory, $adapters, [
+        'admin.users.index' => ['ids' => [$localUser->id], 'total' => 1],
+        'admin.users.update' => ['status' => 404],
+        'admin.activity-logs.index' => [
+            'ids' => [$visible->id], 'total' => 1, 'foreignMatches' => 0,
+            'userOptions' => User::query()->whereKey([$actor->id, $localUser->id])->orderBy('first_name')->orderBy('last_name')->pluck('id')->all(),
+        ],
+        'organizations.index' => ['ids' => [$ownOrganisation->id]],
+        'profile.export' => ['ids' => [$ownOrganisation->id]],
+    ], function () use ($foreignOrganisation, $foreignUser, $hidden): void {
+        Activity::query()->whereKey($hidden->id)->update(['description' => 'No longer matches']);
+        activity()->performedOn($foreignOrganisation)->causedBy($foreignUser)->log('Fleet fixture replacement');
+        $foreignUser->update(['email' => 'foreign-changed@example.test']);
+    });
+
+    expect($foreignUser->refresh()->first_name)->toBe('Fleet');
+});
+
+it('refuses global account changes when the target is also in an unmanaged organisation', function (): void {
+    $actor = permissionAdmin();
+    $organisation = createOrganizationWithOwner($actor);
+    $target = User::factory()->create();
+    organisationMembershipFixture(['organization_id' => $organisation->id, 'user_id' => $target->id, 'roles' => ['member']]);
+    createOrganizationWithOwner($target);
+
+    $this->actingAs($actor)->putJson(route('admin.users.activation.update', $target), ['is_active' => false])->assertForbidden();
+
+    expect($target->refresh()->is_active)->toBeTrue();
+});
+
+it('authorizes a membership grant only while its authoritative membership and role remain live', function (): void {
+    $actor = User::factory()->create();
+    $organisation = createOrganizationWithOwner(User::factory()->create());
+    $membership = organisationMembershipFixture(['organization_id' => $organisation->id, 'user_id' => $actor->id, 'roles' => ['admin']]);
+
+    $perimeter = app(OrganisationPerimeterService::class);
+    expect($perimeter->organisations($actor, 'manage')->whereKey($organisation->id)->exists())->toBeTrue();
+
+    OrganizationMembership::query()->whereKey($membership->id)->update(['roles' => json_encode(['billing'], JSON_THROW_ON_ERROR)]);
+    expect($perimeter->organisations($actor, 'manage')->whereKey($organisation->id)->exists())->toBeFalse();
+
+    app(UpdateOrganizationMemberRolesAction::class)->execute($organisation, $actor, [OrganizationRoleEnum::Billing->value]);
+    expect($perimeter->organisations($actor)->whereKey($organisation->id)->exists())->toBeTrue();
+
+    OrganizationMembership::query()->whereKey($membership->id)->delete();
+    expect($perimeter->organisations($actor)->whereKey($organisation->id)->exists())->toBeFalse();
+});
+
+it('passes the credential ceiling probe against the real Admin REST perimeter', function (): void {
+    $owner = permissionAdmin();
+    $organisation = createOrganizationWithOwner($owner);
+    $otherOwner = permissionAdmin();
+    $otherOrganisation = createOrganizationWithOwner($otherOwner);
+
+    $issuer = app(CreateApiKeyAction::class);
+    $issued = $issuer->execute($owner, new ApiKeyData('Tenant key', ['users:read'], apiKeyExpiry(), organisationId: $organisation->id));
+    $other = $issuer->execute($otherOwner, new ApiKeyData('Other tenant key', ['users:read'], apiKeyExpiry(), organisationId: $otherOrganisation->id));
+    $grantId = DB::table('resource_grants')->where('principal_id', $issued->apiKey->ceiling_principal_id)
+        ->where('resource_type', ResourceRegistryService::OWNER_EQUIVALENT)->value('public_id');
+
+    app(CredentialCeilingConformanceService::class)->assertConforms(
+        DB::connection(),
+        $issued->apiKey->public_id,
+        $other->apiKey->ceiling_principal_id,
+        fn (?string $boundary): int => $this->getJson(route('api.v1.users.index'), [
+            'Authorization' => 'Bearer '.$issued->plainTextToken,
+            'X-Organisation-Id' => $boundary,
+        ])->status(),
+        fn () => app(ResourceAccessGovernanceService::class)->provision($organisation->id, ['revoke'],
+            fn () => app(WriteResourceGrantAction::class)->revoke($grantId, $organisation->id, 'security')),
+        fn () => Principal::query()->whereKey($issued->apiKey->owner_principal_id)->update(['deactivated_at' => now()]),
+    );
+
+    $this->getJson(route('api.v1.users.index'), [
+        'Authorization' => 'Bearer '.$issued->plainTextToken,
+        'X-Organisation-Id' => $organisation->id,
+    ])->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $owner->subject)
+        ->assertJsonPath('meta.total', 1);
+});
+
+it('allows the same group name across organisations and denies cross-organisation group assignments', function (): void {
+    $actor = permissionAdmin();
+    $ownOrganisation = createOrganizationWithOwner($actor);
+    $foreignUser = User::factory()->create();
+    $foreignOrganisation = createOrganizationWithOwner($foreignUser);
+
+    UserGroup::factory()->create([
+        'name' => 'Operators', 'organisation_id' => $foreignOrganisation->id, 'is_instance' => false,
+    ]);
+
+    $this->actingAs($actor)->post(route('admin.groups.store'), ['name' => 'Operators'])
+        ->assertRedirect(route('admin.groups.index'));
+
+    $group = UserGroup::query()->where('organisation_id', $ownOrganisation->id)->sole();
+    expect($group->name)->toBe('Operators');
+
+    $this->post(route('admin.groups.store'), ['name' => 'Operators'])->assertSessionHasErrors('name');
+    $this->put(route('admin.groups.update', $group), [
+        'name' => $group->name, 'user_ids' => [$foreignUser->id],
+    ])->assertSessionHasErrors('user_ids');
+
+    expect($group->users()->exists())->toBeFalse();
+});

@@ -94,6 +94,7 @@ final class ActivityLogResource extends JsonResource
             User::class,
             Client::class,
             ApiKey::class,
+            Principal::class,
             Organization::class,
             UserGroup::class => trim((string) $subject->name),
             // url is the admin-facing identity; secret must never appear in the label.

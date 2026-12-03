@@ -28,8 +28,8 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 use Laravel\Passport\Contracts\OAuthenticatable;
 use Laravel\Passport\HasApiTokens;
 use Qiick\Access\EffectivePermissionResolver;
+use Qiick\Access\Resources\GuardsResourceRoleWritesTrait;
 use Spatie\Activitylog\Support\LogOptions;
-use Spatie\Permission\Traits\HasRoles;
 
 /**
  * @property int $id
@@ -63,7 +63,7 @@ use Spatie\Permission\Traits\HasRoles;
 class User extends Authenticatable implements HasLocalePreference, MustVerifyEmail, OAuthenticatable, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
-    use HasApiTokens, HasFactory, HasRoles, HasUuids, LogsApplicationActivityTrait, NormalisesUserEmailTrait, Notifiable, PasskeyAuthenticatable, SoftDeletes, TwoFactorAuthenticatable;
+    use GuardsResourceRoleWritesTrait, HasApiTokens, HasFactory, HasUuids, LogsApplicationActivityTrait, NormalisesUserEmailTrait, Notifiable, PasskeyAuthenticatable, SoftDeletes, TwoFactorAuthenticatable;
 
     /**
      * The full name travels with the user to the pages (avatar, menus).
@@ -97,7 +97,7 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
      */
     public function groups(): BelongsToMany
     {
-        return $this->belongsToMany(UserGroup::class, 'user_group_user')->withTimestamps();
+        return UserGroup::groupsFor($this);
     }
 
     /**

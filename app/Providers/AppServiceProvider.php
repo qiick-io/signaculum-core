@@ -30,6 +30,8 @@ use App\Services\Access\AccessAuthorizationResponderService;
 use App\Services\Access\AccessRoleCatalogService;
 use App\Services\Access\AccessTwoFactorPolicyService;
 use App\Services\Access\AccessTwoFactorResponderService;
+use App\Services\Access\OrganisationPerimeterService;
+use App\Services\Access\ResourceAccessGovernanceService;
 use App\Services\ActivityOrganisationResolverService;
 use App\Services\ApiKeyAuthorizerService;
 use App\Services\ApiKeyErasureRepositoryService;
@@ -56,6 +58,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Routing\Route as MatchedRoute;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -65,6 +68,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Laravel\Passport\Bridge\AuthCodeRepository;
@@ -76,11 +80,18 @@ use League\OAuth2\Server\AuthorizationServer;
 use Qiick\Access\Contracts\ActiveUsersContract;
 use Qiick\Access\Contracts\ActorResolverContract;
 use Qiick\Access\Contracts\AuthorizationResponderContract;
+use Qiick\Access\Contracts\PerimeterActorResolverContract;
+use Qiick\Access\Contracts\ResourceGrantGovernanceContract;
+use Qiick\Access\Contracts\ResourceRoleDelegationContract;
 use Qiick\Access\Contracts\RoleCatalogContract;
+use Qiick\Access\Contracts\TeamContextContract;
 use Qiick\Access\Contracts\TwoFactorPolicyContract;
 use Qiick\Access\Contracts\TwoFactorResponderContract;
 use Qiick\Access\Laravel\ContainerActorResolver;
+use Qiick\Access\Laravel\SpatieTeamContext;
 use Qiick\Access\Principals\PrincipalDirectory;
+use Qiick\Access\Principals\UserDeletionGuard;
+use Qiick\Access\Resources\ResourceRegistryService;
 use Qiick\ApiKeys\ApiKeyAuditProperties;
 use Qiick\ApiKeys\ApiKeyAuthenticator;
 use Qiick\ApiKeys\Contracts\ApiKeyErasureRepositoryContract;
@@ -166,6 +177,13 @@ class AppServiceProvider extends ServiceProvider
     protected function registerAccess(): void
     {
         $this->app->singleton(ActorResolverContract::class, ContainerActorResolver::class);
+        $this->app->singleton(TeamContextContract::class, SpatieTeamContext::class);
+        $this->app->singleton(ResourceRegistryService::class, OrganisationPerimeterService::registry(...));
+        $this->app->scoped(OrganisationPerimeterService::class);
+        $this->app->alias(OrganisationPerimeterService::class, PerimeterActorResolverContract::class);
+        $this->app->scoped(ResourceAccessGovernanceService::class);
+        $this->app->alias(ResourceAccessGovernanceService::class, ResourceGrantGovernanceContract::class);
+        $this->app->alias(ResourceAccessGovernanceService::class, ResourceRoleDelegationContract::class);
         $this->app->singleton(RoleCatalogContract::class, AccessRoleCatalogService::class);
         $this->app->singleton(TwoFactorPolicyContract::class, AccessTwoFactorPolicyService::class);
         $this->app->singleton(TwoFactorResponderContract::class, AccessTwoFactorResponderService::class);
@@ -181,6 +199,7 @@ class AppServiceProvider extends ServiceProvider
         // Fail closed: an API key lifetime configured past the 90-day ceiling refuses to boot.
         app(ApiKeyLifetimeService::class)->maximumLifetimeDays();
 
+        Event::listen('eloquent.deleting: *', (new UserDeletionGuard)(...));
         $this->configureDefaults();
         $this->configureTrustedProxies();
         $this->configureTransactionalEmailTemplates();
@@ -188,6 +207,7 @@ class AppServiceProvider extends ServiceProvider
         $this->configureOpenIdConnect();
         $this->configureActivityLogging();
         $this->configureApiKeyGuard();
+        $this->bindManagedUser();
         $this->registerAuthActivityListeners();
         $this->attachOidcRateLimitMiddleware();
         $this->attachAuthorizationResponseIssuerMiddleware();
@@ -719,6 +739,26 @@ class AppServiceProvider extends ServiceProvider
                 // The package's audit contract: the key's public UUID, lower case, never the bigint.
                 $activity->properties = collect(ApiKeyAuditProperties::withApiKeyId($activity->properties->all(), $apiKey->public_id));
             }
+        });
+    }
+
+    /** Bound admin users use the same perimeter as the collection, before exposing a record. */
+    protected function bindManagedUser(): void
+    {
+        Route::bind('user', function (string $identifier, MatchedRoute $route): User {
+            $field = $route->bindingFieldFor('user') ?? 'id';
+            $name = $route->getName() ?? '';
+
+            if (! str_starts_with($name, 'admin.users.') && ! str_starts_with($name, 'api.v1.users.')) {
+                return User::query()->where($field, $identifier)->firstOrFail();
+            }
+
+            abort_if($field === 'subject' && ! Str::isUuid($identifier), 404);
+            abort_if($field === 'id' && ! ctype_digit($identifier), 404);
+            $actor = request()->user();
+            abort_unless($actor instanceof User, 403);
+
+            return app(OrganisationPerimeterService::class)->visibleUsers($actor)->where($field, $identifier)->firstOrFail();
         });
     }
 

@@ -43,7 +43,10 @@ final class UserController extends Controller
             perPage: $perPage,
         );
 
-        return UserResource::collection($userQueryService->paginate($filters));
+        /** @var User $actor */
+        $actor = $request->user();
+
+        return UserResource::collection($userQueryService->paginate($filters, $actor));
     }
 
     public function show(User $user): UserResource

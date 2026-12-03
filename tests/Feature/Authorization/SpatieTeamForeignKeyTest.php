@@ -3,10 +3,9 @@
 declare(strict_types=1);
 
 /**
- * Fleet alignment: Spatie's team column is organisation_id while teams stay off
- * (decision 2026-11-22 access package tables / #223 prep).
+ * Fleet alignment: Spatie's team column is organisation_id and platform assignments use a reserved team while membership roles remain authoritative.
  */
-test('Spatie team_foreign_key is organisation_id and teams stay off', function (): void {
-    expect(config('permission.teams'))->toBeFalse()
+test('Spatie team_foreign_key is organisation_id and teams are enabled', function (): void {
+    expect(config('permission.teams'))->toBeTrue()
         ->and(config('permission.column_names.team_foreign_key'))->toBe('organisation_id');
 });

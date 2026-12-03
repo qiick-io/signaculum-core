@@ -2,8 +2,10 @@
 
 use App\Enums\ApiErrorCodeEnum;
 use App\Http\Middleware\AcceptFormBodyAccessTokenMiddleware;
+use App\Http\Middleware\AuthenticateApiKeyMiddleware;
 use App\Http\Middleware\BlockAdminWritesWhileImpersonatingMiddleware;
 use App\Http\Middleware\CaptureOrganizationBrandingMiddleware;
+use App\Http\Middleware\EnsureApiKeyScopeMiddleware;
 use App\Http\Middleware\EnsureOrganizationMfaIsSatisfiedMiddleware;
 use App\Http\Middleware\EnsureUserIsActiveMiddleware;
 use App\Http\Middleware\ExpireImpersonationMiddleware;
@@ -54,7 +56,10 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Before route-model binding too: an Admin API lookup of a missing record still counts
         // against the address throttle, so id guessing is throttled before any query.
-        $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: ThrottleApiAddressMiddleware::class);
+        $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: EnsureApiKeyScopeMiddleware::class);
+        $middleware->prependToPriorityList(before: EnsureApiKeyScopeMiddleware::class, prepend: AuthenticateApiKeyMiddleware::class);
+        $middleware->prependToPriorityList(before: AuthenticateApiKeyMiddleware::class, prepend: ThrottleApiAddressMiddleware::class);
+        $middleware->prependToPriorityList(before: ThrottleApiAddressMiddleware::class, prepend: SetLocaleMiddleware::class);
 
         // The UserInfo body token (RFC 6750 §2.2) must reach the header before Passport's guard reads it.
         $middleware->prependToPriorityList(before: AuthenticatesRequests::class, prepend: AcceptFormBodyAccessTokenMiddleware::class);

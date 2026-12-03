@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 use App\Actions\SetInstanceAdminAction;
 use App\Enums\RoleEnum;
+use App\Models\Role;
 use App\Models\User;
 use App\Models\UserGroup;
 use App\Services\Authorization\SuperAdminGuardService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Validation\ValidationException;
 use Qiick\Access\EffectivePermissionResolver;
-use Spatie\Permission\Models\Role;
 
 beforeEach(function (): void {
     syncPermissions();
@@ -30,8 +30,8 @@ it('reports super-admin role names and users through groups', function (): void 
     $viaGroup = User::factory()->create();
     $ordinary = User::factory()->create();
     $group = UserGroup::factory()->create();
-    $group->roles()->attach($superAdminRole->id);
-    $group->users()->attach($viaGroup->id);
+    accessFixtureWrite($group, fn () => $group->roles()->attach($superAdminRole->id));
+    accessFixtureWrite($group, fn () => $group->users()->attach($viaGroup->id));
 
     expect($guard->hasSuperAdminUser([$ordinary->id]))->toBeFalse()
         ->and($guard->hasSuperAdminUser([$direct->id]))->toBeTrue()
@@ -46,8 +46,8 @@ it('detects when removing a group would drop the last active super-admin path', 
 
     $member = User::factory()->create();
     $group = UserGroup::factory()->create();
-    $group->roles()->attach($superAdminRole->id);
-    $group->users()->attach($member->id);
+    accessFixtureWrite($group, fn () => $group->roles()->attach($superAdminRole->id));
+    accessFixtureWrite($group, fn () => $group->users()->attach($member->id));
     app(EffectivePermissionResolver::class)->forget();
 
     expect($guard->wouldRemoveLastActiveSuperAdminViaGroups([]))->toBeFalse()
@@ -77,8 +77,8 @@ it('keeps a remaining path when swapping members of a super-admin group', functi
     $outgoing = User::factory()->create();
     $incoming = User::factory()->create();
     $group = UserGroup::factory()->create();
-    $group->roles()->attach($superAdminRole->id);
-    $group->users()->attach($outgoing->id);
+    accessFixtureWrite($group, fn () => $group->roles()->attach($superAdminRole->id));
+    accessFixtureWrite($group, fn () => $group->users()->attach($outgoing->id));
     app(EffectivePermissionResolver::class)->forget();
 
     expect($guard->wouldLeaveNoActiveSuperAdminAfterGroupUpdate(

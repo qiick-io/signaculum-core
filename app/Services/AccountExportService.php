@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Models\OrganizationMembership;
 use App\Models\User;
+use App\Services\Access\OrganisationPerimeterService;
 use Illuminate\Support\Facades\Date;
 
 /**
@@ -18,6 +19,7 @@ final class AccountExportService
     public function __construct(
         private readonly BrowserSessionService $browserSessionService,
         private readonly ConnectedApplicationService $connectedApplicationService,
+        private readonly OrganisationPerimeterService $perimeter,
     ) {}
 
     /**
@@ -34,6 +36,7 @@ final class AccountExportService
         $memberships = OrganizationMembership::query()
             ->with('organization:id,name,slug')
             ->where('user_id', $user->getKey())
+            ->whereIn('organization_id', $this->perimeter->organisations($user, shouldIncludeInstance: false)->select('organizations.id'))
             ->get();
 
         /** @var list<array{id: string, name: string, slug: string, roles: list<string>}> $organisations */

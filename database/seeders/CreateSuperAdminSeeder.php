@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
-use App\Enums\RoleEnum;
+use App\Actions\SetInstanceAdminAction;
 use App\Models\User;
 use App\Services\InitialSuperAdminPasswordService;
 use Illuminate\Database\Seeder;
@@ -53,6 +53,6 @@ class CreateSuperAdminSeeder extends Seeder
             'is_active' => true,
         ])->save();
 
-        $user->assignRole(RoleEnum::SuperAdmin->value);
+        app(SetInstanceAdminAction::class)->execute($user, true);
     }
 }

@@ -6,10 +6,13 @@ namespace App\Http\Middleware;
 
 use App\Http\Responses\BearerTokenErrorResponse;
 use App\Models\ApiKey;
+use App\Models\Organization;
+use App\Services\Access\OrganisationPerimeterService;
 use App\Services\ApiKeyAuthorizerService;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Qiick\Access\Data\ActorContextData;
 use Qiick\Access\Enums\ActorKindEnum;
 use Qiick\Access\Laravel\AccessContext;
@@ -41,6 +44,7 @@ final class AuthenticateApiKeyMiddleware
     public function __construct(
         private readonly ApiKeyAuthenticator $apiKeyAuthenticator,
         private readonly ApiKeyAuthorizerService $apiKeyAuthorizerService,
+        private readonly OrganisationPerimeterService $perimeter,
     ) {}
 
     public function handle(Request $request, Closure $next): Response
@@ -51,8 +55,14 @@ final class AuthenticateApiKeyMiddleware
             return BearerTokenErrorResponse::invalidToken(__('Missing API key.'));
         }
 
+        $boundary = $request->header('X-Organisation-Id');
+
+        if ($boundary !== null && (! Str::isUuid($boundary) || strtolower($boundary) !== $boundary)) {
+            return BearerTokenErrorResponse::invalidToken(__('API key owner may not use the API.'));
+        }
+
         try {
-            $authentication = $this->apiKeyAuthenticator->authenticate($presentedToken, KeyContextFactory::fromRequest($request));
+            $authentication = $this->apiKeyAuthenticator->authenticate($presentedToken, KeyContextFactory::fromRequest($request, $boundary));
         } catch (ApiKeyRejectionException $rejection) {
             return $rejection->render();
         }
@@ -66,6 +76,14 @@ final class AuthenticateApiKeyMiddleware
             return BearerTokenErrorResponse::invalidToken(__('API key owner may not use the API.'));
         }
 
+        $organisation = $request->route('organization');
+        $slug = $organisation instanceof Organization ? $organisation->slug : $organisation;
+
+        if ($apiKey->organisation_id !== null && is_string($slug)
+            && ! Organization::query()->useWritePdo()->whereKey($apiKey->organisation_id)->where('slug', $slug)->exists()) {
+            return BearerTokenErrorResponse::invalidToken(__('API key owner may not use the API.'));
+        }
+
         $request->attributes->set('apiKey', $apiKey);
         Auth::guard('api-key')->setUser($actingAdmin);
         Auth::shouldUse('api-key');
@@ -76,6 +94,6 @@ final class AuthenticateApiKeyMiddleware
         // The global locale middleware ran before key auth; apply the actor's locale here.
         SetLocaleMiddleware::applyPrincipalLocale($request, is_string($actingAdmin->locale) ? $actingAdmin->locale : null);
 
-        return $next($request);
+        return $this->perimeter->withAdminCredential($apiKey, fn () => $next($request));
     }
 }

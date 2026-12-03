@@ -8,12 +8,12 @@ use App\Enums\ApiKeyScopeEnum;
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
 use App\Models\ApiKey;
+use App\Models\Role;
 use App\Models\User;
 use App\Models\UserGroup;
 use App\Services\Authorization\SuperAdminGuardService;
 use Qiick\Access\EffectivePermissionResolver;
 use Spatie\Permission\Models\Permission;
-use Spatie\Permission\Models\Role;
 
 /**
  * Security review #208: delegated admins cannot promote themselves or mutate super-admins.
@@ -24,6 +24,7 @@ beforeEach(function (): void {
 
 it('refuses an admin promoting themselves to super-admin via instance-admin', function (): void {
     $admin = permissionAdmin();
+    sharedOrganisationFixture($admin);
 
     $this->actingAs($admin)
         ->put(route('admin.users.instance-admin.update', $admin), [
@@ -44,6 +45,8 @@ it('refuses an admin editing a super-admin password email activation two-factor 
         'locked_until' => now()->addHour(),
         'failed_login_attempts' => 5,
     ]);
+
+    sharedOrganisationFixture($admin, $superAdmin);
 
     $this->actingAs($admin)
         ->put(route('admin.users.update', $superAdmin), [
@@ -78,9 +81,14 @@ it('refuses an admin patching a super-admin through the API', function (): void 
     $admin = permissionAdmin();
     $superAdmin = User::factory()->instanceAdmin()->create(['email' => 'api-super@example.com']);
 
-    ['plain' => $plain] = adminApiKeyFor($admin, [ApiKeyScopeEnum::UsersWrite->value]);
+    $organisation = sharedOrganisationFixture($admin, $superAdmin);
+    $issued = app(CreateApiKeyAction::class)->execute(
+        $admin,
+        new ApiKeyData('Tenant key', [ApiKeyScopeEnum::UsersWrite->value], apiKeyExpiry(), organisationId: $organisation->id),
+    );
 
-    $this->withToken($plain)
+    $this->withToken($issued->plainTextToken)
+        ->withHeader('X-Organisation-Id', $organisation->id)
         ->patchJson('/api/v1/users/'.$superAdmin->subject, [
             'first_name' => 'Nope',
             'last_name' => 'Nope',
@@ -135,14 +143,14 @@ it('stops granting group permissions after the group is soft-deleted', function 
     $group = UserGroup::factory()->create(['name' => 'Temp ops']);
     $adminRole = Role::findByName(RoleEnum::Admin->value);
 
-    $group->roles()->attach($adminRole->id);
-    $group->users()->attach($user->id);
+    accessFixtureWrite($group, fn () => $group->roles()->attach($adminRole->id));
+    accessFixtureWrite($group, fn () => $group->users()->attach($user->id));
 
     $resolver = app(EffectivePermissionResolver::class);
 
     expect($resolver->hasPermission($user, PermissionEnum::CanEditUsers->value))->toBeTrue();
 
-    $group->delete();
+    accessFixtureWrite($group, $group->delete(...));
     $resolver->forget($user);
 
     expect($resolver->hasPermission($user->fresh(), PermissionEnum::CanEditUsers->value))->toBeFalse();
@@ -155,10 +163,11 @@ it('refuses impersonating a target whose permissions are not a subset of the act
     $extraPermission = Permission::findOrCreate(PermissionEnum::CanEditUsers->value, 'web');
 
     $actor = User::factory()->create();
-    $actor->assignRole($impersonatorRole);
+    accessFixtureWrite($actor, fn () => $actor->assignRole($impersonatorRole));
 
     $target = User::factory()->create();
     $target->givePermissionTo($extraPermission);
+    sharedOrganisationFixture($actor, $target);
 
     $this->actingAs($actor)
         ->post(route('admin.users.impersonation.store', $target))
@@ -170,6 +179,7 @@ it('blocks admin writes while impersonating a target who can edit users but hold
     $target = User::factory()->create();
     $target->givePermissionTo(PermissionEnum::CanEditUsers->value);
     $other = User::factory()->create(['email' => 'other@example.com', 'first_name' => 'Untouched']);
+    sharedOrganisationFixture($admin, $target, $other);
 
     $this->actingAs($admin)
         ->post(route('admin.users.impersonation.store', $target))
@@ -190,6 +200,7 @@ it('blocks admin writes while impersonating a target who can edit users but hold
 it('refuses impersonating an admin-role target', function (): void {
     $actor = permissionAdmin();
     $target = permissionAdmin();
+    sharedOrganisationFixture($actor, $target);
 
     $this->actingAs($actor)
         ->post(route('admin.users.impersonation.store', $target))
@@ -236,8 +247,8 @@ it('refuses deactivating and deleting a user who is super-admin only through a g
         'password' => 'password',
     ]);
     $group = UserGroup::factory()->create(['name' => 'Sole owners']);
-    $group->roles()->attach(Role::findByName(RoleEnum::SuperAdmin->value)->id);
-    $group->users()->attach($groupOnly->id);
+    accessFixtureWrite($group, fn () => $group->roles()->attach(Role::findByName(RoleEnum::SuperAdmin->value)->id));
+    accessFixtureWrite($group, fn () => $group->users()->attach($groupOnly->id));
     app(EffectivePermissionResolver::class)->forget();
 
     expect(app(EffectivePermissionResolver::class)->isSuperAdmin($groupOnly))->toBeTrue()
@@ -263,8 +274,8 @@ it('refuses deleting the only super-admin group and stripping its role', functio
     $superAdminRole = Role::findByName(RoleEnum::SuperAdmin->value);
     $adminRole = Role::findByName(RoleEnum::Admin->value);
 
-    $group->roles()->attach($superAdminRole->id);
-    $group->users()->attach($member->id);
+    accessFixtureWrite($group, fn () => $group->roles()->attach($superAdminRole->id));
+    accessFixtureWrite($group, fn () => $group->users()->attach($member->id));
     app(EffectivePermissionResolver::class)->forget();
 
     $this->actingAs($member)
@@ -288,7 +299,7 @@ it('refuses deleting the only super-admin group and stripping its role', functio
 it('bulk restores soft-deleted groups and force-deletes when safe', function (): void {
     $actor = User::factory()->instanceAdmin()->create();
     $safe = UserGroup::factory()->create(['name' => 'Safe trash']);
-    $safe->delete();
+    accessFixtureWrite($safe, $safe->delete(...));
 
     $this->actingAs($actor)
         ->post(route('admin.groups.bulk'), [
@@ -299,7 +310,7 @@ it('bulk restores soft-deleted groups and force-deletes when safe', function ():
 
     expect($safe->fresh()->trashed())->toBeFalse();
 
-    $safe->delete();
+    accessFixtureWrite($safe, $safe->delete(...));
 
     $this->actingAs($actor)
         ->post(route('admin.groups.bulk'), [
@@ -316,8 +327,8 @@ it('refuses emptying the only super-admin group members and writes nothing', fun
     $group = UserGroup::factory()->create(['name' => 'Owners', 'description' => 'keep me']);
     $superAdminRole = Role::findByName(RoleEnum::SuperAdmin->value);
 
-    $group->roles()->attach($superAdminRole->id);
-    $group->users()->attach($member->id);
+    accessFixtureWrite($group, fn () => $group->roles()->attach($superAdminRole->id));
+    accessFixtureWrite($group, fn () => $group->users()->attach($member->id));
     app(EffectivePermissionResolver::class)->forget();
 
     expect(app(EffectivePermissionResolver::class)->isSuperAdmin($member))->toBeTrue()
@@ -364,8 +375,8 @@ it('does not count an expired or non-instance group membership as a remaining su
     $directSuperAdmin = User::factory()->instanceAdmin()->create();
     $groupMember = User::factory()->create();
     $group = UserGroup::factory()->create($groupAttributes);
-    $group->roles()->attach(Role::findByName(RoleEnum::SuperAdmin->value)->id);
-    $group->users()->attach($groupMember->id, ['expires_at' => $membershipExpiresAt]);
+    accessFixtureWrite($group, fn () => $group->roles()->attach(Role::findByName(RoleEnum::SuperAdmin->value)->id));
+    accessFixtureWrite($group, fn () => $group->users()->attach($groupMember->id, ['expires_at' => $membershipExpiresAt]));
     app(EffectivePermissionResolver::class)->forget();
     $superAdminGuard = app(SuperAdminGuardService::class);
 
@@ -374,7 +385,7 @@ it('does not count an expired or non-instance group membership as a remaining su
         ->and($superAdminGuard->isLastActiveSuperAdmin($directSuperAdmin))->toBeTrue()
         ->and($superAdminGuard->wouldLeaveNoActiveSuperAdminAfterGroupUpdate($group, null, null))->toBeFalse();
 
-    $directSuperAdmin->syncRoles([]);
+    accessFixtureWrite($directSuperAdmin, fn () => $directSuperAdmin->syncRoles([]));
     app(EffectivePermissionResolver::class)->forget();
 
     expect($superAdminGuard->countActiveSuperAdmins())->toBe(0);
@@ -389,9 +400,9 @@ it('does not count a retained expired member when a group edit removes the last 
     $groupSuperAdmin = User::factory()->create();
     $expiredMember = User::factory()->create();
     $group = UserGroup::factory()->create();
-    $group->roles()->attach(Role::findByName(RoleEnum::SuperAdmin->value)->id);
-    $group->users()->attach($groupSuperAdmin->id);
-    $group->users()->attach($expiredMember->id, ['expires_at' => now()->subDay()]);
+    accessFixtureWrite($group, fn () => $group->roles()->attach(Role::findByName(RoleEnum::SuperAdmin->value)->id));
+    accessFixtureWrite($group, fn () => $group->users()->attach($groupSuperAdmin->id));
+    accessFixtureWrite($group, fn () => $group->users()->attach($expiredMember->id, ['expires_at' => now()->subDay()]));
     app(EffectivePermissionResolver::class)->forget();
     $superAdminGuard = app(SuperAdminGuardService::class);
 

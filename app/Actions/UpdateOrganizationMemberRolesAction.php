@@ -22,6 +22,7 @@ final class UpdateOrganizationMemberRolesAction
 {
     public function __construct(
         private readonly WebhookDispatcherService $webhookDispatcher,
+        private readonly EnsureOrganizationMembershipPrincipalAction $ensurePrincipal,
     ) {}
 
     /**
@@ -30,6 +31,7 @@ final class UpdateOrganizationMemberRolesAction
     public function execute(Organization $organization, User $member, array $roles): OrganizationMembership
     {
         $membership = DB::transaction(function () use ($organization, $member, $roles): OrganizationMembership {
+            Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail();
             $membership = OrganizationMembership::query()
                 ->where('organization_id', $organization->getKey())
                 ->where('user_id', $member->getKey())
@@ -50,7 +52,10 @@ final class UpdateOrganizationMemberRolesAction
                 }
             }
 
-            $membership->update(['roles' => $roles]);
+            $membership->roles = $roles;
+            $membership->access_revision++;
+            $membership->save();
+            $this->ensurePrincipal->execute($organization, $member);
 
             return $membership->refresh();
         });

@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Enums\AuthenticationMethodEnum;
 use App\Enums\OrganizationRoleEnum;
 use App\Http\Middleware\EnsureOrganizationMfaIsSatisfiedMiddleware;
-use App\Models\OrganizationMembership;
 use App\Models\User;
 use App\Services\OidcSessionService;
 use Illuminate\Support\Facades\Queue;
@@ -43,7 +42,7 @@ test('a plain member cannot change the MFA requirement', function () {
     $member = User::factory()->create();
     $organization = createOrganizationWithOwner($owner, ['slug' => 'member-org']);
 
-    OrganizationMembership::query()->create([
+    organisationMembershipFixture([
         'organization_id' => $organization->getKey(),
         'user_id' => $member->getKey(),
         'roles' => [OrganizationRoleEnum::Member->value],
@@ -83,7 +82,7 @@ test('a member without 2FA is sent to security before authorizing when the org r
         'is_mfa_required' => true,
     ]);
 
-    OrganizationMembership::query()->create([
+    organisationMembershipFixture([
         'organization_id' => $organization->getKey(),
         'user_id' => $member->getKey(),
         'roles' => [OrganizationRoleEnum::Member->value],
@@ -107,7 +106,7 @@ test('an enrolled member with only email-code amr is stepped up before authorizi
         'is_mfa_required' => true,
     ]);
 
-    OrganizationMembership::query()->create([
+    organisationMembershipFixture([
         'organization_id' => $organization->getKey(),
         'user_id' => $member->getKey(),
         'roles' => [OrganizationRoleEnum::Member->value],
@@ -138,7 +137,7 @@ test('a form POST authorization request is stepped up like the GET', function ()
         'is_mfa_required' => true,
     ]);
 
-    OrganizationMembership::query()->create([
+    organisationMembershipFixture([
         'organization_id' => $organization->getKey(),
         'user_id' => $member->getKey(),
         'roles' => [OrganizationRoleEnum::Member->value],
@@ -170,7 +169,7 @@ test('an enrolled member with password-only amr is stepped up before authorizing
         'is_mfa_required' => true,
     ]);
 
-    OrganizationMembership::query()->create([
+    organisationMembershipFixture([
         'organization_id' => $organization->getKey(),
         'user_id' => $member->getKey(),
         'roles' => [OrganizationRoleEnum::Member->value],
@@ -195,7 +194,7 @@ test('a password plus TOTP session can finish authorization when the org require
         'is_mfa_required' => true,
     ]);
 
-    OrganizationMembership::query()->create([
+    organisationMembershipFixture([
         'organization_id' => $organization->getKey(),
         'user_id' => $member->getKey(),
         'roles' => [OrganizationRoleEnum::Member->value],
@@ -232,7 +231,7 @@ test('a hardware passkey session satisfies organisation MFA without inventing mf
         'is_mfa_required' => true,
     ]);
 
-    OrganizationMembership::query()->create([
+    organisationMembershipFixture([
         'organization_id' => $organization->getKey(),
         'user_id' => $member->getKey(),
         'roles' => [OrganizationRoleEnum::Member->value],
@@ -266,7 +265,7 @@ test('a platform passkey session satisfies organisation MFA', function () {
         'is_mfa_required' => true,
     ]);
 
-    OrganizationMembership::query()->create([
+    organisationMembershipFixture([
         'organization_id' => $organization->getKey(),
         'user_id' => $member->getKey(),
         'roles' => [OrganizationRoleEnum::Member->value],
@@ -306,7 +305,7 @@ test('organisation MFA step-up does not fan out back-channel logout', function (
         'is_mfa_required' => true,
     ]);
 
-    OrganizationMembership::query()->create([
+    organisationMembershipFixture([
         'organization_id' => $organization->getKey(),
         'user_id' => $member->getKey(),
         'roles' => [OrganizationRoleEnum::Member->value],
@@ -335,7 +334,7 @@ test('prompt=none when organisation MFA is unsatisfied returns interaction_requi
         'is_mfa_required' => true,
     ]);
 
-    OrganizationMembership::query()->create([
+    organisationMembershipFixture([
         'organization_id' => $organization->getKey(),
         'user_id' => $member->getKey(),
         'roles' => [OrganizationRoleEnum::Member->value],
@@ -374,7 +373,7 @@ test('prompt=none interaction_required with a revoked client is refused with htt
         'is_mfa_required' => true,
     ]);
 
-    OrganizationMembership::query()->create([
+    organisationMembershipFixture([
         'organization_id' => $organization->getKey(),
         'user_id' => $member->getKey(),
         'roles' => [OrganizationRoleEnum::Member->value],
@@ -405,7 +404,7 @@ test('organisation MFA step-up shows that a second factor is required', function
         'is_mfa_required' => true,
     ]);
 
-    OrganizationMembership::query()->create([
+    organisationMembershipFixture([
         'organization_id' => $organization->getKey(),
         'user_id' => $member->getKey(),
         'roles' => [OrganizationRoleEnum::Member->value],
@@ -453,7 +452,7 @@ test('password plus TOTP org MFA authorization keeps truthful amr', function () 
         'is_mfa_required' => true,
     ]);
 
-    OrganizationMembership::query()->create([
+    organisationMembershipFixture([
         'organization_id' => $organization->getKey(),
         'user_id' => $member->getKey(),
         'roles' => [OrganizationRoleEnum::Member->value],
@@ -483,7 +482,7 @@ test('consent approval is refused when the org starts requiring MFA after the co
     $member = User::factory()->create();
     $organization = createOrganizationWithOwner($owner, ['slug' => 'late-code-flow-org']);
 
-    OrganizationMembership::query()->create([
+    organisationMembershipFixture([
         'organization_id' => $organization->getKey(),
         'user_id' => $member->getKey(),
         'roles' => [OrganizationRoleEnum::Member->value],
@@ -509,7 +508,7 @@ test('consent approval steps up an enrolled member whose session lacks a second 
     $member = User::factory()->withTwoFactor()->create();
     $organization = createOrganizationWithOwner($owner, ['slug' => 'late-step-up-org']);
 
-    OrganizationMembership::query()->create([
+    organisationMembershipFixture([
         'organization_id' => $organization->getKey(),
         'user_id' => $member->getKey(),
         'roles' => [OrganizationRoleEnum::Member->value],
@@ -535,7 +534,7 @@ test('a member who cannot satisfy organisation MFA can still deny consent', func
     $member = User::factory()->create();
     $organization = createOrganizationWithOwner($owner, ['slug' => 'late-deny-org']);
 
-    OrganizationMembership::query()->create([
+    organisationMembershipFixture([
         'organization_id' => $organization->getKey(),
         'user_id' => $member->getKey(),
         'roles' => [OrganizationRoleEnum::Member->value],

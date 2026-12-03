@@ -11,7 +11,7 @@ beforeEach(function (): void {
 
 test('the command grants and revokes instance admin rights', function () {
     $keeper = User::factory()->create(['email' => 'keeper@example.test']);
-    $keeper->assignRole(RoleEnum::SuperAdmin->value);
+    accessFixtureWrite($keeper, fn () => $keeper->assignRole(RoleEnum::SuperAdmin->value));
 
     $user = User::factory()->create(['email' => 'ops@example.test']);
 
@@ -24,7 +24,7 @@ test('the command grants and revokes instance admin rights', function () {
 
 test('the command refuses to revoke the last super-admin', function () {
     $user = User::factory()->create(['email' => 'only@example.test']);
-    $user->assignRole(RoleEnum::SuperAdmin->value);
+    accessFixtureWrite($user, fn () => $user->assignRole(RoleEnum::SuperAdmin->value));
 
     $this->artisan('signaculum:make-admin', ['email' => 'only@example.test', '--revoke' => true])->assertFailed();
     expect($user->refresh()->isSuperAdmin())->toBeTrue();

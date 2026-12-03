@@ -25,6 +25,9 @@
         "stop": "Stop impersonation"
     },
     "common": {
+        "organisation": "Organisation",
+        "chooseOrganisation": "Choose an organisation",
+        "instanceWide": "Entire installation",
         "actions": "Actions",
         "cancel": "Cancel",
         "confirmPassword": "Confirm password",
@@ -789,6 +792,7 @@
             "erasure_completed": "User erased"
         },
         "logs": {
+            "access": "Access",
             "default": "Application",
             "auth": "Authentication",
             "settings": "Settings",

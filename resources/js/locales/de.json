@@ -25,6 +25,9 @@
         "stop": "Imitation beenden"
     },
     "common": {
+        "organisation": "Organisation",
+        "chooseOrganisation": "Organisation auswählen",
+        "instanceWide": "Gesamte Instanz",
         "actions": "Aktionen",
         "cancel": "Abbrechen",
         "confirmPassword": "Passwort bestätigen",
@@ -789,6 +792,7 @@
             "erasure_completed": "Benutzer gelöscht"
         },
         "logs": {
+            "access": "Zugriff",
             "default": "Anwendung",
             "auth": "Authentifizierung",
             "settings": "Einstellungen",

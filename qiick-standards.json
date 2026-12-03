@@ -10,7 +10,7 @@
         "userModel": "App\\Models\\User",
         "publicIdColumn": "subject",
         "apiPrefix": "api/v1",
-        "usesSpatieTeams": false,
+        "usesSpatieTeams": true,
         "hasOrganisations": true,
         "hasUserGroups": true,
         "usesLaravelAccess": true,
@@ -24,12 +24,6 @@
     },
     "access": {
         "direct_checks": [
-            {
-                "site": "App\\Http\\Controllers\\OrganizationController::index",
-                "reason": "Scopes the organisation list: holders of can-manage-organizations see every organisation, others only their own; a list filter, not an authorization decision",
-                "decision": "knowledge/decisions/2026-11-22-laravel-access-package",
-                "review_by": "2027-05-01"
-            },
             {
                 "site": "App\\Services\\ApiKeyAuthorizerService::actingAdminFor",
                 "reason": "Chooses which instance admin an Admin API key acts as, before an actor is bound; the key's own scopes then gate the request",

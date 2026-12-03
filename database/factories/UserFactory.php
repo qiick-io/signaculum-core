@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
-use App\Enums\RoleEnum;
+use App\Actions\SetInstanceAdminAction;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Artisan;
@@ -78,7 +78,7 @@ class UserFactory extends Factory
         return $this->afterCreating(function (User $user): void {
             // Roles live in sync-permissions, not the migration (core-hardening).
             Artisan::call('signaculum:sync-permissions');
-            $user->assignRole(RoleEnum::SuperAdmin->value);
+            app(SetInstanceAdminAction::class)->execute($user, true);
         });
     }
 

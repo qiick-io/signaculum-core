@@ -10,6 +10,7 @@ use App\Http\Requests\Admin\ActivityLogRequest;
 use App\Http\Resources\ActivityLogResource;
 use App\Models\Activity;
 use App\Models\User;
+use App\Services\Access\OrganisationPerimeterService;
 use App\Services\ActivityLogService;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -21,18 +22,20 @@ use Inertia\Response;
  */
 final class ActivityLogController extends Controller
 {
-    public function index(ActivityLogRequest $request, ActivityLogService $activityLogs): Response
+    public function index(ActivityLogRequest $request, ActivityLogService $activityLogs, OrganisationPerimeterService $perimeter): Response
     {
         Gate::authorize('viewAny', Activity::class);
 
+        /** @var User $actor */
+        $actor = $request->user();
         $filters = $request->activityFilters();
 
         return Inertia::render('admin/activity-logs/index', [
-            'activityLogs' => ActivityLogResource::collection($activityLogs->filteredQuery($filters)
+            'activityLogs' => ActivityLogResource::collection($activityLogs->filteredQuery($actor, $filters)
                 ->paginate($request->perPage())
                 ->withQueryString()),
             // Options for the user filter (NativeSelect). Cap keeps the page light.
-            'users' => User::query()
+            'users' => $perimeter->visibleUsers($actor, 'manage')
                 ->orderBy('first_name')
                 ->orderBy('last_name')
                 ->limit(100)

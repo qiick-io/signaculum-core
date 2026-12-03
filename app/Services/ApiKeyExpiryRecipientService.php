@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Models\ApiKey;
 use App\Models\User;
+use App\Services\Access\OrganisationPerimeterService;
 use Qiick\ApiKeys\Contracts\ApiKeyRecordContract;
 use Qiick\ApiKeys\Contracts\ExpiryRecipientResolverContract;
 use Qiick\ApiKeys\Enums\ExpiryRecipientEnum;
@@ -20,6 +21,7 @@ final class ApiKeyExpiryRecipientService implements ExpiryRecipientResolverContr
 {
     public function __construct(
         private readonly InstanceAdminPresenceService $instanceAdminPresenceService,
+        private readonly OrganisationPerimeterService $perimeter,
     ) {}
 
     /**
@@ -30,6 +32,14 @@ final class ApiKeyExpiryRecipientService implements ExpiryRecipientResolverContr
     {
         if (! $record instanceof ApiKey) {
             return [];
+        }
+
+        if ($record->organisation_id !== null) {
+            $owner = $record->owner;
+
+            return $owner !== null && $this->instanceAdminPresenceService->isActiveInstanceAdmin($owner)
+                && $this->perimeter->organisations($owner, 'manage', shouldIncludeInstance: false)->whereKey($record->organisation_id)->exists()
+                ? [$owner] : [];
         }
 
         $candidates = [];
@@ -48,7 +58,7 @@ final class ApiKeyExpiryRecipientService implements ExpiryRecipientResolverContr
             ->values();
 
         return $recipients->isEmpty()
-            ? $this->instanceAdminPresenceService->activeInstanceAdmins()->all()
+            ? $this->instanceAdminPresenceService->activeInstanceAdmins()->filter(fn (User $admin): bool => $admin->isSuperAdmin())->all()
             : $recipients->all();
     }
 }

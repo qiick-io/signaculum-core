@@ -19,7 +19,7 @@ function brandingOwner(): User
 function brandingOrganizationFor(User $owner): Organization
 {
     $organization = Organization::factory()->create();
-    $organization->users()->attach($owner->id, ['roles' => ['owner']]);
+    organisationMembershipFixture(['organization_id' => $organization->id, 'user_id' => $owner->id, 'roles' => ['owner']]);
 
     return $organization;
 }

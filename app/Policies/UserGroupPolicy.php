@@ -7,6 +7,7 @@ namespace App\Policies;
 use App\Enums\PermissionEnum;
 use App\Models\User;
 use App\Models\UserGroup;
+use App\Services\Access\OrganisationPerimeterService;
 use App\Services\Authorization\SuperAdminGuardService;
 use Qiick\Access\EffectivePermissionResolver;
 
@@ -22,6 +23,7 @@ final class UserGroupPolicy
     public function __construct(
         private readonly EffectivePermissionResolver $permissionResolver,
         private readonly SuperAdminGuardService $superAdminGuard,
+        private readonly OrganisationPerimeterService $perimeter,
     ) {}
 
     public function viewAny(User $user): bool
@@ -78,7 +80,12 @@ final class UserGroupPolicy
      */
     private function canTouch(User $user, UserGroup $group): bool
     {
-        return $this->superAdminGuard->canManageSuperAdmins($user)
-            || ! $this->superAdminGuard->hasSuperAdminGroup([$group->id]);
+        if ($this->perimeter->hasInstanceAccess($user)) {
+            return true;
+        }
+
+        return $group->organisation_id !== null
+            && $this->perimeter->organisations($user, 'manage')->whereKey($group->organisation_id)->exists()
+            && ! $this->superAdminGuard->hasSuperAdminGroup([$group->id]);
     }
 }

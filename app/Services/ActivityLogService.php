@@ -6,30 +6,57 @@ namespace App\Services;
 
 use App\Models\Activity;
 use App\Models\ApiKey;
+use App\Models\OrganizationMembership;
 use App\Models\Principal;
 use App\Models\User;
+use App\Services\Access\OrganisationPerimeterService;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 /**
  * Builds the filtered, newest-first activity log query of the activity log page.
  */
 final class ActivityLogService
 {
+    public function __construct(private readonly OrganisationPerimeterService $perimeter) {}
+
     /**
      * @param  array{search: string, user_ids: list<int>, event: string, log_name: string, date_from: string, date_to: string}  $filters
      * @return Builder<Activity>
      */
-    public function filteredQuery(array $filters): Builder
+    public function filteredQuery(User $actor, array $filters): Builder
     {
-        $query = Activity::query()
-            ->with(['causer', 'subject'])
-            ->latest('id');
+        $query = Activity::query()->useWritePdo()->latest('id');
+        $hasInstanceAccess = $this->perimeter->hasInstanceAccess($actor);
+
+        if ($hasInstanceAccess) {
+            $query->with(['causer', 'subject']);
+        } else {
+            $organisations = $this->perimeter->organisations($actor, 'manage')->select('organizations.id');
+            $query->whereIn('organisation_id', $organisations);
+
+            $limitRelations = static function (MorphTo $relation) use ($organisations): void {
+                $relation->constrain([
+                    User::class => static fn (Builder $users) => $users->whereIn('users.id', OrganizationMembership::query()
+                        ->whereIn('organization_id', $organisations)->select('user_id')),
+                    Principal::class => static fn (Builder $principals) => $principals->whereIn('organisation_id', $organisations),
+                    ApiKey::class => static fn (Builder $keys) => $keys->whereIn('organisation_id', $organisations),
+                ]);
+            };
+            $query->with(['causer' => $limitRelations, 'subject' => $limitRelations]);
+        }
 
         if ($filters['user_ids'] !== []) {
             // Admin API actions are caused by the key's service account; filtering by a user also
             // shows those of the keys they created (`properties.api_key_id`, a UUID string, so
             // the JSON comparison behaves the same on every driver).
-            $apiKeyIds = ApiKey::query()->whereIn('created_by', $filters['user_ids'])->pluck('public_id')->all();
+            $keys = ApiKey::query()->whereIn('created_by', $filters['user_ids']);
+
+            if (! $hasInstanceAccess) {
+                $keys->whereIn('organisation_id', $this->perimeter->organisations($actor, 'manage')->select('organizations.id'));
+            }
+
+            $apiKeyIds = $keys->pluck('public_id')->all();
 
             $query->where(function (Builder $causers) use ($filters, $apiKeyIds): void {
                 // causer_id is a string column (UUID and integer keys share it); PostgreSQL
