@@ -152,6 +152,21 @@ it('passes the credential ceiling probe against the real Admin REST perimeter', 
         ->assertJsonPath('meta.total', 1);
 });
 
+it('authenticates organisation keys after a worker resets its request scope', function (): void {
+    $owner = permissionAdmin();
+    $organisation = createOrganizationWithOwner($owner);
+    $issued = app(CreateApiKeyAction::class)->execute($owner, new ApiKeyData(
+        'Worker key', ['users:read'], apiKeyExpiry(), organisationId: $organisation->id,
+    ));
+    $headers = ['Authorization' => 'Bearer '.$issued->plainTextToken, 'X-Organisation-Id' => $organisation->id];
+
+    $this->getJson(route('api.v1.users.index'), $headers)->assertOk()->assertJsonPath('data.0.id', $owner->subject);
+
+    $this->app->forgetScopedInstances();
+
+    $this->getJson(route('api.v1.users.index'), $headers)->assertOk()->assertJsonPath('data.0.id', $owner->subject);
+});
+
 it('allows the same group name across organisations and denies cross-organisation group assignments', function (): void {
     $actor = permissionAdmin();
     $ownOrganisation = createOrganizationWithOwner($actor);

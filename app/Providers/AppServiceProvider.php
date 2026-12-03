@@ -144,13 +144,14 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(ApiKeyRepositoryContract::class, ApiKeyRepositoryService::class);
         // Only ErasureOrchestratorService resolves it (ApiKeysEraser), never the request path.
         $this->app->bind(ApiKeyErasureRepositoryContract::class, ApiKeyErasureRepositoryService::class);
-        $this->app->singleton(KeyAuthorizerContract::class, ApiKeyAuthorizerService::class);
+        // These services use the request's perimeter, which expires between worker requests and jobs.
+        $this->app->scoped(KeyAuthorizerContract::class, ApiKeyAuthorizerService::class);
         $this->app->singleton(ScopeVocabularyContract::class, ApiKeyScopeVocabularyService::class);
-        $this->app->singleton(ExpiryRecipientResolverContract::class, ApiKeyExpiryRecipientService::class);
+        $this->app->scoped(ExpiryRecipientResolverContract::class, ApiKeyExpiryRecipientService::class);
         // Signaculum's 90-day ceiling, which configuration may only lower (decision 2026-11-22).
         $this->app->singleton(LifetimePolicyContract::class, ApiKeyLifetimeService::class);
 
-        $this->app->singleton(ApiKeyAuthenticator::class, fn ($app): ApiKeyAuthenticator => new ApiKeyAuthenticator(
+        $this->app->scoped(ApiKeyAuthenticator::class, fn ($app): ApiKeyAuthenticator => new ApiKeyAuthenticator(
             codec: $app->make(TokenCodec::class),
             repository: $app->make(ApiKeyRepositoryContract::class),
             authorizer: $app->make(KeyAuthorizerContract::class),
