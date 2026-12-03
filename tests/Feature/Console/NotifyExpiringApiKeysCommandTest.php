@@ -103,7 +103,7 @@ it('warns the other instance admins when the issuer is no longer one', function 
     $inactiveAdmin = User::factory()->instanceAdmin()->create(['is_active' => false]);
     $regularUser = User::factory()->create();
     keyExpiringAt($issuer, CarbonImmutable::now()->addDays(6));
-    $issuer->syncRoles([]);
+    accessFixtureWrite($issuer, fn () => $issuer->syncRoles([]));
     app(EffectivePermissionResolver::class)->forget();
 
     $this->artisan('api-keys:notify-expiring')->assertSuccessful();

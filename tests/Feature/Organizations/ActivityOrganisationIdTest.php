@@ -79,6 +79,7 @@ test('organisation delete stamps organisation_id', function (): void {
 test('membership add remove and role change stamp organisation_id', function (): void {
     $owner = User::factory()->create();
     $member = User::factory()->create();
+    sharedOrganisationFixture($owner, $member);
     $organization = createOrganizationWithOwner($owner, ['slug' => 'mem-org']);
 
     $this->actingAs($owner)

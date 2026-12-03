@@ -10,6 +10,7 @@ use App\Models\OrganizationInvitation;
 use App\Models\OrganizationMembership;
 use App\Models\Principal;
 use App\Models\User;
+use App\Services\Access\ResourceEnrollmentService;
 use App\Services\WebhookDispatcherService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -48,6 +49,7 @@ final class DeleteOrganizationAction
         private readonly DispatchOrganizationMfaBackChannelLogoutAction $dispatchOrganizationMemberBackChannelLogoutAction,
         private readonly WebhookDispatcherService $webhookDispatcher,
         private readonly PrincipalDirectory $principalDirectory,
+        private readonly ResourceEnrollmentService $enrollment,
     ) {}
 
     public function execute(Organization $organization): void
@@ -82,6 +84,8 @@ final class DeleteOrganizationAction
                 ->get()
                 ->each(fn (Principal $principal) => $this->principalDirectory->deactivate($principal, DeactivationReasonEnum::Offboarded));
 
+            OrganizationMembership::query()->where('organization_id', $organizationId)
+                ->eachById(fn (OrganizationMembership $membership) => $this->enrollment->removeMembership($membership));
             OrganizationMembership::query()->where('organization_id', $organizationId)->delete();
             OrganizationInvitation::query()->where('organization_id', $organizationId)->delete();
 

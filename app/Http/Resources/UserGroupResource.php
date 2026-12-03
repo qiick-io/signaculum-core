@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
+use App\Models\Role;
 use App\Models\UserGroup;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -32,10 +34,13 @@ final class UserGroupResource extends JsonResource
             : [];
 
         $roles = $group->relationLoaded('roles')
-            ? $group->roles->map(fn ($role): array => [
-                'id' => $role->id,
-                'name' => $role->name,
-            ])->values()->all()
+            ? $group->roles->reduce(static function (array $roles, Model $role): array {
+                if ($role instanceof Role) {
+                    $roles[] = ['id' => $role->id, 'name' => $role->name];
+                }
+
+                return $roles;
+            }, [])
             : [];
 
         return [

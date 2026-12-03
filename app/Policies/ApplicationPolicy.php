@@ -6,6 +6,7 @@ namespace App\Policies;
 
 use App\Enums\PermissionEnum;
 use App\Models\User;
+use App\Services\Access\OrganisationPerimeterService;
 use Laravel\Passport\Client;
 use Qiick\Access\EffectivePermissionResolver;
 
@@ -17,27 +18,28 @@ class ApplicationPolicy
 {
     public function __construct(
         private readonly EffectivePermissionResolver $permissionResolver,
+        private readonly OrganisationPerimeterService $perimeter,
     ) {}
 
     public function viewAny(User $actor): bool
     {
-        return $this->permissionResolver->hasPermission($actor, PermissionEnum::CanShowApplications->value);
+        return $this->perimeter->hasInstanceAccess($actor) && $this->permissionResolver->hasPermission($actor, PermissionEnum::CanShowApplications->value);
     }
 
     public function create(User $actor): bool
     {
-        return $this->permissionResolver->hasPermission($actor, PermissionEnum::CanCreateApplications->value);
+        return $this->perimeter->hasInstanceAccess($actor) && $this->permissionResolver->hasPermission($actor, PermissionEnum::CanCreateApplications->value);
     }
 
     public function update(User $actor, Client $application): bool
     {
-        return $this->isApplication($application)
+        return $this->perimeter->hasInstanceAccess($actor) && $this->isApplication($application)
             && $this->permissionResolver->hasPermission($actor, PermissionEnum::CanEditApplications->value);
     }
 
     public function delete(User $actor, Client $application): bool
     {
-        return $this->isApplication($application)
+        return $this->perimeter->hasInstanceAccess($actor) && $this->isApplication($application)
             && $this->permissionResolver->hasPermission($actor, PermissionEnum::CanDeleteApplications->value);
     }
 

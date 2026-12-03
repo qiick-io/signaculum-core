@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Actions\CreateApiKeyAction;
-use App\Actions\EnsureInstanceServicePrincipalAction;
 use App\Actions\RevokeApiKeyAction;
 use App\Enums\ApiKeyScopeEnum;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreApiKeyRequest;
 use App\Models\ApiKey;
 use App\Models\User;
+use App\Services\Access\OrganisationPerimeterService;
 use App\Services\ApiKeyLifetimeService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -27,7 +27,7 @@ use Inertia\Response;
 final class ApiKeyController extends Controller
 {
     public function __construct(
-        private readonly EnsureInstanceServicePrincipalAction $ensureInstanceServicePrincipalAction,
+        private readonly OrganisationPerimeterService $perimeter,
         private readonly ApiKeyLifetimeService $apiKeyLifetimeService,
     ) {}
 
@@ -35,10 +35,16 @@ final class ApiKeyController extends Controller
     {
         Gate::authorize('viewAny', ApiKey::class);
 
-        $instancePrincipal = $this->ensureInstanceServicePrincipalAction->execute();
+        /** @var User $actor */
+        $actor = $request->user();
+        $keys = ApiKey::query();
 
-        $apiKeys = ApiKey::query()
-            ->where('owner_principal_id', $instancePrincipal->getKey())
+        if (! $this->perimeter->hasInstanceAccess($actor)) {
+            $keys->where('owner_id', $actor->id)
+                ->whereIn('organisation_id', $this->perimeter->organisations($actor, 'manage')->select('organizations.id'));
+        }
+
+        $apiKeys = $keys
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->get()
@@ -58,6 +64,9 @@ final class ApiKeyController extends Controller
 
         return Inertia::render('admin/api-keys/index', [
             'apiKeys' => $apiKeys,
+            'hasInstanceAccess' => $this->perimeter->hasInstanceAccess($actor),
+            'organisations' => $this->perimeter->organisations($actor, 'manage', shouldIncludeInstance: false)
+                ->orderBy('name')->get(['id', 'name']),
             'availableScopes' => ApiKeyScopeEnum::values(),
             // The form's date picker: a whole day, so the latest day that stays within the limit.
             'latestExpiryDate' => $this->apiKeyLifetimeService->latestExpiryFor(CarbonImmutable::now())->toDateString(),

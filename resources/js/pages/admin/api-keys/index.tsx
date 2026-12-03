@@ -1,4 +1,8 @@
 import { Form, Head, router } from '@inertiajs/react';
+import {
+    OrganisationField,
+    type OrganisationOption,
+} from '@/components/admin/organisation-field';
 import { KeyRound, Plus, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -48,6 +52,8 @@ type ApiKeyRow = {
 type Props = {
     apiKeys: ApiKeyRow[];
     availableScopes: string[];
+    hasInstanceAccess: boolean;
+    organisations: OrganisationOption[];
     latestExpiryDate: string;
     plainTextSecret?: string | null;
 };
@@ -59,6 +65,8 @@ type Props = {
 export default function AdminApiKeysIndex({
     apiKeys,
     availableScopes,
+    hasInstanceAccess,
+    organisations,
     latestExpiryDate,
     plainTextSecret = null,
 }: Props) {
@@ -97,6 +105,9 @@ export default function AdminApiKeysIndex({
                         />
                         <Button
                             type="button"
+                            disabled={
+                                !hasInstanceAccess && organisations.length === 0
+                            }
                             onClick={() => {
                                 setSelectedScopes([]);
                                 setIsCreateOpen(true);
@@ -236,6 +247,13 @@ export default function AdminApiKeysIndex({
                                                 {errors.name}
                                             </FieldError>
                                         </Field>
+                                        <OrganisationField
+                                            organisations={organisations}
+                                            hasInstanceAccess={
+                                                hasInstanceAccess
+                                            }
+                                            error={errors.organisation_id}
+                                        />
                                         <Field>
                                             <FieldLabel>
                                                 {t('admin.apiKeys.scopes')}
@@ -296,7 +314,9 @@ export default function AdminApiKeysIndex({
                                             <FieldDescription>
                                                 {t(
                                                     'admin.apiKeys.expiresAtHint',
-                                                    { date: latestExpiryDate },
+                                                    {
+                                                        date: latestExpiryDate,
+                                                    },
                                                 )}
                                             </FieldDescription>
                                             <FieldError>

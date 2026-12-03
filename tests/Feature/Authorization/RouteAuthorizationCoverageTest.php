@@ -158,7 +158,7 @@ beforeEach(function (): void {
     ]);
     $this->group = UserGroup::factory()->create();
     $this->trashedGroup = UserGroup::factory()->create();
-    $this->trashedGroup->delete();
+    accessFixtureWrite($this->trashedGroup, $this->trashedGroup->delete(...));
     $application = createOidcClient();
     $apiKey = adminApiKey()['apiKey'];
     $webhook = existingWebhook();

@@ -7,6 +7,7 @@ namespace App\Policies;
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
 use App\Models\User;
+use App\Services\Access\OrganisationPerimeterService;
 use App\Services\Authorization\SuperAdminGuardService;
 use Qiick\Access\EffectivePermissionResolver;
 
@@ -20,6 +21,7 @@ class UserPolicy
     public function __construct(
         private readonly EffectivePermissionResolver $permissionResolver,
         private readonly SuperAdminGuardService $superAdminGuard,
+        private readonly OrganisationPerimeterService $perimeter,
     ) {}
 
     public function viewAny(User $actor): bool
@@ -29,12 +31,13 @@ class UserPolicy
 
     public function view(User $actor, User $target): bool
     {
-        return $this->permissionResolver->hasPermission($actor, PermissionEnum::CanShowUsers->value);
+        return $this->viewAny($actor) && $this->perimeter->visibleUsers($actor)->whereKey($target->id)->exists();
     }
 
     public function create(User $actor): bool
     {
-        return $this->permissionResolver->hasPermission($actor, PermissionEnum::CanCreateUsers->value);
+        return $this->permissionResolver->hasPermission($actor, PermissionEnum::CanCreateUsers->value)
+            && $this->perimeter->hasInstanceAccess($actor);
     }
 
     public function update(User $actor, User $target): bool
@@ -43,7 +46,8 @@ class UserPolicy
             return false;
         }
 
-        return ! $this->superAdminGuard->isProtectedFrom($actor, $target);
+        return ! $this->superAdminGuard->isProtectedFrom($actor, $target)
+            && $this->perimeter->canManageUser($actor, $target);
     }
 
     /**
@@ -57,7 +61,7 @@ class UserPolicy
             return false;
         }
 
-        if ($actor->is($target) || ! $target->is_active) {
+        if ($actor->is($target) || ! $target->is_active || ! $this->perimeter->canManageUser($actor, $target)) {
             return false;
         }
 

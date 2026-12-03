@@ -177,7 +177,7 @@ it('refuses resend and revoke to a plain member of the organisation', function (
     $owner = User::factory()->create();
     $organization = createOrganizationWithOwner($owner, ['slug' => 'member-refusal-corp']);
     $member = User::factory()->create();
-    OrganizationMembership::query()->create([
+    organisationMembershipFixture([
         'organization_id' => $organization->getKey(),
         'user_id' => $member->getKey(),
         'roles' => [OrganizationRoleEnum::Member->value],
@@ -315,7 +315,7 @@ it('names the person who resent the invitation as its inviter', function (): voi
     $originalInviter = User::factory()->create();
     $organization = createOrganizationWithOwner($originalInviter, ['slug' => 'inviter-corp']);
     $coOwner = User::factory()->create();
-    OrganizationMembership::query()->create([
+    organisationMembershipFixture([
         'organization_id' => $organization->getKey(),
         'user_id' => $coOwner->getKey(),
         'roles' => [OrganizationRoleEnum::Admin->value],
@@ -417,7 +417,7 @@ it('marks an expired invitation as expired in the view, for a member who may not
     $organization = createOrganizationWithOwner($owner, ['slug' => 'expired-listing-corp']);
     lifecycleInvitation($organization, $owner, 'expired-listing-token', ['expires_at' => now()->subDay()]);
     $member = User::factory()->create();
-    OrganizationMembership::query()->create([
+    organisationMembershipFixture([
         'organization_id' => $organization->getKey(),
         'user_id' => $member->getKey(),
         'roles' => [OrganizationRoleEnum::Member->value],

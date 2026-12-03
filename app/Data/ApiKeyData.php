@@ -25,5 +25,6 @@ final readonly class ApiKeyData
         public CarbonImmutable $expiresAt,
         public ?array $ipAllowlist = null,
         public ?int $rateLimitPerMinute = null,
+        public ?string $organisationId = null,
     ) {}
 }

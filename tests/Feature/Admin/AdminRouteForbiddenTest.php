@@ -75,6 +75,7 @@ it('refuses reader mutations on admin routes', function (callable $caseFactory):
 it('refuses an admin granting super-admin while allowing ordinary user edits', function (): void {
     $admin = permissionAdmin();
     $target = User::factory()->create(['email' => 'ordinary@example.com']);
+    sharedOrganisationFixture($admin, $target);
 
     $this->actingAs($admin)
         ->put(route('admin.users.update', $target), [

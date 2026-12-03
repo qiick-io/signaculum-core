@@ -11,6 +11,8 @@ use App\Listeners\RevokeDeactivatedPrincipalClientsListener;
 use App\Models\Client;
 use App\Models\Principal;
 use App\Models\User;
+use App\Services\Access\OrganisationPerimeterService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Laravel\Passport\ClientRepository;
@@ -33,12 +35,17 @@ final class CreateAgentAction
     public function __construct(
         private readonly PrincipalDirectory $principalDirectory,
         private readonly ClientRepository $clientRepository,
+        private readonly OrganisationPerimeterService $perimeter,
     ) {}
 
     public function execute(AgentData $agentData, User $createdBy): IssuedAgentData
     {
         return DB::transaction(function () use ($agentData, $createdBy): IssuedAgentData {
             $organisationId = strtolower($agentData->organisationId);
+
+            if (! $this->perimeter->organisations($createdBy, 'manage')->whereKey($organisationId)->exists()) {
+                throw new AuthorizationException;
+            }
             $ownerPrincipal = $agentData->ownerUserId === null ? null : $this->activeMemberPrincipal($agentData->ownerUserId, $organisationId);
 
             $createdPrincipal = $this->principalDirectory->createService(

@@ -6,6 +6,7 @@ namespace App\Policies;
 
 use App\Enums\PermissionEnum;
 use App\Models\User;
+use App\Services\Access\OrganisationPerimeterService;
 use Qiick\Access\EffectivePermissionResolver;
 
 /**
@@ -15,10 +16,11 @@ class SettingPolicy
 {
     public function __construct(
         private readonly EffectivePermissionResolver $permissionResolver,
+        private readonly OrganisationPerimeterService $perimeter,
     ) {}
 
     public function update(User $user): bool
     {
-        return $this->permissionResolver->hasPermission($user, PermissionEnum::CanManageSettings->value);
+        return $this->perimeter->hasInstanceAccess($user) && $this->permissionResolver->hasPermission($user, PermissionEnum::CanManageSettings->value);
     }
 }

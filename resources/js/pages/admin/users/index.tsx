@@ -1,5 +1,5 @@
 import type { ColumnDef } from '@tanstack/react-table';
-import { Head, router, usePage } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import {
     KeyRound,
     LockOpen,
@@ -87,14 +87,15 @@ type Filters = {
  */
 export default function AdminUsersIndex({
     users: usersProp,
+    canCreateUsers,
     filters = {},
 }: {
     users: LaravelPaginated<AdminUserRow> | Paginated<AdminUserRow>;
+    canCreateUsers: boolean;
     filters?: Filters;
 }) {
     const users = normalizePaginated(usersProp);
     const { t } = useTranslation();
-    const { canManageUsers } = usePage().props.auth;
 
     const filterDefinitions = useMemo<FilterDefinition[]>(
         () => [
@@ -495,7 +496,7 @@ export default function AdminUsersIndex({
         <AppLayout
             breadcrumbs={breadcrumbs}
             headerActions={
-                canManageUsers ? (
+                canCreateUsers ? (
                     <Button type="button" onClick={openCreate}>
                         <UserPlus className="mr-1 size-4" />
                         {t('admin.users.newUser')}
@@ -541,7 +542,7 @@ export default function AdminUsersIndex({
                             title={t('admin.users.empty.title')}
                             description={t('admin.users.empty.description')}
                             action={
-                                canManageUsers ? (
+                                canCreateUsers ? (
                                     <Button type="button" onClick={openCreate}>
                                         <UserPlus className="size-4" />
                                         {t('admin.users.empty.cta')}
@@ -570,7 +571,7 @@ export default function AdminUsersIndex({
                 <UserFormDrawer
                     editing={editing}
                     open={drawerOpen}
-                    readOnly={editing ? !editing.can_update : !canManageUsers}
+                    readOnly={editing ? !editing.can_update : !canCreateUsers}
                     onCancel={() => handleDrawerOpenChange(false)}
                     onSuccess={() => {
                         setDrawerOpen(false);

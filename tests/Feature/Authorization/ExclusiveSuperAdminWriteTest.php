@@ -5,11 +5,11 @@ declare(strict_types=1);
 use App\Actions\DeactivateUserAction;
 use App\Actions\SetInstanceAdminAction;
 use App\Enums\RoleEnum;
+use App\Models\Role;
 use App\Models\User;
 use App\Models\UserGroup;
 use Illuminate\Validation\ValidationException;
 use Qiick\Access\EffectivePermissionResolver;
-use Spatie\Permission\Models\Role;
 
 /*
  * qiick/laravel-access 0.1.0-beta.3: super-admin stands alone. A holder of super-admin and another
@@ -25,7 +25,7 @@ beforeEach(function (): void {
 function mixedSuperAdmin(): User
 {
     $user = User::factory()->instanceAdmin()->create();
-    $user->assignRole(RoleEnum::Reader->value);
+    accessFixtureWrite($user, fn () => $user->assignRole(RoleEnum::Reader->value));
     app(EffectivePermissionResolver::class)->forget();
 
     return $user;
@@ -43,8 +43,8 @@ it('refuses a group edit by a non-super-admin that restores withheld super-admin
     $admin = permissionAdmin();
     $holder = User::factory()->instanceAdmin()->create();
     $group = UserGroup::factory()->create(['name' => 'Readers']);
-    $group->roles()->attach(Role::findByName(RoleEnum::Reader->value)->id);
-    $group->users()->attach($holder->id);
+    accessFixtureWrite($group, fn () => $group->roles()->attach(Role::findByName(RoleEnum::Reader->value)->id));
+    accessFixtureWrite($group, fn () => $group->users()->attach($holder->id));
     app(EffectivePermissionResolver::class)->forget();
 
     expect(app(EffectivePermissionResolver::class)->isSuperAdmin($holder))->toBeFalse();
@@ -89,7 +89,7 @@ it('refuses adding a super-admin to a group that grants another role', function 
 it('refuses promoting a user who holds another role', function (): void {
     $actor = User::factory()->instanceAdmin()->create();
     $reader = User::factory()->create();
-    $reader->assignRole(RoleEnum::Reader->value);
+    accessFixtureWrite($reader, fn () => $reader->assignRole(RoleEnum::Reader->value));
 
     expect(fn () => app(SetInstanceAdminAction::class)->execute($reader, true, $actor))->toThrow(ValidationException::class)
         ->and($reader->fresh()?->hasRole(RoleEnum::SuperAdmin->value))->toBeFalse();
@@ -98,6 +98,7 @@ it('refuses promoting a user who holds another role', function (): void {
 it('keeps a mixed holder protected from an ordinary admin', function (): void {
     $admin = permissionAdmin();
     $holder = mixedSuperAdmin();
+    sharedOrganisationFixture($admin, $holder);
 
     $this->actingAs($admin)
         ->put(route('admin.users.activation.update', $holder), ['is_active' => false])

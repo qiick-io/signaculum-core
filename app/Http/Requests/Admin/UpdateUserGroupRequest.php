@@ -33,7 +33,7 @@ class UpdateUserGroupRequest extends FormRequest
         $group = $this->route('group');
 
         return [
-            'name' => ['required', 'string', 'max:255', Rule::unique(UserGroup::class, 'name')->ignore($group->id)],
+            'name' => ['required', 'string', 'max:255', Rule::unique(UserGroup::class, 'name')->where('organisation_id', $group->organisation_id)->withoutTrashed()->ignore($group->id)],
             'description' => ['nullable', 'string', 'max:2000'],
             'user_ids' => ['sometimes', 'nullable', 'array'],
             'user_ids.*' => ['integer', 'exists:users,id'],

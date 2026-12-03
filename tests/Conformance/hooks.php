@@ -47,12 +47,13 @@ use Laravel\Fortify\Fortify;
 use Qiick\Access\Data\ActorContextData;
 use Qiick\Access\Enums\ActorKindEnum;
 use Qiick\Access\EffectivePermissionResolver;
+use Qiick\Access\Contracts\TeamContextContract;
 use Qiick\Access\Laravel\AccessContext;
 use Qiick\Outbound\Delivery\WebhookDeliveryCoordinator;
 use Qiick\Outbound\Models\WebhookEndpointSecret;
 use Qiick\Outbound\Ssrf\RemoteUrlGuard;
 use Qiick\Standards\Conformance\Support\ConformanceBehaviourProbe;
-use Spatie\Permission\Models\Role;
+use App\Models\Role;
 
 /**
  * Product-owned behaviour hooks for the fleet conformance suite.
@@ -60,6 +61,32 @@ use Spatie\Permission\Models\Role;
  * @return array<string, callable(): void>
  */
 return [
+    'assertTeamSwitch' => static function (): void {
+        $teams = app(TeamContextContract::class);
+        $resolver = app(EffectivePermissionResolver::class);
+        $actor = permissionReader();
+        $instanceTeam = $teams->currentId();
+        $organisation = createOrganizationWithOwner($actor);
+
+        if (! $resolver->hasPermission($actor, PermissionEnum::CanShowUsers->value)) {
+            throw new RuntimeException('The actor lacks the instance team assignment.');
+        }
+
+        try {
+            $teams->switchTo($organisation->id);
+
+            if ($resolver->hasPermission($actor, PermissionEnum::CanShowUsers->value)) {
+                throw new RuntimeException('An instance team assignment leaked into an organisation team.');
+            }
+        } finally {
+            $teams->switchTo($instanceTeam);
+        }
+
+        if (! $resolver->hasPermission($actor, PermissionEnum::CanShowUsers->value)) {
+            throw new RuntimeException('Switching back did not restore the instance team assignment.');
+        }
+    },
+
     'assertErasure' => static function (): void {
         syncPermissions();
         // Not the last super-admin, so the deletion is allowed.
@@ -161,8 +188,8 @@ return [
             'description' => null,
         ]);
         $readerRole = Role::findByName(RoleEnum::Reader->value, 'web');
-        $group->roles()->attach($readerRole->getKey());
-        $group->users()->attach($user->getKey());
+        accessFixtureWrite($group, fn () => $group->roles()->attach($readerRole->getKey()));
+        accessFixtureWrite($group, fn () => $group->users()->attach($user->getKey()));
 
         $resolver = app(EffectivePermissionResolver::class);
         $permission = PermissionEnum::CanShowUsers->value;
@@ -171,7 +198,7 @@ return [
             throw new RuntimeException('Expected the reader group role to grant can-show-users before soft-delete.');
         }
 
-        $group->delete();
+        accessFixtureWrite($group, $group->delete(...));
         $resolver->forget($user);
         $user->unsetRelation('groups');
         $user->unsetRelation('roles');
@@ -600,14 +627,14 @@ return [
         syncPermissions();
 
         $user = User::factory()->create();
-        $user->assignRole(RoleEnum::Reader->value);
+        accessFixtureWrite($user, fn () => $user->assignRole(RoleEnum::Reader->value));
         $resolver = app(EffectivePermissionResolver::class);
 
         if (! $resolver->hasPermission($user, PermissionEnum::CanShowUsers->value)) {
             throw new RuntimeException('Expected the reader role to grant can-show-users.');
         }
 
-        $user->removeRole(RoleEnum::Reader->value);
+        accessFixtureWrite($user, fn () => $user->removeRole(RoleEnum::Reader->value));
 
         if ($resolver->hasPermission($user, PermissionEnum::CanShowUsers->value)) {
             throw new RuntimeException('Detaching a role must clear the resolver without a manual forget().');
@@ -644,7 +671,7 @@ return [
 
         $superAdmin = User::factory()->instanceAdmin()->create();
         $group = UserGroup::factory()->create(['name' => 'conformance-policy-'.uniqid()]);
-        $group->roles()->attach(Role::findByName(RoleEnum::SuperAdmin->value, 'web')->getKey());
+        accessFixtureWrite($group, fn () => $group->roles()->attach(Role::findByName(RoleEnum::SuperAdmin->value, 'web')->getKey()));
 
         AccessContext::clear();
         $webAllowed = Gate::forUser($superAdmin)->allows('update', $group);
@@ -666,11 +693,11 @@ return [
 
         $user = User::factory()->create();
         $group = UserGroup::factory()->create(['name' => 'conformance-expired-'.uniqid()]);
-        $group->roles()->attach([
+        accessFixtureWrite($group, fn () => $group->roles()->attach([
             Role::findByName(RoleEnum::Reader->value, 'web')->getKey(),
             Role::findByName(RoleEnum::SuperAdmin->value, 'web')->getKey(),
-        ]);
-        $group->users()->attach($user->getKey(), ['expires_at' => now()->subMinute()]);
+        ]));
+        accessFixtureWrite($group, fn () => $group->users()->attach($user->getKey(), ['expires_at' => now()->subMinute()]));
         $resolver = app(EffectivePermissionResolver::class);
         $resolver->forget($user);
 
@@ -691,7 +718,7 @@ return [
 
         $group = UserGroup::factory()->create(['name' => 'conformance-audit-'.uniqid()]);
         $group->forceFill(['name' => 'conformance-audit-renamed-'.uniqid()])->save();
-        $group->delete();
+        accessFixtureWrite($group, $group->delete(...));
 
         $entries = Activity::query()->where('subject_type', $group->getMorphClass())->where('subject_id', $group->getKey())->get();
 

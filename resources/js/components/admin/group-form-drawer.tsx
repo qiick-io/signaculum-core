@@ -1,6 +1,10 @@
 import { useForm } from '@inertiajs/react';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+    OrganisationField,
+    type OrganisationOption,
+} from '@/components/admin/organisation-field';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -24,10 +28,15 @@ import {
     store as storeGroup,
     update as updateGroup,
 } from '@/routes/admin/groups';
-import type { AdminGroupRow, AdminRoleOption, AdminUserRef } from '@/types/admin';
+import type {
+    AdminGroupRow,
+    AdminRoleOption,
+    AdminUserRef,
+} from '@/types/admin';
 
 const EMPTY_GROUP_FORM = {
     name: '',
+    organisation_id: '',
     description: '',
     role_ids: [] as number[],
     user_ids: [] as number[],
@@ -37,6 +46,8 @@ export type GroupFormDrawerProps = {
     editing: AdminGroupRow | null;
     roles: AdminRoleOption[];
     users: AdminUserRef[];
+    organisations: OrganisationOption[];
+    hasInstanceAccess: boolean;
     readOnly?: boolean;
     open?: boolean;
     onCancel?: () => void;
@@ -51,6 +62,8 @@ export function GroupFormDrawer({
     editing,
     roles,
     users,
+    organisations,
+    hasInstanceAccess,
     readOnly = false,
     open = true,
     onCancel,
@@ -67,8 +80,10 @@ export function GroupFormDrawer({
         if (editing) {
             const payload = {
                 name: editing.name,
+                organisation_id: '',
                 description: editing.description ?? '',
-                role_ids: editing.role_ids ?? editing.roles.map((role) => role.id),
+                role_ids:
+                    editing.role_ids ?? editing.roles.map((role) => role.id),
                 user_ids:
                     editing.user_ids ??
                     editing.users?.map((user) => user.id) ??
@@ -141,6 +156,20 @@ export function GroupFormDrawer({
             >
                 <DrawerBody>
                     <FieldGroup className="gap-4">
+                        {!editing && (
+                            <OrganisationField
+                                organisations={organisations}
+                                hasInstanceAccess={hasInstanceAccess}
+                                value={form.data.organisation_id}
+                                error={form.errors.organisation_id}
+                                onChange={(organisationId) =>
+                                    form.setData(
+                                        'organisation_id',
+                                        organisationId,
+                                    )
+                                }
+                            />
+                        )}
                         <Field
                             data-invalid={form.errors.name ? true : undefined}
                         >

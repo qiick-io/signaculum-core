@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Models\ApiKey;
 use App\Models\Organization;
 use App\Models\OrganizationInvitation;
 use App\Models\OrganizationMembership;
+use App\Models\Principal;
+use App\Models\UserGroup;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -40,6 +43,10 @@ final class ActivityOrganisationResolverService
 
         if ($subject instanceof Organization) {
             return (string) $subject->getKey();
+        }
+
+        if ($subject instanceof ApiKey || $subject instanceof Principal || $subject instanceof UserGroup) {
+            return $subject->organisation_id;
         }
 
         if ($subject instanceof OrganizationMembership || $subject instanceof OrganizationInvitation) {

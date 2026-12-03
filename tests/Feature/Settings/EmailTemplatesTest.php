@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Enums\EmailTemplateTypeEnum;
 use App\Enums\OrganizationRoleEnum;
 use App\Models\Organization;
-use App\Models\OrganizationMembership;
 use App\Models\User;
 use App\Notifications\OrganizationInvitationNotification;
 use App\Services\EmailTemplateService;
@@ -238,7 +237,7 @@ it('uses the custom invitation template', function () {
     $owner = User::factory()->create();
     $organization = Organization::factory()->create(['name' => 'Acme Org']);
 
-    OrganizationMembership::query()->create([
+    organisationMembershipFixture([
         'organization_id' => $organization->getKey(),
         'user_id' => $owner->getKey(),
         'roles' => [OrganizationRoleEnum::Owner->value],

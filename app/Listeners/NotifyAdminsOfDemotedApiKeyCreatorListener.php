@@ -38,7 +38,7 @@ final class NotifyAdminsOfDemotedApiKeyCreatorListener
     public function handle(InstanceAdminDemotedEvent|ApiKeyCreatorDeletedEvent $event): void
     {
         if ($event instanceof ApiKeyCreatorDeletedEvent) {
-            $this->notifyOtherAdmins($event->creator, ApiKey::query()->whereKey($event->revokedApiKeyIds)->orderBy('id')->get(), isRevoked: true);
+            $this->notifyOtherAdmins($event->creator, ApiKey::query()->whereKey($event->revokedApiKeyIds)->whereNull('organisation_id')->orderBy('id')->get(), isRevoked: true);
 
             return;
         }
@@ -63,7 +63,7 @@ final class NotifyAdminsOfDemotedApiKeyCreatorListener
         // by name and public subject, a deleted one (being erased, #220) by the subject only.
         $creatorLabel = $isRevoked ? (string) $creator->subject : "{$creator->name} ({$creator->subject})";
         $otherAdmins = $this->instanceAdminPresenceService->activeInstanceAdmins()
-            ->reject(static fn (User $admin): bool => $admin->is($creator));
+            ->reject(static fn (User $admin): bool => $admin->is($creator) || ! $admin->isSuperAdmin());
 
         foreach ($apiKeys as $apiKey) {
             foreach ($otherAdmins as $admin) {

@@ -39,6 +39,7 @@ return new class extends Migration
          */
         Schema::create($tableNames['roles'], static function (Blueprint $table) use ($teams, $columnNames) {
             $table->id(); // role id
+            $table->uuid('public_id')->unique();
             if ($teams || config('permission.testing')) { // permission.testing is a fix for sqlite testing
                 // Created only when teams (or permission.testing) is on; named organisation_id via config (C4/C5).
                 $table->uuid($columnNames['team_foreign_key'])->nullable();
@@ -57,7 +58,7 @@ return new class extends Migration
         });
 
         Schema::create($tableNames['model_has_permissions'], static function (Blueprint $table) use ($tableNames, $columnNames, $pivotPermission, $teams) {
-            $table->unsignedBigInteger($pivotPermission);
+            $table->unsignedBigInteger($pivotPermission)->index();
 
             $table->string('model_type');
             $table->unsignedBigInteger($columnNames['model_morph_key']);
@@ -80,7 +81,7 @@ return new class extends Migration
         });
 
         Schema::create($tableNames['model_has_roles'], static function (Blueprint $table) use ($tableNames, $columnNames, $pivotRole, $teams) {
-            $table->unsignedBigInteger($pivotRole);
+            $table->unsignedBigInteger($pivotRole)->index();
 
             $table->string('model_type');
             $table->unsignedBigInteger($columnNames['model_morph_key']);

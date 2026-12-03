@@ -18,5 +18,9 @@
     "This account is being deleted.": "This account is being deleted.",
     "Agent created.": "Agent created.",
     "Agent suspended.": "Agent suspended.",
-    "The owner must be an active member of the organisation.": "The owner must be an active member of the organisation."
+    "The owner must be an active member of the organisation.": "The owner must be an active member of the organisation.",
+    "Every group member must belong to this organisation.": "Every group member must belong to this organisation.",
+    "Select an organisation you manage.": "Select an organisation you manage.",
+    "Select roles available to this group.": "Select roles available to this group.",
+    "A group with this name already exists in the organisation.": "A group with this name already exists in the organisation."
 }

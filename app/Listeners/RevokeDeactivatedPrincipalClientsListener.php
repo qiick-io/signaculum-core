@@ -25,7 +25,7 @@ final class RevokeDeactivatedPrincipalClientsListener
 {
     public function handle(PrincipalDeactivatedEvent $event): void
     {
-        $principalIds = [(string) $event->principal->getKey(), ...$event->ownedIds];
+        $principalIds = [$event->principal->publicId, ...$event->ownedIds];
         $actor = Auth::user();
 
         $clients = Client::query()

@@ -9,7 +9,6 @@ use App\Jobs\SendBackChannelLogoutJob;
 use App\Models\ClientSession;
 use App\Models\OidcSession;
 use App\Models\Organization;
-use App\Models\OrganizationMembership;
 use App\Models\User;
 use App\Services\OidcSessionService;
 use Illuminate\Support\Facades\Queue;
@@ -26,7 +25,7 @@ beforeEach(function () {
     $this->owner = User::factory()->create();
     $this->member = User::factory()->create();
     $this->organization = createOrganizationWithOwner($this->owner, ['slug' => 'mfa-logout-org']);
-    OrganizationMembership::query()->create([
+    organisationMembershipFixture([
         'organization_id' => $this->organization->getKey(),
         'user_id' => $this->member->getKey(),
         'roles' => [OrganizationRoleEnum::Member->value],
@@ -109,7 +108,7 @@ test('turning on MFA ends only that organisations members oidc sessions and fans
     $otherOwner = User::factory()->create();
     $otherMember = User::factory()->create();
     $otherOrganization = createOrganizationWithOwner($otherOwner, ['slug' => 'other-mfa-org']);
-    OrganizationMembership::query()->create([
+    organisationMembershipFixture([
         'organization_id' => $otherOrganization->getKey(),
         'user_id' => $otherMember->getKey(),
         'roles' => [OrganizationRoleEnum::Member->value],

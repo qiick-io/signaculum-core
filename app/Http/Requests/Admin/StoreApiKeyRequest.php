@@ -41,6 +41,7 @@ final class StoreApiKeyRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:255'],
+            'organisation_id' => ['nullable', 'uuid', 'lowercase'],
             // `required` already refuses an empty list.
             'scopes' => ['required', 'array'],
             'scopes.*' => ['required', 'string', 'distinct', Rule::enum(ApiKeyScopeEnum::class)],
@@ -89,6 +90,7 @@ final class StoreApiKeyRequest extends FormRequest
             expiresAt: $this->validatedExpiresAt(),
             ipAllowlist: $ipAllowlist === [] ? null : $ipAllowlist,
             rateLimitPerMinute: $rateLimitPerMinute === null ? null : (int) $rateLimitPerMinute,
+            organisationId: $this->validated('organisation_id'),
         );
     }
 

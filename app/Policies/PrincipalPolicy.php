@@ -8,6 +8,7 @@ use App\Enums\PermissionEnum;
 use App\Enums\PrincipalTypeEnum;
 use App\Models\Principal;
 use App\Models\User;
+use App\Services\Access\OrganisationPerimeterService;
 use Qiick\Access\EffectivePermissionResolver;
 
 /**
@@ -18,6 +19,7 @@ final class PrincipalPolicy
 {
     public function __construct(
         private readonly EffectivePermissionResolver $permissionResolver,
+        private readonly OrganisationPerimeterService $perimeter,
     ) {}
 
     public function viewAny(User $actor): bool
@@ -33,7 +35,8 @@ final class PrincipalPolicy
     public function delete(User $actor, Principal $principal): bool
     {
         return $this->isActiveWithPermission($actor, PermissionEnum::CanManageAgents->value)
-            && in_array($principal->type, PrincipalTypeEnum::agentValues(), true);
+            && in_array($principal->type, PrincipalTypeEnum::agentValues(), true)
+            && $this->perimeter->organisations($actor, 'manage')->whereKey($principal->organisation_id)->exists();
     }
 
     private function isActiveWithPermission(User $actor, string $permission): bool

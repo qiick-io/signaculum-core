@@ -8,7 +8,6 @@ use App\Enums\OrganizationRoleEnum;
 use App\Jobs\EndOrganizationMemberOidcSessionsJob;
 use App\Models\Organization;
 use App\Models\OrganizationInvitation;
-use App\Models\OrganizationMembership;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Support\Facades\Notification;
@@ -37,7 +36,7 @@ beforeEach(function () {
 
 function addOrganizationMember(Organization $organization, User $member): void
 {
-    OrganizationMembership::query()->create([
+    organisationMembershipFixture([
         'organization_id' => $organization->getKey(),
         'user_id' => $member->getKey(),
         'roles' => [OrganizationRoleEnum::Member->value],
@@ -245,6 +244,7 @@ test('joining an already-required organisation revokes earlier grants and queues
         ->assertOk()
         ->assertJsonPath('orgs', []);
 
+    sharedOrganisationFixture($this->owner, $member);
     $this->actingAs($this->owner)
         ->post(route('organizations.members.store', $requiredOrganization), [
             'user_id' => $member->getKey(),
@@ -276,6 +276,7 @@ test('joining an organisation without MFA leaves earlier grants intact', functio
     $tokens = issueGrantForOrganizationMember($member, $this->client);
     forgetAuthenticatedSession();
 
+    sharedOrganisationFixture($this->owner, $member);
     $this->actingAs($this->owner)
         ->post(route('organizations.members.store', $plainOrganization), [
             'user_id' => $member->getKey(),
@@ -358,6 +359,7 @@ test('joining an MFA organisation also revokes an unredeemed authorization code'
     $code = approveAuthorization($this->client, $pkce['challenge'])['code'];
     forgetAuthenticatedSession();
 
+    sharedOrganisationFixture($this->owner, $member);
     $this->actingAs($this->owner)
         ->post(route('organizations.members.store', $requiredOrganization), [
             'user_id' => $member->getKey(),

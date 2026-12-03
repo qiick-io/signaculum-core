@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Qiick\Access\Resources\ResourceRoleWriteContextService;
 
 use function Laravel\Prompts\password;
 use function Laravel\Prompts\select;
@@ -110,7 +111,11 @@ final class CreateUserCommand extends Command
             $validated['password'],
         );
         // A trusted console write (no actor), still through the package's role-write rules.
-        app(SuperAdminGuardService::class)->guardRoleWrite([$user], fn (): User => $user->assignRole($validated['role']), null, 'role');
+        app(SuperAdminGuardService::class)->guardRoleWrite([$user], function () use ($user, $validated): void {
+            app(ResourceRoleWriteContextService::class)->run($user, function () use ($user, $validated): void {
+                $user->assignRole($validated['role']);
+            });
+        }, null, 'role');
 
         $this->components->info("Created user {$user->email} with role {$validated['role']}.");
 

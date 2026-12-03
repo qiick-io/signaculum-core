@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
+use App\Models\Role;
 use App\Models\User;
 use App\Models\UserGroup;
 use Inertia\Testing\AssertableInertia;
 use Qiick\Access\EffectivePermissionResolver;
 use Spatie\Permission\Models\Permission;
-use Spatie\Permission\Models\Role;
 
 /**
  * Assign group-management permissions, creating missing permission rows when needed.
@@ -34,7 +34,7 @@ function grantGroupPermissions(User $user, array $permissions): void
         fn (PermissionEnum $permission): string => $permission->value,
         $permissions,
     ));
-    $user->assignRole($role);
+    accessFixtureWrite($user, fn () => $user->assignRole($role));
 }
 
 it('redirects guests away from user group routes', function (): void {
@@ -53,12 +53,13 @@ it('lists groups with search, pagination and member ids for authorized users', f
 
     $user = User::factory()->create();
     $member = User::factory()->create();
+    $organisation = sharedOrganisationFixture($user, $member);
     grantGroupPermissions($user, [PermissionEnum::CanShowGroups]);
     $this->actingAs($user);
 
-    $editors = UserGroup::factory()->create(['name' => 'Editors']);
-    $editors->users()->sync([$member->id]);
-    UserGroup::factory()->create(['name' => 'Support team']);
+    $editors = UserGroup::factory()->create(['organisation_id' => $organisation->id, 'is_instance' => false, 'name' => 'Editors']);
+    accessFixtureWrite($editors, fn () => $editors->users()->sync([$member->id]));
+    UserGroup::factory()->create(['organisation_id' => $organisation->id, 'is_instance' => false, 'name' => 'Support team']);
 
     $this->get(route('admin.groups.index', ['search' => 'editor']))
         ->assertOk()
@@ -78,14 +79,15 @@ it('sorts the groups index by name, created_at and updated_at', function (): voi
     $this->withoutVite();
 
     $user = User::factory()->create();
+    $organisation = sharedOrganisationFixture($user);
     grantGroupPermissions($user, [PermissionEnum::CanShowGroups]);
     $this->actingAs($user);
 
-    $zebra = UserGroup::factory()->create([
+    $zebra = UserGroup::factory()->create(['organisation_id' => $organisation->id, 'is_instance' => false,
         'name' => 'Zebra',
         'updated_at' => now()->subDay(),
     ]);
-    $alpha = UserGroup::factory()->create([
+    $alpha = UserGroup::factory()->create(['organisation_id' => $organisation->id, 'is_instance' => false,
         'name' => 'Alpha',
         'updated_at' => now(),
     ]);
@@ -122,6 +124,7 @@ it('creates, updates and soft-deletes groups with pivots', function (): void {
         'is_assignable' => true,
     ]);
 
+    sharedOrganisationFixture($user, $member);
     grantGroupPermissions($user, [
         PermissionEnum::CanShowGroups,
         PermissionEnum::CanCreateGroups,
@@ -169,18 +172,19 @@ it('does not wipe members when updating a group without user_ids', function (): 
         'is_assignable' => true,
     ]);
 
+    $organisation = sharedOrganisationFixture($actor, $member);
     grantGroupPermissions($actor, [
         PermissionEnum::CanShowGroups,
         PermissionEnum::CanEditGroups,
     ]);
     $this->actingAs($actor);
 
-    $group = UserGroup::factory()->create([
+    $group = UserGroup::factory()->create(['organisation_id' => $organisation->id, 'is_instance' => false,
         'name' => 'Stable',
         'description' => 'Before',
     ]);
-    $group->users()->sync([$member->id]);
-    $group->roles()->sync([$role->id]);
+    accessFixtureWrite($group, fn () => $group->users()->sync([$member->id]));
+    accessFixtureWrite($group, fn () => $group->roles()->sync([$role->id]));
 
     $this->put(route('admin.groups.update', $group), [
         'name' => 'Stable',
@@ -195,6 +199,7 @@ it('does not wipe members when updating a group without user_ids', function (): 
 
 it('restores and force-deletes soft-deleted groups', function (): void {
     $actor = User::factory()->create();
+    $organisation = sharedOrganisationFixture($actor);
     grantGroupPermissions($actor, [
         PermissionEnum::CanShowGroups,
         PermissionEnum::CanDeleteGroups,
@@ -203,7 +208,7 @@ it('restores and force-deletes soft-deleted groups', function (): void {
     ]);
     $this->actingAs($actor);
 
-    $victim = UserGroup::factory()->create(['name' => 'Victim']);
+    $victim = UserGroup::factory()->create(['organisation_id' => $organisation->id, 'is_instance' => false, 'name' => 'Victim']);
 
     $this->delete(route('admin.groups.destroy', $victim))
         ->assertRedirect(route('admin.groups.index'));
@@ -224,7 +229,7 @@ it('restores and force-deletes soft-deleted groups', function (): void {
 
     expect($victim->fresh()->trashed())->toBeFalse();
 
-    $victim->delete();
+    accessFixtureWrite($victim, $victim->delete(...));
 
     $this->delete(route('admin.groups.force-destroy', $victim))
         ->assertRedirect(route('admin.groups.index', ['trashed' => 1]));
@@ -249,13 +254,14 @@ it('unions permissions from multiple group roles', function (): void {
     $editRole->givePermissionTo(PermissionEnum::CanEditUsers->value);
 
     $groupA = UserGroup::factory()->create(['name' => 'Group A']);
-    $groupA->roles()->sync([$showRole->id]);
+    accessFixtureWrite($groupA, fn () => $groupA->roles()->sync([$showRole->id]));
 
     $groupB = UserGroup::factory()->create(['name' => 'Group B']);
-    $groupB->roles()->sync([$editRole->id]);
+    accessFixtureWrite($groupB, fn () => $groupB->roles()->sync([$editRole->id]));
 
     $user = User::factory()->create();
-    $user->groups()->sync([$groupA->id, $groupB->id]);
+    accessFixtureWrite($groupA, fn () => $groupA->users()->attach($user));
+    accessFixtureWrite($groupB, fn () => $groupB->users()->attach($user));
 
     $resolver = app(EffectivePermissionResolver::class);
 
@@ -266,10 +272,11 @@ it('unions permissions from multiple group roles', function (): void {
 
 it('returns json for group multi-select pickers', function (): void {
     $user = User::factory()->create();
+    $organisation = sharedOrganisationFixture($user);
     grantGroupPermissions($user, [PermissionEnum::CanShowGroups]);
     $this->actingAs($user);
 
-    $group = UserGroup::factory()->create(['name' => 'Picker Group']);
+    $group = UserGroup::factory()->create(['organisation_id' => $organisation->id, 'is_instance' => false, 'name' => 'Picker Group']);
 
     $this->getJson(route('admin.groups.index', ['search' => 'Picker Group', 'per_page' => 20]))
         ->assertOk()
@@ -281,6 +288,7 @@ it('refuses attaching the super-admin role unless the actor is a super-admin', f
     syncPermissions();
 
     $actor = User::factory()->create();
+    sharedOrganisationFixture($actor);
     grantGroupPermissions($actor, [
         PermissionEnum::CanShowGroups,
         PermissionEnum::CanCreateGroups,
@@ -303,8 +311,9 @@ it('refuses attaching the super-admin role unless the actor is a super-admin', f
  */
 it('refuses deleting a group without the delete permission', function (): void {
     $actor = User::factory()->create();
+    $organisation = sharedOrganisationFixture($actor);
     grantGroupPermissions($actor, [PermissionEnum::CanShowGroups, PermissionEnum::CanEditGroups]);
-    $group = UserGroup::factory()->create();
+    $group = UserGroup::factory()->create(['organisation_id' => $organisation->id, 'is_instance' => false]);
 
     $this->actingAs($actor)
         ->delete(route('admin.groups.destroy', $group))
@@ -317,8 +326,9 @@ it('refuses a delegated group manager deleting a group that grants super-admin',
     $actor = User::factory()->create();
     grantGroupPermissions($actor, [PermissionEnum::CanShowGroups, PermissionEnum::CanDeleteGroups]);
     $owners = UserGroup::factory()->create();
-    $owners->users()->attach(User::factory()->instanceAdmin()->create());
-    $owners->roles()->attach(Role::findByName(RoleEnum::SuperAdmin->value));
+    $instanceMember = User::factory()->instanceAdmin()->create();
+    accessFixtureWrite($owners, fn () => $owners->users()->attach($instanceMember));
+    accessFixtureWrite($owners, fn () => $owners->roles()->attach(Role::findByName(RoleEnum::SuperAdmin->value)));
     app(EffectivePermissionResolver::class)->forget();
 
     $this->actingAs($actor)
@@ -342,7 +352,7 @@ it('refuses restore and force-delete before looking the group up', function (): 
 
     // The same 403 whether the trashed group exists or not: no oracle on group ids.
     $trashed = UserGroup::factory()->create();
-    $trashed->delete();
+    accessFixtureWrite($trashed, $trashed->delete(...));
 
     foreach ([$trashed->getKey(), $trashed->getKey() + 1000] as $groupId) {
         $this->post(route('admin.groups.restore', $groupId))->assertForbidden();
@@ -352,13 +362,15 @@ it('refuses restore and force-delete before looking the group up', function (): 
 
 it('authorizes every group of a bulk action before touching any', function (): void {
     $actor = User::factory()->create();
+    $organisation = sharedOrganisationFixture($actor);
     grantGroupPermissions($actor, [PermissionEnum::CanShowGroups, PermissionEnum::CanForceDeleteGroups]);
-    $plain = UserGroup::factory()->create();
+    $plain = UserGroup::factory()->create(['organisation_id' => $organisation->id, 'is_instance' => false]);
     $owners = UserGroup::factory()->create();
-    $owners->users()->attach(User::factory()->instanceAdmin()->create());
-    $owners->roles()->attach(Role::findByName(RoleEnum::SuperAdmin->value));
-    $plain->delete();
-    $owners->delete();
+    $instanceMember = User::factory()->instanceAdmin()->create();
+    accessFixtureWrite($owners, fn () => $owners->users()->attach($instanceMember));
+    accessFixtureWrite($owners, fn () => $owners->roles()->attach(Role::findByName(RoleEnum::SuperAdmin->value)));
+    accessFixtureWrite($plain, $plain->delete(...));
+    accessFixtureWrite($owners, $owners->delete(...));
     app(EffectivePermissionResolver::class)->forget();
 
     $this->actingAs($actor)
@@ -370,9 +382,10 @@ it('authorizes every group of a bulk action before touching any', function (): v
 
 it('force-deletes in bulk with the force-delete permission alone', function (): void {
     $actor = User::factory()->create();
+    $organisation = sharedOrganisationFixture($actor);
     grantGroupPermissions($actor, [PermissionEnum::CanShowGroups, PermissionEnum::CanForceDeleteGroups]);
-    $groups = UserGroup::factory()->count(2)->create();
-    $groups->each(fn (UserGroup $group) => $group->delete());
+    $groups = UserGroup::factory()->count(2)->create(['organisation_id' => $organisation->id, 'is_instance' => false]);
+    $groups->each(fn (UserGroup $group) => accessFixtureWrite($group, $group->delete(...)));
 
     $this->actingAs($actor)
         ->post(route('admin.groups.bulk'), ['action' => 'force_delete', 'ids' => $groups->modelKeys()])
@@ -385,8 +398,8 @@ it('rolls a bulk action back when one group fails half way', function (): void {
     $this->withoutExceptionHandling();
     $this->actingAs(instanceAdmin());
     [$first, $second] = UserGroup::factory()->count(2)->create()->all();
-    $first->delete();
-    $second->delete();
+    accessFixtureWrite($first, $first->delete(...));
+    accessFixtureWrite($second, $second->delete(...));
 
     UserGroup::forceDeleting(function (UserGroup $group) use ($second): void {
         if ($group->is($second)) {

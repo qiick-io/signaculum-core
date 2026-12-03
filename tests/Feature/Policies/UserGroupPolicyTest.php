@@ -14,13 +14,14 @@ beforeEach(function (): void {
     syncPermissions();
 
     $this->superAdmin = User::factory()->create();
-    $this->superAdmin->assignRole(RoleEnum::SuperAdmin->value);
+    accessFixtureWrite($this->superAdmin, fn () => $this->superAdmin->assignRole(RoleEnum::SuperAdmin->value));
 
-    $this->group = UserGroup::query()->create(['name' => 'Editors']);
     $this->superAdminGroup = UserGroup::query()->create(['name' => 'Owners']);
-    $this->superAdminGroup->roles()->sync([Role::findByName(RoleEnum::SuperAdmin->value)->id]);
+    accessFixtureWrite($this->superAdminGroup, fn () => $this->superAdminGroup->roles()->sync([Role::findByName(RoleEnum::SuperAdmin->value)->id]));
 
     $this->manager = User::factory()->create();
+    $organisation = sharedOrganisationFixture($this->manager);
+    $this->group = UserGroup::factory()->create(['name' => 'Editors', 'organisation_id' => $organisation->id, 'is_instance' => false]);
     $managerRole = Role::query()->firstOrCreate([
         'name' => 'group-manager',
         'guard_name' => 'web',
@@ -45,7 +46,7 @@ beforeEach(function (): void {
         PermissionEnum::CanRestoreGroups->value,
         PermissionEnum::CanForceDeleteGroups->value,
     ]);
-    $this->manager->assignRole($managerRole);
+    accessFixtureWrite($this->manager, fn () => $this->manager->assignRole($managerRole));
 
     $this->outsider = User::factory()->create();
 });

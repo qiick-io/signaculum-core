@@ -487,7 +487,7 @@ test('the last instance admin is kept active when they leave the directory', fun
         'ldap_guid' => Str::lower((string) Str::uuid()),
         'is_active' => true,
     ]);
-    $admin->assignRole(RoleEnum::SuperAdmin->value);
+    accessFixtureWrite($admin, fn () => $admin->assignRole(RoleEnum::SuperAdmin->value));
 
     $result = app(LdapUserSyncService::class)->sync();
 
@@ -556,7 +556,7 @@ test('ldap sync continues when ACCOUNTDISABLE cannot deactivate the last super-a
         'ldap_guid' => Str::lower($guid),
         'is_active' => true,
     ]);
-    $admin->assignRole(RoleEnum::SuperAdmin->value);
+    accessFixtureWrite($admin, fn () => $admin->assignRole(RoleEnum::SuperAdmin->value));
 
     DirectoryUser::create([
         'cn' => 'Last SA',

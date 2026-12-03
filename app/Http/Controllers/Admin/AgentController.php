@@ -10,9 +10,9 @@ use App\Enums\PrincipalTypeEnum;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreAgentRequest;
 use App\Http\Resources\AgentResource;
-use App\Models\Organization;
 use App\Models\Principal;
 use App\Models\User;
+use App\Services\Access\OrganisationPerimeterService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -25,20 +25,25 @@ use Inertia\Response;
  */
 final class AgentController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, OrganisationPerimeterService $perimeter): Response
     {
         Gate::authorize('viewAny', Principal::class);
 
-        // shortcut: every agent and organisation on one page; paginate when instances hold hundreds.
+        /** @var User $actor */
+        $actor = $request->user();
+        $organisations = $perimeter->organisations($actor, 'manage');
+
+        // ponytail: paginate the scoped results if an installation manages hundreds of agents.
         $agents = Principal::query()
             ->whereIn('type', PrincipalTypeEnum::agentValues())
+            ->whereIn('organisation_id', (clone $organisations)->select('organizations.id'))
             ->with(['organisation', 'owner', 'oauthClient'])
             ->orderByDesc('created_at')
             ->get();
 
         return Inertia::render('admin/agents/index', [
             'agents' => AgentResource::collection($agents)->resolve($request),
-            'organisations' => Organization::query()->orderBy('name')->get(['id', 'name']),
+            'organisations' => $organisations->orderBy('name')->get(['id', 'name']),
             'types' => PrincipalTypeEnum::agentValues(),
             'issuedCredentials' => $request->session()->pull('issued_agent_credentials'),
         ]);

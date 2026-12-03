@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use App\Models\Organization;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Qiick\Access\Testing\AssertsPrincipalsSchema;
 
 /**
@@ -24,7 +26,18 @@ test('the principals schema enforces the package rules with organisations requir
     );
 
     $probe->assertShape();
+    // The package probe creates the first singleton itself. This product has seeded
+    // both singletons already, so exercise those same refusals against the live rows.
+    config(['access.principals.instance_types' => []]);
     $probe->assertConstraints();
 
-    expect(true)->toBeTrue();
+    foreach (['instance_service', 'ceiling'] as $type) {
+        expect(DB::table('principals')->where('type', $type)->whereNull('organisation_id')->count())->toBe(1);
+
+        $row = ['id' => Str::uuid7()->toString(), 'name' => 'Duplicate instance principal', 'type' => $type];
+        expect(fn () => DB::transaction(fn () => DB::table('principals')->insert($row)))->toThrow(QueryException::class);
+
+        $withUser = [...$row, 'user_id' => User::factory()->create()->id];
+        expect(fn () => DB::transaction(fn () => DB::table('principals')->insert($withUser)))->toThrow(QueryException::class);
+    }
 });

@@ -14,6 +14,7 @@ use App\Http\Resources\UserResource;
 use App\Models\User;
 use App\Services\UserQueryService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -29,10 +30,13 @@ final class UserController extends Controller
     public function index(ListUsersRequest $request, UserQueryService $userQueryService): Response
     {
         $filters = $request->filters();
-        $users = $userQueryService->paginate($filters);
+        /** @var User $actor */
+        $actor = $request->user();
+        $users = $userQueryService->paginate($filters, $actor);
 
         return Inertia::render('admin/users/index', [
             'users' => UserResource::collection($users),
+            'canCreateUsers' => Gate::allows('create', User::class),
             'filters' => [
                 'search' => $filters->search,
                 'status' => $filters->status,

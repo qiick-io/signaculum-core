@@ -25,7 +25,7 @@ final class ActivityLogRequest extends FormRequest
      *
      * @var list<string>
      */
-    public const LOG_NAMES = ['default', 'auth', 'settings', 'ldap'];
+    public const LOG_NAMES = ['default', 'auth', 'settings', 'ldap', 'access'];
 
     public function authorize(): bool
     {

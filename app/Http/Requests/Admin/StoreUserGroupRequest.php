@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Admin;
 
+use App\Models\User;
 use App\Models\UserGroup;
+use App\Services\Access\OrganisationPerimeterService;
 use App\Services\Authorization\SuperAdminGuardService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Validator;
 
 /**
@@ -27,13 +31,40 @@ class StoreUserGroupRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:255', Rule::unique(UserGroup::class, 'name')],
+            'name' => ['required', 'string', 'max:255', Rule::unique(UserGroup::class, 'name')
+                ->where('organisation_id', $this->organisationBoundary())->withoutTrashed()],
             'description' => ['nullable', 'string', 'max:2000'],
             'user_ids' => ['nullable', 'array'],
             'user_ids.*' => ['integer', 'exists:users,id'],
             'role_ids' => ['nullable', 'array'],
             'role_ids.*' => ['integer', Rule::exists('roles', 'id')->where('is_assignable', true)],
         ];
+    }
+
+    public function organisationBoundary(): ?string
+    {
+        /** @var User $actor */
+        $actor = $this->user();
+        $perimeter = app(OrganisationPerimeterService::class);
+        $requested = $this->input('organisation_id');
+
+        if ($requested === null && $perimeter->hasInstanceAccess($actor)) {
+            return null;
+        }
+
+        $managed = $perimeter->organisations($actor, 'manage');
+
+        if ($requested === null) {
+            $boundaries = $managed->limit(2)->pluck('id');
+
+            if ($boundaries->count() === 1) {
+                return $boundaries->first();
+            }
+        } elseif (is_string($requested) && Str::isUuid($requested) && $managed->whereKey($requested)->exists()) {
+            return strtolower($requested);
+        }
+
+        throw ValidationException::withMessages(['organisation_id' => __('Select an organisation you manage.')]);
     }
 
     /**

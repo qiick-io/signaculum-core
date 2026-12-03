@@ -1,0 +1,246 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Access;
+
+use App\Models\ApiKey;
+use App\Models\Organization;
+use App\Models\OrganizationMembership;
+use App\Models\Principal;
+use App\Models\User;
+use Closure;
+use Illuminate\Database\Eloquent\Builder;
+use Qiick\Access\Contracts\PerimeterActorResolverContract;
+use Qiick\Access\Data\PerimeterActorData;
+use Qiick\Access\Data\PerimeterRequestData;
+use Qiick\Access\Data\ResourceCredentialWitnessData;
+use Qiick\Access\Data\ResourceScopeData;
+use Qiick\Access\Data\ResourceSourceData;
+use Qiick\Access\Data\ResourceTypeData;
+use Qiick\Access\EffectivePermissionResolver;
+use Qiick\Access\Laravel\AccessContext;
+use Qiick\Access\Resources\PerimeterEvaluatorService;
+use Qiick\Access\Resources\ResourceRegistryService;
+use Symfony\Component\HttpFoundation\Response;
+
+/** Resolves only verified product actors and applies Access before data is counted or hydrated. */
+final class OrganisationPerimeterService implements PerimeterActorResolverContract
+{
+    public const string RESOURCE = 'signaculum.organisation';
+
+    public const string INSTALLATION = 'signaculum.installation';
+
+    public const string MEMBERSHIP_SOURCE = 'signaculum.membership-role';
+
+    public const string BOOTSTRAP_SOURCE = 'signaculum.bootstrap';
+
+    public const string PLATFORM_AUDIENCE = 'signaculum.platform';
+
+    private ?PerimeterActorData $actor = null;
+
+    private ?ApiKey $credential = null;
+
+    public function __construct(private readonly EffectivePermissionResolver $permissions) {}
+
+    public static function registry(): ResourceRegistryService
+    {
+        return new ResourceRegistryService([
+            new ResourceTypeData(self::RESOURCE, 'organizations', 'id', 'id', ['read', 'manage', 'delete'], bundles: [
+                'member@1' => ['read'],
+                'admin@1' => ['read', 'manage'],
+                'owner@1' => ['read', 'manage', 'delete'],
+            ]),
+            new ResourceTypeData(self::INSTALLATION, 'resource_grant_registry', 'id', null, ['administer', 'api']),
+        ], sources: [
+            self::MEMBERSHIP_SOURCE => new ResourceSourceData('organization_membership_access', principalColumn: 'principal_id'),
+            self::BOOTSTRAP_SOURCE => new ResourceSourceData,
+        ], audiences: [self::PLATFORM_AUDIENCE]);
+    }
+
+    public function resolve(PerimeterRequestData $request): ?PerimeterActorData
+    {
+        return $this->actor;
+    }
+
+    public function hasInstanceAccess(User $actor): bool
+    {
+        $context = AccessContext::current();
+
+        if ($context?->isApiActor()) {
+            return $context->user instanceof User && $actor->is($context->user)
+                && $this->credential !== null && $this->credential->organisation_id === null
+                && $this->allowsAdminCredential($this->credential);
+        }
+
+        if (! $actor->is_active || ! $this->permissions->isActorSuperAdmin($actor)) {
+            return false;
+        }
+
+        $principal = Principal::query()->useWritePdo()->where('type', 'instance_service')->whereNull('organisation_id')->value('id');
+
+        return is_string($principal) && $this->evaluate(
+            new PerimeterActorData($principal, null, 'web', audiences: [self::PLATFORM_AUDIENCE]),
+            fn (): bool => app(PerimeterEvaluatorService::class)->allows($this->request(self::INSTALLATION, 'administer', null), 1),
+        );
+    }
+
+    public function allowsAdminCredential(ApiKey $key): bool
+    {
+        $actor = $this->credentialActor($key);
+
+        if ($actor === null) {
+            return false;
+        }
+
+        $boundary = $key->organisation_id;
+        $request = $boundary === null
+            ? $this->request(self::INSTALLATION, 'api', null)
+            : $this->request(self::RESOURCE, 'read', $boundary);
+
+        return $this->evaluate($actor, fn (): bool => app(PerimeterEvaluatorService::class)->allows($request, $boundary ?? 1));
+    }
+
+    /** @param Closure(): Response $request */
+    public function withAdminCredential(ApiKey $key, Closure $request): Response
+    {
+        $previousCredential = $this->credential;
+        $this->credential = $key;
+
+        try {
+            return $request();
+        } finally {
+            $this->credential = $previousCredential;
+        }
+    }
+
+    private function credentialActor(ApiKey $key): ?PerimeterActorData
+    {
+        if ($key->ceiling_principal_id === null) {
+            return null;
+        }
+
+        return new PerimeterActorData(
+            $key->owner_principal_id,
+            $key->organisation_id,
+            'web',
+            $key->ceiling_principal_id,
+            isCredential: true,
+            isDelegated: $key->organisation_id !== null,
+            localCredential: new ResourceCredentialWitnessData(
+                'api_keys', $key->public_id, $key->ceiling_version,
+                organisationColumn: $key->organisation_id === null ? null : 'organisation_id',
+            ),
+        );
+    }
+
+    /** @return Builder<Organization> */
+    public function organisations(User $actor, string $action = 'read', bool $shouldIncludeInstance = true): Builder
+    {
+        $organisations = Organization::query()->useWritePdo();
+
+        if ($shouldIncludeInstance && $this->hasInstanceAccess($actor)) {
+            return $organisations;
+        }
+
+        if (! $actor->is_active) {
+            return $organisations->whereRaw('1 = 0');
+        }
+
+        if (AccessContext::current()?->isApiActor()) {
+            $credential = $this->credential;
+            $credentialActor = $credential === null ? null : $this->credentialActor($credential);
+            $boundary = $credentialActor?->organisationId;
+
+            if ($credentialActor === null || $boundary === null || $credential->owner_id !== $actor->id) {
+                return $organisations->whereRaw('1 = 0');
+            }
+
+            return $organisations->whereIn('organizations.id', $this->authorisedRecords($credentialActor, $boundary, $action));
+        }
+
+        // Each candidate boundary has its own live grant witness. The ORs stay inside one
+        // predicate, so caller search and pagination cannot widen the authorized relation.
+        $principals = $actor->principals()->useWritePdo()->where('type', 'user')->whereNotNull('organisation_id')
+            ->whereIn('organisation_id', OrganizationMembership::query()->where('user_id', $actor->id)->select('organization_id'))
+            ->get(['id', 'organisation_id']);
+
+        return $organisations->where(function (Builder $allowed) use ($principals, $action): void {
+            $allowed->whereRaw('1 = 0');
+
+            foreach ($principals as $principal) {
+                $boundary = $principal->organisation_id;
+
+                if ($boundary === null) {
+                    continue;
+                }
+
+                $allowed->orWhereIn('organizations.id', $this->authorisedRecords(
+                    new PerimeterActorData($principal->id, $boundary, 'web'), $boundary, $action,
+                ));
+            }
+        });
+    }
+
+    /** @return Builder<User> */
+    public function visibleUsers(User $actor, string $action = 'read'): Builder
+    {
+        $users = User::query()->useWritePdo();
+
+        if ($this->hasInstanceAccess($actor)) {
+            return $users;
+        }
+
+        return $users->whereIn('users.id', OrganizationMembership::query()
+            ->whereIn('organization_id', $this->organisations($actor, $action)->select('organizations.id'))
+            ->select('user_id'));
+    }
+
+    public function canManageUser(User $actor, User $target): bool
+    {
+        if ($this->hasInstanceAccess($actor)) {
+            return true;
+        }
+
+        $targetMemberships = OrganizationMembership::query()->where('user_id', $target->id)->selectRaw('1');
+        $managedOrganisations = $this->organisations($actor, 'manage')->select('organizations.id');
+
+        // Password, profile, activation and sessions belong to the whole account.
+        return User::query()->useWritePdo()->whereKey($target->id)
+            ->whereExists((clone $targetMemberships)->whereIn('organization_id', $managedOrganisations))
+            ->whereNotExists($targetMemberships->whereNotIn('organization_id', $managedOrganisations))
+            ->exists();
+    }
+
+    private function authorisedRecords(PerimeterActorData $actor, string $boundary, string $action): \Illuminate\Database\Query\Builder
+    {
+        return $this->evaluate(
+            $actor,
+            fn () => app(PerimeterEvaluatorService::class)->constraintFor($this->request(self::RESOURCE, $action, $boundary))
+                ->query()->select('access_authorized.record_key'),
+        );
+    }
+
+    private function request(string $resource, string $action, ?string $boundary): PerimeterRequestData
+    {
+        return new PerimeterRequestData($resource, $action, $boundary, new ResourceScopeData('boundary'));
+    }
+
+    /**
+     * @template Result
+     *
+     * @param  Closure(): Result  $evaluate
+     * @return Result
+     */
+    private function evaluate(PerimeterActorData $actor, Closure $evaluate): mixed
+    {
+        $previousActor = $this->actor;
+        $this->actor = $actor;
+
+        try {
+            return $evaluate();
+        } finally {
+            $this->actor = $previousActor;
+        }
+    }
+}

@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Data\UserFilterData;
 use App\Models\User;
+use App\Services\Access\OrganisationPerimeterService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 /**
@@ -18,12 +19,14 @@ final class UserQueryService
      */
     public const SORTABLE_COLUMNS = ['name', 'email', 'is_active', 'created_at', 'updated_at'];
 
+    public function __construct(private readonly OrganisationPerimeterService $perimeter) {}
+
     /**
      * @return LengthAwarePaginator<int, User>
      */
-    public function paginate(UserFilterData $filters): LengthAwarePaginator
+    public function paginate(UserFilterData $filters, User $actor): LengthAwarePaginator
     {
-        $query = User::query();
+        $query = $this->perimeter->visibleUsers($actor);
 
         if ($filters->search !== '') {
             $term = '%'.$filters->search.'%';

@@ -1,7 +1,7 @@
 <?php
 
 use App\Models\Role;
-use Spatie\Permission\DefaultTeamResolver;
+use App\Services\Access\PlatformTeamResolverService;
 use Spatie\Permission\Models\Permission;
 
 return [
@@ -152,12 +152,12 @@ return [
      * (view the latest version of this package's migration file)
      */
 
-    'teams' => false, // Signaculum: organisation roles stay JSON on memberships (decision 2026-11-19).
+    'teams' => true, // Organisation OIDC roles remain authoritative on memberships.
 
     /*
      * The class to use to resolve the permissions team id
      */
-    'team_resolver' => DefaultTeamResolver::class,
+    'team_resolver' => PlatformTeamResolverService::class,
 
     /*
      * Passport Client Credentials Grant

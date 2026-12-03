@@ -33,7 +33,7 @@ it('shows the plain-text key once and stores only its hash', function (): void {
     $apiKey = ApiKey::query()->where('name', 'CI key')->sole();
 
     expect($plainTextToken)->toBeString()->toStartWith($apiKey->key_prefix)
-        ->and($apiKey->key_hash)->toBe(hash('sha256', $plainTextToken))
+        ->and($apiKey->key_hash)->toBe('$sha256$v=1$'.hash('sha256', $plainTextToken))
         ->and($apiKey->created_by)->toBe($admin->getKey());
 
     $this->actingAs($admin)->get(route('admin.api-keys.index'))

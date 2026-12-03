@@ -57,7 +57,7 @@ it('shows the activity log to instance admins', function () {
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('admin/activity-logs/index')
             ->has('activityLogs.data')
-            ->where('logNames', ['default', 'auth', 'settings', 'ldap'])
+            ->where('logNames', ['default', 'auth', 'settings', 'ldap', 'access'])
             ->where('events', fn ($events) => collect($events)->contains('settings_updated'))
             ->where('auth.canShowActivityLogs', true));
 });
@@ -357,5 +357,6 @@ it('cleans the activity log with the retention setting', function () {
 
     $event->run(app());
 
-    expect(Activity::query()->pluck('description')->all())->toBe(['recent']);
+    expect(Activity::query()->where('log_name', 'default')->pluck('description')->all())->toBe(['recent'])
+        ->and(Activity::query()->where('log_name', 'access')->count())->toBe(3);
 });

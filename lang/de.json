@@ -18,5 +18,9 @@
     "This account is being deleted.": "Dieses Konto wird gerade gelöscht.",
     "Agent created.": "Agent erstellt.",
     "Agent suspended.": "Agent gesperrt.",
-    "The owner must be an active member of the organisation.": "Der Besitzer muss ein aktives Mitglied der Organisation sein."
+    "The owner must be an active member of the organisation.": "Der Besitzer muss ein aktives Mitglied der Organisation sein.",
+    "Every group member must belong to this organisation.": "Alle Gruppenmitglieder müssen dieser Organisation angehören.",
+    "Select an organisation you manage.": "Wähle eine Organisation aus, die du verwaltest.",
+    "Select roles available to this group.": "Wähle die für diese Gruppe verfügbaren Rollen aus.",
+    "A group with this name already exists in the organisation.": "In der Organisation gibt es bereits eine Gruppe mit diesem Namen."
 }

@@ -10,6 +10,7 @@ use App\Exceptions\LastOrganizationOwnerException;
 use App\Models\Organization;
 use App\Models\OrganizationMembership;
 use App\Models\User;
+use App\Services\Access\ResourceEnrollmentService;
 use App\Services\WebhookDispatcherService;
 use Illuminate\Support\Facades\DB;
 
@@ -23,11 +24,14 @@ final class RemoveOrganizationMemberAction
     public function __construct(
         private readonly WebhookDispatcherService $webhookDispatcher,
         private readonly DeactivateOrganizationMembershipPrincipalAction $deactivateOrganizationMembershipPrincipalAction,
+        private readonly ResourceEnrollmentService $enrollment,
     ) {}
 
     public function execute(Organization $organization, User $member): void
     {
         DB::transaction(function () use ($organization, $member): void {
+            Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail();
+            User::query()->whereKey($member->id)->lockForUpdate()->firstOrFail();
             $membership = OrganizationMembership::query()
                 ->where('organization_id', $organization->getKey())
                 ->where('user_id', $member->getKey())
@@ -45,6 +49,7 @@ final class RemoveOrganizationMemberAction
                 }
             }
 
+            $this->enrollment->removeMembership($membership);
             $membership->delete();
             $this->deactivateOrganizationMembershipPrincipalAction->execute($organization, $member);
         });

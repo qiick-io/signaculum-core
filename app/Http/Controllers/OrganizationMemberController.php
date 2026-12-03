@@ -12,6 +12,7 @@ use App\Http\Requests\Organizations\StoreOrganizationMemberRequest;
 use App\Http\Requests\Organizations\UpdateOrganizationMemberRequest;
 use App\Models\Organization;
 use App\Models\User;
+use App\Services\Access\OrganisationPerimeterService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -26,8 +27,9 @@ final class OrganizationMemberController extends Controller
         Organization $organization,
         AddOrganizationMemberAction $addOrganizationMemberAction,
     ): RedirectResponse {
-        /** @var User $user */
-        $user = User::query()->findOrFail($request->validated('user_id'));
+        /** @var User $actor */
+        $actor = $request->user();
+        $user = app(OrganisationPerimeterService::class)->visibleUsers($actor)->whereKey($request->integer('user_id'))->firstOrFail();
 
         $addOrganizationMemberAction->execute($organization, $user, $request->roles());
 

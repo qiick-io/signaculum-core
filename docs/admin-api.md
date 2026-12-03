@@ -11,10 +11,13 @@ Keys run on [`qiick/laravel-api-keys`](https://github.com/qiick-io/laravel-api-k
 configured in `config/api-keys.php`): token format, verification order, refusals, rate limits,
 rotation and expiry notices are the fleet's, and Signaculum adds its owner rule and lifetime cap.
 
-1. Create a key as an instance admin in **Admin → API keys**. The token is shown once.
-   Keys are owned by the singleton `instance_service` principal (`organisation_id` null);
-   `created_by` records the issuing admin and is distinct from that owner (#229).
-2. Send `Authorization: Bearer sig_live_…` (`sig_test_…` outside production).
+1. Create a key in **Admin → API keys**. Select a managed organisation to issue a tenant key.
+   The issuing human membership owns the key, and the credential ceiling follows that
+   membership's live grants. A super-admin can also issue an installation key owned by the
+   singleton `instance_service` principal. The installer ceiling and the key's scopes govern
+   that credential. The token is shown once.
+2. Send `Authorization: Bearer sig_live_…` (`sig_test_…` outside production). For a tenant key,
+   also send `X-Organisation-Id` with that organisation's lower-case UUID.
 3. The token is `sig_<live|test>_<id><secret><checksum>`: the public part `sig_<env>_<id>`
    (8-character id) is what the UI, the activity log and support threads show; the 32-character
    secret is never stored, and a 6-character checksum lets scanners drop typos (token version 2).
@@ -22,10 +25,9 @@ rotation and expiry notices are the fleet's, and Signaculum adds its owner rule 
    `\bsig_(?:live|test)_[A-Za-z0-9]{40}(?:[A-Za-z0-9]{6})?\b`.
 4. A key that cannot authenticate is `401` with `WWW-Authenticate: Bearer error="invalid_token"`
    and `{"message": "…", "error": "invalid_token"}`: missing, unknown, expired or revoked key, a key
-   whose `instance_service` principal is missing or
-   deactivated, or when **no active instance admin** (someone with `can-manage-api-keys`)
-   remains on the instance. Demoting or deactivating the creating admin alone does **not**
-   revoke the key while another instance admin is still active; revocation stays manual.
+   whose owner or live credential binding is unavailable, or a request with the wrong organisation.
+   A tenant key loses access when its owner loses the relevant membership or grants. An installation
+   key follows its service principal and requires at least one active instance admin (#229).
 5. A missing scope is `403` with `"error": "insufficient_scope"` and the `scope` it needed; a key
    whose stored scopes no longer parse is `403 insufficient_scope` too ("The API key holds no
    scopes."); an address outside the key's IP allowlist is `403` (`ip_not_allowed`); the per-key
@@ -40,7 +42,7 @@ rotation and expiry notices are the fleet's, and Signaculum adds its owner rule 
    store answers `503 service_unavailable`, never an open door.
 6. **Rotation** issues a new secret for the same key (same prefix, scopes and audit trail). The
    old token keeps working for `api-keys.rotation_grace_hours` (`API_KEYS_ROTATION_GRACE_HOURS`, 24 by default). Revoking ends both.
-   Any instance admin with `can-manage-api-keys` may rotate or revoke any Admin API key.
+   Super-admins can manage installation keys. Tenant key owners can manage their own keys while they manage the organisation.
    A rotation sets a new `expires_at` (see 9), so it never extends a key past the maximum.
 7. Keys are managed in the signed-in admin UI only: no API key can create, rotate or widen a key,
    and an API key never establishes a web session (it has its own `api-key` guard).
@@ -78,9 +80,12 @@ rotation and expiry notices are the fleet's, and Signaculum adds its owner rule 
 ## Scopes
 
 Scopes follow the shared qiick vocabulary `<resource>:<read|write>`. **`write` implies `read`** on
-the same resource, so a key stores one scope per resource, the highest it holds. These are
-**instance-only** scopes: an Admin API key cannot hold organisation-scoped capabilities, and
-there is no Admin API surface inside a single organisation.
+the same resource, so a key stores one scope per resource, the highest it holds. The SQL
+perimeter also applies to tenant keys. Tenant keys can list and manage existing users and
+memberships in their organisation as permitted by the owner's grants. Creating accounts,
+creating organisations through this API and managing installation OAuth clients require an
+installation key. Account-wide updates require management access to all of the target's
+organisations.
 
 | Scope                 | Access                                              |
 | --------------------- | --------------------------------------------------- |
@@ -111,8 +116,9 @@ Responses use snake_case JSON resources. Writes reuse the same `*Action` classes
 
 Every activity entry an Admin API request writes is attributable to the key that authorised it:
 
-- **causer**: the key's service account, the `instance_service` principal ("Instance Admin API"
-  in **Admin → Activity log**), never the admin the request acts as;
+- **causer** is the key's owner principal. Installation key events show the `instance_service`
+  principal ("Instance Admin API" in **Admin → Activity log**). Tenant key events show the
+  issuing membership principal.
 - `properties.api_key_id`: the key's public UUID, and `properties.api_key_prefix`: its public
   prefix (`sig_<env>_<id>`, as the console lists it);
 - `properties.api_key_created_by`: the id of the admin who created the key.

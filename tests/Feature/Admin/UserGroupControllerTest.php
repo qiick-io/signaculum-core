@@ -51,7 +51,8 @@ it('searches names and descriptions, and lists the trash on its own', function (
     UserGroup::factory()->create(['name' => 'Night shift', 'description' => null]);
     UserGroup::factory()->create(['name' => 'Ops', 'description' => 'Runs the night deploys']);
     UserGroup::factory()->create(['name' => 'Sales', 'description' => 'Daytime']);
-    UserGroup::factory()->create(['name' => 'Archived night', 'description' => null])->delete();
+    $archived = UserGroup::factory()->create(['name' => 'Archived night', 'description' => null]);
+    accessFixtureWrite($archived, $archived->delete(...));
 
     expect(groupNamesOnPage(['search' => 'night']))->toBe(['Night shift', 'Ops'])
         ->and(groupNamesOnPage(['trashed' => 1]))->toBe(['Archived night'])
@@ -62,8 +63,8 @@ it('gives the page each group with its members, roles and counts, and the choice
     $member = User::factory()->create(['first_name' => 'Ada', 'last_name' => 'Member', 'email' => 'ada@example.test']);
     User::factory()->inactive()->create(['first_name' => 'Gone']);
     $group = UserGroup::factory()->create(['name' => 'Operators', 'description' => 'On call']);
-    $group->users()->attach($member);
-    $group->roles()->attach($this->adminRole);
+    accessFixtureWrite($group, fn () => $group->users()->attach($member));
+    accessFixtureWrite($group, fn () => $group->roles()->attach($this->adminRole));
 
     $this->actingAs($this->admin)->get(route('admin.groups.index', ['search' => 'Operators', 'sort' => 'name', 'direction' => 'desc', 'trashed' => 0]))
         ->assertOk()
@@ -82,7 +83,7 @@ it('gives the page each group with its members, roles and counts, and the choice
 
 it('answers JSON with counts and without loading members', function (): void {
     $group = UserGroup::factory()->create(['name' => 'Operators']);
-    $group->users()->attach(User::factory()->create());
+    accessFixtureWrite($group, fn () => $group->users()->attach(User::factory()->create()));
 
     $this->actingAs($this->admin)->getJson(route('admin.groups.index'))
         ->assertOk()
@@ -129,8 +130,8 @@ it('creates an empty group when no members or roles are given', function (): voi
 it('edits a group, keeping what the edit leaves out and clearing what it empties, effective at once', function (): void {
     $member = User::factory()->create();
     $group = UserGroup::factory()->create(['name' => 'Operators', 'description' => 'Before']);
-    $group->users()->attach($member);
-    $group->roles()->attach($this->adminRole);
+    accessFixtureWrite($group, fn () => $group->users()->attach($member));
+    accessFixtureWrite($group, fn () => $group->roles()->attach($this->adminRole));
     $resolver = app(EffectivePermissionResolver::class);
 
     expect($resolver->hasPermission($member, PermissionEnum::CanManageApiKeys->value))->toBeTrue();
@@ -151,7 +152,7 @@ it('edits a group, keeping what the edit leaves out and clearing what it empties
         ->and($group->roles()->pluck('roles.id')->all())->toBe([$this->adminRole->id])
         ->and($resolver->hasPermission($member, PermissionEnum::CanManageApiKeys->value))->toBeFalse();
 
-    $group->users()->attach($member);
+    accessFixtureWrite($group, fn () => $group->users()->attach($member));
     $resolver->forget();
 
     $this->actingAs($this->admin)
@@ -165,8 +166,8 @@ it('edits a group, keeping what the edit leaves out and clearing what it empties
 it('deletes a group, effective at once', function (): void {
     $member = User::factory()->create();
     $group = UserGroup::factory()->create();
-    $group->users()->attach($member);
-    $group->roles()->attach($this->adminRole);
+    accessFixtureWrite($group, fn () => $group->users()->attach($member));
+    accessFixtureWrite($group, fn () => $group->roles()->attach($this->adminRole));
     $resolver = app(EffectivePermissionResolver::class);
 
     expect($resolver->hasPermission($member, PermissionEnum::CanManageApiKeys->value))->toBeTrue();

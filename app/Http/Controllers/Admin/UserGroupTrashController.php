@@ -8,11 +8,13 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\BulkUserGroupActionRequest;
 use App\Models\UserGroup;
 use App\Services\Authorization\SuperAdminGuardService;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Qiick\Access\EffectivePermissionResolver;
+use Qiick\Access\Resources\ResourceRoleWriteContextService;
 
 /**
  * Restore and permanent delete for soft-deleted user groups.
@@ -25,11 +27,14 @@ class UserGroupTrashController extends Controller
         $userGroup = UserGroup::onlyTrashed()->findOrFail($group);
         Gate::authorize('restore', $userGroup);
         // A restored group grants its roles again: the same rules as any other role write.
-        app(SuperAdminGuardService::class)->guardRoleWrite(
+        $this->restoreOrRejectNameConflict(fn () => app(SuperAdminGuardService::class)->guardRoleWrite(
             app(SuperAdminGuardService::class)->usersByIds($userGroup->users()->pluck('users.id')->all()),
-            fn (): bool => $userGroup->restore(),
+            fn () => app(ResourceRoleWriteContextService::class)->run($userGroup, function () use ($userGroup): void {
+                $userGroup->restore();
+            }),
             request()->user(),
             'group',
+        )
         );
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Group restored.')]);
@@ -49,7 +54,9 @@ class UserGroupTrashController extends Controller
             ]);
         }
 
-        $userGroup->forceDelete();
+        $userGroup->getConnection()->transaction(fn () => app(ResourceRoleWriteContextService::class)->run($userGroup, function () use ($userGroup): void {
+            $userGroup->forceDelete();
+        }));
         app(EffectivePermissionResolver::class)->forget();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Group permanently deleted.')]);
@@ -79,15 +86,18 @@ class UserGroupTrashController extends Controller
 
         $memberIds = $groups->flatMap(fn (UserGroup $group) => $group->users()->pluck('users.id'))->all();
 
-        app(SuperAdminGuardService::class)->guardRoleWrite(app(SuperAdminGuardService::class)->usersByIds($memberIds), function () use ($groups, $action): void {
+        $this->restoreOrRejectNameConflict(fn () => app(SuperAdminGuardService::class)->guardRoleWrite(app(SuperAdminGuardService::class)->usersByIds($memberIds), function () use ($groups, $action): void {
             foreach ($groups as $group) {
-                if ($action === 'restore') {
-                    $group->restore();
-                } else {
-                    $group->forceDelete();
-                }
+                app(ResourceRoleWriteContextService::class)->run($group, function () use ($action, $group): void {
+                    if ($action === 'restore') {
+                        $group->restore();
+                    } else {
+                        $group->forceDelete();
+                    }
+                });
             }
-        }, $request->user(), 'ids');
+        }, $request->user(), 'ids')
+        );
 
         app(EffectivePermissionResolver::class)->forget();
 
@@ -97,5 +107,15 @@ class UserGroupTrashController extends Controller
         ]);
 
         return to_route('admin.groups.index', ['trashed' => 1]);
+    }
+
+    /** @param \Closure(): void $write */
+    private function restoreOrRejectNameConflict(\Closure $write): void
+    {
+        try {
+            $write();
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages(['group' => __('A group with this name already exists in the organisation.')]);
+        }
     }
 }

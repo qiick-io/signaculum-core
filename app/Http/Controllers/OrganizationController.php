@@ -7,42 +7,31 @@ namespace App\Http\Controllers;
 use App\Actions\CreateOrganizationAction;
 use App\Actions\DeleteOrganizationAction;
 use App\Actions\UpdateOrganizationAction;
-use App\Enums\PermissionEnum;
 use App\Http\Requests\Organizations\StoreOrganizationRequest;
 use App\Http\Requests\Organizations\UpdateOrganizationRequest;
 use App\Models\Organization;
 use App\Models\OrganizationMembership;
 use App\Models\User;
+use App\Services\Access\OrganisationPerimeterService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
-use Qiick\Access\EffectivePermissionResolver;
 
 /**
  * Organisations the signed-in user belongs to (or all for instance admins).
  */
 final class OrganizationController extends Controller
 {
-    public function index(Request $request): Response
+    public function index(Request $request, OrganisationPerimeterService $perimeter): Response
     {
         Gate::authorize('viewAny', Organization::class);
 
         /** @var User $user */
         $user = $request->user();
 
-        $organizations = Organization::query()
-            ->when(
-                ! app(EffectivePermissionResolver::class)->hasPermission(
-                    $user,
-                    PermissionEnum::CanManageOrganizations->value,
-                ),
-                fn ($query) => $query->whereHas(
-                    'memberships',
-                    fn ($membershipQuery) => $membershipQuery->where('user_id', $user->getKey()),
-                ),
-            )
+        $organizations = $perimeter->organisations($user)
             ->orderBy('name')
             ->get(['id', 'name', 'slug']);
 

@@ -42,12 +42,12 @@ return new class extends Migration
             $table->string('name');
             $table->text('description')->nullable();
             $caseExact($table->string('key_prefix', 32))->unique();
-            $caseExact($table->string('key_hash', 64))->unique();
+            $caseExact($table->string('key_hash', 255))->unique();
             // 1 canonical, 2 canonical with checksum (new issuance); 0 would be a product legacy format.
             $table->unsignedSmallInteger('token_version')->default(1);
             $table->string('hash_algorithm', 16)->default('sha256');
             $caseExact($table->string('previous_key_prefix', 32))->nullable()->index();
-            $caseExact($table->string('previous_key_hash', 64))->nullable();
+            $caseExact($table->string('previous_key_hash', 255))->nullable();
             $table->dateTime('previous_key_valid_until')->nullable();
             // `api_key` only: Signaculum issues no `oauth_grant` rows.
             $table->string('credential_kind', 16)->default('api_key');
@@ -60,6 +60,9 @@ return new class extends Migration
                 ->index()
                 ->constrained('principals')
                 ->restrictOnDelete();
+            $table->foreignUuid('organisation_id')->nullable()->index()->constrained('organizations')->restrictOnDelete();
+            $table->foreignUuid('ceiling_principal_id')->nullable()->index()->constrained('principals')->restrictOnDelete();
+            $table->unsignedInteger('ceiling_version')->default(1);
             $table->foreignId('created_by')->nullable()->index()->constrained('users')->nullOnDelete();
             $table->json('scopes');
             $table->json('ip_allowlist')->nullable();
