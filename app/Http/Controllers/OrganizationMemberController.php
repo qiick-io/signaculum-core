@@ -29,7 +29,7 @@ final class OrganizationMemberController extends Controller
     ): RedirectResponse {
         /** @var User $actor */
         $actor = $request->user();
-        $user = app(OrganisationPerimeterService::class)->visibleUsers($actor)->whereKey($request->integer('user_id'))->firstOrFail();
+        $user = app(OrganisationPerimeterService::class)->visibleUsers($actor, 'manage')->whereKey($request->integer('user_id'))->firstOrFail();
 
         $addOrganizationMemberAction->execute($organization, $user, $request->roles());
 

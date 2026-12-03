@@ -32,7 +32,7 @@ final class UserController extends Controller
         $filters = $request->filters();
         /** @var User $actor */
         $actor = $request->user();
-        $users = $userQueryService->paginate($filters, $actor);
+        $users = $userQueryService->paginateDirectory($filters, $actor);
 
         return Inertia::render('admin/users/index', [
             'users' => UserResource::collection($users),

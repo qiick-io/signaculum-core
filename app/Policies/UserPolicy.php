@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
+use App\Data\UserDirectoryEntryData;
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
 use App\Models\User;
@@ -42,12 +43,33 @@ class UserPolicy
 
     public function update(User $actor, User $target): bool
     {
+        return $this->canUpdateUser($actor, $target);
+    }
+
+    public function impersonate(User $actor, User $target): bool
+    {
+        return $this->canImpersonateUser($actor, $target);
+    }
+
+    /** Directory abilities use projected facts only to render the row's controls. */
+    public function canUpdateDirectoryEntry(User $actor, UserDirectoryEntryData $entry): bool
+    {
+        return $this->canUpdateUser($actor, $entry->user, $entry);
+    }
+
+    public function canImpersonateDirectoryEntry(User $actor, UserDirectoryEntryData $entry): bool
+    {
+        return $this->canImpersonateUser($actor, $entry->user, $entry);
+    }
+
+    private function canUpdateUser(User $actor, User $target, ?UserDirectoryEntryData $entry = null): bool
+    {
         if (! $this->permissionResolver->hasPermission($actor, PermissionEnum::CanEditUsers->value)) {
             return false;
         }
 
-        return ! $this->superAdminGuard->isProtectedFrom($actor, $target)
-            && $this->perimeter->canManageUser($actor, $target);
+        return ($entry->isWithinManagedPerimeter ?? $this->perimeter->canManageUser($actor, $target))
+            && ($entry?->hasAccessAssignments === false || ! $this->superAdminGuard->isProtectedFrom($actor, $target));
     }
 
     /**
@@ -55,14 +77,19 @@ class UserPolicy
      * anyone with an instance role, or anyone whose effective permissions are not
      * a subset of the actor's.
      */
-    public function impersonate(User $actor, User $target): bool
+    private function canImpersonateUser(User $actor, User $target, ?UserDirectoryEntryData $entry = null): bool
     {
         if (! $this->permissionResolver->hasPermission($actor, PermissionEnum::CanImpersonateUsers->value)) {
             return false;
         }
 
-        if ($actor->is($target) || ! $target->is_active || ! $this->perimeter->canManageUser($actor, $target)) {
+        if ($actor->is($target) || ! $target->is_active
+            || ! ($entry->isWithinManagedPerimeter ?? $this->perimeter->canManageUser($actor, $target))) {
             return false;
+        }
+
+        if ($entry?->hasAccessAssignments === false) {
+            return true;
         }
 
         $targetRoleNames = $this->permissionResolver->roleNamesFor($target);
