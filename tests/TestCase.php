@@ -11,6 +11,9 @@ use Laravel\Passport\Passport;
 
 abstract class TestCase extends BaseTestCase
 {
+    /** @var list<string> The installed registry revision must survive concurrency test cleanup. */
+    protected array $exceptTables = ['resource_grant_registry'];
+
     /**
      * Passport signs access tokens with `storage/oauth-*.key`. They are git-ignored, so a
      * fresh checkout (and CI) generates them once on the first test.
