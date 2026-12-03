@@ -55,7 +55,7 @@ final class OrganisationPerimeterService implements PerimeterActorResolverContra
         ], sources: [
             self::MEMBERSHIP_SOURCE => new ResourceSourceData('organization_membership_access', principalColumn: 'principal_id'),
             self::BOOTSTRAP_SOURCE => new ResourceSourceData,
-        ], audiences: [self::PLATFORM_AUDIENCE], ownerRequiredTypes: []);
+        ], audiences: [self::PLATFORM_AUDIENCE]);
     }
 
     public function resolve(PerimeterRequestData $request): ?PerimeterActorData
@@ -65,8 +65,12 @@ final class OrganisationPerimeterService implements PerimeterActorResolverContra
 
     public function hasInstanceAccess(User $actor): bool
     {
-        if (AccessContext::current()?->isApiActor()) {
-            return $this->credential !== null && $this->credential->organisation_id === null;
+        $context = AccessContext::current();
+
+        if ($context?->isApiActor()) {
+            return $context->user instanceof User && $actor->is($context->user)
+                && $this->credential !== null && $this->credential->organisation_id === null
+                && $this->allowsAdminCredential($this->credential);
         }
 
         if (! $actor->is_active || ! $this->permissions->isActorSuperAdmin($actor)) {
