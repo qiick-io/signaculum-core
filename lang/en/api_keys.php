@@ -17,7 +17,7 @@ return [
     'creator_demoted' => [
         'subject' => 'API key :name: its creator is no longer an instance admin',
         'intro' => 'The API key :name (:prefix) on :app was created by :creator, who is no longer an instance admin.',
-        'advice' => 'The key still works. Revoke it in the console if nobody should use it any more.',
+        'advice' => 'The key cannot authenticate while its creator lacks instance access. Create a replacement key for integrations that still need access.',
         'action' => 'Review API keys',
     ],
 

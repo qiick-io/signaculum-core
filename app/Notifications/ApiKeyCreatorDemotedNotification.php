@@ -13,8 +13,8 @@ use Illuminate\Notifications\Notification;
 
 /**
  * Mail to an instance admin: an Admin API key was created by someone who is no longer an
- * instance admin. The key still works, so the mail links to the console to revoke it; after
- * the creator's deletion the key was revoked and the mail says so. Copy lives in
+ * instance admin. The mail links to the console and explains why authentication stops.
+ * After the creator's deletion the key was revoked and the mail says so. Copy lives in
  * `lang/<locale>/api_keys.php`.
  *
  * Carries the key's public details and the creator as text (name and public subject, or the

@@ -3,17 +3,20 @@
 declare(strict_types=1);
 
 use App\Actions\RevokeApiKeyAction;
+use App\Actions\SetInstanceAdminAction;
 use App\Data\ApiKeyData;
 use App\Enums\ApiKeyScopeEnum;
+use App\Enums\RoleEnum;
 use App\Http\Middleware\VerifyCsrfTokenMiddleware;
 use App\Models\User;
+use App\Notifications\ApiKeyCreatorDemotedNotification;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter as RateLimiterFacade;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
-use Qiick\Access\EffectivePermissionResolver;
 use Spatie\Activitylog\Models\Activity;
 
 /**
@@ -96,23 +99,56 @@ it('refuses a key whose stored scopes no longer parse as holding no scopes', fun
     'a map' => '{"users": "read"}',
 ]);
 
-it('keeps a key valid when its creating admin is deactivated if another instance admin remains', function (): void {
+it('refuses an installation key when its issuer is deactivated even with another super-admin', function (): void {
     ['plain' => $plain, 'admin' => $creator] = adminApiKey([ApiKeyScopeEnum::UsersRead->value]);
     instanceAdmin();
-
-    $creator->forceFill(['is_active' => false])->save();
-
     $this->withToken($plain)->getJson('/api/v1/users')->assertOk();
+
+    User::query()->whereKey($creator->id)->update(['is_active' => false]);
+
+    assertInvalidToken($this->withToken($plain)->getJson('/api/v1/users'), 'API key owner may not use the API.');
 });
 
-it('keeps a key valid when its creating admin loses permission if another instance admin remains', function (): void {
+it('refuses an installation key when its issuer loses their role even with another super-admin', function (): void {
     ['plain' => $plain, 'admin' => $creator] = adminApiKey([ApiKeyScopeEnum::UsersRead->value]);
     instanceAdmin();
+    $this->withToken($plain)->getJson('/api/v1/users')->assertOk();
 
     accessFixtureWrite($creator, fn () => $creator->syncRoles([]));
-    app(EffectivePermissionResolver::class)->forget($creator);
 
+    assertInvalidToken($this->withToken($plain)->getJson('/api/v1/users'), 'API key owner may not use the API.');
+});
+
+it('refuses an installation key when its issuer leaves without a credential revocation', function (): void {
+    ['plain' => $plain, 'admin' => $creator] = adminApiKey([ApiKeyScopeEnum::UsersRead->value]);
+    instanceAdmin();
     $this->withToken($plain)->getJson('/api/v1/users')->assertOk();
+
+    User::query()->whereKey($creator->id)->update(['deleted_at' => now()]);
+
+    assertInvalidToken($this->withToken($plain)->getJson('/api/v1/users'), 'API key owner may not use the API.');
+});
+
+it('refuses the installation powers of a key issued by a super-admin demoted to admin', function (): void {
+    Notification::fake();
+    ['plain' => $plain, 'admin' => $issuer] = adminApiKey([ApiKeyScopeEnum::UsersWrite->value, ApiKeyScopeEnum::ApplicationsRead->value]);
+    $otherSuperAdmin = instanceAdmin();
+    $target = User::factory()->create(['first_name' => 'Original']);
+    $this->withToken($plain)->getJson('/api/v1/applications')->assertOk();
+
+    app(SetInstanceAdminAction::class)->execute($issuer, false, $otherSuperAdmin);
+    accessFixtureWrite($issuer, fn () => $issuer->assignRole(RoleEnum::Admin->value));
+    $this->actingAs($issuer)->get(route('admin.applications.index'))->assertForbidden();
+    Auth::forgetGuards();
+
+    assertInvalidToken($this->withToken($plain)->getJson('/api/v1/applications'), 'API key owner may not use the API.');
+    assertInvalidToken($this->withToken($plain)->patchJson('/api/v1/users/'.$target->subject, [
+        'first_name' => 'Unexpected',
+        'email' => $target->email,
+    ]), 'API key owner may not use the API.');
+
+    expect($target->refresh()->first_name)->toBe('Original');
+    Notification::assertSentTo($otherSuperAdmin, ApiKeyCreatorDemotedNotification::class);
 });
 
 it('refuses a key when no active instance admin remains', function (): void {

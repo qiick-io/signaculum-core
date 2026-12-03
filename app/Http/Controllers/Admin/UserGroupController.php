@@ -107,7 +107,7 @@ class UserGroupController extends Controller
                 'direction' => $direction,
             ],
             'roles' => Role::query()->where('is_assignable', true)->orderBy('name')->get(['id', 'name']),
-            'users' => $perimeter->visibleUsers($actor)
+            'users' => $perimeter->visibleUsers($actor, 'manage')
                 ->where('is_active', true)
                 ->orderBy('first_name')
                 ->orderBy('last_name')

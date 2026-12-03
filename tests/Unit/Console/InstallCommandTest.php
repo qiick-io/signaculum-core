@@ -122,7 +122,7 @@ test('install skips creating an administrator when a user already exists', funct
 test('install migrates sqlite, creates keys and the first administrator', function () {
     $sqlitePath = useInstallSqliteDatabase($this->installDirectory);
     setInstallAdminEnvironment(
-        email: 'admin@example.com',
+        email: 'Admin@Example.COM',
         password: 'password',
         firstName: 'Ada',
         lastName: 'Lovelace',
@@ -134,6 +134,7 @@ test('install migrates sqlite, creates keys and the first administrator', functi
             '--no-npm' => true,
             '--no-interaction' => true,
         ])
+            ->expectsOutputToContain('Created the first administrator [admin@example.com].')
             ->expectsOutputToContain('Install complete.')
             ->assertSuccessful();
 

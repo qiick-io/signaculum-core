@@ -4,12 +4,10 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Enums\PermissionEnum;
 use App\Enums\PrincipalTypeEnum;
 use App\Models\ApiKey;
 use App\Models\User;
 use App\Services\Access\OrganisationPerimeterService;
-use Qiick\Access\EffectivePermissionResolver;
 use Qiick\Access\Principals\PrincipalDirectory;
 use Qiick\ApiKeys\AuthorizationDecision;
 use Qiick\ApiKeys\Contracts\ApiKeyRecordContract;
@@ -23,18 +21,14 @@ use Qiick\ApiKeys\ScopeSet;
 /**
  * Signaculum's rules on top of qiick/laravel-api-keys' verification ({@see KeyAuthorizerContract}).
  *
- * Admin API keys are owned by the singleton `instance_service` principal (decision 2026-11-22 /
- * #229). A key acts only while that principal is active and at least one active instance admin
- * exists, and it then acts as an instance admin: the creator while they still are one, otherwise
- * any other ({@see actingAdminFor()}). Demoting the creator alone does not revoke the key.
- * Instance keys carry their powers in their scopes alone, so the scope ceiling is the scopes the
- * product knows; Signaculum stores no resource restrictions, so any it finds is refused.
+ * Installation keys are owned by the singleton `instance_service` principal. Each use
+ * requires the issuing user to retain live instance access and the key to pass its own
+ * installation ceiling. Organisation keys use their owning member and organisation ceiling.
  */
 final class ApiKeyAuthorizerService implements KeyAuthorizerContract
 {
     public function __construct(
         private readonly InstanceAdminPresenceService $instanceAdminPresenceService,
-        private readonly EffectivePermissionResolver $effectivePermissionResolver,
         private readonly PrincipalDirectory $principalDirectory,
         private readonly OrganisationPerimeterService $perimeter,
     ) {}
@@ -101,8 +95,8 @@ final class ApiKeyAuthorizerService implements KeyAuthorizerContract
     }
 
     /**
-     * The instance admin a key acts as: its creator while they are still an active admin who may
-     * manage API keys, otherwise the first other active instance admin; null when there is none.
+     * The active user this key was issued to act as. An installation credential cannot
+     * take over another administrator's authority if the issuer loses instance access.
      */
     public function actingAdminFor(ApiKey $apiKey): ?User
     {
@@ -114,16 +108,8 @@ final class ApiKeyAuthorizerService implements KeyAuthorizerContract
                 && $this->instanceAdminPresenceService->isActiveInstanceAdmin($owner) ? $owner : null;
         }
 
-        $creator = $apiKey->creator;
+        $creator = $apiKey->creator()->useWritePdo()->first();
 
-        if (
-            $creator instanceof User
-            && $creator->is_active
-            && $this->effectivePermissionResolver->hasPermission($creator, PermissionEnum::CanManageApiKeys->value)
-        ) {
-            return $creator;
-        }
-
-        return $this->instanceAdminPresenceService->firstActiveInstanceAdmin();
+        return $creator !== null && $this->perimeter->allowsInstallationIssuer($creator) ? $creator : null;
     }
 }

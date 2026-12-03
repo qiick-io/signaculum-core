@@ -41,6 +41,9 @@ final class OrganisationPerimeterService implements PerimeterActorResolverContra
 
     private ?ApiKey $credential = null;
 
+    /** @var array<int, bool> Web grant verdicts for the actors checked in this request. */
+    private array $webInstallationAccess = [];
+
     public function __construct(private readonly EffectivePermissionResolver $permissions) {}
 
     public static function registry(): ResourceRegistryService
@@ -77,6 +80,23 @@ final class OrganisationPerimeterService implements PerimeterActorResolverContra
             return false;
         }
 
+        return $this->webInstallationAccess[$actor->id] ??= $this->hasInstallationGrant();
+    }
+
+    /** Checks the issuer as a user before authentication binds the API actor. */
+    public function allowsInstallationIssuer(User $issuer): bool
+    {
+        if (! $issuer->is_active || $issuer->trashed()) {
+            return false;
+        }
+
+        $this->permissions->forget($issuer);
+
+        return $this->permissions->isSuperAdmin($issuer) && $this->hasInstallationGrant();
+    }
+
+    private function hasInstallationGrant(): bool
+    {
         $principal = Principal::query()->useWritePdo()->where('type', 'instance_service')->whereNull('organisation_id')->value('id');
 
         return is_string($principal) && $this->evaluate(

@@ -7,9 +7,8 @@ namespace App\Enums;
 use Qiick\Access\EffectivePermissionResolver;
 
 /**
- * Built-in instance roles. Organisation membership roles stay JSON on the pivot (declared
- * divergence: Spatie `teams => false`). Super-admin bypasses every permission check through
- * `Gate::before` via {@see EffectivePermissionResolver}.
+ * Built-in roles assigned in the platform team. Organisation membership roles provision live
+ * resource grants. {@see EffectivePermissionResolver} gives web super-admins the permission bypass.
  */
 enum RoleEnum: string
 {
@@ -26,8 +25,8 @@ enum RoleEnum: string
     }
 
     /**
-     * Default permissions of the role. Super-admin also passes every check through `Gate::before`.
-     * Admin receives every permission (former instance admins had full access). Reader is show-only.
+     * Default permission names. Resource policies still apply the organisation perimeter to
+     * administrators and readers.
      *
      * @return list<PermissionEnum>
      */

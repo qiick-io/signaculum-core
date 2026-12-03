@@ -296,9 +296,9 @@ final class InstallCommand extends Command
             return self::SUCCESS;
         }
 
-        $email = $this->isNonInteractive()
+        $email = User::normaliseEmail($this->isNonInteractive()
             ? $this->environmentValue('INITIAL_SUPER_ADMIN_EMAIL', $this->environmentValue('SIGNACULUM_ADMIN_EMAIL', 'superadmin@example.com'))
-            : text('Administrator email', default: (string) config('super_admin.email', 'superadmin@example.com'), required: true);
+            : text('Administrator email', default: (string) config('super_admin.email', 'superadmin@example.com'), required: true));
         $firstName = $this->isNonInteractive()
             ? $this->environmentValue('INITIAL_SUPER_ADMIN_FIRST_NAME', $this->environmentValue('SIGNACULUM_ADMIN_FIRST_NAME', $this->environmentValue('SIGNACULUM_ADMIN_NAME', 'Super')))
             : text('Administrator first name', default: (string) config('super_admin.first_name', 'Super'), required: true);

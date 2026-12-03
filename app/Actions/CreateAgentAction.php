@@ -9,10 +9,12 @@ use App\Data\IssuedAgentData;
 use App\Enums\PrincipalTypeEnum;
 use App\Listeners\RevokeDeactivatedPrincipalClientsListener;
 use App\Models\Client;
+use App\Models\OrganizationMembership;
 use App\Models\Principal;
 use App\Models\User;
 use App\Services\Access\OrganisationPerimeterService;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Laravel\Passport\ClientRepository;
@@ -46,7 +48,8 @@ final class CreateAgentAction
             if (! $this->perimeter->organisations($createdBy, 'manage')->whereKey($organisationId)->exists()) {
                 throw new AuthorizationException;
             }
-            $ownerPrincipal = $agentData->ownerUserId === null ? null : $this->activeMemberPrincipal($agentData->ownerUserId, $organisationId);
+
+            $ownerPrincipal = $agentData->ownerEmail === null ? null : $this->activeMemberPrincipal($agentData->ownerEmail, $organisationId);
 
             $createdPrincipal = $this->principalDirectory->createService(
                 $agentData->type->value,
@@ -79,13 +82,14 @@ final class CreateAgentAction
         });
     }
 
-    private function activeMemberPrincipal(int $userId, string $organisationId): Principal
+    private function activeMemberPrincipal(string $email, string $organisationId): Principal
     {
         $ownerPrincipal = Principal::query()
             ->active()
             ->where('type', PrincipalTypeEnum::User->value)
-            ->where('user_id', $userId)
             ->where('organisation_id', $organisationId)
+            ->whereIn('user_id', OrganizationMembership::query()->where('organization_id', $organisationId)->select('user_id'))
+            ->whereHas('user', static fn (Builder $users) => $users->where('email', $email)->where('is_active', true))
             ->first();
 
         if (! $ownerPrincipal instanceof Principal) {

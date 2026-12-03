@@ -17,7 +17,7 @@ return [
     'creator_demoted' => [
         'subject' => 'Chiave API :name: il suo creatore non è più admin di istanza',
         'intro' => 'La chiave API :name (:prefix) su :app è stata creata da :creator, che non è più admin di istanza.',
-        'advice' => 'La chiave funziona ancora. Revocala dalla console se nessuno deve più usarla.',
+        'advice' => 'La chiave non può autenticarsi finché il creatore non ha accesso all’istanza. Crea una nuova chiave per le integrazioni che richiedono ancora l’accesso.',
         'action' => 'Rivedi chiavi API',
     ],
 

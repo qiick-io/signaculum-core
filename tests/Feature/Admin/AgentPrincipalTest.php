@@ -100,18 +100,22 @@ it('creates an owned agent with a client_credentials-only client and shows the s
         ->assertInertia(fn ($page) => $page->where('issuedCredentials', null));
 });
 
-it('refuses an owner who is not a member of the organisation', function (): void {
-    $fixture = agentFixture();
-    User::factory()->create(['email' => 'stranger@example.test']);
+it('gives the same agent owner error for an unknown email, a foreign member and an inactive member', function (): void {
+    $actor = permissionAdmin();
+    $organisation = createOrganizationWithOwner($actor);
+    $outsider = User::factory()->create();
+    createOrganizationWithOwner($outsider);
+    $inactiveMember = User::factory()->create(['is_active' => false]);
+    organisationMembershipFixture(['organization_id' => $organisation->id, 'user_id' => $inactiveMember->id, 'roles' => ['member']]);
 
-    $this->actingAs($fixture['admin'])
-        ->post(route('admin.agents.store'), [
+    foreach ([$outsider->email, 'unknown@example.test', $inactiveMember->email] as $email) {
+        $this->actingAs($actor)->post(route('admin.agents.store'), [
             'name' => 'Stray bot',
             'type' => PrincipalTypeEnum::Agent->value,
-            'organisation_id' => $fixture['organisation']->getKey(),
-            'owner_email' => 'stranger@example.test',
-        ])
-        ->assertSessionHasErrors('owner_email');
+            'organisation_id' => $organisation->id,
+            'owner_email' => $email,
+        ])->assertSessionHasErrors(['owner_email' => 'The owner must be an active member of the organisation.']);
+    }
 
     expect(Principal::query()->where('type', PrincipalTypeEnum::Agent->value)->exists())->toBeFalse()
         ->and(Client::query()->whereNotNull('principal_id')->exists())->toBeFalse();
