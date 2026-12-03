@@ -23,7 +23,7 @@ final class RevokeDeactivatedPrincipalApiKeysListener
 {
     public function handle(PrincipalDeactivatedEvent $event): void
     {
-        $principalIds = [(string) $event->principal->getKey(), ...$event->ownedIds];
+        $principalIds = [$event->principal->publicId, ...$event->ownedIds];
         $actor = Auth::user();
 
         $apiKeys = ApiKey::query()

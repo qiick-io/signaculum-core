@@ -22,6 +22,9 @@ return new class extends Migration
     {
         $usersTable = MigrationSettings::usersTable();
         $connection = Schema::getConnection();
+
+        // MySQL's migrate:fresh drops tables but keeps views unless --drop-views is set.
+        $connection->statement('DROP VIEW IF EXISTS organization_membership_access');
         // The key is text on every engine: MariaDB's native uuid type refuses ''.
         $uuidAsText = static fn (string $column): string => match ($connection->getDriverName()) {
             'pgsql' => "{$column}::text",

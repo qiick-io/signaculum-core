@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "6a4fd5c8f565a3f7989a9d3203e57118",
+    "content-hash": "fa9efb862ecd9a8cab54abe6951fceb7",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -4952,12 +4952,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-access.git",
-                "reference": "e14745a9b5f119cc1115feb08640b5356083d5d3"
+                "reference": "4bc09547c543003ae6e09bcf5c58bf4ff7f8853f"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-access/zipball/e14745a9b5f119cc1115feb08640b5356083d5d3",
-                "reference": "e14745a9b5f119cc1115feb08640b5356083d5d3",
+                "url": "https://api.github.com/repos/qiick-io/laravel-access/zipball/4bc09547c543003ae6e09bcf5c58bf4ff7f8853f",
+                "reference": "4bc09547c543003ae6e09bcf5c58bf4ff7f8853f",
                 "shasum": ""
             },
             "require": {
