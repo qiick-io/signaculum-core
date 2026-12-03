@@ -29,7 +29,7 @@
         "laravel/passport": "^13.0",
         "laravel/tinker": "^3.0",
         "laravel/wayfinder": "^0.1.14",
-        "qiick/laravel-access": "dev-develop#2467b9eb1843aa68fbd019d2e2a5905b1ff39abc as 0.1.0-beta.4",
+        "qiick/laravel-access": "dev-develop#54c0a6a9530e566d1f078065db12fe36323dabb0 as 0.1.0-beta.4",
         "qiick/laravel-api-keys": "dev-develop#cf33fd1e99456dd07756e5b2ab8d14472499b845 as 0.3.0-beta.5",
         "qiick/laravel-outbound": "^0.2.0-beta.5",
         "spatie/laravel-activitylog": "^5.1",
