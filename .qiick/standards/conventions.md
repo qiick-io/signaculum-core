@@ -5,7 +5,7 @@
 One answer per topic for every qiick package and product (decision of 2026-11-24): where two repos solve the same problem, they solve it the same way. A repo that differs writes the exception down with its reason; an unwritten difference is a defect. `F<n>` is the convention's id in the decision and in the checks.
 
 - **F1 Config:** `config/<package>.php` is published with every nested key present; a key missing from an older published copy takes the shipped default; a value present but invalid stops the boot with an error that names the key.
-- **F2 `<package>:check`:** every package has one; it validates the config and the environment and exits non-zero, for the deploy pipeline; data-dependent failures print the exact fix command and `UPGRADING.md` lists the clean-up before that release.
+- **F2 `<package>:check`:** every package validates its config, environment and live schema on the write connection and exits non-zero on drift. A schema regression test alters a real database before running the command. Failures give the fix, and `UPGRADING.md` records it.
 - **F3 Off means off:** a feature switched off in config registers nothing: no route, listener, binding, schedule or migration.
 - **F4 No static state:** no mutable `static` property or variable; per-request data in `scoped` bindings, so Octane and queue workers start each request and job clean.
 - **F5 Events** end with `Event`, in the past tense (`WebhookSignedEvent`).
@@ -64,13 +64,13 @@ A divergence skips its check. It fails when it lacks a field, when `review_by` h
 
 ## F2 `<package>:check`
 
-**Rule.** Every package registers `<package>:check`. It runs the same validation as boot (F1) plus what boot must not do (reachability of the cache store, a database table, a key file), prints one line per problem with the key or the resource, and exits `1` on any error. Products run every package's check in their deploy and in `<app>:upgrade`, on this release's configuration (F35 clears any build-time cache first). A failure that comes from **existing data** (not missing config or an unreachable store) prints the **exact fix command** the operator runs before re-deploying (an Artisan command with the arguments that remediates the rows, not only a class name), and that version's `UPGRADING.md` section lists the same clean-up to run **before** deploying the release that adds the check — so the operator never learns the data problem only at deploy time.
+**Rule.** Every package registers `<package>:check`. It repeats boot validation (F1) and checks deploy-time resources such as the cache store, database and key files. Products run the check after migrations in their deploy and `<app>:upgrade`, using the release's configuration (F35 clears any build-time cache first).
 
-**Why.** No package except `laravel-api-keys` (`api-keys:check`) had one (analysis X-f), so a misconfigured deploy was found by the first request that needed the setting. On Excubia's Laravel Cloud deploy (2026-11-27), `access:check` then blocked the upgrade on users that already held super-admin together with other roles; the operator had no pre-deploy step and no single command in the check output.
+Inspect the writer's actual tables, columns and nullability, indexes, unique keys, foreign keys, and triggers or check constraints that the current migrations or adopted schema require. Inspect the live database even when every migration is recorded. Keep the required schema in sync with the migrations. Print one line per problem and exit `1` on any error. A schema or existing-data failure gives the fix, and the release's `UPGRADING.md` documents it before deployment. For a disposable beta database, give the rebuild command and point to `UPGRADING.md#upgrading-from-a-beta`. A product-owned table may need a product migration instead.
 
-**Checked by.** _package_ F2: a command named `<package>:check` is declared under `src/`. Data-dependent messages and the matching `UPGRADING.md` clean-up are reviewed in the package PR that adds the check (not a static shape check).
+**Why.** Deployment can validate its resources before the first request needs them. A recorded create migration can conceal a stale schema. On Excubia's Laravel Cloud deploy (2026-11-27), `access:check` also blocked an upgrade on mixed super-admin roles without a pre-deploy cleanup step.
 
-**Exceptions.** None; a package with nothing to validate ships a check that says so.
+**Checked by.** _Package_ F2 looks for the command and, where the package ships migrations or `docs/reference-schema.md`, for a PHP test in the `schema-validation` group. Start with a database whose real schema has been changed or created in an older shape, invoke the Artisan command and assert a failing exit code. The drift check locates the test; review verifies the migration contract and the test suite runs the proof.
 
 ## F3 Off means off
 

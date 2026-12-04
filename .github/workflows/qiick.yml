@@ -20,29 +20,29 @@ concurrency:
 jobs:
   pr-title:
     if: github.event_name == 'pull_request'
-    uses: qiick-io/app-ui/.github/workflows/pr-title.yml@0d97ae1429a856411c76e6de1ec258cae0eabab6
+    uses: qiick-io/app-ui/.github/workflows/pr-title.yml@0d9d5b5415c9eb764ff827590f10bdeba12fdbcb # app-ui develop after #352
 
   app-ui-drift:
-    uses: qiick-io/app-ui/.github/workflows/drift-check.yml@0d97ae1429a856411c76e6de1ec258cae0eabab6
+    uses: qiick-io/app-ui/.github/workflows/drift-check.yml@0d9d5b5415c9eb764ff827590f10bdeba12fdbcb # app-ui develop after #352
     with:
       standards: true
 
   php-quality:
-    uses: qiick-io/app-ui/.github/workflows/php-quality.yml@88c526a407710ae5cc1acd5c7848432b21c42f9e # app-ui develop after #291
+    uses: qiick-io/app-ui/.github/workflows/php-quality.yml@0d9d5b5415c9eb764ff827590f10bdeba12fdbcb # app-ui develop after #352
     with:
       phpstan-max-advisory: true
       # Generate one Passport key pair before parallel Pest workers start.
       build-command: php artisan passport:keys --ansi && npm ci && npm run build
 
   ui-quality:
-    uses: qiick-io/app-ui/.github/workflows/ui-quality.yml@0d97ae1429a856411c76e6de1ec258cae0eabab6
+    uses: qiick-io/app-ui/.github/workflows/ui-quality.yml@0d9d5b5415c9eb764ff827590f10bdeba12fdbcb # app-ui develop after #352
 
   migrations-frozen:
-    uses: qiick-io/app-ui/.github/workflows/migrations-frozen.yml@0d97ae1429a856411c76e6de1ec258cae0eabab6
+    uses: qiick-io/app-ui/.github/workflows/migrations-frozen.yml@0d9d5b5415c9eb764ff827590f10bdeba12fdbcb # app-ui develop after #352
 
   # Check name for required checks: distribution-smoke / smoke
   distribution-smoke:
-    uses: qiick-io/app-ui/.github/workflows/app-distribution-smoke.yml@0d97ae1429a856411c76e6de1ec258cae0eabab6
+    uses: qiick-io/app-ui/.github/workflows/app-distribution-smoke.yml@0d9d5b5415c9eb764ff827590f10bdeba12fdbcb # app-ui develop after #352
     with:
       package: qiick/signaculum-core
       command: signaculum
