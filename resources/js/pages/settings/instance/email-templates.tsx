@@ -20,8 +20,8 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { edit as editEmailTemplates } from '@/routes/instance/email-templates';
@@ -199,31 +199,33 @@ export default function InstanceEmailTemplatesPage({
                                     )}
                                 />
 
-                                <Tabs
+                                <ToggleGroup
+                                    type="single"
+                                    variant="outline"
                                     value={activeType}
-                                    onValueChange={(value) =>
-                                        setActiveType(value as TemplateType)
-                                    }
-                                    activationMode="manual"
+                                    onValueChange={(value) => {
+                                        if (value !== '') {
+                                            setActiveType(
+                                                value as TemplateType,
+                                            );
+                                        }
+                                    }}
+                                    aria-label={t(
+                                        'settings.instance.emailTemplates.typeLabel',
+                                    )}
+                                    className="justify-start"
                                 >
-                                    <TabsList
-                                        variant="line"
-                                        aria-label={t(
-                                            'settings.instance.emailTemplates.typeLabel',
-                                        )}
-                                    >
-                                        {TEMPLATE_TYPES.map((type) => (
-                                            <TabsTrigger
-                                                key={type}
-                                                value={type}
-                                            >
-                                                {t(
-                                                    `settings.instance.emailTemplates.types.${type}`,
-                                                )}
-                                            </TabsTrigger>
-                                        ))}
-                                    </TabsList>
-                                </Tabs>
+                                    {TEMPLATE_TYPES.map((type) => (
+                                        <ToggleGroupItem
+                                            key={type}
+                                            value={type}
+                                        >
+                                            {t(
+                                                `settings.instance.emailTemplates.types.${type}`,
+                                            )}
+                                        </ToggleGroupItem>
+                                    ))}
+                                </ToggleGroup>
 
                                 <FieldGroup>
                                     <Field>

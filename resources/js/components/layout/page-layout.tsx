@@ -51,6 +51,10 @@ export function PageLayout({
     className,
     scrollContent = false,
 }: PageLayoutProps) {
+    const { t } = useTranslation();
+    const scrollRegionRef = useScrollRegion<HTMLDivElement>(
+        t('a11y.scrollableContent'),
+    );
     const showHeader = Boolean(
         description || subheader || filters || filtersRight,
     );
@@ -69,9 +73,12 @@ export function PageLayout({
             ) : null}
 
             <div
+                ref={scrollContent ? scrollRegionRef : undefined}
+                data-slot={scrollContent ? 'page-layout-scroll' : undefined}
                 className={cn(
                     'flex min-h-0 flex-1 flex-col',
-                    scrollContent ? 'overflow-y-auto' : null,
+                    scrollContent &&
+                        'overflow-y-auto focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
                 )}
             >
                 {children}

@@ -42,7 +42,6 @@ export default function Register({ passwordRules }: Props) {
                                     type="text"
                                     required
                                     autoFocus
-                                    tabIndex={1}
                                     autoComplete="given-name"
                                     name="first_name"
                                     placeholder={t('auth.firstName')}
@@ -57,7 +56,6 @@ export default function Register({ passwordRules }: Props) {
                                 <Input
                                     id="last_name"
                                     type="text"
-                                    tabIndex={1}
                                     autoComplete="family-name"
                                     name="last_name"
                                     placeholder={t('auth.lastName')}
@@ -73,7 +71,6 @@ export default function Register({ passwordRules }: Props) {
                                     id="email"
                                     type="email"
                                     required
-                                    tabIndex={2}
                                     autoComplete="email"
                                     name="email"
                                     placeholder="email@example.com"
@@ -88,7 +85,6 @@ export default function Register({ passwordRules }: Props) {
                                 <PasswordInput
                                     id="password"
                                     required
-                                    tabIndex={3}
                                     autoComplete="new-password"
                                     name="password"
                                     placeholder={t('common.password')}
@@ -104,7 +100,6 @@ export default function Register({ passwordRules }: Props) {
                                 <PasswordInput
                                     id="password_confirmation"
                                     required
-                                    tabIndex={4}
                                     autoComplete="new-password"
                                     name="password_confirmation"
                                     placeholder={t('common.confirmPassword')}
@@ -118,7 +113,6 @@ export default function Register({ passwordRules }: Props) {
                             <Button
                                 type="submit"
                                 className="mt-2 w-full"
-                                tabIndex={5}
                                 data-test="register-user-button"
                             >
                                 {processing && <Spinner />}
@@ -128,7 +122,7 @@ export default function Register({ passwordRules }: Props) {
 
                         <div className="text-center text-sm text-muted-foreground">
                             {t('auth.register.hasAccount')}{' '}
-                            <TextLink href={login()} tabIndex={6}>
+                            <TextLink href={login()}>
                                 {t('auth.register.logIn')}
                             </TextLink>
                         </div>

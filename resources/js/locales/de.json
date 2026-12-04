@@ -10,6 +10,7 @@
         "loading": "Wird geladen",
         "notifications": "Benachrichtigungen",
         "notificationsUnread": "Benachrichtigungen, {{count}} ungelesen",
+        "scrollableContent": "Scrollbarer Inhalt",
         "scrollableTable": "Scrollbare Tabelle",
         "search": "Suchen",
         "unreadCount": "{{count}} ungelesen"

@@ -218,6 +218,9 @@ export default function Appearance({
                                                             null,
                                                     )
                                                 }
+                                                aria-label={t(
+                                                    'settings.appearance.projectColor',
+                                                )}
                                                 className="font-mono"
                                                 placeholder={
                                                     selectedPreset.swatchLight

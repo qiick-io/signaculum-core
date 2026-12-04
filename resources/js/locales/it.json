@@ -10,6 +10,7 @@
         "loading": "Caricamento",
         "notifications": "Notifiche",
         "notificationsUnread": "Notifiche, {{count}} non lette",
+        "scrollableContent": "Contenuto scorrevole",
         "scrollableTable": "Tabella scorrevole",
         "search": "Cerca",
         "unreadCount": "{{count}} non lette"

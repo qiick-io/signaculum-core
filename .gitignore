@@ -51,3 +51,5 @@ build/
 
 # graphify knowledge graph (local)
 graphify-out/
+
+tests/Browser/Screenshots/

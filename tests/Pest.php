@@ -49,6 +49,7 @@ use Qiick\Outbound\Ssrf\RemoteUrlGuard;
 use Qiick\Outbound\Testing\FakeHostResolver;
 use Qiick\Outbound\Testing\FakeOutboundHttpFactory;
 use Qiick\Outbound\Webhooks\SecretRotator;
+use Tests\BrowserTestCase;
 use Tests\TestCase;
 
 /*
@@ -65,6 +66,13 @@ use Tests\TestCase;
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature');
+
+// Browser tests run outside the default suite: `vendor/bin/pest tests/Browser`.
+pest()->extend(BrowserTestCase::class)
+    ->use(RefreshDatabase::class)
+    ->in('Browser');
+
+pest()->browser()->timeout(10_000);
 
 pest()->extend(TestCase::class)
     ->in('Unit');
