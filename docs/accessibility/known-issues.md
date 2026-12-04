@@ -1,0 +1,30 @@
+# Known accessibility issues
+
+Gaps found during the VPAT® 2.5 INT Accessibility Conformance Report for Signaculum 1.0.0-beta.1 (audit of 4 December 2026 on `develop` at `2daf5f8a`). Severity: **Critical** (blocks primary task for AT or keyboard users), **Serious** (major barrier on a common path), **Moderate** (workaround exists or limited surface), **Low** (edge / preference gap).
+
+See [acr-vpat-int.md](./acr-vpat-int.md) for the full conformance report. Do not treat a green axe pass on shell routes as coverage of every overflowing `scrollContent` layout, every controlled overlay, or every OIDC interstitial.
+
+| ID | Severity | Where | Gap | Criteria | Evidence | Suggested fix |
+| -- | -------- | ----- | --- | -------- | -------- | ------------- |
+| KI-01 | Critical | Settings → Instance → Email templates (`/settings/instance/email-templates`) | Template-type `Tabs` / `TabsTrigger` emit `role="tab"` with `aria-controls` pointing at missing tab panels (`TabsContent` is never rendered; panels are plain fields below) | WCAG 4.1.2, 1.3.1 | axe `aria-valid-attr-value` critical on light+dark (Chrome + axe-core); `contentExists=false`, `panelCount=0`; `resources/js/pages/settings/instance/email-templates.tsx` ~209–225 | Use non-tab controls (segmented buttons / radio group) for the type switch, or add matching `TabsContent` panels so `aria-controls` resolves. |
+| KI-02 | Serious | Login · Register | Positive `tabIndex={1…5}` on form fields and links pulls those controls ahead of the skip link in the tab order | WCAG 2.4.1, 2.4.3 | Keyboard probe on `/login` (guest): Tab hits email → password → remember → Log in → Forgot password before “Skip to content”; DOM query still lists the skip link first. `resources/js/pages/auth/login.tsx` ~64–123; same pattern in `register.tsx` | Remove positive `tabIndex` values; rely on DOM order so the skip link remains first. |
+| KI-03 | Serious | `PageLayout` with `scrollContent` (Dashboard, Organisations list/detail/settings/invitations, and any overflowing scroll panel using the same prop) | Scroll container `overflow-y-auto` is not keyboard-focusable while content overflows | WCAG 2.1.1, 4.1.2 | Code review: `resources/js/components/layout/page-layout.tsx` ~71–78; used from `resources/js/pages/dashboard.tsx` and organisations pages. Live probe at 1280×400 on `/dashboard`: `.overflow-y-auto` `scrollHeight` 476 > `clientHeight` 286, `tabIndex` −1 / no name. `TablePanel` already uses `useScrollRegion`. | Wire `useScrollRegion` on the `scrollContent` div with a translated region name (same as `TablePanel`). |
+| KI-04 | Moderate | Settings → Appearance · project colour | Light hex `InputGroupInput` has no accessible name; `FieldLabel htmlFor` points at the native `type="color"` swatch only. Dark hex already sets `aria-label`. | WCAG 1.3.1, 4.1.2, 3.3.2 | Code review; `resources/js/pages/settings/appearance.tsx` ~190–237 vs dark `aria-label` at ~282–284 | Add `aria-label` (or `aria-labelledby`) on the light hex text input to match the dark field. |
+| KI-05 | Serious | Controlled overlays (destructive confirm, 2FA setup modal, application drawers opened without a Radix trigger) | Overlays opened with controlled `open` / `onOpenChange` and no `AlertDialogTrigger` / stable return target can leave focus on `body` on close | WCAG 2.4.3, 2.1.1 | Code review: `confirm-destructive-dialog.tsx` (~66), `two-factor-setup-modal.tsx` (~330), application form drawer; drawer return-focus helper exists in `resources/js/components/ui/drawer.tsx` | Prefer triggers or a stable focus destination; extend the drawer return-focus pattern to AlertDialog / Dialog openers. |
+| KI-06 | Low | Product-wide | No user-controlled font size / dyslexia-oriented font preference yet | WCAG 1.4.4 (browser zoom Supports; in-app preference missing) | Appearance settings cover theme/branding only (`resources/js/pages/settings/appearance.tsx`) | Ship appearance preferences for text size / font when app-ui supports them; verify reflow at 400% / ~320 CSS px. |
+
+## Already mitigated (not open gaps)
+
+- Skip link and single main landmark: `resources/js/components/skip-to-content.tsx`, `resources/js/layouts/app/app-sidebar-layout.tsx`, `resources/js/layouts/auth/auth-simple-layout.tsx`.
+- Focus after Inertia navigation: `resources/js/hooks/use-focus-after-navigation.ts` / `focus-after-navigation.tsx` (wired in `resources/js/app.tsx`).
+- Live announcements for toasts / shared status: `resources/js/lib/live-announcer.ts`, settings save bar (`settings-form-actions.tsx`).
+- Table scroll regions: `useScrollRegion` on `TablePanel` and table wrappers.
+- OAuth consent scopes list is labelled; approve/deny are named submit controls (`resources/js/pages/oauth/authorize.tsx`).
+- End-session confirmation has a document title and primary Sign out control (`resources/js/pages/oauth/logout.tsx`).
+- Front-channel logout iframes are `aria-hidden` with translated iframe titles (`resources/js/pages/oauth/frontchannel-logout.tsx`).
+
+## Audit artefacts
+
+- Ad-hoc Playwright (Chrome channel) + axe-core (WCAG 2.x A/AA tags) on login, email-code login, forgot-password, register (HTTP 403 when self-registration is disabled), dashboard, organisations (+ `/organizations/acme`), admin (users, applications, activity-logs, groups, API keys, agents), settings (profile, appearance, security, sessions, connected-applications, instance, localization, instance security, email-templates, webhooks), OAuth consent, device user-code, and end-session — light and dark — on Flock site `https://lucagiardi20-docs-acr-vpat-accessibility-signaculum-core.test` against isolated Postgres `signaculum_core_pyrosome_acr` with `DemoSeeder` data. Sign-in as `mara.lind@acme.example`.
+- Only email-templates reported axe violations in this pass (`aria-valid-attr-value` → KI-01). Other gaps are keyboard probes and code review (KI-02–KI-06).
+- Front-channel logout interstitial was reviewed in source; live axe deferred because it requires a completed RP-initiated logout with registered `frontchannel_logout_uri` values.
