@@ -2,6 +2,8 @@
 
 The personal data Signaculum stores, why, for how long, who else receives it, and how a person's data is exported and erased (fleet conventions F29 and F37). The operator is the controller; this page is what they copy into their own records. A PR that adds a column or an outbound call with personal data updates this page.
 
+For the cookies, browser-storage keys and third-party origins the browser contacts, see [browser-storage-and-third-parties.md](privacy/browser-storage-and-third-parties.md).
+
 ## Personal data
 
 | Table.column                                                                            | What                                                     | Why                                          | Kept until                                                                                                                                 |
