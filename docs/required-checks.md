@@ -8,10 +8,10 @@ Reusable workflow checks are named `<caller job id> / <job>` (see `.qiick/standa
 
 ### Own jobs (`tests.yml`)
 
-| Check name       | Source                                                                                          |
-| ---------------- | ----------------------------------------------------------------------------------------------- |
-| `ci`             | `.github/workflows/tests.yml` job `ci` (Pint, PHPStan, Pest, knip, lint:i18n, Larastan ratchet) |
-| `Accessibility`  | `.github/workflows/tests.yml` job `accessibility` (Pest Browser axe smoke in `tests/Browser`)   |
+| Check name      | Source                                                                                          |
+| --------------- | ----------------------------------------------------------------------------------------------- |
+| `ci`            | `.github/workflows/tests.yml` job `ci` (Pint, PHPStan, Pest, knip, lint:i18n, Larastan ratchet) |
+| `Accessibility` | `.github/workflows/tests.yml` job `accessibility` (Pest Browser axe smoke in `tests/Browser`)   |
 
 ### OpenID conformance (`oidc-conformance.yml`)
 

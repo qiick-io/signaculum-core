@@ -4,18 +4,18 @@ Gaps found during the VPAT® 2.5 INT Accessibility Conformance Report for Signac
 
 See [acr-vpat-int.md](./acr-vpat-int.md) for the full conformance report. Do not treat a green axe pass on shell routes as coverage of every OIDC interstitial.
 
-| ID    | Severity | Where        | Gap                                                                                  | Criteria                      | Evidence                                                                                                                         | Suggested fix                                                                                                                                 |
-| ----- | -------- | ------------ | ------------------------------------------------------------------------------------ | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| KI-06 | Low      | Product-wide | No user-controlled font size / dyslexia-oriented font preference yet                 | WCAG 1.4.4 (browser zoom Supports; in-app preference missing) | Appearance settings cover theme/branding only (`resources/js/pages/settings/appearance.tsx`). app-ui #358 / #359 add the shared pattern; do not duplicate here until they land. | Ship appearance preferences for text size / font when app-ui merges them; verify reflow at 400% / ~320 CSS px. |
+| ID    | Severity | Where        | Gap                                                                  | Criteria                                                      | Evidence                                                                                                                                                                        | Suggested fix                                                                                                  |
+| ----- | -------- | ------------ | -------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| KI-06 | Low      | Product-wide | No user-controlled font size / dyslexia-oriented font preference yet | WCAG 1.4.4 (browser zoom Supports; in-app preference missing) | Appearance settings cover theme/branding only (`resources/js/pages/settings/appearance.tsx`). app-ui #358 / #359 add the shared pattern; do not duplicate here until they land. | Ship appearance preferences for text size / font when app-ui merges them; verify reflow at 400% / ~320 CSS px. |
 
 ## Closed in this remediation
 
-| ID    | Was      | Fix |
-| ----- | -------- | --- |
-| KI-01 | Critical | Email-templates type switch is a `ToggleGroup` (no `role="tab"` / missing `aria-controls` panels). |
-| KI-02 | Serious  | Login and register no longer set positive `tabIndex`; skip link stays first in DOM order. |
-| KI-03 | Serious  | `PageLayout` `scrollContent` uses `useScrollRegion` with `a11y.scrollableContent`. |
-| KI-04 | Moderate | Light brand-colour hex input has the same `aria-label` as the dark field. |
+| ID    | Was      | Fix                                                                                                       |
+| ----- | -------- | --------------------------------------------------------------------------------------------------------- |
+| KI-01 | Critical | Email-templates type switch is a `ToggleGroup` (no `role="tab"` / missing `aria-controls` panels).        |
+| KI-02 | Serious  | Login and register no longer set positive `tabIndex`; skip link stays first in DOM order.                 |
+| KI-03 | Serious  | `PageLayout` `scrollContent` uses `useScrollRegion` with `a11y.scrollableContent`.                        |
+| KI-04 | Moderate | Light brand-colour hex input has the same `aria-label` as the dark field.                                 |
 | KI-05 | Serious  | `useReturnFocus` on `ConfirmDestructiveDialog` and `TwoFactorSetupModal`; drawers already returned focus. |
 
 ## Already mitigated (not open gaps)
