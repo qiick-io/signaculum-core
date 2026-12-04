@@ -566,10 +566,19 @@ return [
         }
 
         $webhook = existingWebhook();
-        $webhookRow = DB::table('webhook_endpoint_secrets')->where('endpoint_id', $webhook->getKey())->first();
+        $webhookSecret = WebhookEndpointSecret::query()->where('endpoint_id', $webhook->getKey())->sole();
+        $storedSecret = $webhookSecret->getRawOriginal('secret');
+        $encryptedEnvelope = is_string($storedSecret) ? explode(':', $storedSecret, 4) : [];
 
-        if ($webhookRow === null || ! str_starts_with((string) $webhookRow->secret, 'eyJpdiI6')) {
-            throw new RuntimeException('Webhook secrets must use the encrypted cast.');
+        if (count($encryptedEnvelope) !== 4 || $encryptedEnvelope[0] !== 'v1') {
+            throw new RuntimeException('New webhook secrets must use the Outbound versioned encryption envelope.');
+        }
+
+        // Authenticate the stored ciphertext independently of the model's cast.
+        $plaintextWebhookSecret = Crypt::decryptString($encryptedEnvelope[3]);
+
+        if (! str_starts_with($plaintextWebhookSecret, 'whsec_') || $plaintextWebhookSecret !== $webhookSecret->secret) {
+            throw new RuntimeException('The raw encrypted webhook secret does not decrypt to the signing secret.');
         }
 
         app(SigningKeyService::class)->activeKey();

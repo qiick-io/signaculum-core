@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   conformance:
-    uses: qiick-io/app-ui/.github/workflows/conformance.yml@0d97ae1429a856411c76e6de1ec258cae0eabab6
+    uses: qiick-io/app-ui/.github/workflows/conformance.yml@0d9d5b5415c9eb764ff827590f10bdeba12fdbcb # app-ui develop after #352
     with:
       php-version: '8.4'
       composer-command: composer install --no-interaction --prefer-dist --no-progress

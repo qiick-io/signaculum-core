@@ -1,0 +1,4 @@
+{
+    "origins": {},
+    "oidcFrontchannelLogout": "The OpenID Provider loads each signed-in relying party's registered frontchannel_logout_uri in a hidden iframe so the relying party can clear its session. The logout response limits frame-src to the origins for that request."
+}
