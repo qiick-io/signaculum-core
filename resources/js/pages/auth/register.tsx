@@ -41,7 +41,6 @@ export default function Register({ passwordRules }: Props) {
                                     id="first_name"
                                     type="text"
                                     required
-                                    autoFocus
                                     autoComplete="given-name"
                                     name="first_name"
                                     placeholder={t('auth.firstName')}

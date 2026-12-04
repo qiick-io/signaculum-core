@@ -60,7 +60,6 @@ export default function Login({
                                     type="email"
                                     name="email"
                                     required
-                                    autoFocus
                                     autoComplete="email"
                                     placeholder="email@example.com"
                                 />

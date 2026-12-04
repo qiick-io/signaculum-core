@@ -243,6 +243,11 @@ type Props = {
     clearSetupData: () => void;
     fetchSetupData: () => Promise<void>;
     errors: string[];
+    /**
+     * Preferred focus target when the modal closes (e.g. Continue setup), for when
+     * the invoking control is replaced while the dialog is open.
+     */
+    returnFocusTargetSelector?: string;
 };
 
 /**
@@ -258,9 +263,10 @@ export default function TwoFactorSetupModal({
     clearSetupData,
     fetchSetupData,
     errors,
+    returnFocusTargetSelector = '#two-factor-continue-setup',
 }: Props) {
     const { t } = useTranslation();
-    const returnFocus = useReturnFocus();
+    const returnFocus = useReturnFocus(returnFocusTargetSelector);
     const [showVerificationStep, setShowVerificationStep] =
         useState<boolean>(false);
 
