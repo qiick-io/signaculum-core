@@ -10,6 +10,7 @@
         "loading": "Loading",
         "notifications": "Notifications",
         "notificationsUnread": "Notifications, {{count}} unread",
+        "scrollableContent": "Scrollable content",
         "scrollableTable": "Scrollable table",
         "search": "Search",
         "unreadCount": "{{count}} unread"

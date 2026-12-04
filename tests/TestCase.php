@@ -15,6 +15,12 @@ abstract class TestCase extends BaseTestCase
     protected array $exceptTables = ['resource_grant_registry'];
 
     /**
+     * When true (see {@see BrowserTestCase}), Playwright loads the built Vite assets.
+     * Feature tests leave this false and stub Vite so they need no frontend build.
+     */
+    protected bool $usesViteAssets = false;
+
+    /**
      * Passport signs access tokens with `storage/oauth-*.key`. They are git-ignored, so a
      * fresh checkout (and CI) generates them once on the first test.
      */
@@ -22,8 +28,9 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
 
-        // Feature tests render the Blade shell; they must not depend on a Vite build.
-        $this->withoutVite();
+        if (! $this->usesViteAssets) {
+            $this->withoutVite();
+        }
 
         if (! file_exists(Passport::keyPath('oauth-private.key'))) {
             Artisan::call('passport:keys');

@@ -1,3 +1,5 @@
 {
-    "resources/js/components/admin/truncated-text.tsx": "Renames abbreviated locals (`el` → `element`) to match the qiick full-word naming rule (#115). Propose upstream in app-ui; drop this entry when the registry ships the rename."
+    "resources/js/components/admin/truncated-text.tsx": "Renames abbreviated locals (`el` → `element`) to match the qiick full-word naming rule (#115). Propose upstream in app-ui; drop this entry when the registry ships the rename.",
+    "resources/js/components/layout/page-layout.tsx": "Wires `useScrollRegion` on `scrollContent` for KI-03 ahead of app-ui #358/#359; drop when the registry ships the same change.",
+    "resources/js/components/confirm-destructive-dialog.tsx": "Adds `useReturnFocus` for controlled destructive dialogs (KI-05) ahead of app-ui #358/#359; drop when the registry ships the same change."
 }

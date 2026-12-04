@@ -21,6 +21,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { useAppearance } from '@/hooks/use-appearance';
 import { useClipboard } from '@/hooks/use-clipboard';
+import { useReturnFocus } from '@/hooks/use-return-focus';
 import { OTP_MAX_LENGTH } from '@/hooks/use-two-factor-auth';
 import { confirm } from '@/routes/two-factor';
 
@@ -242,6 +243,8 @@ type Props = {
     clearSetupData: () => void;
     fetchSetupData: () => Promise<void>;
     errors: string[];
+    /** Focus the setup trigger after dismissal, including when it opened after a form submission. */
+    returnFocusTargetSelector: string;
 };
 
 /**
@@ -257,8 +260,10 @@ export default function TwoFactorSetupModal({
     clearSetupData,
     fetchSetupData,
     errors,
+    returnFocusTargetSelector,
 }: Props) {
     const { t } = useTranslation();
+    const returnFocus = useReturnFocus(returnFocusTargetSelector);
     const [showVerificationStep, setShowVerificationStep] =
         useState<boolean>(false);
 
@@ -328,7 +333,11 @@ export default function TwoFactorSetupModal({
 
     return (
         <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
-            <DialogContent className="sm:max-w-md">
+            <DialogContent
+                className="sm:max-w-md"
+                onOpenAutoFocus={returnFocus.onOpenAutoFocus}
+                onCloseAutoFocus={returnFocus.onCloseAutoFocus}
+            >
                 <DialogHeader className="flex items-center justify-center">
                     <GridScanIcon />
                     <DialogTitle>{modalConfig.title}</DialogTitle>

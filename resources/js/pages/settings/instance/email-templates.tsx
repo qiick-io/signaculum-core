@@ -20,7 +20,8 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
@@ -199,209 +200,222 @@ export default function InstanceEmailTemplatesPage({
                                     )}
                                 />
 
-                                <Tabs
+                                <RadioGroup
                                     value={activeType}
                                     onValueChange={(value) =>
                                         setActiveType(value as TemplateType)
                                     }
-                                    activationMode="manual"
+                                    aria-label={t(
+                                        'settings.instance.emailTemplates.typeLabel',
+                                    )}
+                                    className="flex flex-wrap gap-4"
+                                    data-test="email-template-type"
                                 >
-                                    <TabsList
-                                        variant="line"
-                                        aria-label={t(
-                                            'settings.instance.emailTemplates.typeLabel',
-                                        )}
-                                    >
-                                        {TEMPLATE_TYPES.map((type) => (
-                                            <TabsTrigger
-                                                key={type}
+                                    {TEMPLATE_TYPES.map((type) => (
+                                        <div
+                                            key={type}
+                                            className="flex items-center gap-2"
+                                        >
+                                            <RadioGroupItem
                                                 value={type}
+                                                id={`email-template-type-${type}`}
+                                            />
+                                            <Label
+                                                htmlFor={`email-template-type-${type}`}
                                             >
                                                 {t(
                                                     `settings.instance.emailTemplates.types.${type}`,
                                                 )}
-                                            </TabsTrigger>
-                                        ))}
-                                    </TabsList>
-                                </Tabs>
+                                            </Label>
+                                        </div>
+                                    ))}
+                                </RadioGroup>
 
-                                <FieldGroup>
-                                    <Field>
-                                        <FieldLabel htmlFor="email-template-locale">
-                                            {t(
-                                                'settings.instance.emailTemplates.locale',
-                                            )}
-                                        </FieldLabel>
-                                        <Select
-                                            value={activeLocale}
-                                            onValueChange={setActiveLocale}
-                                        >
-                                            <SelectTrigger
-                                                id="email-template-locale"
-                                                className="w-full"
+                                <div
+                                    id={`email-template-panel-${activeType}`}
+                                    role="region"
+                                    aria-labelledby={`email-template-type-${activeType}`}
+                                    data-test="email-template-panel"
+                                    data-template-type={activeType}
+                                >
+                                    <FieldGroup>
+                                        <Field>
+                                            <FieldLabel htmlFor="email-template-locale">
+                                                {t(
+                                                    'settings.instance.emailTemplates.locale',
+                                                )}
+                                            </FieldLabel>
+                                            <Select
+                                                value={activeLocale}
+                                                onValueChange={setActiveLocale}
                                             >
-                                                <SelectValue />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                {Object.entries(
-                                                    availableLocales,
-                                                ).map(([code, label]) => (
-                                                    <SelectItem
-                                                        key={code}
-                                                        value={code}
-                                                    >
-                                                        {label}
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                    </Field>
+                                                <SelectTrigger
+                                                    id="email-template-locale"
+                                                    className="w-full"
+                                                >
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {Object.entries(
+                                                        availableLocales,
+                                                    ).map(([code, label]) => (
+                                                        <SelectItem
+                                                            key={code}
+                                                            value={code}
+                                                        >
+                                                            {label}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </Field>
 
-                                    <Field
-                                        data-invalid={
-                                            errors[
-                                                `templates.${activeType}.${activeLocale}.subject`
-                                            ]
-                                                ? true
-                                                : undefined
-                                        }
-                                    >
-                                        <FieldLabel htmlFor="email-template-subject">
-                                            {t(
-                                                'settings.instance.emailTemplates.subject',
-                                            )}
-                                        </FieldLabel>
-                                        <Input
-                                            id="email-template-subject"
-                                            value={current.subject}
-                                            onChange={(event) =>
-                                                updateCurrent(
-                                                    'subject',
-                                                    event.target.value,
-                                                )
-                                            }
-                                            aria-invalid={
+                                        <Field
+                                            data-invalid={
                                                 errors[
                                                     `templates.${activeType}.${activeLocale}.subject`
                                                 ]
                                                     ? true
                                                     : undefined
                                             }
-                                        />
-                                        <FieldError>
-                                            {
-                                                errors[
-                                                    `templates.${activeType}.${activeLocale}.subject`
-                                                ]
-                                            }
-                                        </FieldError>
-                                    </Field>
-
-                                    <Field
-                                        data-invalid={
-                                            errors[
-                                                `templates.${activeType}.${activeLocale}.body`
-                                            ]
-                                                ? true
-                                                : undefined
-                                        }
-                                    >
-                                        <FieldLabel htmlFor="email-template-body">
-                                            {t(
-                                                'settings.instance.emailTemplates.body',
-                                            )}
-                                        </FieldLabel>
-                                        <Textarea
-                                            id="email-template-body"
-                                            value={current.body}
-                                            rows={8}
-                                            onChange={(event) =>
-                                                updateCurrent(
-                                                    'body',
-                                                    event.target.value,
-                                                )
-                                            }
-                                            aria-invalid={
-                                                errors[
-                                                    `templates.${activeType}.${activeLocale}.body`
-                                                ]
-                                                    ? true
-                                                    : undefined
-                                            }
-                                        />
-                                        <FieldDescription>
-                                            {t(
-                                                'settings.instance.emailTemplates.placeholdersHint',
+                                        >
+                                            <FieldLabel htmlFor="email-template-subject">
+                                                {t(
+                                                    'settings.instance.emailTemplates.subject',
+                                                )}
+                                            </FieldLabel>
+                                            <Input
+                                                id="email-template-subject"
+                                                value={current.subject}
+                                                onChange={(event) =>
+                                                    updateCurrent(
+                                                        'subject',
+                                                        event.target.value,
+                                                    )
+                                                }
+                                                aria-invalid={
+                                                    errors[
+                                                        `templates.${activeType}.${activeLocale}.subject`
+                                                    ]
+                                                        ? true
+                                                        : undefined
+                                                }
+                                            />
+                                            <FieldError>
                                                 {
-                                                    placeholders:
-                                                        currentPlaceholders
-                                                            .map(
-                                                                (name) =>
-                                                                    `{{${name}}}`,
-                                                            )
-                                                            .join(', '),
-                                                },
-                                            )}
-                                        </FieldDescription>
-                                        <FieldError>
-                                            {
+                                                    errors[
+                                                        `templates.${activeType}.${activeLocale}.subject`
+                                                    ]
+                                                }
+                                            </FieldError>
+                                        </Field>
+
+                                        <Field
+                                            data-invalid={
                                                 errors[
                                                     `templates.${activeType}.${activeLocale}.body`
                                                 ]
+                                                    ? true
+                                                    : undefined
                                             }
-                                        </FieldError>
-                                    </Field>
+                                        >
+                                            <FieldLabel htmlFor="email-template-body">
+                                                {t(
+                                                    'settings.instance.emailTemplates.body',
+                                                )}
+                                            </FieldLabel>
+                                            <Textarea
+                                                id="email-template-body"
+                                                value={current.body}
+                                                rows={8}
+                                                onChange={(event) =>
+                                                    updateCurrent(
+                                                        'body',
+                                                        event.target.value,
+                                                    )
+                                                }
+                                                aria-invalid={
+                                                    errors[
+                                                        `templates.${activeType}.${activeLocale}.body`
+                                                    ]
+                                                        ? true
+                                                        : undefined
+                                                }
+                                            />
+                                            <FieldDescription>
+                                                {t(
+                                                    'settings.instance.emailTemplates.placeholdersHint',
+                                                    {
+                                                        placeholders:
+                                                            currentPlaceholders
+                                                                .map(
+                                                                    (name) =>
+                                                                        `{{${name}}}`,
+                                                                )
+                                                                .join(', '),
+                                                    },
+                                                )}
+                                            </FieldDescription>
+                                            <FieldError>
+                                                {
+                                                    errors[
+                                                        `templates.${activeType}.${activeLocale}.body`
+                                                    ]
+                                                }
+                                            </FieldError>
+                                        </Field>
 
-                                    <Field
-                                        data-invalid={
-                                            errors[
-                                                `templates.${activeType}.${activeLocale}.action_label`
-                                            ]
-                                                ? true
-                                                : undefined
-                                        }
-                                    >
-                                        <FieldLabel htmlFor="email-template-action">
-                                            {t(
-                                                'settings.instance.emailTemplates.actionLabel',
-                                            )}
-                                        </FieldLabel>
-                                        <Input
-                                            id="email-template-action"
-                                            value={current.action_label}
-                                            onChange={(event) =>
-                                                updateCurrent(
-                                                    'action_label',
-                                                    event.target.value,
-                                                )
-                                            }
-                                            aria-invalid={
+                                        <Field
+                                            data-invalid={
                                                 errors[
                                                     `templates.${activeType}.${activeLocale}.action_label`
                                                 ]
                                                     ? true
                                                     : undefined
                                             }
-                                        />
-                                        <FieldError>
-                                            {
-                                                errors[
-                                                    `templates.${activeType}.${activeLocale}.action_label`
-                                                ]
-                                            }
-                                        </FieldError>
-                                    </Field>
+                                        >
+                                            <FieldLabel htmlFor="email-template-action">
+                                                {t(
+                                                    'settings.instance.emailTemplates.actionLabel',
+                                                )}
+                                            </FieldLabel>
+                                            <Input
+                                                id="email-template-action"
+                                                value={current.action_label}
+                                                onChange={(event) =>
+                                                    updateCurrent(
+                                                        'action_label',
+                                                        event.target.value,
+                                                    )
+                                                }
+                                                aria-invalid={
+                                                    errors[
+                                                        `templates.${activeType}.${activeLocale}.action_label`
+                                                    ]
+                                                        ? true
+                                                        : undefined
+                                                }
+                                            />
+                                            <FieldError>
+                                                {
+                                                    errors[
+                                                        `templates.${activeType}.${activeLocale}.action_label`
+                                                    ]
+                                                }
+                                            </FieldError>
+                                        </Field>
 
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        onClick={restoreDefaults}
-                                    >
-                                        {t(
-                                            'settings.instance.emailTemplates.restoreDefaults',
-                                        )}
-                                    </Button>
-                                </FieldGroup>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            onClick={restoreDefaults}
+                                        >
+                                            {t(
+                                                'settings.instance.emailTemplates.restoreDefaults',
+                                            )}
+                                        </Button>
+                                    </FieldGroup>
+                                </div>
                             </div>
 
                             <div className="space-y-4">

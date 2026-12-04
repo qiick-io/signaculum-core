@@ -347,6 +347,7 @@ export default function OrganizationSettings({
                                 type="button"
                                 variant="destructive"
                                 className="w-fit"
+                                data-test="organisation-delete"
                                 onClick={() => setIsDeleteOpen(true)}
                             >
                                 {t('common.delete')}
@@ -364,6 +365,7 @@ export default function OrganizationSettings({
                 confirmLabel={t('common.delete')}
                 typedConfirmation={organization.name}
                 confirming={isDeleting}
+                returnFocusTargetSelector='[data-test="organisation-delete"]'
                 onConfirm={confirmDelete}
             />
         </AppLayout>
