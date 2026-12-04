@@ -28,98 +28,13 @@ it('has no critical or serious axe issues on login in light, dark and high contr
 });
 
 it('puts the skip link first in the login tab order', function () {
-    $page = visitA11y('/login', 'light')
-        ->assertPresent('a[href="#main-content"]')
-        ->assertNoAccessibilityIssues(1);
+    $page = visit('/login')
+        ->assertPresent('#email')
+        ->assertScript('() => document.activeElement === document.body');
 
-    $tabOrder = $page->script(<<<'JS'
-        () => {
-            const isVisibleForTab = (element) => {
-                if (!(element instanceof HTMLElement)) {
-                    return false;
-                }
+    $page->page()->locator('body')->press('Tab');
 
-                if (element.hasAttribute('disabled') || element.getAttribute('aria-hidden') === 'true') {
-                    return false;
-                }
-
-                const tabIndex = element.tabIndex;
-                if (tabIndex < 0) {
-                    return false;
-                }
-
-                const style = window.getComputedStyle(element);
-                if (style.visibility === 'hidden' || style.display === 'none') {
-                    return false;
-                }
-
-                return true;
-            };
-
-            const focusableSelector = [
-                'a[href]',
-                'button:not([disabled])',
-                'input:not([disabled]):not([type="hidden"])',
-                'select:not([disabled])',
-                'textarea:not([disabled])',
-                '[tabindex]:not([tabindex="-1"])',
-            ].join(',');
-
-            return Array.from(document.querySelectorAll(focusableSelector))
-                .filter(isVisibleForTab)
-                .slice(0, 5)
-                .map((element) => ({
-                    tag: element.tagName.toLowerCase(),
-                    id: element.id || null,
-                    href: element.getAttribute('href'),
-                    text: (element.textContent ?? '').trim().slice(0, 80),
-                    tabIndex: element.tabIndex,
-                }));
-        }
-        JS);
-
-    expect($tabOrder[0]['href'] ?? null)->toBe('#main-content')
-        ->and($tabOrder[0]['text'] ?? null)->toBe('Skip to content');
-
-    $page->script(<<<'JS'
-        () => {
-            let sentinel = document.getElementById('a11y-tab-sentinel');
-
-            if (!(sentinel instanceof HTMLElement)) {
-                sentinel = document.createElement('button');
-                sentinel.id = 'a11y-tab-sentinel';
-                sentinel.type = 'button';
-                sentinel.textContent = 'Sentinel';
-                document.body.prepend(sentinel);
-            }
-
-            sentinel.focus();
-
-            return document.activeElement === sentinel;
-        }
-        JS);
-
-    $firstTabStop = $page->keys('#a11y-tab-sentinel', 'Tab')->script(<<<'JS'
-        () => {
-            const active = document.activeElement;
-            if (!(active instanceof HTMLElement)) {
-                return null;
-            }
-
-            return {
-                href: active.getAttribute('href'),
-                text: (active.textContent ?? '').trim().slice(0, 80),
-                id: active.id || null,
-            };
-        }
-        JS);
-
-    expect($firstTabStop['href'] ?? null)->toBe('#main-content')
-        ->and($firstTabStop['text'] ?? null)->toBe('Skip to content');
-
-    expect($page->script(<<<'JS'
-        () => document.querySelector('#email')?.hasAttribute('autofocus') ?? false
-        JS))->toBeFalse();
+    $page->assertSeeIn('a[href="#main-content"]:focus', 'Skip to content');
 });
 
 it('has no critical or serious axe issues on email templates and exposes a named type switch', function () {
@@ -137,33 +52,14 @@ it('has no critical or serious axe issues on email templates and exposes a named
 
         assertAxeCheckedColorContrast($page)->assertNoJavaScriptErrors();
 
-        $page->click('label[for="email-template-type-reset"]');
+        $page->assertAttribute('#email-template-type-verification', 'aria-checked', 'true');
 
-        $selection = $page->script(<<<'JS'
-            () => {
-                const checked = document.querySelector(
-                    '[data-test="email-template-type"] [role="radio"][aria-checked="true"]',
-                );
-                const panel = document.querySelector('[data-test="email-template-panel"]');
-                const subject = document.querySelector('#email-template-subject');
+        // Radix moves focus in a timer and checks the radio while the arrow key is held.
+        $page->page()->locator('#email-template-type-verification')->press('ArrowRight', ['delay' => 100]);
 
-                if (!(checked instanceof HTMLElement) || !(panel instanceof HTMLElement)) {
-                    return null;
-                }
-
-                return {
-                    selectedId: checked.id,
-                    panelType: panel.getAttribute('data-template-type'),
-                    panelLabelledBy: panel.getAttribute('aria-labelledby'),
-                    panelSubject: subject instanceof HTMLInputElement ? subject.value : null,
-                };
-            }
-            JS);
-
-        expect($selection['selectedId'] ?? null)->toBe('email-template-type-reset')
-            ->and($selection['panelType'] ?? null)->toBe('reset')
-            ->and($selection['panelLabelledBy'] ?? null)->toBe('email-template-type-reset')
-            ->and($selection['panelSubject'] ?? null)->not->toBeNull();
+        $page->assertPresent('#email-template-type-reset[role="radio"][aria-checked="true"]:focus')
+            ->assertAttribute('[data-test="email-template-panel"]', 'aria-labelledby', 'email-template-type-reset')
+            ->assertValue('#email-template-subject', 'Reset your password');
 
         $tabRoles = $page->script(<<<'JS'
             () => Array.from(document.querySelectorAll('[role="tab"]')).length
@@ -276,4 +172,44 @@ it('has no critical or serious axe issues on organisations and returns focus aft
 
     expect($focusAfterClose['dataTest'] ?? null)->toBe('organisation-delete')
         ->and($focusAfterClose['tag'] ?? null)->toBe('button');
+});
+
+it('keeps focus on the two-factor setup button when setup data arrives after dismissal', function () {
+    $this->actingAs(User::factory()->create())
+        ->withSession(['auth.password_confirmed_at' => time()]);
+
+    $page = visit('/settings/security')
+        ->assertSee('Enable 2FA');
+
+    // Hold the real QR request until the dialog has closed and focus has returned.
+    $page->script(<<<'JS'
+        () => {
+            window.XMLHttpRequest = class extends XMLHttpRequest {
+                open(method, url, ...parameters) {
+                    this.isSetupQrRequest = new URL(url, location.href).pathname === '/user/two-factor-qr-code';
+                    super.open(method, url, ...parameters);
+                }
+
+                send(body) {
+                    if (this.isSetupQrRequest) {
+                        window.releaseTwoFactorQrRequest = () => super.send(body);
+                        return;
+                    }
+
+                    super.send(body);
+                }
+            };
+        }
+        JS);
+
+    $page->press('Enable 2FA')
+        ->assertPresent('[role="dialog"]')
+        ->assertScript('() => typeof window.releaseTwoFactorQrRequest === "function"')
+        ->keys('[role="dialog"]', 'Escape')
+        ->assertMissing('[role="dialog"]');
+
+    $page->assertSeeIn('button:focus', 'Enable 2FA');
+    $page->script('() => window.releaseTwoFactorQrRequest()');
+    $page->assertSee('Continue setup')
+        ->assertSeeIn('button:focus', 'Continue setup');
 });

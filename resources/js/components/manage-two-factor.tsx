@@ -89,31 +89,29 @@ export default function ManageTwoFactor(props: Props) {
                     </p>
 
                     <div>
-                        {hasSetupData ? (
-                            <Button
-                                id="two-factor-continue-setup"
-                                data-test="two-factor-continue-setup"
-                                onClick={() => setShowSetupModal(true)}
-                            >
-                                <ShieldCheck />
-                                {t('settings.twoFactor.continueSetup')}
-                            </Button>
-                        ) : (
-                            <Form
-                                {...enable.form()}
-                                onSuccess={() => setShowSetupModal(true)}
-                            >
-                                {({ processing }) => (
-                                    <Button
-                                        id="two-factor-enable"
-                                        type="submit"
-                                        disabled={processing}
-                                    >
-                                        {t('settings.twoFactor.enable')}
-                                    </Button>
-                                )}
-                            </Form>
-                        )}
+                        <Form
+                            {...enable.form()}
+                            onSuccess={() => setShowSetupModal(true)}
+                        >
+                            {({ processing }) => (
+                                // Keep the focused button mounted if setup data arrives after dismissal.
+                                <Button
+                                    id="two-factor-setup-trigger"
+                                    type={hasSetupData ? 'button' : 'submit'}
+                                    disabled={processing}
+                                    onClick={
+                                        hasSetupData
+                                            ? () => setShowSetupModal(true)
+                                            : undefined
+                                    }
+                                >
+                                    {hasSetupData && <ShieldCheck />}
+                                    {hasSetupData
+                                        ? t('settings.twoFactor.continueSetup')
+                                        : t('settings.twoFactor.enable')}
+                                </Button>
+                            )}
+                        </Form>
                     </div>
                 </div>
             )}
@@ -128,7 +126,7 @@ export default function ManageTwoFactor(props: Props) {
                 clearSetupData={clearSetupData}
                 fetchSetupData={fetchSetupData}
                 errors={errors}
-                returnFocusTargetSelector="#two-factor-continue-setup"
+                returnFocusTargetSelector="#two-factor-setup-trigger"
             />
         </div>
     );

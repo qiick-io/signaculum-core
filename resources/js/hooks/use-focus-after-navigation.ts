@@ -3,12 +3,16 @@ import { useEffect } from 'react';
 import { focusPageMain } from '@/lib/focus-page-main';
 
 /**
- * After Inertia navigations, move focus to `#main-content` when it would
- * otherwise remain on `<body>` (destructive actions, full-page visits).
+ * Restore lost focus after client-side visits. On a fresh load, preserve the
+ * browser's starting focus so the skip link remains the first Tab stop.
  */
 export function useFocusAfterNavigation(): void {
     useEffect(() => {
-        const removeNavigate = router.on('navigate', () => {
+        const removeNavigate = router.on('navigate', ({ detail }) => {
+            if (detail.type === 'initial') {
+                return;
+            }
+
             window.requestAnimationFrame(() => {
                 focusPageMain();
             });
