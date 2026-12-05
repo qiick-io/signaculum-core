@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "4c584ed7465f05fd7f0ab50e67d79ccf",
+    "content-hash": "9b40f2a9d63e9ae1739d8eecd2b608cd",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -1704,16 +1704,16 @@
         },
         {
             "name": "laravel/framework",
-            "version": "v13.44.1",
+            "version": "v13.45.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/laravel/framework.git",
-                "reference": "8a8c4a84852869e13190d89f9da873cd9a70f14c"
+                "reference": "d511e1f6376ba37d2de4bd30cefc4acbd1b800ea"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/laravel/framework/zipball/8a8c4a84852869e13190d89f9da873cd9a70f14c",
-                "reference": "8a8c4a84852869e13190d89f9da873cd9a70f14c",
+                "url": "https://api.github.com/repos/laravel/framework/zipball/d511e1f6376ba37d2de4bd30cefc4acbd1b800ea",
+                "reference": "d511e1f6376ba37d2de4bd30cefc4acbd1b800ea",
                 "shasum": ""
             },
             "require": {
@@ -1933,8 +1933,8 @@
                 "issues": "https://github.com/laravel/framework/issues",
                 "source": "https://github.com/laravel/framework"
             },
-            "time": "2026-11-24T16:10:06+00:00",
-            "published-time": "2026-11-24T16:10:17+00:00"
+            "time": "2026-12-01T17:10:21+00:00",
+            "published-time": "2026-12-01T17:10:33+00:00"
         },
         {
             "name": "laravel/passkeys",
@@ -4952,12 +4952,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-access.git",
-                "reference": "8122d1c6b77337cddcf0101980b3a4fac0e12177"
+                "reference": "09940067093ca726b4f4de3fb38cc4c07ccb3be0"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-access/zipball/8122d1c6b77337cddcf0101980b3a4fac0e12177",
-                "reference": "8122d1c6b77337cddcf0101980b3a4fac0e12177",
+                "url": "https://api.github.com/repos/qiick-io/laravel-access/zipball/09940067093ca726b4f4de3fb38cc4c07ccb3be0",
+                "reference": "09940067093ca726b4f4de3fb38cc4c07ccb3be0",
                 "shasum": ""
             },
             "require": {
@@ -5016,8 +5016,8 @@
                 "issues": "https://github.com/qiick-io/laravel-access/issues",
                 "source": "https://github.com/qiick-io/laravel-access"
             },
-            "time": "2026-12-04T12:49:04+00:00",
-            "published-time": "2026-12-04T12:49:09+00:00"
+            "time": "2026-12-05T14:53:33+00:00",
+            "published-time": "2026-12-05T14:53:37+00:00"
         },
         {
             "name": "qiick/laravel-api-keys",
@@ -5025,12 +5025,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-api-keys.git",
-                "reference": "3d6b73ca5828b37ceb057aaf0fa4952f8b28f61b"
+                "reference": "c42b6796f076e2820c2b62a757923efd32bb7dcb"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-api-keys/zipball/3d6b73ca5828b37ceb057aaf0fa4952f8b28f61b",
-                "reference": "3d6b73ca5828b37ceb057aaf0fa4952f8b28f61b",
+                "url": "https://api.github.com/repos/qiick-io/laravel-api-keys/zipball/c42b6796f076e2820c2b62a757923efd32bb7dcb",
+                "reference": "c42b6796f076e2820c2b62a757923efd32bb7dcb",
                 "shasum": ""
             },
             "require": {
@@ -5092,8 +5092,8 @@
                 "issues": "https://github.com/qiick-io/laravel-api-keys/issues",
                 "source": "https://github.com/qiick-io/laravel-api-keys"
             },
-            "time": "2026-12-04T12:52:07+00:00",
-            "published-time": "2026-12-04T12:52:13+00:00"
+            "time": "2026-12-05T14:53:48+00:00",
+            "published-time": "2026-12-05T14:53:53+00:00"
         },
         {
             "name": "qiick/laravel-outbound",
@@ -5101,12 +5101,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-outbound.git",
-                "reference": "bcee574ebd6f76936a9f14c4b63e805bd55d2095"
+                "reference": "b84226fa69faa63f91667a476b6f2a148357ee88"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-outbound/zipball/bcee574ebd6f76936a9f14c4b63e805bd55d2095",
-                "reference": "bcee574ebd6f76936a9f14c4b63e805bd55d2095",
+                "url": "https://api.github.com/repos/qiick-io/laravel-outbound/zipball/b84226fa69faa63f91667a476b6f2a148357ee88",
+                "reference": "b84226fa69faa63f91667a476b6f2a148357ee88",
                 "shasum": ""
             },
             "require": {
@@ -5178,8 +5178,8 @@
                 "issues": "https://github.com/qiick-io/laravel-outbound/issues",
                 "source": "https://github.com/qiick-io/laravel-outbound"
             },
-            "time": "2026-12-04T12:03:43+00:00",
-            "published-time": "2026-12-04T12:03:49+00:00"
+            "time": "2026-12-05T14:54:32+00:00",
+            "published-time": "2026-12-05T14:54:37+00:00"
         },
         {
             "name": "ramsey/collection",
@@ -11646,69 +11646,6 @@
             "time": "2026-11-11T16:45:13+00:00"
         },
         {
-            "name": "laravel/sail",
-            "version": "v1.71.0",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/laravel/sail.git",
-                "reference": "6b56b4f316d1e8048fac6840819b49eaef00cda1"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/laravel/sail/zipball/6b56b4f316d1e8048fac6840819b49eaef00cda1",
-                "reference": "6b56b4f316d1e8048fac6840819b49eaef00cda1",
-                "shasum": ""
-            },
-            "require": {
-                "illuminate/console": "^12.0|^13.0",
-                "illuminate/contracts": "^12.0|^13.0",
-                "illuminate/support": "^12.0|^13.0",
-                "php": "^8.2",
-                "symfony/console": "^7.0|^8.0",
-                "symfony/yaml": "^7.0|^8.0"
-            },
-            "require-dev": {
-                "orchestra/testbench": "^10.0|^11.0",
-                "phpstan/phpstan": "^2.0"
-            },
-            "bin": [
-                "bin/sail"
-            ],
-            "type": "library",
-            "extra": {
-                "laravel": {
-                    "providers": [
-                        "Laravel\\Sail\\SailServiceProvider"
-                    ]
-                }
-            },
-            "autoload": {
-                "psr-4": {
-                    "Laravel\\Sail\\": "src/"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "Taylor Otwell",
-                    "email": "taylor@laravel.com"
-                }
-            ],
-            "description": "Docker files for running a basic Laravel application.",
-            "keywords": [
-                "docker",
-                "laravel"
-            ],
-            "support": {
-                "issues": "https://github.com/laravel/sail/issues",
-                "source": "https://github.com/laravel/sail"
-            },
-            "time": "2026-11-11T14:19:59+00:00"
-        },
-        {
             "name": "league/uri-components",
             "version": "7.10.1",
             "source": {
@@ -14557,82 +14494,6 @@
                 }
             ],
             "time": "2024-10-20T05:08:20+00:00"
-        },
-        {
-            "name": "symfony/yaml",
-            "version": "v8.1.11",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/symfony/yaml.git",
-                "reference": "e8266f55160f674f290a5f567cb55e11e21f921b"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/symfony/yaml/zipball/e8266f55160f674f290a5f567cb55e11e21f921b",
-                "reference": "e8266f55160f674f290a5f567cb55e11e21f921b",
-                "shasum": ""
-            },
-            "require": {
-                "php": ">=8.4.1",
-                "symfony/polyfill-ctype": "^1.8"
-            },
-            "conflict": {
-                "symfony/console": "<7.4"
-            },
-            "require-dev": {
-                "symfony/console": "^7.4|^8.0",
-                "yaml/yaml-test-suite": "*"
-            },
-            "bin": [
-                "Resources/bin/yaml-lint"
-            ],
-            "type": "library",
-            "autoload": {
-                "psr-4": {
-                    "Symfony\\Component\\Yaml\\": ""
-                },
-                "exclude-from-classmap": [
-                    "/Tests/"
-                ]
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "Fabien Potencier",
-                    "email": "fabien@symfony.com"
-                },
-                {
-                    "name": "Symfony Community",
-                    "homepage": "https://symfony.com/contributors"
-                }
-            ],
-            "description": "Loads and dumps YAML files",
-            "homepage": "https://symfony.com",
-            "support": {
-                "source": "https://github.com/symfony/yaml/tree/v8.1.11"
-            },
-            "funding": [
-                {
-                    "url": "https://symfony.com/sponsor",
-                    "type": "custom"
-                },
-                {
-                    "url": "https://github.com/fabpot",
-                    "type": "github"
-                },
-                {
-                    "url": "https://github.com/nicolas-grekas",
-                    "type": "github"
-                },
-                {
-                    "url": "https://tidelift.com/funding/github/packagist/symfony/symfony",
-                    "type": "tidelift"
-                }
-            ],
-            "time": "2026-11-04T08:39:20+00:00"
         },
         {
             "name": "ta-tikoma/phpunit-architecture-test",
