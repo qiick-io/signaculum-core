@@ -21,7 +21,7 @@ declare module '@inertiajs/core' {
             sidebarOpen: boolean;
             /** Release line for the NavUser version footer. */
             appVersion: string;
-            /** Short commit when the deploy supplies APP_BUILD_SHA. */
+            /** Short commit or label when the deploy supplies APP_BUILD. */
             appBuild: { id: string; url?: string } | null;
             [key: string]: unknown;
         };
