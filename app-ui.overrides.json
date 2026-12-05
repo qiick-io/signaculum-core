@@ -2,5 +2,5 @@
     "resources/js/components/api-keys/api-key-form.tsx": "The server supplies the UTC date-only expiry bounds and default because the installation can configure a shorter lifetime (#365).",
     "resources/js/components/nav-user.tsx": "Labels the account menu with the user's full name so the collapsed sidebar and avatar-initials states keep an accessible name (#361).",
     "resources/js/hooks/use-focus-after-navigation.ts": "Skips the initial Inertia navigate so a fresh page load keeps the skip link as the first Tab stop (#359).",
-    "resources/js/components/ui/sidebar.tsx": "Mobile sheet uses the translated Main navigation title, keeps the Close control visible, and returns focus to the sidebar trigger (#359)."
+    "resources/js/components/ui/sidebar.tsx": "Mobile sheet uses the translated Main navigation title, keeps the Close control visible, returns focus to the sidebar trigger, and skips menu-button tooltips so Escape closes the drawer (#359)."
 }

@@ -538,7 +538,9 @@ function SidebarMenuButton({
     />
   )
 
-  if (!tooltip) {
+  // Skip tooltips on mobile: a focused Tooltip registers a dismissable layer
+  // that steals the first Escape, so the navigation sheet would stay open.
+  if (!tooltip || isMobile) {
     return button
   }
 
@@ -554,7 +556,7 @@ function SidebarMenuButton({
       <TooltipContent
         side="right"
         align="center"
-        hidden={state !== "collapsed" || isMobile}
+        hidden={state !== "collapsed"}
         {...tooltip}
       />
     </Tooltip>
