@@ -23,7 +23,8 @@ OAuth applications, instance settings, global user creation and installation key
 ## Commands
 
 - `php artisan signaculum:sync-permissions` — creates missing permissions, ensures built-in roles and their defaults, writes `resources/js/enums/permission-enum.ts`. Run from `signaculum:install` and `signaculum:upgrade`.
-- `php artisan signaculum:create-user` — first production admin (asks email/password/role; `--no-interaction` with options).
+- `php artisan signaculum:setup-link` — open the first-owner wizard on an empty instance.
+- `php artisan signaculum:create-user` — add a user to an initialized instance (asks email, password and role).
 - `php artisan signaculum:make-admin {email}` — grant/revoke the `super-admin` role on an existing user.
 
 ## Initial super-admin

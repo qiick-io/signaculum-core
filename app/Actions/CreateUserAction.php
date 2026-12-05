@@ -7,6 +7,7 @@ namespace App\Actions;
 use App\Enums\WebhookEventEnum;
 use App\Models\User;
 use App\Services\WebhookDispatcherService;
+use SensitiveParameter;
 
 /**
  * Creates an IdP user from the admin drawer. The email counts as verified because an
@@ -20,7 +21,7 @@ final class CreateUserAction
         private readonly WebhookDispatcherService $webhookDispatcher,
     ) {}
 
-    public function execute(string $firstName, ?string $lastName, string $email, string $password, ?string $username = null): User
+    public function execute(string $firstName, ?string $lastName, string $email, #[SensitiveParameter] string $password, ?string $username = null): User
     {
         $user = (new User)->forceFill([
             'first_name' => $firstName,

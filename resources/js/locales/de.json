@@ -452,6 +452,14 @@
             "noAccount": "Noch kein Konto?",
             "signUp": "Registrieren"
         },
+        "setup": {
+            "title": "Signaculum einrichten",
+            "checkingLink": "Der Einrichtungslink wird geprüft…",
+            "getLink": "Führe php artisan signaculum:setup-link auf dem Server aus und öffne den ausgegebenen Link.",
+            "requiredHint": "Mit * markierte Felder sind erforderlich.",
+            "organisationName": "Name der Organisation",
+            "submit": "Organisation und Inhaberkonto erstellen"
+        },
         "register": {
             "title": "Konto erstellen",
             "description": "Geben Sie Ihre Daten ein, um ein Konto zu erstellen",

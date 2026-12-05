@@ -24,6 +24,7 @@ it('rejects the known default password outside local and testing', function (): 
 
 it('refuses create-user with the known default password outside local and testing', function (): void {
     app()->detectEnvironment(fn (): string => 'production');
+    User::factory()->create();
 
     $this->artisan('signaculum:create-user', [
         '--first-name' => 'Prod',
@@ -38,6 +39,7 @@ it('refuses create-user with the known default password outside local and testin
 });
 
 it('creates a user through create-user and refuses invalid email payloads', function (): void {
+    User::factory()->create();
     syncPermissions();
 
     $email = 'cli-user-'.uniqid('', true).'@example.com';
@@ -60,6 +62,17 @@ it('creates a user through create-user and refuses invalid email payloads', func
         '--role' => 'reader',
         '--no-interaction' => true,
     ])->assertFailed();
+});
+
+it('requires creating the first user in the browser', function (): void {
+    $this->artisan('signaculum:create-user', [
+        '--first-name' => 'First',
+        '--email' => 'first@example.test',
+        '--password' => 'correct-horse-battery',
+        '--no-interaction' => true,
+    ])->expectsOutputToContain('signaculum:setup-link')->assertFailed();
+
+    $this->assertDatabaseCount('users', 0);
 });
 
 it('prunes stale permissions when sync-permissions runs with --prune', function (): void {

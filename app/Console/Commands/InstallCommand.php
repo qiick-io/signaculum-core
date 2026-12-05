@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use App\Enums\RoleEnum;
 use App\Models\SigningKey;
-use App\Models\User;
-use App\Services\InitialSuperAdminPasswordService;
+use App\Services\InstallEnvironmentGuardService;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -18,13 +16,12 @@ use Illuminate\Support\Facades\Process;
 use Laravel\Passport\Passport;
 
 use function Laravel\Prompts\confirm;
-use function Laravel\Prompts\password;
 use function Laravel\Prompts\select;
 use function Laravel\Prompts\text;
 
 /**
  * First-run installer: `.env`, database, Passport keys, an id_token signing key
- * and the first administrator.
+ * and permissions. The operator creates the first owner at /setup.
  *
  * `composer create-project` only copies `.env` and generates `APP_KEY`. This command
  * is the step that migrates. Non-interactive CI passes `--no-interaction --force`
@@ -33,16 +30,16 @@ use function Laravel\Prompts\text;
  * ponytail: non-interactive installs are SQLite only; ceiling: a scripted MySQL or
  * PostgreSQL install; upgrade: read a complete DB_* set from the environment.
  */
-#[Signature('signaculum:install {--force : Overwrite .env and allow a production-looking environment} {--no-npm : Skip npm install and the frontend build}')]
-#[Description('Write .env, migrate, create Passport and signing keys, and the first administrator')]
+#[Signature('signaculum:install {--force : Overwrite an existing local .env} {--no-npm : Skip npm install and the frontend build} {--no-owner : Defer owner creation to the browser (the default)}')]
+#[Description('Write .env, migrate, and create Passport and signing keys')]
 final class InstallCommand extends Command
 {
-    public function handle(): int
+    public function handle(InstallEnvironmentGuardService $environmentGuard): int
     {
         $force = (bool) $this->option('force');
 
-        if ($this->looksLikeProduction() && ! $force) {
-            $this->components->error('Refusing: APP_ENV looks like production. Pass --force if you really mean it.');
+        if ($environmentGuard->hasProtectedConfiguration((string) $this->option('env'))) {
+            $this->components->error('Refusing to write .env on a production or runtime-configured host. Configure the deployment and use php artisan signaculum:setup-link for the first owner.');
 
             return self::FAILURE;
         }
@@ -100,7 +97,7 @@ final class InstallCommand extends Command
         }
 
         $this->ensureApplicationKey($envPath, $preservedAppKey);
-        $this->useInstallConnection($connection);
+        $this->useInstallConnection($connection, $databaseCredentials);
 
         $migrate = $this->runArtisanProcess($connection, ['migrate', '--force', '--no-interaction']);
 
@@ -118,7 +115,7 @@ final class InstallCommand extends Command
             }
         }
 
-        $this->useInstallConnection($connection);
+        $this->useInstallConnection($connection, $databaseCredentials);
 
         if (! SigningKey::query()->active()->exists()) {
             $signingKey = $this->runArtisanProcess($connection, ['signaculum:rotate-signing-key', '--no-interaction']);
@@ -128,17 +125,11 @@ final class InstallCommand extends Command
             }
         }
 
-        $this->useInstallConnection($connection);
+        $this->useInstallConnection($connection, $databaseCredentials);
         $permissions = $this->call('signaculum:sync-permissions');
 
         if ($permissions !== self::SUCCESS) {
             return $permissions;
-        }
-
-        $administrator = $this->createFirstAdministrator();
-
-        if ($administrator !== self::SUCCESS) {
-            return $administrator;
         }
 
         $this->call('storage:link', ['--force' => true]);
@@ -153,6 +144,7 @@ final class InstallCommand extends Command
 
         $this->newLine();
         $this->components->info('Install complete.');
+        $this->line('On a new instance, run php artisan signaculum:setup-link to create the first owner in the browser.');
         $this->line('Next: php artisan signaculum:upgrade after each later update. Do not run create-project again.');
 
         return self::SUCCESS;
@@ -271,86 +263,22 @@ final class InstallCommand extends Command
      * Point the already-booted process at the database this install just selected.
      * Tests boot on `:memory:`; the installer writes a SQLite file (override with
      * SIGNACULUM_INSTALL_SQLITE so parallel suites do not share one path).
+     *
+     * @param  array{host?: string, port?: string, database?: string, username?: string, password?: string}  $databaseCredentials
      */
-    private function useInstallConnection(string $connection): void
+    private function useInstallConnection(string $connection, array $databaseCredentials): void
     {
-        config(['database.default' => $connection]);
+        $connectionPath = 'database.connections.'.$connection;
+        $selectedCredentials = $connection === 'sqlite'
+            ? ['database' => $this->sqliteDatabasePath()]
+            : $databaseCredentials;
+        config(['database.default' => $connection, $connectionPath.'.url' => null]);
 
-        if ($connection === 'sqlite') {
-            config([
-                'database.connections.sqlite.database' => $this->sqliteDatabasePath(),
-            ]);
+        foreach ($selectedCredentials as $key => $value) {
+            config([$connectionPath.'.'.$key => $value]);
         }
 
         DB::purge($connection);
-    }
-
-    /**
-     * Creates the first sign-in account as a super-admin via `signaculum:create-user`.
-     */
-    private function createFirstAdministrator(): int
-    {
-        if (User::query()->exists()) {
-            $this->line('An account already exists. Skipped the first administrator.');
-
-            return self::SUCCESS;
-        }
-
-        $email = User::normaliseEmail($this->isNonInteractive()
-            ? $this->environmentValue('INITIAL_SUPER_ADMIN_EMAIL', $this->environmentValue('SIGNACULUM_ADMIN_EMAIL', 'superadmin@example.com'))
-            : text('Administrator email', default: (string) config('super_admin.email', 'superadmin@example.com'), required: true));
-        $firstName = $this->isNonInteractive()
-            ? $this->environmentValue('INITIAL_SUPER_ADMIN_FIRST_NAME', $this->environmentValue('SIGNACULUM_ADMIN_FIRST_NAME', $this->environmentValue('SIGNACULUM_ADMIN_NAME', 'Super')))
-            : text('Administrator first name', default: (string) config('super_admin.first_name', 'Super'), required: true);
-        $lastName = $this->isNonInteractive()
-            ? $this->environmentValue('INITIAL_SUPER_ADMIN_LAST_NAME', $this->environmentValue('SIGNACULUM_ADMIN_LAST_NAME', 'Admin'))
-            : text('Administrator last name', default: (string) config('super_admin.last_name', 'Admin'));
-        $passwordFromEnvironment = $this->environmentValue(
-            'INITIAL_SUPER_ADMIN_PASSWORD',
-            $this->environmentValue('SIGNACULUM_ADMIN_PASSWORD', ''),
-        );
-
-        if ($passwordFromEnvironment !== '') {
-            $password = $passwordFromEnvironment;
-        } elseif ($this->isNonInteractive()) {
-            // Fail closed: never invent a password under --no-interaction (decision 2026-11-19).
-            $this->components->error('INITIAL_SUPER_ADMIN_PASSWORD is required for a non-interactive install.');
-
-            return self::FAILURE;
-        } else {
-            $password = password('Administrator password', required: true);
-        }
-
-        $passwordReasons = app(InitialSuperAdminPasswordService::class)
-            ->rejectionReasons(
-                $password,
-                $this->environmentValue('SIGNACULUM_INSTALL_APP_ENV', $this->appEnvironmentFromDotEnv()),
-            );
-
-        if ($passwordReasons !== []) {
-            foreach ($passwordReasons as $reason) {
-                $this->components->error($reason);
-            }
-
-            return self::FAILURE;
-        }
-
-        $exitCode = $this->call('signaculum:create-user', [
-            '--first-name' => $firstName,
-            '--last-name' => $lastName !== '' ? $lastName : null,
-            '--email' => $email,
-            '--password' => $password,
-            '--role' => RoleEnum::SuperAdmin->value,
-            '--no-interaction' => true,
-        ]);
-
-        if ($exitCode !== self::SUCCESS) {
-            return $exitCode;
-        }
-
-        $this->components->info("Created the first administrator [{$email}].");
-
-        return self::SUCCESS;
     }
 
     private function buildFrontend(): int
@@ -450,21 +378,6 @@ final class InstallCommand extends Command
         return app()->environmentPath().DIRECTORY_SEPARATOR.'.env.example';
     }
 
-    private function looksLikeProduction(): bool
-    {
-        if (app()->environment('production')) {
-            return true;
-        }
-
-        $envPath = app()->environmentFilePath();
-
-        if (! File::exists($envPath)) {
-            return false;
-        }
-
-        return preg_match('/^APP_ENV\s*=\s*production\s*$/mi', File::get($envPath)) === 1;
-    }
-
     /**
      * SQLite file used by a non-interactive install (tests may set SIGNACULUM_INSTALL_SQLITE).
      */
@@ -477,24 +390,6 @@ final class InstallCommand extends Command
         }
 
         return database_path('database.sqlite');
-    }
-
-    /**
-     * APP_ENV from the install's .env (not the PHPUnit process env).
-     */
-    private function appEnvironmentFromDotEnv(): string
-    {
-        $envPath = app()->environmentFilePath();
-
-        if (! File::exists($envPath)) {
-            return (string) app()->environment();
-        }
-
-        if (preg_match('/^APP_ENV\s*=\s*(.+)$/mi', File::get($envPath), $matches) === 1) {
-            return $this->unwrapEnvValue(trim($matches[1]));
-        }
-
-        return (string) app()->environment();
     }
 
     private function isNonInteractive(): bool

@@ -32,7 +32,7 @@ Pin a release when Packagist has it: `qiick/signaculum-core:1.0.0-beta.1`. Pre-t
 - Migrates
 - Creates Passport keys (`storage/oauth-*.key`) when missing
 - Creates the first id_token signing key (`signaculum:rotate-signing-key`)
-- Creates the first instance administrator
+- Syncs built-in roles and permissions
 - Optionally runs `npm install` and `npm run build` (skip with `--no-npm`)
 
 Non-interactive (CI / Docker): always SQLite today.
@@ -41,23 +41,36 @@ Non-interactive (CI / Docker): always SQLite today.
 php artisan signaculum:install --no-interaction --force
 ```
 
-Pass `--force` to overwrite an existing `.env` or to run when `APP_ENV` looks like production.
+Pass `--force` to overwrite an existing local `.env`. The installer refuses production and runtime-configured hosts, including with `--force`. Provision those hosts through your [deployment pipeline](./runbooks/deploy.md). The installer accepts `--no-owner` for scripts that explicitly defer owner setup.
 
 Start a queue worker after install (Compose samples already run one; bare metal: `php artisan queue:work` or `composer run dev` locally).
 
-## Docker Compose quick start
+## First run
+
+Set `APP_URL` to your public Signaculum URL. After migrating, preparing keys and syncing permissions, run this command on the server:
 
 ```bash
+php artisan signaculum:setup-link
+```
+
+Open the printed `/setup#token=…` link within one hour. Enter the organisation name and the first owner's account details. Signaculum creates the organisation and its owner, grants the owner instance super-admin access, and signs them in. Create scoped API keys later under Admin → API keys.
+
+Each link works once. Running the command again replaces the previous link. Setup closes permanently as soon as the instance has a user.
+
+## Docker Compose quick start
+
+Store a stable `APP_KEY` in the Compose environment. For a fresh checkout with no `.env`, the first command generates one in a private file.
+
+```bash
+test -f .env || (umask 077; printf 'APP_KEY=base64:%s\n' "$(openssl rand -base64 32)" > .env)
 docker compose up --build
 # App: http://localhost:8080
 # Health: GET /health/live · GET /health/ready
+docker compose exec signaculum php artisan signaculum:rotate-signing-key
+docker compose exec signaculum php artisan signaculum:setup-link
 ```
 
-The sample sets `RUN_MIGRATIONS=true` and SQLite volumes. Create the first administrator once the container is up (image already has frontend assets; skip npm):
-
-```bash
-docker compose exec signaculum php artisan signaculum:install --no-interaction --force --no-npm
-```
+The sample uses `RUN_MIGRATIONS=true` to migrate and sync permissions on boot. Open the link in your browser and follow [First run](#first-run).
 
 Multi-arch images publish to `ghcr.io/qiick-io/signaculum-core` on a `v*` tag only (after the maintainer releases). Until then, build from this Compose file.
 
@@ -84,7 +97,7 @@ Unauthenticated:
 
 ## Next steps
 
-1. Sign in as the instance admin created by `signaculum:install`.
+1. Complete [First run](#first-run) to sign in as the instance owner.
 2. Review Settings → Authentication & security: registration (off by default), password policy, optional email-code login, optional breached-password check — [Password policy](./password-policy.md).
 3. Register an OIDC application — [OIDC clients](./clients.md).
 4. Create organisations and invite members — [Organisations](./organizations.md). Optional: require MFA enrolment per organisation.

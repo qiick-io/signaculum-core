@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Enums\ApiErrorCodeEnum;
 use App\Http\Middleware\AcceptFormBodyAccessTokenMiddleware;
 use App\Http\Middleware\AuthenticateApiKeyMiddleware;
@@ -16,6 +18,7 @@ use App\Http\Middleware\SetSecurityHeadersMiddleware;
 use App\Http\Middleware\ThrottleApiAddressMiddleware;
 use App\Http\Middleware\VerifyCsrfTokenMiddleware;
 use App\Http\Responses\RenderHttpErrorResponse;
+use App\Services\InstallEnvironmentGuardService;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
@@ -26,13 +29,22 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Support\Env;
 use Illuminate\Support\Facades\Route;
 use Qiick\Access\Http\Middleware\EnsureTwoFactorIsEnabledMiddleware;
 use Qiick\Access\Http\Middleware\EnsureUserHasPermissionMiddleware;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
-return Application::configure(basePath: dirname(__DIR__))
+// Take the snapshot before dotenv loads and before Artisan resolves command abbreviations.
+$environment = Env::getRepository();
+$runtimeKeys = [
+    'APP_ENV', 'APP_KEY', 'APP_URL', 'LARAVEL_CLOUD',
+    'DB_CONNECTION', 'DB_URL', 'DB_HOST', 'DB_PORT', 'DB_DATABASE', 'DB_USERNAME', 'DB_PASSWORD', 'DB_SOCKET',
+];
+$hasRuntimeConfiguration = array_any($runtimeKeys, fn (string $key): bool => $environment->has($key));
+
+$application = Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         api: __DIR__.'/../routes/api.php',
@@ -95,6 +107,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->api(append: [SetLocaleMiddleware::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontFlash(['setup_token']);
+
         $isMachineDoor = static fn (Request $request): bool => $request->is('api/*', 'mcp', 'mcp/*');
         $isJsonDoor = static fn (Request $request): bool => $isMachineDoor($request)
             || $request->is('oauth/userinfo', 'oauth/introspect', 'oauth/revoke', 'oauth/par', '.well-known/*');
@@ -160,3 +174,10 @@ return Application::configure(basePath: dirname(__DIR__))
             return null;
         });
     })->create();
+
+$application->instance(
+    InstallEnvironmentGuardService::RUNTIME_CONFIGURATION_BINDING,
+    $hasRuntimeConfiguration,
+);
+
+return $application;
