@@ -73,6 +73,12 @@
                 "reason": "Defines who counts as an active instance admin for Admin API key validity and expiry notices (can-manage-api-keys held, account active)",
                 "decision": "knowledge/decisions/2026-11-22-signaculum-instance-service-principal",
                 "review_by": "2027-05-01"
+            },
+            {
+                "site": "App\\Services\\CommandPaletteSearchService::search",
+                "reason": "Filters command-palette record groups by the caller's permissions so search never returns users or organisations the signed-in user cannot open; a result filter, not a request authorization",
+                "decision": "knowledge/decisions/2026-11-22-laravel-access-package",
+                "review_by": "2027-05-01"
             }
         ]
     },

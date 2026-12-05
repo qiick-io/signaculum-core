@@ -55,6 +55,7 @@ export function NavUser({
                                 size="lg"
                                 className="group text-sidebar-accent-foreground data-[state=open]:bg-sidebar-accent"
                                 data-test="sidebar-menu-button"
+                                aria-label={t('nav.accountMenu', { name: user.name })}
                             >
                                 <UserInfo
                                     user={user}
