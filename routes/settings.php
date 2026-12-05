@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\PermissionEnum;
+use App\Http\Controllers\Admin\ApiKeyController;
 use App\Http\Controllers\Settings\AccountExportController;
 use App\Http\Controllers\Settings\AppearanceSettingsController;
 use App\Http\Controllers\Settings\BrowserSessionController;
@@ -32,6 +33,10 @@ Route::middleware(['auth'])->group(function () {
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('settings/organisations/api-keys', [ApiKeyController::class, 'organisationIndex'])
+        ->middleware('permission:'.PermissionEnum::CanShowApiKeys->value)
+        ->name('settings.organisation-api-keys.index');
+
     Route::delete('settings/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
     Route::get('settings/security', [SecurityController::class, 'edit'])

@@ -1,20 +1,27 @@
 import { Link, usePage } from '@inertiajs/react';
-import { Bug } from 'lucide-react';
+import {
+    AppWindow,
+    Bug,
+    Globe,
+    History,
+    Info,
+    KeyRound,
+    LockKeyhole,
+    Mail,
+    Palette,
+    Shield,
+    User,
+    Webhook,
+} from 'lucide-react';
 import type { PropsWithChildren } from 'react';
 import { useTranslation } from 'react-i18next';
 import Heading from '@/components/heading';
+import { SettingsNavigation } from '@/components/settings-navigation';
 import { Separator } from '@/components/ui/separator';
-import {
-    SidebarGroup,
-    SidebarGroupLabel,
-    SidebarMenu,
-    SidebarMenuButton,
-    SidebarMenuItem,
-} from '@/components/ui/sidebar';
 import { PermissionEnum } from '@/enums/permission-enum';
 import { useCan } from '@/hooks/use-can';
 import { useCurrentUrl } from '@/hooks/use-current-url';
-import { cn, toUrl } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
 import { index as connectedApplications } from '@/routes/connected-applications';
 import { edit as editInstance } from '@/routes/instance';
@@ -25,7 +32,8 @@ import { index as webhooksIndex } from '@/routes/instance/webhooks';
 import { edit } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
 import { index as sessions } from '@/routes/sessions';
-import type { NavItem } from '@/types';
+import { index as organisationApiKeys } from '@/routes/settings/organisation-api-keys';
+import navigation from './settings-navigation.json';
 
 const DEFAULT_REPORT_BUG_URL =
     'https://github.com/qiick-io/signaculum-core/issues/new?template=bug_report.yml';
@@ -35,11 +43,7 @@ type SettingsLayoutProps = PropsWithChildren<{
     wide?: boolean;
 }>;
 
-/**
- * Settings section layout with the secondary nav, copied from Excubia / externa-core
- * (`layouts/settings/layout.tsx`): the Account group for everyone, the Instance group
- * (Excubia's Project group) for instance admins.
- */
+/** Renders the fleet settings menu with only the links the current user can visit. */
 export default function SettingsLayout({
     children,
     wide = false,
@@ -49,146 +53,66 @@ export default function SettingsLayout({
     const { can } = useCan();
     const { instanceSettings } = usePage().props;
 
-    const accountNavItems: NavItem[] = [
-        {
-            title: t('settings.layout.profile'),
-            href: edit(),
-            icon: null,
-        },
-        {
-            title: t('settings.layout.security'),
-            href: editSecurity(),
-            icon: null,
-        },
-        {
-            title: t('settings.layout.sessions'),
-            href: sessions(),
-            icon: null,
-        },
-        {
-            title: t('settings.layout.connectedApplications'),
-            href: connectedApplications(),
-            icon: null,
-        },
-    ];
+    const settingsLink = (href: string, icon: typeof User) => ({
+        href,
+        icon,
+        isActive: isCurrentUrl(href),
+    });
 
-    const instanceNavItems: NavItem[] = can(PermissionEnum.CanManageSettings)
-        ? [
-              {
-                  title: t('settings.layout.general'),
-                  href: editInstance(),
-                  icon: null,
-              },
-              {
-                  title: t('settings.layout.localization'),
-                  href: editLocalization(),
-                  icon: null,
-              },
-              {
-                  title: t('settings.layout.authSecurity'),
-                  href: editInstanceSecurity(),
-                  icon: null,
-              },
-              {
-                  title: t('settings.layout.emailTemplates'),
-                  href: editEmailTemplates(),
-                  icon: null,
-              },
-              {
-                  title: t('settings.layout.webhooks'),
-                  href: webhooksIndex(),
-                  icon: null,
-              },
-              {
-                  title: t('settings.layout.appearance'),
-                  href: editAppearance(),
-                  icon: null,
-              },
-          ]
-        : [];
-
-    const reportBugUrl =
-        instanceSettings.reportBugUrl?.trim() || DEFAULT_REPORT_BUG_URL;
-
-    if (typeof window === 'undefined') {
-        return null;
-    }
-
-    const renderNavGroup = (label: string, items: NavItem[]) => (
-        <SidebarGroup key={label} className="p-0">
-            <SidebarGroupLabel>{label}</SidebarGroupLabel>
-            <SidebarMenu>
-                {items.map((item, index) => (
-                    <SidebarMenuItem key={`${toUrl(item.href)}-${index}`}>
-                        <SidebarMenuButton
-                            asChild
-                            size="sm"
-                            isActive={isCurrentUrl(item.href)}
-                        >
-                            <Link href={item.href}>
-                                {item.icon && <item.icon />}
-                                <span>{item.title}</span>
-                            </Link>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                ))}
-            </SidebarMenu>
-        </SidebarGroup>
-    );
+    const links = {
+        profile: settingsLink(edit.url(), User),
+        security: settingsLink(editSecurity.url(), Shield),
+        sessions: settingsLink(sessions.url(), History),
+        'connected-apps': settingsLink(connectedApplications.url(), AppWindow),
+        ...(can(PermissionEnum.CanManageSettings)
+            ? {
+                  general: settingsLink(editInstance.url(), Info),
+                  localization: settingsLink(editLocalization.url(), Globe),
+                  'authentication-security': settingsLink(
+                      editInstanceSecurity.url(),
+                      LockKeyhole,
+                  ),
+                  appearance: settingsLink(editAppearance.url(), Palette),
+                  'email-templates': settingsLink(
+                      editEmailTemplates.url(),
+                      Mail,
+                  ),
+                  webhooks: settingsLink(webhooksIndex.url(), Webhook),
+              }
+            : {}),
+        ...(can(PermissionEnum.CanShowApiKeys)
+            ? {
+                  'api-keys': settingsLink(organisationApiKeys.url(), KeyRound),
+              }
+            : {}),
+        'report-a-bug': {
+            href:
+                instanceSettings.reportBugUrl?.trim() || DEFAULT_REPORT_BUG_URL,
+            icon: Bug,
+        },
+    };
 
     return (
-        // App shell is h-svh + overflow-hidden; only the content pane scrolls.
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-6">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-6 lg:overflow-hidden">
             <Heading
                 title={t('settings.layout.title')}
                 description={t('settings.layout.description')}
             />
 
-            <div className="flex min-h-0 flex-1 flex-col lg:flex-row lg:space-x-12">
+            <div className="flex flex-col lg:min-h-0 lg:flex-1 lg:flex-row lg:space-x-12">
                 <aside className="w-full max-w-xl shrink-0 lg:w-48">
-                    <nav
-                        className="flex flex-col gap-2"
-                        aria-label={t('settings.layout.navAria')}
-                    >
-                        {renderNavGroup(
-                            t('settings.layout.sectionAccount'),
-                            accountNavItems,
-                        )}
-
-                        {instanceNavItems.length > 0
-                            ? renderNavGroup(
-                                  t('settings.layout.sectionInstance'),
-                                  instanceNavItems,
-                              )
-                            : null}
-
-                        <SidebarGroup className="p-0">
-                            <SidebarMenu>
-                                <SidebarMenuItem>
-                                    <SidebarMenuButton asChild size="sm">
-                                        <a
-                                            href={reportBugUrl}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                        >
-                                            <Bug />
-                                            <span>
-                                                {t('settings.layout.reportBug')}
-                                            </span>
-                                        </a>
-                                    </SidebarMenuButton>
-                                </SidebarMenuItem>
-                            </SidebarMenu>
-                        </SidebarGroup>
-                    </nav>
+                    <SettingsNavigation
+                        navigation={navigation}
+                        links={links}
+                        linkComponent={Link}
+                    />
                 </aside>
 
                 <Separator className="my-6 shrink-0 lg:hidden" />
 
-                {/* Scroll pane: sticky Save bars pin to this box, not the viewport. */}
                 <div
                     className={cn(
-                        'min-h-0 flex-1 overflow-y-auto',
+                        'min-w-0 lg:min-h-0 lg:flex-1 lg:overflow-y-auto',
                         wide ? 'md:max-w-4xl' : 'md:max-w-2xl',
                     )}
                 >

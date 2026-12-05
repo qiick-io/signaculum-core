@@ -1,0 +1,452 @@
+import type { InertiaFormProps } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { KeyRound } from 'lucide-react';
+import { useCallback, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { DataTable } from '@/components/admin/data-table';
+import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
+import { OrganisationField } from '@/components/admin/organisation-field';
+import type { OrganisationOption } from '@/components/admin/organisation-field';
+import { PageEmptyState } from '@/components/admin/page-empty-state';
+import { ApiKeyForm } from '@/components/api-keys/api-key-form';
+import type { ApiKeyFormValues } from '@/components/api-keys/api-key-form';
+import {
+    ApiKeyRevokeDialog,
+    useApiKeyColumns,
+} from '@/components/api-keys/api-key-list-row';
+import type { ApiKeyListRow } from '@/components/api-keys/api-key-list-row';
+import { ApiKeySecretDialog } from '@/components/api-keys/api-key-secret-dialog';
+import { PageLayout } from '@/components/layout/page-layout';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog';
+import { PermissionEnum } from '@/enums/permission-enum';
+import { useCan } from '@/hooks/use-can';
+import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search';
+import { useReturnFocus } from '@/hooks/use-return-focus';
+import AppLayout from '@/layouts/app-layout';
+import SettingsLayout from '@/layouts/settings/layout';
+import { listPerPageQuery } from '@/lib/list-per-page';
+import { destroy, index, store } from '@/routes/admin/api-keys';
+import { update as rotate } from '@/routes/admin/api-keys/secret';
+import { index as organisationIndex } from '@/routes/settings/organisation-api-keys';
+import type { Paginated } from '@/types';
+
+type ApiKeyRow = ApiKeyListRow & {
+    uuid: string;
+    expires_at: string;
+};
+
+type Props = {
+    apiKeys: Paginated<Omit<ApiKeyRow, 'id'>>;
+    search: string;
+    hasApiKeys: boolean;
+    availableScopes: string[];
+    isOrganisationArea: boolean;
+    earliestExpiryDate: string;
+    defaultExpiryDate: string;
+    organisations: OrganisationOption[];
+    latestExpiryDate: string;
+};
+
+const CREATE_FORM_ID = 'api-key-create-form';
+const API_KEY_RESOURCES = {
+    users: 'admin.apiKeys.resources.users',
+    organizations: 'admin.apiKeys.resources.organisations',
+    applications: 'admin.apiKeys.resources.applications',
+} as const;
+const ACCESS_LEVELS = ['read', 'write'] as const;
+
+/** Manages keys for the Admin REST API with the fleet issue, rotate and revoke flow. */
+export default function ApiKeysIndex({
+    apiKeys,
+    search: serverSearch,
+    hasApiKeys,
+    availableScopes,
+    isOrganisationArea,
+    organisations,
+    earliestExpiryDate,
+    defaultExpiryDate,
+    latestExpiryDate,
+}: Props) {
+    const { t, i18n } = useTranslation();
+    const { flash } = usePage();
+    const { can } = useCan();
+    const keyIndex = isOrganisationArea ? organisationIndex : index;
+    const title = t(
+        isOrganisationArea
+            ? 'settingsNavigation.items.api-keys'
+            : 'admin.apiKeys.title',
+    );
+    const canManageKeys = can(PermissionEnum.CanManageApiKeys);
+    const canCreateKey =
+        canManageKeys &&
+        availableScopes.length > 0 &&
+        (!isOrganisationArea || organisations.length > 0);
+    const [isCreateOpen, setIsCreateOpen] = useState(false);
+    const [keyToRevoke, setKeyToRevoke] = useState<ApiKeyRow | null>(null);
+    const [isRevoking, setIsRevoking] = useState(false);
+    const [isRotating, setIsRotating] = useState(false);
+    const [rotationError, setRotationError] = useState<string>();
+    const [search, setSearch] = useState(serverSearch);
+
+    const form = useForm<CreateApiKeyValues>({
+        name: '',
+        scopes: [],
+        organisation_id:
+            isOrganisationArea && organisations.length === 1
+                ? organisations[0].id
+                : '',
+        expires_at: defaultExpiryDate,
+        ip_allowlist: '',
+        rate_limit_per_minute: '',
+    });
+
+    const visitSearch = useCallback(
+        (value: string) => {
+            const query = value.trim();
+
+            if (query === serverSearch) {
+                return;
+            }
+
+            router.get(
+                keyIndex.url({
+                    query: {
+                        search: query || undefined,
+                        per_page: listPerPageQuery(apiKeys.per_page),
+                    },
+                }),
+                {},
+                {
+                    only: ['apiKeys', 'search', 'hasApiKeys'],
+                    preserveState: true,
+                    preserveScroll: true,
+                    replace: true,
+                },
+            );
+        },
+        [apiKeys.per_page, keyIndex, serverSearch],
+    );
+    useDebouncedServerSearch(search, serverSearch, visitSearch);
+
+    const handleCreateOpenChange = (isOpen: boolean) => {
+        if (form.processing) {
+            return;
+        }
+
+        if (isOpen) {
+            form.resetAndClearErrors();
+            form.setData('expires_at', defaultExpiryDate);
+        }
+
+        setIsCreateOpen(isOpen);
+    };
+
+    const handleCreate = () => {
+        form.transform((values) => ({
+            ...values,
+            organisation_id: values.organisation_id || null,
+            ip_allowlist: values.ip_allowlist.trim() || null,
+            rate_limit_per_minute:
+                values.rate_limit_per_minute === ''
+                    ? null
+                    : Number(values.rate_limit_per_minute),
+        }));
+
+        form.post(store.url(), {
+            preserveScroll: true,
+            onSuccess: () => setIsCreateOpen(false),
+        });
+    };
+
+    const handleRotate = (key: ApiKeyRow) => {
+        if (isRotating) {
+            return;
+        }
+
+        setIsRotating(true);
+        setRotationError(undefined);
+        // Rotating the secret alone retains the exact expiry of the current credential.
+        router.put(
+            rotate.url(key.uuid),
+            { expires_at: key.expires_at },
+            {
+                preserveScroll: true,
+                onError: (errors) => setRotationError(errors.expires_at),
+                onFinish: () => setIsRotating(false),
+            },
+        );
+    };
+
+    const handleRevoke = () => {
+        if (!keyToRevoke || isRevoking) {
+            return;
+        }
+
+        setIsRevoking(true);
+        router.delete(destroy.url(keyToRevoke.uuid), {
+            preserveScroll: true,
+            onSuccess: () => setKeyToRevoke(null),
+            onFinish: () => setIsRevoking(false),
+        });
+    };
+
+    const sharedColumns = useApiKeyColumns<ApiKeyRow>({
+        onRotate: canManageKeys ? handleRotate : undefined,
+        onRevoke: setKeyToRevoke,
+    });
+    const columns = sharedColumns.filter(
+        (column) => canManageKeys || column.id !== 'actions',
+    );
+    const createAction = canManageKeys && (
+        <DialogTrigger asChild>
+            <Button disabled={!canCreateKey}>
+                <KeyRound />
+                {t('admin.apiKeys.createTitle')}
+            </Button>
+        </DialogTrigger>
+    );
+    const issuedKey = flash?.issued_api_key;
+    const graceExpiry = issuedKey?.previous_secret_valid_until;
+
+    const keyList = (
+        <PageLayout
+            description={
+                !isOrganisationArea && (
+                    <Button asChild variant="link" className="px-0">
+                        <Link href={organisationIndex()}>
+                            {t('admin.apiKeys.organisationLink')}
+                        </Link>
+                    </Button>
+                )
+            }
+            filters={
+                <FilterBar
+                    search={search}
+                    onSearchChange={setSearch}
+                    searchPlaceholder={t('admin.apiKeys.search')}
+                    isDisabled={!hasApiKeys}
+                />
+            }
+        >
+            {canManageKeys && !canCreateKey && (
+                <p className="mb-4 text-sm text-muted-foreground">
+                    {t('admin.apiKeys.noGrantableAccess')}
+                </p>
+            )}
+            {rotationError && (
+                <Alert variant="destructive" className="mb-4">
+                    <AlertDescription>{rotationError}</AlertDescription>
+                </Alert>
+            )}
+            {!hasApiKeys ? (
+                <PageEmptyState
+                    icon={KeyRound}
+                    title={t('admin.apiKeys.empty')}
+                    description={t('admin.apiKeys.emptyDescription')}
+                    action={createAction}
+                />
+            ) : apiKeys.total === 0 ? (
+                <FilterBarNoResults onClearAll={() => setSearch('')} />
+            ) : (
+                <DataTable
+                    data={apiKeys.data.map((key) => ({
+                        ...key,
+                        id: key.uuid,
+                    }))}
+                    columns={columns}
+                    getRowId={(key) => key.uuid}
+                    pagination={apiKeys}
+                    columnPinning={{
+                        left: ['name'],
+                        right: canManageKeys ? ['actions'] : [],
+                    }}
+                />
+            )}
+        </PageLayout>
+    );
+
+    return (
+        <Dialog open={isCreateOpen} onOpenChange={handleCreateOpenChange}>
+            <AppLayout
+                breadcrumbs={[{ title, href: keyIndex.url() }]}
+                headerActions={createAction}
+            >
+                <Head title={title} />
+                <h1 className="sr-only">{title}</h1>
+                {isOrganisationArea ? (
+                    <SettingsLayout wide>{keyList}</SettingsLayout>
+                ) : (
+                    keyList
+                )}
+
+                <CreateApiKeyDialogContent
+                    form={form}
+                    organisations={organisations}
+                    availableScopes={availableScopes}
+                    isOrganisationArea={isOrganisationArea}
+                    earliestExpiryDate={earliestExpiryDate}
+                    latestExpiryDate={latestExpiryDate}
+                    hasIssuedSecret={Boolean(flash?.plain_text_api_key)}
+                    onCancel={() => handleCreateOpenChange(false)}
+                    onSubmit={handleCreate}
+                />
+
+                <ApiKeySecretDialog
+                    secret={
+                        isCreateOpen
+                            ? null
+                            : (flash?.plain_text_api_key ?? null)
+                    }
+                    keyName={issuedKey?.name ?? ''}
+                    reason={issuedKey?.reason}
+                    previousSecretValidUntil={
+                        graceExpiry
+                            ? new Intl.DateTimeFormat(i18n.language, {
+                                  dateStyle: 'medium',
+                                  timeStyle: 'short',
+                              }).format(new Date(graceExpiry))
+                            : undefined
+                    }
+                    onAcknowledge={() =>
+                        router.flash({
+                            plain_text_api_key: null,
+                            issued_api_key: null,
+                        })
+                    }
+                />
+                <ApiKeyRevokeDialog
+                    keyName={keyToRevoke?.name ?? null}
+                    onOpenChange={(isOpen) => {
+                        if (!isOpen && !isRevoking) {
+                            setKeyToRevoke(null);
+                        }
+                    }}
+                    isRevoking={isRevoking}
+                    onConfirm={handleRevoke}
+                />
+            </AppLayout>
+        </Dialog>
+    );
+}
+
+type CreateApiKeyValues = ApiKeyFormValues & { organisation_id: string };
+type CreateApiKeyDialogContentProps = Pick<
+    Props,
+    | 'organisations'
+    | 'isOrganisationArea'
+    | 'earliestExpiryDate'
+    | 'latestExpiryDate'
+    | 'availableScopes'
+> & {
+    form: InertiaFormProps<CreateApiKeyValues>;
+    hasIssuedSecret: boolean;
+    onCancel: () => void;
+    onSubmit: () => void;
+};
+
+/** Adds the organisation perimeter field and required expiry to the shared issue form. */
+function CreateApiKeyDialogContent({
+    form,
+    organisations,
+    isOrganisationArea,
+    earliestExpiryDate,
+    latestExpiryDate,
+    availableScopes,
+    hasIssuedSecret,
+    onCancel,
+    onSubmit,
+}: CreateApiKeyDialogContentProps) {
+    const { t, i18n } = useTranslation();
+    const createFocus = useReturnFocus();
+
+    return (
+        <DialogContent
+            className="sm:max-w-2xl"
+            onOpenAutoFocus={createFocus.onOpenAutoFocus}
+            onCloseAutoFocus={(event) => {
+                if (hasIssuedSecret) {
+                    event.preventDefault();
+                } else {
+                    createFocus.onCloseAutoFocus(event);
+                }
+            }}
+        >
+            <DialogHeader>
+                <DialogTitle>{t('admin.apiKeys.createTitle')}</DialogTitle>
+                <DialogDescription>
+                    {t('admin.apiKeys.expiresAtHint', {
+                        date: new Intl.DateTimeFormat(i18n.language, {
+                            dateStyle: 'medium',
+                            timeZone: 'UTC',
+                        }).format(new Date(latestExpiryDate)),
+                    })}
+                </DialogDescription>
+            </DialogHeader>
+            <div className="max-h-[60vh] overflow-y-auto p-1">
+                <ApiKeyForm
+                    id={CREATE_FORM_ID}
+                    values={form.data}
+                    errors={form.errors}
+                    resources={Object.entries(API_KEY_RESOURCES).map(
+                        ([resource, label]) => ({
+                            resource,
+                            label: t(label),
+                            availableActions: ACCESS_LEVELS.filter((level) =>
+                                availableScopes.includes(
+                                    `${resource}:${level}`,
+                                ),
+                            ),
+                        }),
+                    )}
+                    expiry={{
+                        hasTime: false,
+                        isRequired: true,
+                        min: earliestExpiryDate,
+                        max: latestExpiryDate,
+                    }}
+                    isProcessing={form.processing}
+                    onFieldChange={form.setData}
+                    onSubmit={onSubmit}
+                >
+                    {isOrganisationArea && (
+                        <OrganisationField
+                            organisations={organisations}
+                            hasInstanceAccess={false}
+                            value={form.data.organisation_id}
+                            onChange={(organisationId) =>
+                                form.setData('organisation_id', organisationId)
+                            }
+                            error={form.errors.organisation_id}
+                        />
+                    )}
+                </ApiKeyForm>
+            </div>
+            <DialogFooter>
+                <Button
+                    variant="outline"
+                    onClick={onCancel}
+                    disabled={form.processing}
+                >
+                    {t('common.cancel')}
+                </Button>
+                <Button
+                    type="submit"
+                    form={CREATE_FORM_ID}
+                    disabled={form.processing}
+                >
+                    {t('admin.apiKeys.createTitle')}
+                </Button>
+            </DialogFooter>
+        </DialogContent>
+    );
+}

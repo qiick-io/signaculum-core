@@ -1,26 +1,16 @@
+import type { ColumnDef } from '@tanstack/react-table';
 import { Head, router, usePage } from '@inertiajs/react';
 import { LogOut, Monitor } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { DataTable, DataTableRowActions } from '@/components/admin/data-table';
+import { HeaderIconButton } from '@/components/admin/header-icon-button';
+import { TruncatedText } from '@/components/admin/truncated-text';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import { ConfirmDestructiveDialog } from '@/components/confirm-destructive-dialog';
 import Heading from '@/components/heading';
-import { TablePanel } from '@/components/layout/page-layout';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
-import {
-    Tooltip,
-    TooltipContent,
-    TooltipTrigger,
-} from '@/components/ui/tooltip';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { formatRelativeTime } from '@/lib/relative-time';
@@ -69,6 +59,67 @@ export default function Sessions({ sessions }: { sessions: BrowserSession[] }) {
         });
     };
 
+    const columns: ColumnDef<BrowserSession>[] = [
+        {
+            id: 'name',
+            header: t('settings.sessions.columns.browser'),
+            cell: ({ row: { original: session } }) => (
+                <div className="flex items-center gap-2">
+                    <Monitor
+                        className="size-4 shrink-0 text-muted-foreground"
+                        aria-hidden
+                    />
+                    <TruncatedText
+                        className="font-medium"
+                        text={t('settings.sessions.browserOnPlatform', {
+                            browser: session.browser,
+                            platform: session.platform,
+                        })}
+                    />
+                    {session.isCurrentDevice && (
+                        <Badge variant="success">
+                            {t('settings.sessions.thisDevice')}
+                        </Badge>
+                    )}
+                </div>
+            ),
+        },
+        {
+            id: 'ip-address',
+            header: t('settings.sessions.columns.ipAddress'),
+            meta: { cellClassName: 'font-mono text-xs text-muted-foreground' },
+            cell: ({ row }) => row.original.ipAddress ?? '—',
+        },
+        {
+            id: 'last-active',
+            header: t('settings.sessions.columns.lastActive'),
+            meta: { cellClassName: 'text-muted-foreground' },
+            cell: ({ row }) =>
+                formatRelativeTime(row.original.lastActiveAt, locale),
+        },
+        {
+            id: 'actions',
+            header: t('common.actions'),
+            size: 40,
+            meta: {
+                headerClassName: 'w-[1%] text-right',
+                cellClassName: 'text-right',
+            },
+            cell: ({ row: { original: session } }) =>
+                session.isCurrentDevice ? null : (
+                    <DataTableRowActions label={t('common.actions')}>
+                        <HeaderIconButton
+                            size="icon-sm"
+                            label={t('settings.sessions.signOut')}
+                            onClick={() => setSessionToRevoke(session)}
+                        >
+                            <LogOut />
+                        </HeaderIconButton>
+                    </DataTableRowActions>
+                ),
+        },
+    ];
+
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={t('settings.sessions.head')} />
@@ -93,102 +144,15 @@ export default function Sessions({ sessions }: { sessions: BrowserSession[] }) {
                             )}
                         />
                     ) : (
-                        <TablePanel>
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>
-                                            {t(
-                                                'settings.sessions.columns.browser',
-                                            )}
-                                        </TableHead>
-                                        <TableHead>
-                                            {t(
-                                                'settings.sessions.columns.ipAddress',
-                                            )}
-                                        </TableHead>
-                                        <TableHead>
-                                            {t(
-                                                'settings.sessions.columns.lastActive',
-                                            )}
-                                        </TableHead>
-                                        <TableHead className="w-10">
-                                            <span className="sr-only">
-                                                {t('common.actions')}
-                                            </span>
-                                        </TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {sessions.map((session) => (
-                                        <TableRow key={session.publicId}>
-                                            <TableCell>
-                                                <div className="flex items-center gap-2">
-                                                    <Monitor
-                                                        className="size-4 text-muted-foreground"
-                                                        aria-hidden
-                                                    />
-                                                    <span className="font-medium">
-                                                        {t(
-                                                            'settings.sessions.browserOnPlatform',
-                                                            {
-                                                                browser:
-                                                                    session.browser,
-                                                                platform:
-                                                                    session.platform,
-                                                            },
-                                                        )}
-                                                    </span>
-                                                    {session.isCurrentDevice ? (
-                                                        <Badge variant="success">
-                                                            {t(
-                                                                'settings.sessions.thisDevice',
-                                                            )}
-                                                        </Badge>
-                                                    ) : null}
-                                                </div>
-                                            </TableCell>
-                                            <TableCell className="font-mono text-xs text-muted-foreground">
-                                                {session.ipAddress ?? '—'}
-                                            </TableCell>
-                                            <TableCell className="text-muted-foreground">
-                                                {formatRelativeTime(
-                                                    session.lastActiveAt,
-                                                    locale,
-                                                )}
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                {session.isCurrentDevice ? null : (
-                                                    <Tooltip>
-                                                        <TooltipTrigger asChild>
-                                                            <Button
-                                                                variant="ghost"
-                                                                size="icon-sm"
-                                                                aria-label={t(
-                                                                    'settings.sessions.signOut',
-                                                                )}
-                                                                onClick={() =>
-                                                                    setSessionToRevoke(
-                                                                        session,
-                                                                    )
-                                                                }
-                                                            >
-                                                                <LogOut />
-                                                            </Button>
-                                                        </TooltipTrigger>
-                                                        <TooltipContent>
-                                                            {t(
-                                                                'settings.sessions.signOut',
-                                                            )}
-                                                        </TooltipContent>
-                                                    </Tooltip>
-                                                )}
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </TablePanel>
+                        <DataTable
+                            data={sessions}
+                            columns={columns}
+                            getRowId={(record) => record.publicId}
+                            columnPinning={{
+                                left: ['name'],
+                                right: ['actions'],
+                            }}
+                        />
                     )}
 
                     {hasOtherSessions ? (

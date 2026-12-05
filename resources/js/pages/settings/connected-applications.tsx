@@ -1,26 +1,15 @@
+import type { ColumnDef } from '@tanstack/react-table';
 import { Head, router, usePage } from '@inertiajs/react';
 import { AppWindow, Unplug } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { DataTable, DataTableRowActions } from '@/components/admin/data-table';
+import { HeaderIconButton } from '@/components/admin/header-icon-button';
+import { TruncatedText } from '@/components/admin/truncated-text';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import { ConfirmDestructiveDialog } from '@/components/confirm-destructive-dialog';
 import Heading from '@/components/heading';
-import { TablePanel } from '@/components/layout/page-layout';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
-import {
-    Tooltip,
-    TooltipContent,
-    TooltipTrigger,
-} from '@/components/ui/tooltip';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { formatRelativeTime } from '@/lib/relative-time';
@@ -67,6 +56,65 @@ export default function ConnectedApplications({
         });
     };
 
+    const columns: ColumnDef<ConnectedApplication>[] = [
+        {
+            id: 'name',
+            header: t('settings.connectedApplications.columns.application'),
+            cell: ({ row }) => (
+                <div className="flex items-center gap-2">
+                    <AppWindow
+                        className="size-4 shrink-0 text-muted-foreground"
+                        aria-hidden
+                    />
+                    <TruncatedText
+                        className="font-medium"
+                        text={row.original.name}
+                    />
+                </div>
+            ),
+        },
+        {
+            id: 'access',
+            header: t('settings.connectedApplications.columns.access'),
+            cell: ({ row }) => (
+                <div className="flex gap-1">
+                    {row.original.scopes.map((scope) => (
+                        <Badge key={scope} variant="outline">
+                            {scope}
+                        </Badge>
+                    ))}
+                </div>
+            ),
+        },
+        {
+            id: 'last-sign-in',
+            header: t('settings.connectedApplications.columns.lastSignIn'),
+            meta: { cellClassName: 'text-muted-foreground' },
+            cell: ({ row }) =>
+                formatRelativeTime(row.original.lastAuthorizedAt, locale),
+        },
+        {
+            id: 'actions',
+            header: t('common.actions'),
+            size: 40,
+            meta: {
+                headerClassName: 'w-[1%] text-right',
+                cellClassName: 'text-right',
+            },
+            cell: ({ row }) => (
+                <DataTableRowActions label={t('common.actions')}>
+                    <HeaderIconButton
+                        size="icon-sm"
+                        label={t('settings.connectedApplications.removeAccess')}
+                        onClick={() => setApplicationToRevoke(row.original)}
+                    >
+                        <Unplug />
+                    </HeaderIconButton>
+                </DataTableRowActions>
+            ),
+        },
+    ];
+
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={t('settings.connectedApplications.head')} />
@@ -97,96 +145,15 @@ export default function ConnectedApplications({
                             )}
                         />
                     ) : (
-                        <TablePanel>
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>
-                                            {t(
-                                                'settings.connectedApplications.columns.application',
-                                            )}
-                                        </TableHead>
-                                        <TableHead>
-                                            {t(
-                                                'settings.connectedApplications.columns.access',
-                                            )}
-                                        </TableHead>
-                                        <TableHead>
-                                            {t(
-                                                'settings.connectedApplications.columns.lastSignIn',
-                                            )}
-                                        </TableHead>
-                                        <TableHead className="w-10">
-                                            <span className="sr-only">
-                                                {t('common.actions')}
-                                            </span>
-                                        </TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {applications.map((application) => (
-                                        <TableRow key={application.clientId}>
-                                            <TableCell>
-                                                <div className="flex items-center gap-2">
-                                                    <AppWindow
-                                                        className="size-4 text-muted-foreground"
-                                                        aria-hidden
-                                                    />
-                                                    <span className="font-medium">
-                                                        {application.name}
-                                                    </span>
-                                                </div>
-                                            </TableCell>
-                                            <TableCell>
-                                                <div className="flex flex-wrap gap-1">
-                                                    {application.scopes.map(
-                                                        (scope) => (
-                                                            <Badge
-                                                                key={scope}
-                                                                variant="outline"
-                                                            >
-                                                                {scope}
-                                                            </Badge>
-                                                        ),
-                                                    )}
-                                                </div>
-                                            </TableCell>
-                                            <TableCell className="text-muted-foreground">
-                                                {formatRelativeTime(
-                                                    application.lastAuthorizedAt,
-                                                    locale,
-                                                )}
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                <Tooltip>
-                                                    <TooltipTrigger asChild>
-                                                        <Button
-                                                            variant="ghost"
-                                                            size="icon-sm"
-                                                            aria-label={t(
-                                                                'settings.connectedApplications.removeAccess',
-                                                            )}
-                                                            onClick={() =>
-                                                                setApplicationToRevoke(
-                                                                    application,
-                                                                )
-                                                            }
-                                                        >
-                                                            <Unplug />
-                                                        </Button>
-                                                    </TooltipTrigger>
-                                                    <TooltipContent>
-                                                        {t(
-                                                            'settings.connectedApplications.removeAccess',
-                                                        )}
-                                                    </TooltipContent>
-                                                </Tooltip>
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </TablePanel>
+                        <DataTable
+                            data={applications}
+                            columns={columns}
+                            getRowId={(record) => record.clientId}
+                            columnPinning={{
+                                left: ['name'],
+                                right: ['actions'],
+                            }}
+                        />
                     )}
                 </div>
 

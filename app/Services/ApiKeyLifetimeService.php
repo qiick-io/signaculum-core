@@ -11,7 +11,8 @@ use RuntimeException;
 
 /**
  * The bounded lifetime of Admin API keys: every key expires, at most `api.key_max_lifetime_days`
- * after it was created or last rotated (decision 2026-11-22 on the instance_service principal).
+ * after it was created or last rotated. The issue form defaults to 90 days and operators
+ * may set a shorter ceiling than the fleet maximum of 365 days.
  *
  * A key that never expires outlives the people who issued it; the bound forces each key back
  * to an instance admin, who rotates or replaces it, at least once per lifetime.
@@ -21,7 +22,9 @@ final class ApiKeyLifetimeService implements LifetimePolicyContract
     /**
      * The ceiling set by the decision: configuration may shorten the lifetime, never extend it.
      */
-    public const MAXIMUM_LIFETIME_DAYS = 90;
+    public const MAXIMUM_LIFETIME_DAYS = 365;
+
+    public const DEFAULT_LIFETIME_DAYS = 90;
 
     /**
      * The configured lifetime (`api.key_max_lifetime_days`, the ceiling when unset). Checked at
@@ -60,6 +63,12 @@ final class ApiKeyLifetimeService implements LifetimePolicyContract
     public function latestExpiryFor(CarbonImmutable $issuedAt): CarbonImmutable
     {
         return $issuedAt->addDays($this->maximumLifetimeDays());
+    }
+
+    /** The console proposes 90 days, capped by any stricter installation policy. */
+    public function defaultExpiryFor(CarbonImmutable $issuedAt): CarbonImmutable
+    {
+        return $issuedAt->addDays(min(self::DEFAULT_LIFETIME_DAYS, $this->maximumLifetimeDays()));
     }
 
     /**

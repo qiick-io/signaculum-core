@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Notifications;
 
+use App\Enums\ApiKeyManagementAreaEnum;
 use App\Models\ApiKey;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Bus\Queueable;
@@ -57,6 +58,6 @@ final class ApiKeyExpiringNotification extends Notification implements ShouldQue
             ->subject(__('api_keys.expiring.subject', $replacements, $locale))
             ->line(__('api_keys.expiring.intro', $replacements, $locale))
             ->line(__('api_keys.expiring.advice', [], $locale))
-            ->action(__('api_keys.expiring.action', [], $locale), route('admin.api-keys.index'));
+            ->action(__('api_keys.expiring.action', [], $locale), route(ApiKeyManagementAreaEnum::forOrganisation($this->apiKey->organisation_id)->value));
     }
 }

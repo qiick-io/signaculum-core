@@ -20,8 +20,8 @@ use Spatie\Activitylog\Models\Activity;
 mutates(ApiKeyLifetimeService::class, UpdateApiKeySecretRequest::class, ValidatesApiKeyExpiryTrait::class);
 
 /**
- * Every Admin API key expires, at most `api.key_max_lifetime_days` (90) after its creation or its
- * last rotation (decision 2026-11-22 on the instance_service principal). The console form and a
+ * Every Admin API key expires, at most `api.key_max_lifetime_days` (365 by default) after its creation or its
+ * last rotation. The console form and a
  * JSON client get a validation error (422); code calling the actions directly gets an exception.
  */
 beforeEach(function (): void {
@@ -60,13 +60,13 @@ it('refuses a key without an expiry', function (): void {
 it('refuses a key that expires after the maximum lifetime', function (): void {
     $this->actingAs($this->admin)
         ->postJson(route('admin.api-keys.store'), apiKeyCreationPayload([
-            'expires_at' => now()->addDays(90)->addSecond()->toDateTimeString(),
+            'expires_at' => now()->addDays(365)->addSecond()->toDateTimeString(),
         ]))
         ->assertUnprocessable()
-        ->assertJsonValidationErrors(['expires_at' => 'An API key may last at most 90 days.']);
+        ->assertJsonValidationErrors(['expires_at' => 'An API key may last at most 365 days.']);
 
     $this->actingAs($this->admin)
-        ->post(route('admin.api-keys.store'), apiKeyCreationPayload(['expires_at' => now()->addYear()->toDateString()]))
+        ->post(route('admin.api-keys.store'), apiKeyCreationPayload(['expires_at' => now()->addDays(366)->toDateString()]))
         ->assertSessionHasErrors('expires_at');
 
     expect(ApiKey::query()->count())->toBe(0);
@@ -74,21 +74,24 @@ it('refuses a key that expires after the maximum lifetime', function (): void {
 
 it('accepts a key that expires exactly at the maximum lifetime', function (): void {
     $this->actingAs($this->admin)
-        ->post(route('admin.api-keys.store'), apiKeyCreationPayload(['expires_at' => now()->addDays(90)->toDateTimeString()]))
+        ->post(route('admin.api-keys.store'), apiKeyCreationPayload(['expires_at' => now()->addDays(365)->toDateTimeString()]))
         ->assertSessionHasNoErrors()
         ->assertRedirect(route('admin.api-keys.index'));
 
-    expect(ApiKey::query()->sole()->expires_at->equalTo(now()->addDays(90)))->toBeTrue();
+    expect(ApiKey::query()->sole()->expires_at->equalTo(now()->addDays(365)))->toBeTrue();
 });
 
 it('accepts the latest date the console form proposes', function (): void {
     $this->travelTo(now()->setTime(23, 59, 59));
 
     $this->actingAs($this->admin)->get(route('admin.api-keys.index'))
-        ->assertInertia(fn ($page) => $page->where('latestExpiryDate', now()->addDays(90)->toDateString()));
+        ->assertInertia(fn ($page) => $page
+            ->where('earliestExpiryDate', now()->addDay()->toDateString())
+            ->where('defaultExpiryDate', now()->addDays(90)->toDateString())
+            ->where('latestExpiryDate', now()->addDays(365)->toDateString()));
 
     $this->actingAs($this->admin)
-        ->post(route('admin.api-keys.store'), apiKeyCreationPayload(['expires_at' => now()->addDays(90)->toDateString()]))
+        ->post(route('admin.api-keys.store'), apiKeyCreationPayload(['expires_at' => now()->addDays(365)->toDateString()]))
         ->assertSessionHasNoErrors();
 
     expect(ApiKey::query()->count())->toBe(1);
@@ -113,7 +116,7 @@ it('refuses an expiry outside the lifetime even when called from code', function
         new ApiKeyData('From code', [ApiKeyScopeEnum::UsersRead->value], expiresAt: $expiresAt),
     );
 })->throws(InvalidArgumentException::class)->with([
-    'past the maximum' => fn (): CarbonImmutable => CarbonImmutable::now()->addDays(90)->addSecond(),
+    'past the maximum' => fn (): CarbonImmutable => CarbonImmutable::now()->addDays(365)->addSecond(),
     'now' => fn (): CarbonImmutable => CarbonImmutable::now(),
     'in the past' => fn (): CarbonImmutable => CarbonImmutable::now()->subDay(),
 ]);
@@ -123,11 +126,11 @@ it('sets the expiry chosen at rotation, up to the maximum counted from the rotat
     $this->travel(20)->days();
 
     $this->actingAs($this->admin)
-        ->put(route('admin.api-keys.secret.update', $apiKey->public_id), ['expires_at' => now()->addDays(90)->toDateTimeString()])
+        ->put(route('admin.api-keys.secret.update', $apiKey->public_id), ['expires_at' => now()->addDays(365)->toDateTimeString()])
         ->assertSessionHasNoErrors()
         ->assertRedirect(route('admin.api-keys.index'));
 
-    expect($apiKey->fresh()?->expires_at->equalTo(now()->addDays(90)))->toBeTrue();
+    expect($apiKey->fresh()?->expires_at->equalTo(now()->addDays(365)))->toBeTrue();
 });
 
 it('refuses a rotation without an expiry or past the maximum', function (array $payload, string $message): void {
@@ -143,24 +146,24 @@ it('refuses a rotation without an expiry or past the maximum', function (array $
         ->and($apiKey->fresh()?->expires_at->equalTo(apiKeyExpiry()))->toBeTrue();
 })->with([
     'no expiry' => [[], 'Every API key needs an expiry date.'],
-    'past the maximum' => [fn (): array => ['expires_at' => now()->addDays(90)->addSecond()->toDateTimeString()], 'An API key may last at most 90 days.'],
+    'past the maximum' => [fn (): array => ['expires_at' => now()->addDays(365)->addSecond()->toDateTimeString()], 'An API key may last at most 365 days.'],
 ]);
 
 it('refuses a rotation past the maximum even when called from code', function (): void {
     $apiKey = issuedKeyToRotate($this->admin);
 
-    app(RotateApiKeyAction::class)->execute($apiKey, $this->admin, CarbonImmutable::now()->addDays(91));
-})->throws(InvalidArgumentException::class, 'An API key may last at most 90 days.');
+    app(RotateApiKeyAction::class)->execute($apiKey, $this->admin, CarbonImmutable::now()->addDays(366));
+})->throws(InvalidArgumentException::class, 'An API key may last at most 365 days.');
 
-it('refuses to boot with a lifetime above the 90-day ceiling or below one day', function (mixed $configuredDays): void {
+it('refuses to boot with a lifetime above the 365-day ceiling or below one day', function (mixed $configuredDays): void {
     config(['api.key_max_lifetime_days' => $configuredDays]);
 
     expect(fn () => app(ApiKeyLifetimeService::class)->maximumLifetimeDays())
-        ->toThrow(RuntimeException::class, 'API_KEY_MAX_LIFETIME_DAYS must be a whole number of days from 1 to 90.')
+        ->toThrow(RuntimeException::class, 'API_KEY_MAX_LIFETIME_DAYS must be a whole number of days from 1 to 365.')
         ->and(fn () => (new AppServiceProvider(app()))->boot())
-        ->toThrow(RuntimeException::class, 'API_KEY_MAX_LIFETIME_DAYS must be a whole number of days from 1 to 90.');
+        ->toThrow(RuntimeException::class, 'API_KEY_MAX_LIFETIME_DAYS must be a whole number of days from 1 to 365.');
 })->with([
-    'above the ceiling' => 91,
+    'above the ceiling' => 366,
     'zero' => 0,
     'negative' => -5,
     'not a number' => 'ninety',
@@ -173,7 +176,7 @@ it('accepts a lower lifetime and the ceiling itself', function (): void {
     expect($lifetime->maximumLifetimeDays())->toBe(1)
         ->and($lifetime->latestExpiryFor(CarbonImmutable::now())->equalTo(now()->addDay()))->toBeTrue();
 
-    config(['api.key_max_lifetime_days' => 90]);
+    config(['api.key_max_lifetime_days' => 365]);
 
     expect($lifetime->maximumLifetimeDays())->toBe(ApiKeyLifetimeService::MAXIMUM_LIFETIME_DAYS);
 });
@@ -192,19 +195,19 @@ dataset('expiry offsets', [
 ]);
 
 it('checks and stores an expiry sent with an offset as the same instant, at creation', function (string $offset): void {
-    $atTheLimit = now()->addDays(90)->setTimezone($offset)->toIso8601String();
-    $pastTheLimit = now()->addDays(90)->addSecond()->setTimezone($offset)->toIso8601String();
+    $atTheLimit = now()->addDays(365)->setTimezone($offset)->toIso8601String();
+    $pastTheLimit = now()->addDays(365)->addSecond()->setTimezone($offset)->toIso8601String();
 
     $this->actingAs($this->admin)
         ->postJson(route('admin.api-keys.store'), apiKeyCreationPayload(['expires_at' => $pastTheLimit]))
         ->assertUnprocessable()
-        ->assertJsonValidationErrors(['expires_at' => 'An API key may last at most 90 days.']);
+        ->assertJsonValidationErrors(['expires_at' => 'An API key may last at most 365 days.']);
 
     $this->actingAs($this->admin)
         ->post(route('admin.api-keys.store'), apiKeyCreationPayload(['expires_at' => $atTheLimit]))
         ->assertSessionHasNoErrors();
 
-    expect(DB::table('api_keys')->value('expires_at'))->toBe(now()->addDays(90)->utc()->format('Y-m-d H:i:s'));
+    expect(DB::table('api_keys')->value('expires_at'))->toBe(now()->addDays(365)->utc()->format('Y-m-d H:i:s'));
 })->with('expiry offsets');
 
 it('checks and stores an expiry sent with an offset as the same instant, at rotation', function (string $offset): void {
@@ -212,26 +215,26 @@ it('checks and stores an expiry sent with an offset as the same instant, at rota
 
     $this->actingAs($this->admin)
         ->putJson(route('admin.api-keys.secret.update', $apiKey->public_id), [
-            'expires_at' => now()->addDays(90)->addSecond()->setTimezone($offset)->toIso8601String(),
+            'expires_at' => now()->addDays(365)->addSecond()->setTimezone($offset)->toIso8601String(),
         ])
         ->assertUnprocessable();
 
     $this->actingAs($this->admin)
         ->put(route('admin.api-keys.secret.update', $apiKey->public_id), [
-            'expires_at' => now()->addDays(90)->setTimezone($offset)->toIso8601String(),
+            'expires_at' => now()->addDays(365)->setTimezone($offset)->toIso8601String(),
         ])
         ->assertSessionHasNoErrors();
 
     $rotation = Activity::query()->where('log_name', 'api-keys')->where('event', 'rotated')->sole();
 
-    expect(DB::table('api_keys')->where('id', $apiKey->getKey())->value('expires_at'))->toBe(now()->addDays(90)->utc()->format('Y-m-d H:i:s'))
-        ->and($rotation->properties?->get('expires_at'))->toBe(now()->addDays(90)->utc()->toIso8601String());
+    expect(DB::table('api_keys')->where('id', $apiKey->getKey())->value('expires_at'))->toBe(now()->addDays(365)->utc()->format('Y-m-d H:i:s'))
+        ->and($rotation->properties?->get('expires_at'))->toBe(now()->addDays(365)->utc()->toIso8601String());
 })->with('expiry offsets');
 
 it('stores the instant checked when code passes an expiry with an offset', function (string $offset): void {
     $created = app(CreateApiKeyAction::class)->execute(
         $this->admin,
-        new ApiKeyData('From code', [ApiKeyScopeEnum::UsersRead->value], expiresAt: CarbonImmutable::now()->addDays(90)->setTimezone($offset)),
+        new ApiKeyData('From code', [ApiKeyScopeEnum::UsersRead->value], expiresAt: CarbonImmutable::now()->addDays(365)->setTimezone($offset)),
     );
     $rotated = app(RotateApiKeyAction::class)->execute(
         $created->apiKey,
@@ -242,7 +245,7 @@ it('stores the instant checked when code passes an expiry with an offset', funct
     expect($rotated->apiKey->fresh()?->expires_at->equalTo(now()->addDays(89)))->toBeTrue()
         ->and(fn () => app(CreateApiKeyAction::class)->execute(
             $this->admin,
-            new ApiKeyData('Too long', [ApiKeyScopeEnum::UsersRead->value], expiresAt: CarbonImmutable::now()->addDays(90)->addSecond()->setTimezone($offset)),
+            new ApiKeyData('Too long', [ApiKeyScopeEnum::UsersRead->value], expiresAt: CarbonImmutable::now()->addDays(365)->addSecond()->setTimezone($offset)),
         ))->toThrow(InvalidArgumentException::class);
 })->with('expiry offsets');
 
@@ -253,13 +256,15 @@ it('refuses an expiry that is not a date', function (): void {
         ->assertJsonValidationErrors(['expires_at' => 'The expires at field must be a valid date.']);
 });
 
-it('defaults to a 90-day lifetime and accepts a lifetime configured as text', function (): void {
+it('defaults to a 90-day suggestion under a 365-day ceiling and honours lower ceilings', function (): void {
     $lifetime = app(ApiKeyLifetimeService::class);
     config(['api' => Arr::except(config('api'), 'key_max_lifetime_days')]);
 
-    expect($lifetime->maximumLifetimeDays())->toBe(90);
+    expect($lifetime->maximumLifetimeDays())->toBe(365)
+        ->and($lifetime->defaultExpiryFor(CarbonImmutable::now())->equalTo(now()->addDays(90)))->toBeTrue();
 
     config(['api.key_max_lifetime_days' => '30']);
 
-    expect($lifetime->maximumLifetimeDays())->toBe(30);
+    expect($lifetime->maximumLifetimeDays())->toBe(30)
+        ->and($lifetime->defaultExpiryFor(CarbonImmutable::now())->equalTo(now()->addDays(30)))->toBeTrue();
 });

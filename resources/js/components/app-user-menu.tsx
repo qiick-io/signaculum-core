@@ -2,7 +2,6 @@ import { router, usePage } from '@inertiajs/react';
 import { NavUser } from '@/components/nav-user';
 import { UserMenuContent } from '@/components/user-menu-content';
 import { useAccessibilityPreferences } from '@/hooks/use-accessibility-preferences';
-import { useAppearance } from '@/hooks/use-appearance';
 import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
 import i18n from '@/lib/i18n';
 import { logout } from '@/routes';
@@ -12,14 +11,13 @@ import type { User } from '@/types';
 
 /**
  * Signaculum's user menu on the registry `nav-user` item (app-ui): profile settings, language
- * (saved on the server, then applied to i18next and `<html lang>`), appearance, accessibility
+ * (saved on the server, then applied to i18next and `<html lang>`), accessibility
  * and logout. The registry components are generic; this wires them to Signaculum's routes, hooks
  * and shared props.
  */
 function AppUserMenuContent({ user }: { user: User }) {
     const cleanup = useMobileNavigation();
     const { locale, availableLocales } = usePage().props;
-    const { appearance, updateAppearance } = useAppearance();
     const {
         highContrastEnabled,
         reduceMotionEnabled,
@@ -59,7 +57,6 @@ function AppUserMenuContent({ user }: { user: User }) {
                 options: availableLocales,
                 onChange: changeLocale,
             }}
-            appearance={{ value: appearance, onChange: updateAppearance }}
             accessibility={{
                 highContrast: highContrastEnabled,
                 reduceMotion: reduceMotionEnabled,

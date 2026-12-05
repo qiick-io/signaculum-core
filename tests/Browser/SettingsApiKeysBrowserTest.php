@@ -1,0 +1,143 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Models\ApiKey;
+use App\Models\User;
+
+require_once __DIR__.'/BrowserSeedHelpers.php';
+
+it('orders the settings navigation and links to the single organisation key console', function (string $mode): void {
+    $this->actingAs(instanceAdmin());
+    $page = visitA11y(route('profile.edit', absolute: false), $mode);
+    $browserPage = $page->page()->setViewportSize(390, 844);
+    $navigation = $browserPage->getByRole('navigation', ['name' => 'Settings', 'exact' => true]);
+    $navigation->waitFor();
+
+    expect($navigation->getByRole('link')->allTextContents())->toBe([
+        'Profile', 'Security', 'Sessions', 'Connected apps', 'General', 'Localization',
+        'Authentication & Security', 'Appearance', 'Email templates', 'Webhooks', 'API keys', 'Report a Bug',
+    ])->and($navigation->getByRole('link', ['name' => 'Profile', 'exact' => true])->getAttribute('aria-current'))->toBe('page');
+    $page->assertSee('Manage your account and settings.');
+
+    $browserPage->getByLabel('Personal theme', true)->selectOption('dark');
+    $page->assertScript('() => document.documentElement.classList.contains("dark")', true);
+    $navigation->getByRole('link', ['name' => 'Appearance', 'exact' => true])->click();
+    $page->assertPathIs(route('appearance.edit', absolute: false))->assertNoJavaScriptErrors();
+    $navigation->getByRole('link', ['name' => 'API keys', 'exact' => true])->click();
+    $page->assertPathIs(route('settings.organisation-api-keys.index', absolute: false))->assertNoJavaScriptErrors();
+    expect($navigation->getByRole('link', ['name' => 'API keys', 'exact' => true])->getAttribute('aria-current'))->toBe('page');
+
+    $page = visitA11y(route('admin.api-keys.index', absolute: false), $mode);
+    $page->assertSee('Instance API keys');
+    $page->page()->getByRole('link', ['name' => 'Organisation API keys', 'exact' => true])->click();
+    $page->assertPathIs(route('settings.organisation-api-keys.index', absolute: false))->assertNoJavaScriptErrors();
+
+    $this->actingAs(User::factory()->create());
+    $page = visitA11y(route('profile.edit', absolute: false), $mode);
+    $links = $page->page()->getByRole('navigation', ['name' => 'Settings', 'exact' => true])->getByRole('link');
+
+    expect($links->allTextContents())->toBe(['Profile', 'Security', 'Sessions', 'Connected apps', 'Report a Bug']);
+})->with(['light', 'dark']);
+
+it('issues a key with localized expiry, shows its secret once and confirms revocation', function (string $mode, string $locale, string $dateFormat): void {
+    $admin = instanceAdmin();
+    $admin->forceFill(['locale' => $locale])->save();
+    $this->actingAs($admin);
+
+    $path = route('admin.api-keys.index', absolute: false);
+    $page = visitA11y($path, $mode);
+    $browserPage = $page->page();
+    $create = $browserPage->locator('button[data-slot="dialog-trigger"]')->first();
+    $create->click();
+
+    $dialog = $browserPage->getByRole('dialog');
+    $dialog->locator('#api-key-create-form-name')->fill('Browser integration');
+    expect($dialog->locator('select[name="organisation_id"]')->count())->toBe(0);
+    $permissions = $dialog->locator('fieldset select')->first();
+    $permissions->selectOption('write');
+
+    $calendar = $dialog->locator('button[aria-haspopup="dialog"]');
+    $calendar->press('Enter');
+    $browserPage->getByRole('grid')->waitFor();
+    $browserPage->locator(':focus')->press('Escape');
+    $dialog->locator('button[aria-haspopup="dialog"]:focus')->waitFor();
+
+    $expiry = now()->addDays(3)->startOfDay();
+    $expiryInput = $dialog->locator('input[type="text"][required]')->last();
+    $submit = $dialog->locator('button[form="api-key-create-form"]');
+    $expiryInput->fill('invalid');
+    $submit->click();
+    $dialog->locator('input[aria-invalid="true"]')->waitFor();
+    $expiryInput->fill(now()->addDays(366)->format($dateFormat));
+    $submit->click();
+    $dialog->locator('input[aria-invalid="true"]')->waitFor();
+    expect(ApiKey::query()->where('name', 'Browser integration')->exists())->toBeFalse();
+    $expiryInput->fill($expiry->format($dateFormat));
+    $submit->click();
+
+    $secret = $browserPage->locator('[data-test="api-key-secret-value"]');
+    $secret->waitFor();
+    $plainTextKey = $secret->inputValue();
+    $done = $browserPage->locator('[data-test="api-key-secret-done"]');
+    expect($plainTextKey)->not->toBeEmpty()
+        ->and($done->isDisabled())->toBeTrue();
+    $secret->press('Escape');
+    expect($secret->isVisible())->toBeTrue();
+
+    $browserPage->locator('[data-test="api-key-secret-acknowledge"]')->click();
+    $done->click();
+    $secret->waitFor(['state' => 'detached']);
+    $key = ApiKey::query()->where('name', 'Browser integration')->sole();
+    expect($key->scopes)->toBe(['users:write'])
+        ->and($key->expires_at->toDateTimeString())->toBe($expiry->toDateTimeString());
+
+    $browserPage->setViewportSize(390, 844);
+    expect($browserPage->evaluate(<<<'JS'
+        () => {
+            const panel = document.querySelector('[data-slot="table-panel-scroll"]');
+            const name = panel?.querySelector('td[data-pinned="left"]');
+            const actions = panel?.querySelector('td[data-pinned="right"]');
+
+            if (!panel || !name || !actions) {
+                return false;
+            }
+
+            const left = name.getBoundingClientRect().left;
+            const right = actions.getBoundingClientRect().right;
+            panel.scrollLeft = panel.scrollWidth;
+
+            return panel.scrollLeft > 0
+                && Math.abs(name.getBoundingClientRect().left - left) < 1
+                && Math.abs(actions.getBoundingClientRect().right - right) < 1
+                && document.documentElement.scrollWidth === window.innerWidth;
+        }
+        JS))->toBeTrue();
+
+    $browserPage->locator('[data-test="api-key-rotate"]')->click();
+    $secret->waitFor();
+    expect(hash('sha256', $secret->inputValue()))->not->toBe(hash('sha256', $plainTextKey));
+    $browserPage->locator('[data-test="api-key-secret-acknowledge"]')->click();
+    $done->click();
+    $secret->waitFor(['state' => 'detached']);
+
+    $revoke = $browserPage->locator('[data-test="api-key-revoke"]');
+    $revoke->click();
+    $confirmation = $browserPage->getByRole('alertdialog');
+    $confirmation->waitFor();
+    $browserPage->locator(':focus')->press('Escape');
+    $confirmation->waitFor(['state' => 'detached']);
+    expect($key->fresh()->isRevoked())->toBeFalse();
+
+    $revoke->click();
+    $confirmation->locator('button')->last()->click();
+    $revoke->waitFor(['state' => 'detached']);
+    $confirmation->waitFor(['state' => 'detached']);
+    expect($key->fresh()->isRevoked())->toBeTrue()
+        ->and($key->fresh()->expires_at->toDateTimeString())->toBe($expiry->toDateTimeString());
+    $page->assertSee('Browser integration')->assertNoJavaScriptErrors();
+    visitA11y($path, $mode)->assertNotPresent('[data-test="api-key-secret-dialog"]');
+})->with([
+    ['light', 'en', 'm/d/Y'],
+    ['dark', 'de', 'd.m.Y'],
+]);

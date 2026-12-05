@@ -8,6 +8,7 @@ import { SettingsFormActions } from '@/components/settings-form-actions';
 import { Button } from '@/components/ui/button';
 import {
     Field,
+    FieldDescription,
     FieldError,
     FieldGroup,
     FieldLabel,
@@ -18,11 +19,14 @@ import {
     NativeSelectOption,
 } from '@/components/ui/native-select';
 import { Separator } from '@/components/ui/separator';
+import { useAppearance } from '@/hooks/use-appearance';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { edit, exportMethod } from '@/routes/profile';
 import { send } from '@/routes/verification';
 import type { BreadcrumbItem } from '@/types';
+
+const themeModes = ['system', 'light', 'dark'] as const;
 
 /**
  * User profile settings: name, email, locale and timezone (fleet / instituta shape).
@@ -327,24 +331,11 @@ export default function Profile({
 
                     <Separator />
 
-                    <div className="space-y-4">
-                        <Heading
-                            variant="small"
-                            title={t('settings.profile.exportTitle')}
-                            description={t(
-                                'settings.profile.exportDescription',
-                            )}
-                        />
-                        <Button asChild variant="outline" className="w-fit">
-                            <a
-                                href={exportMethod.url()}
-                                data-test="download-account-export"
-                            >
-                                <Download className="size-4" aria-hidden />
-                                {t('settings.profile.exportDownload')}
-                            </a>
-                        </Button>
-                    </div>
+                    <PersonalThemePreference />
+
+                    <Separator />
+
+                    <AccountDataExport />
 
                     <Separator />
 
@@ -364,5 +355,66 @@ export default function Profile({
                 </div>
             </SettingsLayout>
         </AppLayout>
+    );
+}
+
+/** Applies a browser colour mode independently of the installation theme. */
+function PersonalThemePreference() {
+    const { t } = useTranslation();
+    const { appearance, updateAppearance } = useAppearance();
+
+    return (
+        <Field>
+            <FieldLabel htmlFor="personal-theme">
+                {t('settings.profile.personalTheme')}
+            </FieldLabel>
+            <NativeSelect
+                id="personal-theme"
+                value={appearance}
+                aria-describedby="personal-theme-description"
+                onChange={(event) => {
+                    const selectedMode = themeModes.find(
+                        (mode) => mode === event.target.value,
+                    );
+
+                    if (selectedMode) {
+                        updateAppearance(selectedMode);
+                    }
+                }}
+            >
+                {themeModes.map((mode) => (
+                    <NativeSelectOption key={mode} value={mode}>
+                        {t(`settings.appearance.${mode}`)}
+                    </NativeSelectOption>
+                ))}
+            </NativeSelect>
+            <FieldDescription id="personal-theme-description">
+                {t('settings.profile.personalThemeDescription')}
+            </FieldDescription>
+        </Field>
+    );
+}
+
+/** Downloads the signed-in user’s export through the account export endpoint. */
+function AccountDataExport() {
+    const { t } = useTranslation();
+
+    return (
+        <div className="space-y-4">
+            <Heading
+                variant="small"
+                title={t('settings.profile.exportTitle')}
+                description={t('settings.profile.exportDescription')}
+            />
+            <Button asChild variant="outline" className="w-fit">
+                <a
+                    href={exportMethod.url()}
+                    data-test="download-account-export"
+                >
+                    <Download className="size-4" aria-hidden />
+                    {t('settings.profile.exportDownload')}
+                </a>
+            </Button>
+        </div>
     );
 }

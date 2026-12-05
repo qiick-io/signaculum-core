@@ -42,6 +42,8 @@ export type Auth = {
     canShowActivityLogs: boolean;
     /** Derived: shows the Admin → Groups nav (prefer useCan). */
     canManageGroups: boolean;
+    /** The installation boundary and key-list permission are both active. */
+    canViewInstanceApiKeys?: boolean;
     /** Present while an instance admin is viewing as another user. */
     impersonation: ImpersonationState | null;
 };

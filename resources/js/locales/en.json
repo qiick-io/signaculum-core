@@ -104,7 +104,7 @@
         "applications": "Applications",
         "activityLog": "Activity Log",
         "organizations": "Organisations",
-        "apiKeys": "API keys",
+        "apiKeys": "Instance API keys",
         "agents": "Agents",
         "groups": "Groups"
     },
@@ -119,7 +119,7 @@
             "brandContrastWarning": "This brand colour does not meet WCAG AA contrast (4.5:1 text / 3:1 UI). Try a darker or lighter shade.",
             "brandingDescription": "Brand colour used in the app chrome and on login",
             "brandingTitle": "Branding",
-            "breadcrumb": "Appearance settings",
+            "breadcrumb": "Appearance",
             "changeFile": "Change file",
             "chooseFile": "Choose file",
             "clearCustomColor": "Clear custom colour",
@@ -131,7 +131,7 @@
             "defaultThemeDescription": "Used when a user has not chosen a personal light/dark preference",
             "defaultThemeTitle": "Default theme",
             "description": "Branding, theme and the default light or dark mode",
-            "head": "Appearance settings",
+            "head": "Appearance",
             "light": "Light",
             "noFile": "No file selected",
             "presetPreviewDark": "Dark",
@@ -152,7 +152,8 @@
             "themePresetDescription": "Pick a built-in palette. A custom brand colour still overrides primary.",
             "themePresetIndaco": "Indaco",
             "themePresetTitle": "Theme preset",
-            "title": "Appearance settings"
+            "title": "Appearance settings",
+            "pageDescription": "Choose the theme and branding for this instance."
         },
         "connectedApplications": {
             "breadcrumb": "Connected apps",
@@ -173,17 +174,18 @@
             "title": "Connected apps"
         },
         "instance": {
-            "breadcrumb": "Instance settings",
+            "breadcrumb": "General",
             "defaultLanguage": "Default language",
             "description": "Description",
             "generalDescription": "Name, description and support link of this Signaculum",
             "generalTitle": "General",
-            "head": "Instance settings",
+            "head": "General",
             "localization": {
-                "breadcrumb": "Localization settings",
+                "breadcrumb": "Localization",
                 "description": "Default language for people without a personal choice, the login page included",
-                "head": "Localization settings",
-                "title": "Default language"
+                "head": "Localization",
+                "title": "Default language",
+                "pageDescription": "Set the default interface language for this instance."
             },
             "loginMaxAttempts": "Max login attempts per minute",
             "name": "Name",
@@ -212,8 +214,9 @@
             "registrationTitle": "User registration",
             "securityDescription": "Password strength, login limits, and two-factor policy",
             "securityNav": {
-                "breadcrumb": "Authentication & security",
-                "head": "Authentication & security"
+                "breadcrumb": "Authentication & Security",
+                "head": "Authentication & Security",
+                "pageDescription": "Manage sign-in methods and security policies for this instance."
             },
             "securityTitle": "Security",
             "twoFactorRequired": "Require two-factor authentication for all users",
@@ -248,7 +251,8 @@
                     "reset": "Password reset",
                     "invitation": "Invitation",
                     "email_login_code": "Email sign-in code"
-                }
+                },
+                "pageDescription": "Customize the emails this instance sends."
             },
             "passwordMinLength": "Minimum password length",
             "passwordRequireMixedCase": "Require upper and lower case letters",
@@ -263,7 +267,7 @@
             "appearance": "Appearance",
             "authSecurity": "Authentication & Security",
             "connectedApplications": "Connected apps",
-            "description": "Manage your profile and account settings",
+            "description": "Manage your account and settings.",
             "general": "General",
             "localization": "Localization",
             "navAria": "Settings",
@@ -278,25 +282,27 @@
             "webhooks": "Webhooks"
         },
         "profile": {
-            "breadcrumb": "Profile settings",
+            "breadcrumb": "Profile",
             "description": "Update your first name, last name, email, language and timezone",
-            "head": "Profile settings",
+            "head": "Profile",
             "linkSent": "A new verification link has been sent to your email address.",
             "locale": "Language",
             "resend": "Click here to resend the verification email.",
             "timezone": "Timezone",
-            "title": "Profile information",
+            "title": "Profile",
             "unverified": "Your email address is unverified.",
             "exportTitle": "Download your data",
             "exportDescription": "A JSON file with your profile, organisations, sessions and connected apps. Passwords and two-factor secrets are never included.",
-            "exportDownload": "Download JSON"
+            "exportDownload": "Download JSON",
+            "personalTheme": "Personal theme",
+            "personalThemeDescription": "Choose the colour mode for this browser."
         },
         "security": {
             "addPasskey": "Add passkey",
-            "breadcrumb": "Security settings",
+            "breadcrumb": "Security",
             "currentPassword": "Current password",
             "deletePasskey": "Delete",
-            "head": "Security settings",
+            "head": "Security",
             "newPassword": "New password",
             "passkeyCreated": "Added {{date}}",
             "passkeyName": "Passkey name",
@@ -308,7 +314,8 @@
             "passkeysUnsupported": "Passkeys are not supported in this browser.",
             "passwordDescription": "Ensure your account is using a long, random password to stay secure",
             "passwordTitle": "Update password",
-            "savePassword": "Save password"
+            "savePassword": "Save password",
+            "pageDescription": "Manage your password and sign-in methods."
         },
         "sessions": {
             "breadcrumb": "Sessions",
@@ -331,7 +338,7 @@
             "signOut": "Sign out",
             "signOutOthers": "Sign out of all other browsers",
             "thisDevice": "This device",
-            "title": "Signed-in browsers"
+            "title": "Sessions"
         },
         "deleteAccount": {
             "title": "Delete account",
@@ -645,21 +652,19 @@
             }
         },
         "apiKeys": {
-            "head": "API keys",
-            "title": "API keys",
-            "description": "Bearer keys for the Admin REST API. Secrets are shown once; scopes gate each resource.",
-            "add": "Create key",
+            "title": "Instance API keys",
+            "organisationLink": "Organisation API keys",
             "empty": "No API keys yet.",
-            "secretTitle": "API key secret (shown once)",
             "createTitle": "Create API key",
-            "formDescription": "Choose scopes carefully. Prefer read scopes for automation that only lists data.",
-            "scopes": "Scopes",
-            "active": "Active",
-            "inactive": "Revoked or expired",
-            "revoke": "Revoke",
-            "expiresAt": "Expires on",
-            "expiresAtHint": "Every key expires. The latest allowed date is {{date}}.",
-            "expiresOn": "Expires {{date}}"
+            "expiresAtHint": "Keys expire at 00:00 UTC on the chosen date. The latest allowed date is {{date}}.",
+            "search": "Search API keys",
+            "emptyDescription": "Create a key to authenticate requests to the Admin REST API.",
+            "noGrantableAccess": "You need permission to manage API keys for this instance or an organisation.",
+            "resources": {
+                "users": "Users",
+                "applications": "Applications",
+                "organisations": "Organisations"
+            }
         },
         "agents": {
             "head": "Agents",
@@ -952,5 +957,125 @@
         "sheetDescription": "Pick a field, then its values. Changes apply right away.",
         "timeRange": "Time range",
         "to": "To"
+    },
+    "apiKeys": {
+        "form": {
+            "requiredHint": "Fields marked with * are required.",
+            "name": "Name",
+            "nameRequired": "Enter a name.",
+            "nameDescription": "Say what uses the key, so it can be found when it has to be rotated or revoked.",
+            "restrictions": "Restrictions",
+            "restrictionsDescription": "Optional limits on how the key can be used.",
+            "expiresAt": "Expires",
+            "expiresAtDescription": "The key stops working at this time. You are notified before it does.",
+            "ipAllowlist": "Allowed IP addresses",
+            "ipAllowlistDescription": "Addresses or CIDR ranges, separated by commas. Requests from anywhere else are refused.",
+            "ipAllowlistPlaceholder": "203.0.113.4, 10.0.0.0/8",
+            "rateLimit": "Requests per minute",
+            "rateLimitDescription": "Requests above this limit are refused with 429 until the minute is over.",
+            "role": "Role",
+            "selectRole": "Choose a role"
+        },
+        "scopes": {
+            "legend": "Permissions",
+            "description": "What the key can do with each resource. Write includes read.",
+            "none": "No access",
+            "unavailable": "Your account cannot grant access to this resource.",
+            "unavailableLevel": "The selected access level is unavailable. Choose another level.",
+            "read": "Read",
+            "write": "Write"
+        },
+        "secret": {
+            "createdTitle": "Copy the key for “{{name}}”",
+            "rotatedTitle": "Copy the new secret for “{{name}}”",
+            "description": "This is the only time the key is shown. It is not stored and cannot be shown again: put it in your password manager or secret store now.",
+            "previousSecretValidUntil": "The previous secret keeps working until {{date}}.",
+            "label": "API key",
+            "copy": "Copy the key",
+            "copied": "Key copied to the clipboard",
+            "copyFailed": "The key could not be copied. It is selected: copy it with your keyboard.",
+            "announcement": "API key for {{name}} created. It is shown only once.",
+            "acknowledge": "I have stored the key somewhere safe",
+            "done": "Done"
+        },
+        "list": {
+            "name": "Name",
+            "key": "Key",
+            "permissions": "Permissions",
+            "lastUsed": "Last used",
+            "expires": "Expires",
+            "status": "Status",
+            "actions": "Actions",
+            "never": "Never",
+            "neverUsed": "Never used",
+            "noPermissions": "No permissions",
+            "rotate": "Rotate {{name}}",
+            "revoke": "Revoke {{name}}"
+        },
+        "status": {
+            "active": "Active",
+            "expired": "Expired",
+            "revoked": "Revoked"
+        },
+        "revoke": {
+            "title": "Revoke “{{name}}”?",
+            "description": "Every request with this key is refused from now on. The key stays in the list and in the activity log; it cannot be used again.",
+            "confirm": "Revoke"
+        }
+    },
+    "datePicker": {
+        "boundsError": "The available dates are configured incorrectly.",
+        "chooseDate": "Choose date for {{label}}",
+        "clear": "Clear",
+        "close": "Close",
+        "deviceTimeZone": "device time",
+        "empty": "{{label}}: no value.",
+        "format": "Enter a date in this format: {{example}}.",
+        "formatError": "Enter a valid value in this format: {{example}}. Use a four-digit year.",
+        "maximumError": "Enter a value on or before {{max}}.",
+        "minimumError": "Enter a value on or after {{min}}.",
+        "nextMonth": "Go to the next month",
+        "previousMonth": "Go to the previous month",
+        "required": "Enter a value.",
+        "selected": "{{label}}: {{value}}.",
+        "timeZoneError": "The time zone is invalid.",
+        "today": "Today, {{date}}",
+        "zonedFormat": "Format: {{example}} ({{timeZone}})."
+    },
+    "settingsNavigation": {
+        "title": "Settings",
+        "groups": {
+            "account": "Account",
+            "instance": "Instance",
+            "domain": "Organisations"
+        },
+        "items": {
+            "profile": "Profile",
+            "security": "Security",
+            "sessions": "Sessions",
+            "connected-apps": "Connected apps",
+            "general": "General",
+            "localization": "Localization",
+            "authentication-security": "Authentication & Security",
+            "appearance": "Appearance",
+            "email-templates": "Email templates",
+            "webhooks": "Webhooks",
+            "report-a-bug": "Report a Bug",
+            "api-keys": "API keys"
+        }
+    },
+    "secretOnce": {
+        "description": "This is the only time the secret is shown. It is not stored in plain text and cannot be shown again: put it in your password manager or secret store now.",
+        "label": "Secret",
+        "copy": "Copy the secret",
+        "copied": "Secret copied to the clipboard",
+        "copyFailed": "The secret could not be copied. It is selected: copy it with your keyboard.",
+        "acknowledge": "I have stored the secret somewhere safe",
+        "done": "Done"
+    },
+    "dateRangePicker": {
+        "start": "Start date and time",
+        "end": "End date and time",
+        "apply": "Apply"
     }
 }

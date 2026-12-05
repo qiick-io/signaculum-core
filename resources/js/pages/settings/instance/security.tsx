@@ -85,6 +85,15 @@ export default function InstanceSecuritySettingsPage({
             </h1>
 
             <SettingsLayout>
+                <Heading
+                    variant="small"
+                    title={t(
+                        'settingsNavigation.items.authentication-security',
+                    )}
+                    description={t(
+                        'settings.instance.securityNav.pageDescription',
+                    )}
+                />
                 {unavailableSecondFactor ? (
                     <Alert variant="warning" className="mb-12">
                         <TriangleAlert />

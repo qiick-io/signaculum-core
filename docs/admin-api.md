@@ -1,7 +1,7 @@
 # Admin REST API
 
 Machine-accessible administration under `/api/v1`, authenticated with Bearer API
-keys managed in **Admin → API keys**. The Inertia UI never calls this API.
+keys for an installation or an organisation.
 
 OpenAPI 3.1: `GET /api/v1/openapi.json` (hand-written; no generator package).
 
@@ -11,9 +11,9 @@ Keys run on [`qiick/laravel-api-keys`](https://github.com/qiick-io/laravel-api-k
 configured in `config/api-keys.php`): token format, verification order, refusals, rate limits,
 rotation and expiry notices are the fleet's, and Signaculum adds its owner rule and lifetime cap.
 
-1. Create a key in **Admin → API keys**. Select a managed organisation to issue a tenant key.
+1. For a tenant key, open **Settings → Organisations → API keys** and select a managed organisation.
    The issuing human membership owns the key, and the credential ceiling follows that
-   membership's live grants. A super-admin can also issue an installation key owned by the
+   membership's live grants. A super-admin can issue an installation key in **Admin → Instance API keys**, owned by the
    singleton `instance_service` principal. The issuer must retain live instance access, and the
    installation ceiling and the key's scopes govern each request. The token is shown once.
 2. Send `Authorization: Bearer sig_live_…` (`sig_test_…` outside production). For a tenant key,
@@ -51,16 +51,16 @@ rotation and expiry notices are the fleet's, and Signaculum adds its owner rule 
    active instance admins; when the creator is not, every active instance admin gets it. A rotation
    sets a new expiry, which gets its own mail.
 9. **Every key expires.** `expires_at` is required at creation and at rotation, in the future and
-   at most `api.key_max_lifetime_days` (`API_KEY_MAX_LIFETIME_DAYS`, 90 by default) after the
+   at most `api.key_max_lifetime_days` (`API_KEY_MAX_LIFETIME_DAYS`, 365 by default) after the
    creation or rotation; the limit itself is allowed. A request without an expiry or past the
    limit is refused with `422` (the console form shows the error); the actions refuse it too.
-   The variable can only lower the 90-day ceiling: a value above 90 (or below 1) stops the
-   application at boot. An expiry sent with a timezone offset is converted to the application
+   The console proposes an expiry 90 days ahead, or the configured maximum if it is lower.
+   A maximum outside 1–365 days stops the application at boot. An expiry sent with a timezone offset is converted to the application
    timezone before it is checked and stored, and `api_keys.expires_at` is `NOT NULL`.
 10. **When the issuer loses instance access**, demotion and deactivation cause their installation
     keys to return `401 invalid_token` on the next request. The unexpired, unrevoked key records
     stay available for review. The other active super-admins get one mail per affected key with
-    a link to **Admin → API keys**. An active super-admin can issue a replacement for any
+    a link to **Admin → Instance API keys**. An active super-admin can issue a replacement for any
     integration that still needs access. Deleting the issuer permanently revokes their keys and
     sends a separate notice, including for keys whose issuer had already been demoted.
 

@@ -126,6 +126,11 @@ export default function Appearance({
             <h1 className="sr-only">{t('settings.appearance.head')}</h1>
 
             <SettingsLayout>
+                <Heading
+                    variant="small"
+                    title={t('settingsNavigation.items.appearance')}
+                    description={t('settings.appearance.pageDescription')}
+                />
                 <Form
                     {...AppearanceSettingsController.update.form()}
                     options={{ preserveScroll: true }}

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Actions\RotateApiKeyAction;
+use App\Enums\ApiKeyManagementAreaEnum;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UpdateApiKeySecretRequest;
 use App\Models\ApiKey;
@@ -25,9 +26,16 @@ final class ApiKeySecretController extends Controller
 
         $issuedApiKey = $rotateApiKeyAction->execute($apiKey, $user, $request->expiresAt());
 
-        $request->session()->flash('plain_text_api_key', $issuedApiKey->plainTextToken);
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('API key rotated.')]);
+        Inertia::flash([
+            'plain_text_api_key' => $issuedApiKey->plainTextToken,
+            'issued_api_key' => [
+                'name' => $issuedApiKey->apiKey->name,
+                'reason' => 'rotated',
+                'previous_secret_valid_until' => $issuedApiKey->apiKey->previous_key_valid_until?->toIso8601String(),
+            ],
+            'toast' => ['type' => 'success', 'message' => __('API key rotated.')],
+        ]);
 
-        return to_route('admin.api-keys.index');
+        return to_route(ApiKeyManagementAreaEnum::forOrganisation($apiKey->organisation_id)->value);
     }
 }

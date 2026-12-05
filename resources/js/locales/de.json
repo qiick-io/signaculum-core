@@ -104,7 +104,7 @@
         "applications": "Anwendungen",
         "activityLog": "Aktivitätsprotokoll",
         "organizations": "Organisationen",
-        "apiKeys": "API-Schlüssel",
+        "apiKeys": "Instanz-API-Schlüssel",
         "agents": "Agenten",
         "groups": "Gruppen"
     },
@@ -119,7 +119,7 @@
             "brandContrastWarning": "Diese Markenfarbe erfüllt nicht den WCAG-AA-Kontrast (4.5:1 Text / 3:1 UI). Bitte eine dunklere oder hellere Nuance wählen.",
             "brandingDescription": "Markenfarbe für App-Oberfläche und Login",
             "brandingTitle": "Branding",
-            "breadcrumb": "Darstellungseinstellungen",
+            "breadcrumb": "Darstellung",
             "changeFile": "Datei ändern",
             "chooseFile": "Datei wählen",
             "clearCustomColor": "Eigene Farbe entfernen",
@@ -131,7 +131,7 @@
             "defaultThemeDescription": "Wird verwendet, wenn der Benutzer keine persönliche Hell/Dunkel-Einstellung gewählt hat",
             "defaultThemeTitle": "Standard-Theme",
             "description": "Instanz-Branding und Standard-Theme aktualisieren",
-            "head": "Darstellungseinstellungen",
+            "head": "Darstellung",
             "light": "Hell",
             "noFile": "Keine Datei ausgewählt",
             "presetPreviewDark": "Dunkel",
@@ -152,7 +152,8 @@
             "themePresetDescription": "Wähle eine integrierte Palette für das Admin. Eine eigene Markenfarbe überschreibt weiterhin Primary.",
             "themePresetIndaco": "Indaco",
             "themePresetTitle": "Theme-Preset",
-            "title": "Darstellungseinstellungen"
+            "title": "Darstellungseinstellungen",
+            "pageDescription": "Wähle das Design und Branding dieser Instanz."
         },
         "connectedApplications": {
             "breadcrumb": "Verbundene Apps",
@@ -173,17 +174,18 @@
             "title": "Verbundene Apps"
         },
         "instance": {
-            "breadcrumb": "Instanzeinstellungen",
+            "breadcrumb": "Allgemein",
             "defaultLanguage": "Standardsprache",
             "description": "Beschreibung",
             "generalDescription": "Instanzidentität und Support-Links",
             "generalTitle": "Allgemein",
-            "head": "Instanzeinstellungen",
+            "head": "Allgemein",
             "localization": {
-                "breadcrumb": "Lokalisierungseinstellungen",
+                "breadcrumb": "Lokalisierung",
                 "description": "Standardsprache der Admin-Oberfläche",
-                "head": "Lokalisierungseinstellungen",
-                "title": "Admin-Sprache"
+                "head": "Lokalisierung",
+                "title": "Admin-Sprache",
+                "pageDescription": "Lege die Standardsprache der Benutzeroberfläche dieser Instanz fest."
             },
             "loginMaxAttempts": "Max. Login-Versuche pro Minute",
             "name": "Name",
@@ -213,7 +215,8 @@
             "securityDescription": "Passwortstärke, Login-Limits und Zwei-Faktor-Richtlinie",
             "securityNav": {
                 "breadcrumb": "Authentifizierung & Sicherheit",
-                "head": "Authentifizierung & Sicherheit"
+                "head": "Authentifizierung & Sicherheit",
+                "pageDescription": "Verwalte Anmeldemethoden und Sicherheitsrichtlinien dieser Instanz."
             },
             "securityTitle": "Sicherheit",
             "twoFactorRequired": "Zwei-Faktor-Authentifizierung für alle Benutzer verlangen",
@@ -248,7 +251,8 @@
                     "reset": "Passwortzurücksetzung",
                     "invitation": "Einladung",
                     "email_login_code": "E-Mail-Anmeldecode"
-                }
+                },
+                "pageDescription": "Passe die E-Mails dieser Instanz an."
             },
             "passwordMinLength": "Mindestlänge des Passworts",
             "passwordRequireMixedCase": "Groß- und Kleinbuchstaben erforderlich",
@@ -263,7 +267,7 @@
             "appearance": "Darstellung",
             "authSecurity": "Authentifizierung & Sicherheit",
             "connectedApplications": "Verbundene Apps",
-            "description": "Profil und Kontoeinstellungen verwalten",
+            "description": "Verwalte dein Konto und deine Einstellungen.",
             "general": "Allgemein",
             "localization": "Lokalisierung",
             "navAria": "Einstellungen",
@@ -278,25 +282,27 @@
             "webhooks": "Webhooks"
         },
         "profile": {
-            "breadcrumb": "Profileinstellungen",
+            "breadcrumb": "Profil",
             "description": "Vorname, Nachname, E-Mail, Sprache und Zeitzone aktualisieren",
-            "head": "Profileinstellungen",
+            "head": "Profil",
             "linkSent": "Ein neuer Bestätigungslink wurde an Ihre E-Mail-Adresse gesendet.",
             "locale": "Sprache",
             "resend": "Hier klicken, um die Bestätigungs-E-Mail erneut zu senden.",
             "timezone": "Zeitzone",
-            "title": "Profilinformationen",
+            "title": "Profil",
             "unverified": "Ihre E-Mail-Adresse ist nicht bestätigt.",
             "exportTitle": "Ihre Daten herunterladen",
             "exportDescription": "Eine JSON-Datei mit Profil, Organisationen, Sitzungen und verbundenen Apps. Passwörter und 2FA-Geheimnisse sind nie enthalten.",
-            "exportDownload": "JSON herunterladen"
+            "exportDownload": "JSON herunterladen",
+            "personalTheme": "Persönliches Design",
+            "personalThemeDescription": "Wähle den Farbmodus für diesen Browser."
         },
         "security": {
             "addPasskey": "Passkey hinzufügen",
-            "breadcrumb": "Sicherheitseinstellungen",
+            "breadcrumb": "Sicherheit",
             "currentPassword": "Aktuelles Passwort",
             "deletePasskey": "Löschen",
-            "head": "Sicherheitseinstellungen",
+            "head": "Sicherheit",
             "newPassword": "Neues Passwort",
             "passkeyCreated": "Hinzugefügt {{date}}",
             "passkeyName": "Passkey-Name",
@@ -308,7 +314,8 @@
             "passkeysUnsupported": "Passkeys werden in diesem Browser nicht unterstützt.",
             "passwordDescription": "Verwenden Sie ein langes, zufälliges Passwort, um Ihr Konto zu schützen",
             "passwordTitle": "Passwort aktualisieren",
-            "savePassword": "Passwort speichern"
+            "savePassword": "Passwort speichern",
+            "pageDescription": "Verwalte dein Passwort und deine Anmeldemethoden."
         },
         "sessions": {
             "breadcrumb": "Sitzungen",
@@ -331,7 +338,7 @@
             "signOut": "Abmelden",
             "signOutOthers": "Von allen anderen Browsern abmelden",
             "thisDevice": "Dieses Gerät",
-            "title": "Angemeldete Browser"
+            "title": "Sitzungen"
         },
         "deleteAccount": {
             "title": "Konto löschen",
@@ -645,21 +652,19 @@
             }
         },
         "apiKeys": {
-            "head": "API-Schlüssel",
-            "title": "API-Schlüssel",
-            "description": "Bearer-Schlüssel für die Admin-REST-API. Geheimnisse werden einmal angezeigt; Scopes steuern jede Ressource.",
-            "add": "Schlüssel erstellen",
+            "title": "Instanz-API-Schlüssel",
+            "organisationLink": "API-Schlüssel für Organisationen",
             "empty": "Noch keine API-Schlüssel.",
-            "secretTitle": "API-Schlüsselgeheimnis (nur einmal sichtbar)",
             "createTitle": "API-Schlüssel erstellen",
-            "formDescription": "Scopes sorgfältig wählen. Lese-Scopes für Automationen bevorzugen, die nur listen.",
-            "scopes": "Scopes",
-            "active": "Aktiv",
-            "inactive": "Widerrufen oder abgelaufen",
-            "revoke": "Widerrufen",
-            "expiresAt": "Läuft ab am",
-            "expiresAtHint": "Jeder Schlüssel läuft ab. Das späteste erlaubte Datum ist {{date}}.",
-            "expiresOn": "Läuft ab am {{date}}"
+            "expiresAtHint": "Schlüssel laufen am gewählten Datum um 00:00 UTC ab. Das späteste erlaubte Datum ist {{date}}.",
+            "search": "API-Schlüssel suchen",
+            "emptyDescription": "Erstelle einen Schlüssel, um Anfragen an die Admin-REST-API zu authentifizieren.",
+            "noGrantableAccess": "Du benötigst die Berechtigung, API-Schlüssel für diese Instanz oder eine Organisation zu verwalten.",
+            "resources": {
+                "users": "Benutzer",
+                "applications": "Anwendungen",
+                "organisations": "Organisationen"
+            }
         },
         "agents": {
             "head": "Agenten",
@@ -952,5 +957,125 @@
         "sheetDescription": "Wählen Sie ein Feld und dann seine Werte. Änderungen gelten sofort.",
         "timeRange": "Zeitraum",
         "to": "Bis"
+    },
+    "apiKeys": {
+        "form": {
+            "requiredHint": "Mit * markierte Felder sind Pflichtfelder.",
+            "name": "Name",
+            "nameRequired": "Gib einen Namen ein.",
+            "nameDescription": "Geben Sie an, was den Schlüssel verwendet, damit er sich beim Rotieren oder Widerrufen finden lässt.",
+            "restrictions": "Einschränkungen",
+            "restrictionsDescription": "Optionale Einschränkungen für die Nutzung des Schlüssels.",
+            "expiresAt": "Läuft ab",
+            "expiresAtDescription": "Der Schlüssel funktioniert ab diesem Zeitpunkt nicht mehr. Sie werden vorher benachrichtigt.",
+            "ipAllowlist": "Erlaubte IP-Adressen",
+            "ipAllowlistDescription": "Adressen oder CIDR-Bereiche, durch Kommas getrennt. Anfragen von anderen Adressen werden abgelehnt.",
+            "ipAllowlistPlaceholder": "203.0.113.4, 10.0.0.0/8",
+            "rateLimit": "Anfragen pro Minute",
+            "rateLimitDescription": "Anfragen über diesem Limit werden bis zum Ende der Minute mit 429 abgelehnt.",
+            "role": "Rolle",
+            "selectRole": "Rolle auswählen"
+        },
+        "scopes": {
+            "legend": "Berechtigungen",
+            "description": "Was der Schlüssel mit jeder Ressource tun darf. Schreiben schließt Lesen ein.",
+            "none": "Kein Zugriff",
+            "unavailable": "Mit Ihrem Konto können Sie keinen Zugriff auf diese Ressource gewähren.",
+            "unavailableLevel": "Die gewählte Zugriffsstufe ist nicht verfügbar. Wählen Sie eine andere Stufe.",
+            "read": "Lesen",
+            "write": "Schreiben"
+        },
+        "secret": {
+            "createdTitle": "Schlüssel für „{{name}}“ kopieren",
+            "rotatedTitle": "Neues Geheimnis für „{{name}}“ kopieren",
+            "description": "Der Schlüssel wird nur dieses eine Mal angezeigt. Er wird nicht gespeichert und kann nicht erneut angezeigt werden: Legen Sie ihn jetzt in Ihrem Passwort- oder Secret-Manager ab.",
+            "previousSecretValidUntil": "Das bisherige Geheimnis bleibt bis {{date}} gültig.",
+            "label": "API-Schlüssel",
+            "copy": "Schlüssel kopieren",
+            "copied": "Schlüssel in die Zwischenablage kopiert",
+            "copyFailed": "Der Schlüssel konnte nicht kopiert werden. Er ist markiert: Kopieren Sie ihn mit der Tastatur.",
+            "announcement": "API-Schlüssel für {{name}} erstellt. Er wird nur einmal angezeigt.",
+            "acknowledge": "Ich habe den Schlüssel sicher gespeichert",
+            "done": "Fertig"
+        },
+        "list": {
+            "name": "Name",
+            "key": "Schlüssel",
+            "permissions": "Berechtigungen",
+            "lastUsed": "Zuletzt verwendet",
+            "expires": "Läuft ab",
+            "status": "Status",
+            "actions": "Aktionen",
+            "never": "Nie",
+            "neverUsed": "Nie verwendet",
+            "noPermissions": "Keine Berechtigungen",
+            "rotate": "{{name}} rotieren",
+            "revoke": "{{name}} widerrufen"
+        },
+        "status": {
+            "active": "Aktiv",
+            "expired": "Abgelaufen",
+            "revoked": "Widerrufen"
+        },
+        "revoke": {
+            "title": "„{{name}}“ widerrufen?",
+            "description": "Ab sofort wird jede Anfrage mit diesem Schlüssel abgelehnt. Der Schlüssel bleibt in der Liste und im Aktivitätsprotokoll; er kann nicht wieder verwendet werden.",
+            "confirm": "Widerrufen"
+        }
+    },
+    "datePicker": {
+        "boundsError": "Der verfügbare Datumsbereich ist falsch konfiguriert.",
+        "chooseDate": "Datum für {{label}} auswählen",
+        "clear": "Leeren",
+        "close": "Schließen",
+        "deviceTimeZone": "Gerätezeit",
+        "empty": "{{label}}: kein Wert.",
+        "format": "Gib ein Datum in diesem Format ein: {{example}}.",
+        "formatError": "Gib einen gültigen Wert in diesem Format ein: {{example}}. Verwende eine vierstellige Jahreszahl.",
+        "maximumError": "Gib einen Wert bis einschließlich {{max}} ein.",
+        "minimumError": "Gib einen Wert ab {{min}} ein.",
+        "nextMonth": "Zum nächsten Monat",
+        "previousMonth": "Zum vorherigen Monat",
+        "required": "Gib einen Wert ein.",
+        "selected": "{{label}}: {{value}}.",
+        "timeZoneError": "Die Zeitzone ist ungültig.",
+        "today": "Heute, {{date}}",
+        "zonedFormat": "Format: {{example}} ({{timeZone}})."
+    },
+    "settingsNavigation": {
+        "title": "Einstellungen",
+        "groups": {
+            "account": "Konto",
+            "instance": "Instanz",
+            "domain": "Organisationen"
+        },
+        "items": {
+            "profile": "Profil",
+            "security": "Sicherheit",
+            "sessions": "Sitzungen",
+            "connected-apps": "Verbundene Apps",
+            "general": "Allgemein",
+            "localization": "Lokalisierung",
+            "authentication-security": "Authentifizierung & Sicherheit",
+            "appearance": "Darstellung",
+            "email-templates": "E-Mail-Vorlagen",
+            "webhooks": "Webhooks",
+            "report-a-bug": "Bug melden",
+            "api-keys": "API-Schlüssel"
+        }
+    },
+    "secretOnce": {
+        "description": "Das Geheimnis wird nur dieses eine Mal angezeigt. Es wird nicht im Klartext gespeichert und kann nicht erneut angezeigt werden: Legen Sie es jetzt in Ihrem Passwort- oder Secret-Manager ab.",
+        "label": "Geheimnis",
+        "copy": "Geheimnis kopieren",
+        "copied": "Geheimnis in die Zwischenablage kopiert",
+        "copyFailed": "Das Geheimnis konnte nicht kopiert werden. Es ist markiert: Kopieren Sie es mit der Tastatur.",
+        "acknowledge": "Ich habe das Geheimnis sicher gespeichert",
+        "done": "Fertig"
+    },
+    "dateRangePicker": {
+        "start": "Startdatum und Uhrzeit",
+        "end": "Enddatum und Uhrzeit",
+        "apply": "Anwenden"
     }
 }

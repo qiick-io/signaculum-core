@@ -152,6 +152,13 @@ export default function InstanceEmailTemplatesPage({
             </h1>
 
             <SettingsLayout wide>
+                <Heading
+                    variant="small"
+                    title={t('settingsNavigation.items.email-templates')}
+                    description={t(
+                        'settings.instance.emailTemplates.pageDescription',
+                    )}
+                />
                 <Form
                     {...InstanceEmailTemplatesController.update.form()}
                     options={{ preserveScroll: true }}

@@ -6,6 +6,24 @@
     "frontendRoots": ["resources/js"],
     "app": true,
     "oxlint": true,
+    "requiredItems": [
+        "settings-navigation",
+        "api-key-form",
+        "api-key-scope-picker",
+        "api-key-secret-dialog",
+        "api-key-list-row",
+        "api-key-scopes",
+        "date-picker"
+    ],
+    "settingsUi": {
+        "divergences": {
+            "api-key-domain-location": {
+                "reason": "Organisation API keys are scoped to a managed organisation and have one console under Settings → Organisations → API keys. Installation-wide credentials have a separate Admin → Instance API keys console that links to the organisation console.",
+                "decision": "https://github.com/qiick-io/signaculum-core/pull/366",
+                "review_by": "2027-05-01"
+            }
+        }
+    },
     "conformance": {
         "userModel": "App\\Models\\User",
         "publicIdColumn": "subject",
@@ -63,5 +81,6 @@
             "review_by": "2027-05-01",
             "issue": "https://github.com/qiick-io/signaculum-core/issues/221"
         }
-    }
+    },
+    "patterns": ["date-picker"]
 }

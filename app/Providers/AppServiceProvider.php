@@ -148,7 +148,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(KeyAuthorizerContract::class, ApiKeyAuthorizerService::class);
         $this->app->singleton(ScopeVocabularyContract::class, ApiKeyScopeVocabularyService::class);
         $this->app->scoped(ExpiryRecipientResolverContract::class, ApiKeyExpiryRecipientService::class);
-        // Signaculum's 90-day ceiling, which configuration may only lower (decision 2026-11-22).
+        // The fleet lifetime ceiling, which configuration may lower.
         $this->app->singleton(LifetimePolicyContract::class, ApiKeyLifetimeService::class);
 
         $this->app->scoped(ApiKeyAuthenticator::class, fn ($app): ApiKeyAuthenticator => new ApiKeyAuthenticator(
@@ -197,7 +197,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // Fail closed: an API key lifetime configured past the 90-day ceiling refuses to boot.
+        // Fail closed if the configured API key lifetime is outside the fleet range.
         app(ApiKeyLifetimeService::class)->maximumLifetimeDays();
 
         Event::listen('eloquent.deleting: *', (new UserDeletionGuard)(...));

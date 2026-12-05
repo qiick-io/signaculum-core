@@ -23,6 +23,12 @@ declare module '@inertiajs/core' {
         };
         flashDataType: {
             toast?: FlashToast;
+            plain_text_api_key?: string | null;
+            issued_api_key?: {
+                name: string;
+                reason: 'created' | 'rotated';
+                previous_secret_valid_until?: string | null;
+            } | null;
         };
     }
 }
