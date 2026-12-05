@@ -1,7 +1,7 @@
-import { Link } from "@inertiajs/react";
-import { FileQuestion, Lock, ServerCrash, Wrench } from "lucide-react";
-import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
+import { Link } from '@inertiajs/react';
+import { FileQuestion, Lock, ServerCrash, Wrench } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { Button } from '@/components/ui/button';
 import {
     Empty,
     EmptyContent,
@@ -9,7 +9,7 @@ import {
     EmptyHeader,
     EmptyMedia,
     EmptyTitle,
-} from "@/components/ui/empty";
+} from '@/components/ui/empty';
 
 const statusIcons = {
     403: Lock,
@@ -24,9 +24,6 @@ type ErrorPageProps = {
     isSignedIn: boolean;
     /** An opaque support identifier, when the server logged the incident. */
     requestId?: string;
-    /** IdP-only reason copy (e.g. unavailable second factor). */
-    titleOverride?: string;
-    descriptionOverride?: string;
 };
 
 /** Browser error content for either product layout, with a single recovery action. */
@@ -35,35 +32,39 @@ export function ErrorPage({
     recoveryHref,
     isSignedIn,
     requestId,
-    titleOverride,
-    descriptionOverride,
 }: ErrorPageProps) {
     const { t } = useTranslation();
     const Icon = statusIcons[status];
-    const title = titleOverride ?? t(`errors.${status}.title`);
-    const description = descriptionOverride ?? t(`errors.${status}.description`);
+    const title = t(`errors.${status}.title`);
 
     return (
         <Empty>
             <EmptyHeader>
-                <p className="text-sm font-medium text-muted-foreground">{status}</p>
-                <EmptyMedia variant="icon" className="bg-primary/10 text-primary">
+                <p className="text-sm font-medium text-muted-foreground">
+                    {status}
+                </p>
+                <EmptyMedia
+                    variant="icon"
+                    className="bg-primary/10 text-primary"
+                >
                     <Icon />
                 </EmptyMedia>
                 <EmptyTitle>
                     <h1>{title}</h1>
                 </EmptyTitle>
-                <EmptyDescription>{description}</EmptyDescription>
-                {requestId ? (
+                <EmptyDescription>
+                    {t(`errors.${status}.description`)}
+                </EmptyDescription>
+                {requestId && (
                     <p className="text-sm text-muted-foreground">
-                        {t("errors.requestId", { id: requestId })}
+                        {t('errors.requestId', { id: requestId })}
                     </p>
-                ) : null}
+                )}
             </EmptyHeader>
             <EmptyContent>
                 <Button asChild>
                     <Link href={recoveryHref}>
-                        {t(isSignedIn ? "errors.dashboard" : "errors.signIn")}
+                        {t(isSignedIn ? 'errors.dashboard' : 'errors.signIn')}
                     </Link>
                 </Button>
             </EmptyContent>

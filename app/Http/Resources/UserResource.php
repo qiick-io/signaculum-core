@@ -22,6 +22,7 @@ final class UserResource extends JsonResource
      *     last_name: string|null,
      *     name: string,
      *     email: string,
+     *     username: string|null,
      *     is_active: bool,
      *     is_locked: bool,
      *     is_instance_admin: bool,
@@ -41,19 +42,29 @@ final class UserResource extends JsonResource
         $entry = $this->resource;
         $user = $entry->user;
 
-        $roles = $user->relationLoaded('roles')
-            ? $user->roles->map(static fn ($role): array => [
-                'id' => (int) $role->id,
-                'name' => (string) $role->name,
-            ])->values()->all()
-            : [];
+        /** @var list<array{id: int, name: string}> $roles */
+        $roles = [];
 
-        $groups = $user->relationLoaded('groups')
-            ? $user->groups->map(static fn ($group): array => [
-                'id' => (int) $group->id,
-                'name' => (string) $group->name,
-            ])->values()->all()
-            : [];
+        if ($user->relationLoaded('roles')) {
+            foreach ($user->roles as $role) {
+                $roles[] = [
+                    'id' => (int) $role->getKey(),
+                    'name' => (string) $role->getAttribute('name'),
+                ];
+            }
+        }
+
+        /** @var list<array{id: int, name: string}> $groups */
+        $groups = [];
+
+        if ($user->relationLoaded('groups')) {
+            foreach ($user->groups as $group) {
+                $groups[] = [
+                    'id' => (int) $group->getKey(),
+                    'name' => (string) $group->getAttribute('name'),
+                ];
+            }
+        }
 
         return [
             'id' => $user->id,
