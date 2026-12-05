@@ -9,6 +9,7 @@ use App\Models\Activity;
 use App\Models\Client;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\Access\OrganisationPerimeterService;
 use App\Services\ImpersonationService;
 use App\Services\OrganizationBrandingService;
 use App\Services\SettingsRepositoryService;
@@ -75,6 +76,9 @@ class HandleInertiaRequests extends Middleware
                     'canManageApplications' => (bool) $user?->can('viewAny', Client::class),
                     'canShowActivityLogs' => (bool) $user?->can('viewAny', Activity::class),
                     'canManageGroups' => $user ? $permissionResolver->hasPermission($user, PermissionEnum::CanShowGroups->value) : false,
+                    'canViewInstanceApiKeys' => $user instanceof User
+                        && $permissionResolver->hasPermission($user, PermissionEnum::CanShowApiKeys->value)
+                        && app(OrganisationPerimeterService::class)->hasInstanceAccess($user),
                     'impersonation' => app(ImpersonationService::class)->sharedState($request),
                 ];
             })(),

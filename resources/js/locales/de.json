@@ -293,7 +293,9 @@
             "unverified": "Ihre E-Mail-Adresse ist nicht bestätigt.",
             "exportTitle": "Ihre Daten herunterladen",
             "exportDescription": "Eine JSON-Datei mit Profil, Organisationen, Sitzungen und verbundenen Apps. Passwörter und 2FA-Geheimnisse sind nie enthalten.",
-            "exportDownload": "JSON herunterladen"
+            "exportDownload": "JSON herunterladen",
+            "personalTheme": "Persönliches Design",
+            "personalThemeDescription": "Wähle den Farbmodus für diesen Browser."
         },
         "security": {
             "addPasskey": "Passkey hinzufügen",
@@ -1043,7 +1045,8 @@
         "title": "Einstellungen",
         "groups": {
             "account": "Konto",
-            "instance": "Instanz"
+            "instance": "Instanz",
+            "domain": "Organisationen"
         },
         "items": {
             "profile": "Profil",
@@ -1056,7 +1059,8 @@
             "appearance": "Darstellung",
             "email-templates": "E-Mail-Vorlagen",
             "webhooks": "Webhooks",
-            "report-a-bug": "Bug melden"
+            "report-a-bug": "Bug melden",
+            "organisation-api-keys": "API-Schlüssel für Organisationen"
         }
     },
     "secretOnce": {

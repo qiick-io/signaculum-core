@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Actions\CreateApiKeyAction;
 use App\Actions\RevokeApiKeyAction;
+use App\Enums\ApiKeyManagementAreaEnum;
 use App\Enums\ApiKeyScopeEnum;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreApiKeyRequest;
@@ -23,8 +24,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Admin → API keys: list, create and revoke Admin REST API keys owned by the
- * instance_service principal. Session-authenticated only: no API key can reach key management.
+ * The session-only API key console lists each key in its instance or organisation area.
  */
 final class ApiKeyController extends Controller
 {
@@ -36,15 +36,38 @@ final class ApiKeyController extends Controller
         private readonly ApiKeyLifetimeService $apiKeyLifetimeService,
     ) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request): Response|RedirectResponse
     {
         Gate::authorize('viewAny', ApiKey::class);
 
         /** @var User $actor */
         $actor = $request->user();
-        $keys = ApiKey::query();
 
         if (! $this->perimeter->hasInstanceAccess($actor)) {
+            return to_route(ApiKeyManagementAreaEnum::Organisation->value, $request->query());
+        }
+
+        return $this->renderIndex($request, $actor, ApiKeyManagementAreaEnum::Instance);
+    }
+
+    public function organisationIndex(Request $request): Response
+    {
+        Gate::authorize('viewAny', ApiKey::class);
+
+        /** @var User $actor */
+        $actor = $request->user();
+
+        return $this->renderIndex($request, $actor, ApiKeyManagementAreaEnum::Organisation);
+    }
+
+    private function renderIndex(Request $request, User $actor, ApiKeyManagementAreaEnum $area): Response
+    {
+        $isOrganisationArea = $area === ApiKeyManagementAreaEnum::Organisation;
+        $keys = $isOrganisationArea
+            ? ApiKey::query()->whereNotNull('organisation_id')
+            : ApiKey::query()->whereNull('organisation_id');
+
+        if ($isOrganisationArea && ! $this->perimeter->hasInstanceAccess($actor)) {
             $keys->where('owner_id', $actor->id)
                 ->whereIn('organisation_id', $this->perimeter->organisations($actor, 'manage')->select('organizations.id'));
         }
@@ -70,16 +93,21 @@ final class ApiKeyController extends Controller
                 'created_at' => $apiKey->created_at?->toIso8601String(),
             ]);
 
+        $issuedAt = CarbonImmutable::now();
+
         return Inertia::render('admin/api-keys/index', [
             'apiKeys' => $apiKeys,
             'search' => $search,
             'hasApiKeys' => $apiKeys->total() > 0 || ($search !== '' && $keys->exists()),
-            'hasInstanceAccess' => $this->perimeter->hasInstanceAccess($actor),
-            'organisations' => $this->perimeter->organisations($actor, 'manage', shouldIncludeInstance: false)
-                ->orderBy('name')->get(['id', 'name']),
+            'isOrganisationArea' => $isOrganisationArea,
+            'organisations' => $isOrganisationArea
+                ? $this->perimeter->organisations($actor, 'manage', shouldIncludeInstance: false)->orderBy('name')->get(['id', 'name'])
+                : [],
             'availableScopes' => ApiKeyScopeEnum::values(),
-            // The form's date picker: a whole day, so the latest day that stays within the limit.
-            'latestExpiryDate' => $this->apiKeyLifetimeService->latestExpiryFor(CarbonImmutable::now())->toDateString(),
+            // A date-only expiry is midnight UTC, so the first future date is tomorrow.
+            'earliestExpiryDate' => $issuedAt->addDay()->toDateString(),
+            'defaultExpiryDate' => $this->apiKeyLifetimeService->defaultExpiryFor($issuedAt)->toDateString(),
+            'latestExpiryDate' => $this->apiKeyLifetimeService->latestExpiryFor($issuedAt)->toDateString(),
         ]);
     }
 
@@ -96,7 +124,7 @@ final class ApiKeyController extends Controller
             'toast' => ['type' => 'success', 'message' => __('API key created.')],
         ]);
 
-        return to_route('admin.api-keys.index');
+        return to_route(ApiKeyManagementAreaEnum::forOrganisation($issuedApiKey->apiKey->organisation_id)->value);
     }
 
     public function destroy(Request $request, ApiKey $apiKey, RevokeApiKeyAction $revokeApiKeyAction): RedirectResponse
@@ -112,6 +140,6 @@ final class ApiKeyController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('API key revoked.')]);
 
-        return to_route('admin.api-keys.index');
+        return to_route(ApiKeyManagementAreaEnum::forOrganisation($apiKey->organisation_id)->value);
     }
 }

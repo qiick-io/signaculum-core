@@ -42,7 +42,7 @@ import { edit as editProfile } from '@/routes/profile';
  */
 export function AppSidebar() {
     const { t } = useTranslation();
-    const { can } = useCan();
+    const { can, auth } = useCan();
 
     const platformNavItems: MainNavItem[] = [
         {
@@ -105,7 +105,7 @@ export function AppSidebar() {
                   } satisfies MainNavItem,
               ]
             : []),
-        ...(can(PermissionEnum.CanShowApiKeys)
+        ...(auth.canViewInstanceApiKeys
             ? [
                   {
                       title: t('nav.apiKeys'),

@@ -55,11 +55,13 @@ export type ApiKeyFormProps = {
         onChange: (value: string) => void;
         error?: string;
     };
-    /** Requiredness, date precision and the zone used to interpret the expiry. */
+    /** Requiredness, date precision, zone and inclusive bounds in the picker's wire format. */
     expiry?: {
         isRequired?: boolean;
         hasTime?: boolean;
         timeZone?: string;
+        min?: string;
+        max?: string;
     };
     /** Hide restrictions the issuing endpoint does not accept. */
     hiddenRestrictions?: readonly ('ip_allowlist' | 'rate_limit_per_minute')[];
@@ -209,6 +211,8 @@ export function ApiKeyForm({
                     hasTime={expiry?.hasTime ?? true}
                     required={expiry?.isRequired}
                     timeZone={expiry?.timeZone}
+                    min={expiry?.min}
+                    max={expiry?.max}
                     disabled={isProcessing}
                     error={errors.expires_at}
                 />

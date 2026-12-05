@@ -293,7 +293,9 @@
             "unverified": "Il tuo indirizzo email non è verificato.",
             "exportTitle": "Scarica i tuoi dati",
             "exportDescription": "Un file JSON con profilo, organizzazioni, sessioni e app collegate. Password e segreti 2FA non sono mai inclusi.",
-            "exportDownload": "Scarica JSON"
+            "exportDownload": "Scarica JSON",
+            "personalTheme": "Tema personale",
+            "personalThemeDescription": "Scegli la modalità colore per questo browser."
         },
         "security": {
             "addPasskey": "Aggiungi passkey",
@@ -1043,7 +1045,8 @@
         "title": "Impostazioni",
         "groups": {
             "account": "Account",
-            "instance": "Istanza"
+            "instance": "Istanza",
+            "domain": "Organizzazioni"
         },
         "items": {
             "profile": "Profilo",
@@ -1056,7 +1059,8 @@
             "appearance": "Aspetto",
             "email-templates": "Modelli email",
             "webhooks": "Webhook",
-            "report-a-bug": "Segnala un Bug"
+            "report-a-bug": "Segnala un Bug",
+            "organisation-api-keys": "Chiavi API delle organizzazioni"
         }
     },
     "secretOnce": {

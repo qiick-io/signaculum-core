@@ -23,6 +23,7 @@ function formerInstanceAdminGetRoutes(): array
         ['admin.applications.index', PermissionEnum::CanShowApplications->value],
         ['admin.activity-logs.index', PermissionEnum::CanShowActivityLogs->value],
         ['admin.api-keys.index', PermissionEnum::CanShowApiKeys->value],
+        ['settings.organisation-api-keys.index', PermissionEnum::CanShowApiKeys->value],
         ['admin.groups.index', PermissionEnum::CanShowGroups->value],
         ['instance.edit', PermissionEnum::CanManageSettings->value],
     ];
@@ -37,6 +38,12 @@ it('refuses a user without the permission on every former instance-admin GET', f
 it('allows delegated admins to open tenant surfaces and refuses installation settings', function (string $routeName): void {
     $admin = User::factory()->create();
     accessFixtureWrite($admin, fn () => $admin->assignRole(RoleEnum::Admin->value));
+
+    if ($routeName === 'admin.api-keys.index') {
+        $this->actingAs($admin)->get(route($routeName))->assertRedirect(route('settings.organisation-api-keys.index'));
+
+        return;
+    }
 
     $instanceRoutes = ['admin.applications.index', 'instance.edit'];
     $this->actingAs($admin)->get(route($routeName))->assertStatus(in_array($routeName, $instanceRoutes, true) ? 403 : 200);

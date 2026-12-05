@@ -5,6 +5,7 @@ import {
     Globe,
     History,
     Info,
+    KeyRound,
     LockKeyhole,
     Mail,
     Palette,
@@ -31,6 +32,7 @@ import { index as webhooksIndex } from '@/routes/instance/webhooks';
 import { edit } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
 import { index as sessions } from '@/routes/sessions';
+import { index as organisationApiKeys } from '@/routes/settings/organisation-api-keys';
 import navigation from './settings-navigation.json';
 
 const DEFAULT_REPORT_BUG_URL =
@@ -76,6 +78,14 @@ export default function SettingsLayout({
                       Mail,
                   ),
                   webhooks: settingsLink(webhooksIndex.url(), Webhook),
+              }
+            : {}),
+        ...(can(PermissionEnum.CanShowApiKeys)
+            ? {
+                  'organisation-api-keys': settingsLink(
+                      organisationApiKeys.url(),
+                      KeyRound,
+                  ),
               }
             : {}),
         'report-a-bug': {

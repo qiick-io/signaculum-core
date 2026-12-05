@@ -25,6 +25,16 @@
                 { "id": "email-templates", "label": "Email templates" },
                 { "id": "webhooks", "label": "Webhooks" }
             ]
+        },
+        {
+            "id": "domain",
+            "label": "Organisations",
+            "items": [
+                {
+                    "id": "organisation-api-keys",
+                    "label": "Organisation API keys"
+                }
+            ]
         }
     ],
     "footer": { "id": "report-a-bug", "label": "Report a Bug" }

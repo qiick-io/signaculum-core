@@ -35,9 +35,11 @@ import { useCan } from '@/hooks/use-can';
 import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search';
 import { useReturnFocus } from '@/hooks/use-return-focus';
 import AppLayout from '@/layouts/app-layout';
+import SettingsLayout from '@/layouts/settings/layout';
 import { listPerPageQuery } from '@/lib/list-per-page';
 import { destroy, index, store } from '@/routes/admin/api-keys';
 import { update as rotate } from '@/routes/admin/api-keys/secret';
+import { index as organisationIndex } from '@/routes/settings/organisation-api-keys';
 import type { Paginated } from '@/types';
 
 type ApiKeyRow = ApiKeyListRow & {
@@ -50,7 +52,9 @@ type Props = {
     search: string;
     hasApiKeys: boolean;
     availableScopes: string[];
-    hasInstanceAccess: boolean;
+    isOrganisationArea: boolean;
+    earliestExpiryDate: string;
+    defaultExpiryDate: string;
     organisations: OrganisationOption[];
     latestExpiryDate: string;
 };
@@ -69,18 +73,26 @@ export default function AdminApiKeysIndex({
     search: serverSearch,
     hasApiKeys,
     availableScopes,
-    hasInstanceAccess,
+    isOrganisationArea,
     organisations,
+    earliestExpiryDate,
+    defaultExpiryDate,
     latestExpiryDate,
 }: Props) {
     const { t, i18n } = useTranslation();
     const { flash } = usePage();
     const { can } = useCan();
+    const keyIndex = isOrganisationArea ? organisationIndex : index;
+    const title = t(
+        isOrganisationArea
+            ? 'settingsNavigation.items.organisation-api-keys'
+            : 'admin.apiKeys.title',
+    );
     const canManageKeys = can(PermissionEnum.CanManageApiKeys);
     const canCreateKey =
         canManageKeys &&
         availableScopes.length > 0 &&
-        (hasInstanceAccess || organisations.length > 0);
+        (!isOrganisationArea || organisations.length > 0);
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const [keyToRevoke, setKeyToRevoke] = useState<ApiKeyRow | null>(null);
     const [isRevoking, setIsRevoking] = useState(false);
@@ -92,10 +104,10 @@ export default function AdminApiKeysIndex({
         name: '',
         scopes: [],
         organisation_id:
-            !hasInstanceAccess && organisations.length === 1
+            isOrganisationArea && organisations.length === 1
                 ? organisations[0].id
                 : '',
-        expires_at: latestExpiryDate,
+        expires_at: defaultExpiryDate,
         ip_allowlist: '',
         rate_limit_per_minute: '',
     });
@@ -109,7 +121,7 @@ export default function AdminApiKeysIndex({
             }
 
             router.get(
-                index.url({
+                keyIndex.url({
                     query: {
                         search: query || undefined,
                         per_page: listPerPageQuery(apiKeys.per_page),
@@ -124,7 +136,7 @@ export default function AdminApiKeysIndex({
                 },
             );
         },
-        [apiKeys.per_page, serverSearch],
+        [apiKeys.per_page, keyIndex, serverSearch],
     );
     useDebouncedServerSearch(search, serverSearch, visitSearch);
 
@@ -135,7 +147,7 @@ export default function AdminApiKeysIndex({
 
         if (isOpen) {
             form.resetAndClearErrors();
-            form.setData('expires_at', latestExpiryDate);
+            form.setData('expires_at', defaultExpiryDate);
         }
 
         setIsCreateOpen(isOpen);
@@ -219,67 +231,74 @@ export default function AdminApiKeysIndex({
     const issuedKey = flash?.issued_api_key;
     const graceExpiry = issuedKey?.previous_secret_valid_until;
 
+    const keyList = (
+        <PageLayout
+            filters={
+                <FilterBar
+                    search={search}
+                    onSearchChange={setSearch}
+                    searchPlaceholder={t('admin.apiKeys.search')}
+                    isDisabled={!hasApiKeys}
+                />
+            }
+        >
+            {canManageKeys && !canCreateKey && (
+                <p className="mb-4 text-sm text-muted-foreground">
+                    {t('admin.apiKeys.noGrantableAccess')}
+                </p>
+            )}
+            {rotationError && (
+                <Alert variant="destructive" className="mb-4">
+                    <AlertDescription>{rotationError}</AlertDescription>
+                </Alert>
+            )}
+            {!hasApiKeys ? (
+                <PageEmptyState
+                    icon={KeyRound}
+                    title={t('admin.apiKeys.empty')}
+                    description={t('admin.apiKeys.emptyDescription')}
+                    action={createAction}
+                />
+            ) : apiKeys.total === 0 ? (
+                <FilterBarNoResults onClearAll={() => setSearch('')} />
+            ) : (
+                <DataTable
+                    data={apiKeys.data.map((key) => ({
+                        ...key,
+                        id: key.uuid,
+                    }))}
+                    columns={columns}
+                    getRowId={(key) => key.uuid}
+                    pagination={apiKeys}
+                    columnPinning={{
+                        left: ['name'],
+                        right: canManageKeys ? ['actions'] : [],
+                    }}
+                />
+            )}
+        </PageLayout>
+    );
+
     return (
         <Dialog open={isCreateOpen} onOpenChange={handleCreateOpenChange}>
             <AppLayout
-                breadcrumbs={[
-                    { title: t('admin.apiKeys.title'), href: index.url() },
-                ]}
+                breadcrumbs={[{ title, href: keyIndex.url() }]}
                 headerActions={createAction}
             >
-                <Head title={t('admin.apiKeys.title')} />
-                <h1 className="sr-only">{t('admin.apiKeys.title')}</h1>
-                <PageLayout
-                    filters={
-                        <FilterBar
-                            search={search}
-                            onSearchChange={setSearch}
-                            searchPlaceholder={t('admin.apiKeys.search')}
-                            isDisabled={!hasApiKeys}
-                        />
-                    }
-                >
-                    {canManageKeys && !canCreateKey && (
-                        <p className="mb-4 text-sm text-muted-foreground">
-                            {t('admin.apiKeys.noGrantableAccess')}
-                        </p>
-                    )}
-                    {rotationError && (
-                        <Alert variant="destructive" className="mb-4">
-                            <AlertDescription>{rotationError}</AlertDescription>
-                        </Alert>
-                    )}
-                    {!hasApiKeys ? (
-                        <PageEmptyState
-                            icon={KeyRound}
-                            title={t('admin.apiKeys.empty')}
-                            description={t('admin.apiKeys.emptyDescription')}
-                            action={createAction}
-                        />
-                    ) : apiKeys.total === 0 ? (
-                        <FilterBarNoResults onClearAll={() => setSearch('')} />
-                    ) : (
-                        <DataTable
-                            data={apiKeys.data.map((key) => ({
-                                ...key,
-                                id: key.uuid,
-                            }))}
-                            columns={columns}
-                            getRowId={(key) => key.uuid}
-                            pagination={apiKeys}
-                            columnPinning={{
-                                left: ['name'],
-                                right: canManageKeys ? ['actions'] : [],
-                            }}
-                        />
-                    )}
-                </PageLayout>
+                <Head title={title} />
+                <h1 className="sr-only">{title}</h1>
+                {isOrganisationArea ? (
+                    <SettingsLayout wide>{keyList}</SettingsLayout>
+                ) : (
+                    keyList
+                )}
 
                 <CreateApiKeyDialogContent
                     form={form}
                     organisations={organisations}
                     availableScopes={availableScopes}
-                    hasInstanceAccess={hasInstanceAccess}
+                    isOrganisationArea={isOrganisationArea}
+                    earliestExpiryDate={earliestExpiryDate}
                     latestExpiryDate={latestExpiryDate}
                     hasIssuedSecret={Boolean(flash?.plain_text_api_key)}
                     onCancel={() => handleCreateOpenChange(false)}
@@ -328,7 +347,8 @@ type CreateApiKeyValues = ApiKeyFormValues & { organisation_id: string };
 type CreateApiKeyDialogContentProps = Pick<
     Props,
     | 'organisations'
-    | 'hasInstanceAccess'
+    | 'isOrganisationArea'
+    | 'earliestExpiryDate'
     | 'latestExpiryDate'
     | 'availableScopes'
 > & {
@@ -342,7 +362,8 @@ type CreateApiKeyDialogContentProps = Pick<
 function CreateApiKeyDialogContent({
     form,
     organisations,
-    hasInstanceAccess,
+    isOrganisationArea,
+    earliestExpiryDate,
     latestExpiryDate,
     availableScopes,
     hasIssuedSecret,
@@ -391,20 +412,27 @@ function CreateApiKeyDialogContent({
                             ),
                         }),
                     )}
-                    expiry={{ hasTime: false, isRequired: true }}
+                    expiry={{
+                        hasTime: false,
+                        isRequired: true,
+                        min: earliestExpiryDate,
+                        max: latestExpiryDate,
+                    }}
                     isProcessing={form.processing}
                     onFieldChange={form.setData}
                     onSubmit={onSubmit}
                 >
-                    <OrganisationField
-                        organisations={organisations}
-                        hasInstanceAccess={hasInstanceAccess}
-                        value={form.data.organisation_id}
-                        onChange={(organisationId) =>
-                            form.setData('organisation_id', organisationId)
-                        }
-                        error={form.errors.organisation_id}
-                    />
+                    {isOrganisationArea && (
+                        <OrganisationField
+                            organisations={organisations}
+                            hasInstanceAccess={false}
+                            value={form.data.organisation_id}
+                            onChange={(organisationId) =>
+                                form.setData('organisation_id', organisationId)
+                            }
+                            error={form.errors.organisation_id}
+                        />
+                    )}
                 </ApiKeyForm>
             </div>
             <DialogFooter>

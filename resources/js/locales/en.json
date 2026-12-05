@@ -293,7 +293,9 @@
             "unverified": "Your email address is unverified.",
             "exportTitle": "Download your data",
             "exportDescription": "A JSON file with your profile, organisations, sessions and connected apps. Passwords and two-factor secrets are never included.",
-            "exportDownload": "Download JSON"
+            "exportDownload": "Download JSON",
+            "personalTheme": "Personal theme",
+            "personalThemeDescription": "Choose the colour mode for this browser."
         },
         "security": {
             "addPasskey": "Add passkey",
@@ -1043,7 +1045,8 @@
         "title": "Settings",
         "groups": {
             "account": "Account",
-            "instance": "Instance"
+            "instance": "Instance",
+            "domain": "Organisations"
         },
         "items": {
             "profile": "Profile",
@@ -1056,7 +1059,8 @@
             "appearance": "Appearance",
             "email-templates": "Email templates",
             "webhooks": "Webhooks",
-            "report-a-bug": "Report a Bug"
+            "report-a-bug": "Report a Bug",
+            "organisation-api-keys": "Organisation API keys"
         }
     },
     "secretOnce": {

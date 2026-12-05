@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Actions\RotateApiKeyAction;
+use App\Enums\ApiKeyManagementAreaEnum;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UpdateApiKeySecretRequest;
 use App\Models\ApiKey;
@@ -35,6 +36,6 @@ final class ApiKeySecretController extends Controller
             'toast' => ['type' => 'success', 'message' => __('API key rotated.')],
         ]);
 
-        return to_route('admin.api-keys.index');
+        return to_route(ApiKeyManagementAreaEnum::forOrganisation($apiKey->organisation_id)->value);
     }
 }
