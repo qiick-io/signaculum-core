@@ -23,37 +23,40 @@ export default function AuthSimpleLayout({
     return (
         <div className="flex min-h-svh flex-col items-center justify-center gap-6 bg-background p-6 md:p-12">
             <SkipToContent />
-            <main id="main-content" tabIndex={-1} className="w-full max-w-sm">
-                <div className="flex flex-col gap-8">
-                    <div className="flex flex-col items-center gap-4">
-                        <Link
-                            href={home()}
-                            className="flex flex-col items-center gap-2 font-medium"
-                        >
-                            <div className="mb-1 flex h-9 w-9 items-center justify-center rounded-md">
-                                {logoUrl ? (
-                                    <img
-                                        src={logoUrl}
-                                        alt={title}
-                                        className="size-9 object-contain"
-                                    />
-                                ) : (
-                                    <AppLogoIcon className="size-9" />
-                                )}
-                            </div>
-                            <span className="sr-only">{title}</span>
-                        </Link>
-
-                        <div className="space-y-2 text-center">
-                            <h1 className="text-xl font-medium">{title}</h1>
-                            <p className="text-center text-sm text-muted-foreground">
-                                {description}
-                            </p>
-                        </div>
+            <div className="flex w-full max-w-sm flex-col gap-4">
+                <Link
+                    href={home()}
+                    className="flex flex-col items-center gap-2 self-center font-medium"
+                >
+                    <div className="mb-1 flex h-9 w-9 items-center justify-center rounded-md">
+                        {logoUrl ? (
+                            <img
+                                src={logoUrl}
+                                alt=""
+                                className="size-9 object-contain"
+                            />
+                        ) : (
+                            <AppLogoIcon className="size-9" />
+                        )}
                     </div>
+                    <span className="sr-only">{title}</span>
+                </Link>
+
+                <main
+                    id="main-content"
+                    tabIndex={-1}
+                    className="flex flex-col gap-8"
+                >
+                    <div className="space-y-2 text-center">
+                        <h1 className="text-xl font-medium">{title}</h1>
+                        <p className="text-center text-sm text-muted-foreground">
+                            {description}
+                        </p>
+                    </div>
+
                     {children}
-                </div>
-            </main>
+                </main>
+            </div>
         </div>
     );
 }

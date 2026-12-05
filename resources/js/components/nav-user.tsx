@@ -1,5 +1,6 @@
 import { ChevronsUpDown } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { ConnectionState } from '@/components/realtime/connection-dot';
 import {
     DropdownMenu,
@@ -14,7 +15,6 @@ import {
 } from '@/components/ui/sidebar';
 import { UserInfo } from '@/components/user-info';
 import type { NavUserData } from '@/components/user-info';
-import { useIsMobile } from '@/hooks/use-mobile';
 
 /**
  * Sidebar user menu: avatar (with the realtime connection dot), name and
@@ -30,8 +30,8 @@ export function NavUser({
     connectionState?: ConnectionState;
     children: ReactNode;
 }) {
-    const { state } = useSidebar();
-    const isMobile = useIsMobile();
+    const { t } = useTranslation();
+    const { isMobile, state } = useSidebar();
 
     if (!user) {
         return null;
@@ -46,6 +46,7 @@ export function NavUser({
                             size="lg"
                             className="group text-sidebar-accent-foreground data-[state=open]:bg-sidebar-accent"
                             data-test="sidebar-menu-button"
+                            aria-label={t('nav.accountMenu', { name: user.name })}
                         >
                             <UserInfo
                                 user={user}

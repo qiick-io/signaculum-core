@@ -1,10 +1,8 @@
 import { Link } from '@inertiajs/react';
 import {
     AppWindow,
-    BookOpen,
     Bot,
     Building2,
-    FolderGit2,
     House,
     KeyRound,
     ScrollText,
@@ -15,7 +13,6 @@ import {
 import { useTranslation } from 'react-i18next';
 import AppLogo from '@/components/app-logo';
 import { AppNavUser } from '@/components/app-user-menu';
-import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
 import type { MainNavItem } from '@/components/nav-main';
 import {
@@ -38,11 +35,10 @@ import { index as adminUsersIndex } from '@/routes/admin/users';
 import { index as adminGroupsIndex } from '@/routes/admin/groups';
 import { index as organizationsIndex } from '@/routes/organizations';
 import { edit as editProfile } from '@/routes/profile';
-import type { NavItem } from '@/types';
 
 /**
  * Primary application sidebar (app-ui `shell.md`): logo, the Platform group, an
- * Admin group gated by effective permissions, then the footer links and the user menu.
+ * Admin group gated by effective permissions, then the user menu.
  */
 export function AppSidebar() {
     const { t } = useTranslation();
@@ -130,19 +126,6 @@ export function AppSidebar() {
               ]
             : []),
     ];
-    const footerNavItems: NavItem[] = [
-        {
-            title: t('nav.repository'),
-            href: 'https://github.com/qiick-io/signaculum-core',
-            icon: FolderGit2,
-        },
-        {
-            title: t('nav.documentation'),
-            href: 'https://github.com/qiick-io/signaculum-core#readme',
-            icon: BookOpen,
-        },
-    ];
-
     return (
         <Sidebar collapsible="icon" variant="inset">
             {/*
@@ -153,7 +136,7 @@ export function AppSidebar() {
                 aria-label={t('a11y.mainNav')}
                 className="flex h-full w-full flex-col"
             >
-                <SidebarHeader>
+                <SidebarHeader className="pr-14 md:pr-2">
                     <SidebarMenu>
                         <SidebarMenuItem>
                             <SidebarMenuButton size="lg" asChild>
@@ -171,7 +154,6 @@ export function AppSidebar() {
                 </SidebarContent>
 
                 <SidebarFooter>
-                    <NavFooter items={footerNavItems} className="mt-auto" />
                     <AppNavUser />
                 </SidebarFooter>
             </nav>

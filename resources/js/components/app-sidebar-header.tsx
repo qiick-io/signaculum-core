@@ -20,17 +20,22 @@ function isApplePlatform(): boolean {
 
 /**
  * The sidebar toggle with a tooltip that says what it does next ("Collapse sidebar" or "Expand
- * sidebar") and its shortcut (⌘B / Ctrl+B, registered by the sidebar itself). On phones the
- * toggle opens the menu sheet, so the tooltip keeps the generic label.
+ * sidebar") and its shortcut (⌘B / Ctrl+B, registered by the sidebar itself).
+ * The mobile trigger opens a sheet and keeps its accessible label.
  */
 function SidebarToggle() {
     const { t } = useTranslation();
     const { isMobile, state } = useSidebar();
-    const label = isMobile
-        ? t('a11y.toggleSidebar')
-        : state === 'expanded'
-          ? t('a11y.collapseSidebar')
-          : t('a11y.expandSidebar');
+
+    // A closing tooltip can intercept Escape from a newly opened sheet.
+    if (isMobile) {
+        return <SidebarTrigger className="shrink-0" />;
+    }
+
+    const label =
+        state === 'expanded'
+            ? t('a11y.collapseSidebar')
+            : t('a11y.expandSidebar');
 
     return (
         <Tooltip>
