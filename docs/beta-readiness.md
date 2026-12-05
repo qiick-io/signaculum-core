@@ -5,7 +5,7 @@ A written checklist for deciding when a qiick **product** (a self-hosted app, no
 It combines four sources:
 
 - the items of the qiick **packages 1.0 checklist** (knowledge: `projects/qiick/packages/packages-1-0-checklist-and-status.md`) that also apply to a product: scope, tests, security, contract, supply chain, documentation;
-- the qiick **standards for products**: distribution (`.qiick/standards/distribution.md`), automated checks (`.qiick/standards/checks.md`), the fleet conformance suite and the app-ui drift check;
+- the qiick **standards for products**, including [distribution](agents/distribution.md), [automated checks](agents/checks.md), the fleet conformance suite and the app-ui drift check;
 - the product's own **milestone** and approved scope (for Signaculum: `v1.0.0`, approved in #134, and the 2026-11-18 decision that unreleased products build the full programme);
 - the **adoption of the shared qiick packages**, with what the product must change to adopt each one.
 

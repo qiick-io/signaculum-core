@@ -2,7 +2,7 @@
 
 Agents do **not** change branch protection. The maintainer sets the same required status checks on `develop` and on `main`, with “require branches to be up to date” enabled.
 
-Reusable workflow checks are named `<caller job id> / <job>` (see `.qiick/standards/release.md`).
+Reusable workflow checks are named `<caller job id> / <job>`. See the [release rules](agents/release.md).
 
 ## Proposed list for signaculum-core
 
