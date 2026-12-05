@@ -1,33 +1,16 @@
 import { Link, usePage } from '@inertiajs/react';
-import {
-    AppWindow,
-    Bug,
-    Gauge,
-    Globe,
-    History,
-    Info,
-    KeyRound,
-    ListTodo,
-    LockKeyhole,
-    Mail,
-    Palette,
-    PanelLeft,
-    Plug,
-    Server,
-    Shield,
-    ShieldCheck,
-    User,
-    Users,
-    type LucideIcon,
-} from 'lucide-react';
 import type { PropsWithChildren } from 'react';
 import { useTranslation } from 'react-i18next';
 import Heading from '@/components/heading';
-import { SettingsNavigation } from '@/components/settings-navigation';
+import {
+    SettingsNavigation,
+    settingsNavigationIcons,
+} from '@/components/settings-navigation';
 import { Separator } from '@/components/ui/separator';
 import { PermissionEnum } from '@/enums/permission-enum';
 import { useCan } from '@/hooks/use-can';
 import { useCurrentUrl } from '@/hooks/use-current-url';
+import { defaultReportBugHref } from '@/lib/product-info';
 import { cn } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
 import { index as connectedApplications } from '@/routes/connected-applications';
@@ -40,31 +23,6 @@ import { edit as editSecurity } from '@/routes/security';
 import { index as sessions } from '@/routes/sessions';
 import { index as settingsApiKeys } from '@/routes/settings/api-keys';
 import navigation from './settings-navigation.json';
-
-const DEFAULT_REPORT_BUG_URL =
-    'https://github.com/qiick-io/signaculum-core/issues/new?template=bug_report.yml';
-
-/** Fleet settings icons kept in the product until the registry pin exports them. */
-const settingsIcons = {
-    profile: User,
-    security: Shield,
-    sessions: History,
-    'connected-apps': AppWindow,
-    'api-keys': KeyRound,
-    general: Info,
-    localization: Globe,
-    'authentication-security': LockKeyhole,
-    mail: Mail,
-    appearance: Palette,
-    sidebar: PanelLeft,
-    performance: Gauge,
-    integrations: Plug,
-    roles: Users,
-    permissions: ShieldCheck,
-    jobs: ListTodo,
-    system: Server,
-    'report-a-bug': Bug,
-} as const satisfies Record<string, LucideIcon>;
 
 type SettingsLayoutProps = PropsWithChildren<{
     /** Wider content pane for tables (sessions, connected apps). */
@@ -81,25 +39,34 @@ export default function SettingsLayout({
     const { can } = useCan();
     const { instanceSettings } = usePage().props;
 
-    const settingsLink = (href: string, icon: LucideIcon) => ({
+    const settingsLink = (
+        href: string,
+        icon: (typeof settingsNavigationIcons)[keyof typeof settingsNavigationIcons],
+    ) => ({
         href,
         icon,
         isActive: isCurrentUrl(href),
     });
 
     const links = {
-        profile: settingsLink(edit.url(), settingsIcons.profile),
-        security: settingsLink(editSecurity.url(), settingsIcons.security),
-        sessions: settingsLink(sessions.url(), settingsIcons.sessions),
+        profile: settingsLink(edit.url(), settingsNavigationIcons.profile),
+        security: settingsLink(
+            editSecurity.url(),
+            settingsNavigationIcons.security,
+        ),
+        sessions: settingsLink(
+            sessions.url(),
+            settingsNavigationIcons.sessions,
+        ),
         'connected-apps': settingsLink(
             connectedApplications.url(),
-            settingsIcons['connected-apps'],
+            settingsNavigationIcons['connected-apps'],
         ),
         ...(can(PermissionEnum.CanShowApiKeys)
             ? {
                   'api-keys': settingsLink(
                       settingsApiKeys.url(),
-                      settingsIcons['api-keys'],
+                      settingsNavigationIcons['api-keys'],
                   ),
               }
             : {}),
@@ -107,49 +74,57 @@ export default function SettingsLayout({
             ? {
                   general: settingsLink(
                       editInstance.url(),
-                      settingsIcons.general,
+                      settingsNavigationIcons.general,
                   ),
                   localization: settingsLink(
                       editLocalization.url(),
-                      settingsIcons.localization,
+                      settingsNavigationIcons.localization,
                   ),
                   'authentication-security': settingsLink(
                       editInstanceSecurity.url(),
-                      settingsIcons['authentication-security'],
+                      settingsNavigationIcons['authentication-security'],
                   ),
-                  mail: settingsLink('/settings/mail', settingsIcons.mail),
+                  mail: settingsLink(
+                      '/settings/mail',
+                      settingsNavigationIcons.mail,
+                  ),
                   appearance: settingsLink(
                       editAppearance.url(),
-                      settingsIcons.appearance,
+                      settingsNavigationIcons.appearance,
                   ),
                   sidebar: settingsLink(
                       '/settings/sidebar',
-                      settingsIcons.sidebar,
+                      settingsNavigationIcons.sidebar,
                   ),
                   performance: settingsLink(
                       '/settings/performance',
-                      settingsIcons.performance,
+                      settingsNavigationIcons.performance,
                   ),
                   integrations: settingsLink(
                       integrationsIndex.url(),
-                      settingsIcons.integrations,
+                      settingsNavigationIcons.integrations,
                   ),
-                  roles: settingsLink('/settings/roles', settingsIcons.roles),
+                  roles: settingsLink(
+                      '/settings/roles',
+                      settingsNavigationIcons.roles,
+                  ),
                   permissions: settingsLink(
                       '/settings/permissions',
-                      settingsIcons.permissions,
+                      settingsNavigationIcons.permissions,
                   ),
-                  jobs: settingsLink('/settings/jobs', settingsIcons.jobs),
+                  jobs: settingsLink(
+                      '/settings/jobs',
+                      settingsNavigationIcons.jobs,
+                  ),
                   system: settingsLink(
                       '/settings/system',
-                      settingsIcons.system,
+                      settingsNavigationIcons.system,
                   ),
               }
             : {}),
         'report-a-bug': {
-            href:
-                instanceSettings.reportBugUrl?.trim() || DEFAULT_REPORT_BUG_URL,
-            icon: settingsIcons['report-a-bug'],
+            href: instanceSettings.reportBugUrl?.trim() || defaultReportBugHref,
+            icon: settingsNavigationIcons['report-a-bug'],
         },
     };
 

@@ -106,7 +106,8 @@
         "organizations": "Organisations",
         "apiKeys": "API keys",
         "agents": "Agents",
-        "groups": "Groups"
+        "groups": "Groups",
+        "dashboard": "Dashboard"
     },
     "realtime": {
         "connected": "Realtime connected",
@@ -455,7 +456,9 @@
         "language": "Language",
         "logOut": "Log out",
         "reduceMotion": "Reduce motion",
-        "settings": "Settings"
+        "settings": "Settings",
+        "reportBug": "Report a Bug",
+        "buildCommit": "Build {{id}}: open the commit"
     },
     "oauth": {
         "authorize": {
@@ -1094,7 +1097,9 @@
         "selected": "{{label}}: {{value}}.",
         "timeZoneError": "The time zone is invalid.",
         "today": "Today, {{date}}",
-        "zonedFormat": "Format: {{example}} ({{timeZone}})."
+        "zonedFormat": "Format: {{example}} ({{timeZone}}).",
+        "timeFormat": "Use a 24-hour time such as {{example}}.",
+        "timeFormatError": "Enter a valid 24-hour time such as {{example}}."
     },
     "settingsNavigation": {
         "title": "Settings",
@@ -1137,6 +1142,63 @@
     "dateRangePicker": {
         "start": "Start date and time",
         "end": "End date and time",
-        "apply": "Apply"
+        "apply": "Apply",
+        "startTime": "Start time",
+        "endTime": "End time"
+    },
+    "commandPalette": {
+        "description": "Search pages, records and actions.",
+        "empty": "No results.",
+        "open": "Open the command palette",
+        "placeholder": "Search or jump to…",
+        "recent": "Recent",
+        "searchFailed": "Search failed. Showing local results only.",
+        "searching": "Searching…",
+        "title": "Command palette",
+        "trigger": "Search"
+    },
+    "setupClosed": {
+        "title": "Already set up",
+        "signIn": "Sign in"
+    },
+    "invitationFlow": {
+        "title": "Invitation",
+        "unavailable": "This invitation is no longer available.",
+        "signInAs": "Sign in as {{email}} to continue.",
+        "signIn": "Sign in",
+        "join": "Join {{name}}.",
+        "accept": "Accept invitation",
+        "email": "Email",
+        "password": "Password",
+        "confirmPassword": "Confirm password",
+        "setPassword": "Set password",
+        "setPasskey": "Set up a passkey"
+    },
+    "shortcuts": {
+        "description": "Shortcuts active on this screen.",
+        "groupGeneral": "General",
+        "groupList": "List",
+        "groupNavigation": "Navigation",
+        "showHelp": "Show keyboard shortcuts",
+        "singleKeyOff": "Single-key shortcuts are off in your settings; ⌘ / Ctrl shortcuts still work.",
+        "title": "Keyboard shortcuts"
+    },
+    "unsavedChanges": {
+        "title": "Unsaved changes",
+        "description": "Leave this form and discard your changes?",
+        "discard": "Discard changes",
+        "keepEditing": "Keep editing"
+    },
+    "pageLoad": {
+        "loading": "Loading results",
+        "error": "Could not load results",
+        "description": "Try again to load these results.",
+        "retrying": "Trying again…",
+        "retry": "Retry"
+    },
+    "dataTable": {
+        "filters": "Filters",
+        "activeFilters_one": "{{count}} active filter",
+        "activeFilters_other": "{{count}} active filters"
     }
 }

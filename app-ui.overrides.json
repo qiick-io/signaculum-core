@@ -1,12 +1,7 @@
 {
-    "resources/js/components/admin/truncated-text.tsx": "Renames abbreviated locals (`el` \u2192 `element`) to match the qiick full-word naming rule (#115). Propose upstream in app-ui; drop this entry when the registry ships the rename.",
-    "resources/js/components/nav-user.tsx": "Labels the account menu with the user's full name when the sidebar is collapsed or the avatar shows initials (#361).",
-    "resources/js/components/app-sidebar-header.tsx": "Uses the sidebar trigger directly on mobile so its tooltip cannot intercept Escape from the drawer (#361).",
-    "resources/js/components/ui/sidebar.tsx": "Names the mobile navigation sheet, exposes a full-size close button, returns focus to the toggle and omits mobile tooltips so Escape reaches the sheet (#361).",
-    "resources/js/components/app-shell.tsx": "The app sidebar layout owns focus restoration so the sidebar and the main landmark stay in sync after navigation (#361).",
-    "resources/js/hooks/use-focus-after-navigation.ts": "Preserves the skip link as the first Tab stop on fresh loads and uses the product focus helper for client-side visits (#361).",
-    "resources/js/components/admin/date-range-picker.tsx": "Keeps both dates and times editable with the shared localized DatePicker alongside the range calendar and Apply action (#365).",
-    "resources/js/components/admin/time-picker.tsx": "Omitted because Signaculum's range bounds edit dates and times together with the shared DatePicker (#365).",
-    "resources/js/lib/date-picker.ts": "Keeps time validation internal because Signaculum uses the combined DatePicker and has no separate TimePicker consumer (#365).",
-    "resources/js/components/api-keys/api-key-form.tsx": "The server supplies the UTC date-only expiry bounds and default because the installation can configure a shorter lifetime (#365)."
+    "resources/js/components/api-keys/api-key-form.tsx": "The server supplies the UTC date-only expiry bounds and default because the installation can configure a shorter lifetime (#365).",
+    "resources/js/components/nav-user.tsx": "Labels the account menu with the user's full name so the collapsed sidebar and avatar-initials states keep an accessible name (#361).",
+    "resources/js/hooks/use-focus-after-navigation.ts": "Skips the initial Inertia navigate so a fresh page load keeps the skip link as the first Tab stop (#359).",
+    "resources/js/components/ui/sidebar.tsx": "Mobile sheet uses the translated Main navigation title, keeps the Close control visible, returns focus to the sidebar trigger, and skips menu-button tooltips so Escape closes the drawer (#359).",
+    "resources/js/components/admin/date-range-picker.tsx": "Uses the shared fleet appLocale helper from @/lib/format instead of a local copy (#371)."
 }

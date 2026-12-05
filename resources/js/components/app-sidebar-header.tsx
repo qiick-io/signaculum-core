@@ -9,6 +9,7 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { useScrollRegion } from '@/hooks/use-scroll-region';
 
 /** Whether shortcut hints should say ⌘ rather than Ctrl. */
 function isApplePlatform(): boolean {
@@ -20,22 +21,17 @@ function isApplePlatform(): boolean {
 
 /**
  * The sidebar toggle with a tooltip that says what it does next ("Collapse sidebar" or "Expand
- * sidebar") and its shortcut (⌘B / Ctrl+B, registered by the sidebar itself).
- * The mobile trigger opens a sheet and keeps its accessible label.
+ * sidebar") and its shortcut (⌘B / Ctrl+B, registered by the sidebar itself). On phones the
+ * toggle opens the menu sheet, so the tooltip keeps the generic label.
  */
 function SidebarToggle() {
     const { t } = useTranslation();
     const { isMobile, state } = useSidebar();
-
-    // A closing tooltip can intercept Escape from a newly opened sheet.
-    if (isMobile) {
-        return <SidebarTrigger className="shrink-0" />;
-    }
-
-    const label =
-        state === 'expanded'
-            ? t('a11y.collapseSidebar')
-            : t('a11y.expandSidebar');
+    const label = isMobile
+        ? t('a11y.toggleSidebar')
+        : state === 'expanded'
+          ? t('a11y.collapseSidebar')
+          : t('a11y.expandSidebar');
 
     return (
         <Tooltip>
@@ -77,6 +73,9 @@ export function AppSidebarHeader({
     leading?: ReactNode;
     actions?: ReactNode;
 }) {
+    const { t } = useTranslation();
+    const actionsRef = useScrollRegion<HTMLDivElement>(t('a11y.pageActions'));
+
     return (
         <header className="flex h-16 shrink-0 items-center gap-2 border-b border-sidebar-border/40 px-6 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 md:px-4">
             <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -91,7 +90,10 @@ export function AppSidebarHeader({
                 </div>
             </div>
             {actions ? (
-                <div className="flex min-w-0 shrink-0 items-center justify-end gap-2 overflow-x-auto sm:gap-2">
+                <div
+                    ref={actionsRef}
+                    className="flex min-w-0 shrink-0 items-center justify-end-safe gap-2 overflow-x-auto overflow-y-hidden outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                >
                     {actions}
                 </div>
             ) : null}

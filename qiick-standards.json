@@ -1,40 +1,48 @@
 {
     "$comment": "qiick standards pack: https://github.com/qiick-io/app-ui/tree/db58af6e1e3d72ba825c19ff5f91a196c88b8210/standards. Sync: node <app-ui>/scripts/sync-standards.mjs --target .",
     "ref": "db58af6e1e3d72ba825c19ff5f91a196c88b8210",
-    "uiPreset": "Signaculum (rose, 348\u00b0) once app-ui ships it; until then the shared base theme",
+    "uiPreset": "Signaculum (rose, 348°)",
     "php": true,
     "frontendRoots": ["resources/js"],
     "app": true,
     "oxlint": true,
     "requiredItems": [
+        "theme",
+        "theme-signaculum",
+        "shadcn-utilities",
+        "app-shell",
+        "nav-user",
+        "page-layout",
+        "page-header",
+        "page-empty-state",
+        "empty",
         "settings-navigation",
+        "settings-form-actions",
+        "setup-closed",
+        "roles-page",
+        "error-page",
+        "route-progress",
+        "toast",
+        "format",
+        "sonner",
+        "command-palette",
+        "keyboard-shortcuts",
+        "data-table",
+        "filter-bar",
+        "date-picker",
+        "date-range-picker",
+        "unsaved-changes-guard",
+        "invitation-flow",
         "api-key-form",
         "api-key-scope-picker",
         "api-key-secret-dialog",
         "api-key-list-row",
         "api-key-scopes",
-        "date-picker"
+        "page-load-state"
     ],
     "settingsUi": {
-        "divergences": {
-            "settings-navigation": {
-                "reason": "Registry pin 68648958 still runs pre-Mail check-settings-ui (Instance order and System group). Drop when components.json moves to the Mail SHA; AI Models/Tools stay documented in absentPages.",
-                "decision": "https://github.com/qiick-io/signaculum-core/issues/367",
-                "review_by": "2027-03-01"
-            }
-        },
-        "absentPages": {
-            "models": {
-                "reason": "Signaculum is an OIDC provider with no AI features; AI \u2192 Models is not offered.",
-                "decision": "https://github.com/qiick-io/signaculum-core/issues/367",
-                "review_by": "2027-05-01"
-            },
-            "tools": {
-                "reason": "Signaculum is an OIDC provider with no AI features; AI \u2192 Tools is not offered.",
-                "decision": "https://github.com/qiick-io/signaculum-core/issues/367",
-                "review_by": "2027-05-01"
-            }
-        }
+        "divergences": {},
+        "absentPages": {}
     },
     "conformance": {
         "userModel": "App\\Models\\User",
@@ -65,6 +73,12 @@
                 "reason": "Defines who counts as an active instance admin for Admin API key validity and expiry notices (can-manage-api-keys held, account active)",
                 "decision": "knowledge/decisions/2026-11-22-signaculum-instance-service-principal",
                 "review_by": "2027-05-01"
+            },
+            {
+                "site": "App\\Services\\CommandPaletteSearchService::search",
+                "reason": "Filters command-palette record groups by the caller's permissions so search never returns users or organisations the signed-in user cannot open; a result filter, not a request authorization",
+                "decision": "knowledge/decisions/2026-11-22-laravel-access-package",
+                "review_by": "2027-05-01"
             }
         ]
     },
@@ -92,7 +106,8 @@
             "decision": "knowledge/decisions/2026-11-20-fleet-contracts",
             "review_by": "2027-05-01",
             "issue": "https://github.com/qiick-io/signaculum-core/issues/221"
-        }
+        },
+        "roles-page": "Signaculum manages access through organisation membership and access views instead of the shared instance Roles page (https://github.com/qiick-io/app-ui/blob/develop/docs/roles-and-permissions.md#roles-page)."
     },
     "patterns": ["date-picker"]
 }
