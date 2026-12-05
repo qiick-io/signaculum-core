@@ -53,7 +53,7 @@ Set `APP_URL` to your public Signaculum URL. After migrating, preparing keys and
 php artisan signaculum:setup-link
 ```
 
-Open the printed `/setup#token=…` link within one hour. Enter the organisation name and the first owner's account details. Signaculum creates the organisation and its owner, grants the owner instance super-admin access, and signs them in. Create scoped API keys later under Admin → API keys.
+Open the printed `/setup#token=…` link within one hour. Enter the organisation name and the first owner's account details. Signaculum creates the organisation and its owner, grants the owner instance super-admin access, and signs them in. Create scoped API keys later under Settings → Account → API keys.
 
 Each link works once. Running the command again replaces the previous link. Setup closes permanently as soon as the instance has a user.
 
@@ -101,7 +101,7 @@ Unauthenticated:
 2. Review Settings → Authentication & security: registration (off by default), password policy, optional email-code login, optional breached-password check — [Password policy](./password-policy.md).
 3. Register an OIDC application — [OIDC clients](./clients.md).
 4. Create organisations and invite members — [Organisations](./organizations.md). Optional: require MFA enrolment per organisation.
-5. (Optional) Create Admin API keys under Admin → API keys — [Admin REST API](./admin-api.md).
+5. (Optional) Create Admin API keys under Settings → Account → API keys — [Admin REST API](./admin-api.md).
 6. (Optional) Register outbound webhooks under Settings → Webhooks — [Webhooks](./webhooks.md). Keep a queue worker running.
 7. Back up Passport and signing keys — [Key rotation and backup](./key-rotation-and-backup.md).
 8. Wire a qiick app with [`qiick/laravel-oidc`](https://github.com/qiick-io/laravel-oidc) (`php artisan oidc:configure`).

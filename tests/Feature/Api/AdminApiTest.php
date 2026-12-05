@@ -81,7 +81,7 @@ it('lets an instance admin create and revoke an api key in the ui', function ():
             'scopes' => [ApiKeyScopeEnum::UsersRead->value],
             'expires_at' => apiKeyExpiryInput(),
         ])
-        ->assertRedirect(route('admin.api-keys.index'));
+        ->assertRedirect(route('settings.api-keys.index', ['perimeter' => 'installation']));
 
     $uuid = ApiKey::query()->where('name', 'CI key')->value('public_id');
 
@@ -89,7 +89,7 @@ it('lets an instance admin create and revoke an api key in the ui', function ():
 
     $this->actingAs($admin)
         ->delete(route('admin.api-keys.destroy', $uuid))
-        ->assertRedirect(route('admin.api-keys.index'));
+        ->assertRedirect(route('settings.api-keys.index', ['perimeter' => 'installation']));
 
     expect(ApiKey::query()->where('public_id', $uuid)->value('revoked_at'))->not->toBeNull();
 });

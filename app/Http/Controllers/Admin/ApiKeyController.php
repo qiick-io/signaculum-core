@@ -24,52 +24,66 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * The session-only API key console lists each key in its instance or organisation area.
+ * Account → API keys: one console for installation and organisation keys, with a perimeter filter.
  */
 final class ApiKeyController extends Controller
 {
     use ValidatesListPerPageTrait;
     use ValidatesSearchQueryTrait;
 
+    private const string PERIMETER_ALL = 'all';
+
+    private const string PERIMETER_INSTALLATION = 'installation';
+
+    private const string PERIMETER_ORGANISATION = 'organisation';
+
     public function __construct(
         private readonly OrganisationPerimeterService $perimeter,
         private readonly ApiKeyLifetimeService $apiKeyLifetimeService,
     ) {}
 
-    public function index(Request $request): Response|RedirectResponse
+    public function index(Request $request): RedirectResponse
+    {
+        Gate::authorize('viewAny', ApiKey::class);
+
+        return redirect()->route(ApiKeyManagementAreaEnum::Account->value, $request->query());
+    }
+
+    public function settingsIndex(Request $request): Response
     {
         Gate::authorize('viewAny', ApiKey::class);
 
         /** @var User $actor */
         $actor = $request->user();
 
-        if (! $this->perimeter->hasInstanceAccess($actor)) {
-            return to_route(ApiKeyManagementAreaEnum::Organisation->value, $request->query());
-        }
-
-        return $this->renderIndex($request, $actor, ApiKeyManagementAreaEnum::Instance);
+        return $this->renderIndex($request, $actor);
     }
 
-    public function organisationIndex(Request $request): Response
+    public function organisationIndex(Request $request): RedirectResponse
     {
         Gate::authorize('viewAny', ApiKey::class);
 
-        /** @var User $actor */
-        $actor = $request->user();
-
-        return $this->renderIndex($request, $actor, ApiKeyManagementAreaEnum::Organisation);
+        return redirect()->route(ApiKeyManagementAreaEnum::Account->value, [
+            ...$request->query(),
+            'perimeter' => self::PERIMETER_ORGANISATION,
+        ]);
     }
 
-    private function renderIndex(Request $request, User $actor, ApiKeyManagementAreaEnum $area): Response
+    private function renderIndex(Request $request, User $actor): Response
     {
-        $isOrganisationArea = $area === ApiKeyManagementAreaEnum::Organisation;
-        $keys = $isOrganisationArea
-            ? ApiKey::query()->whereNotNull('organisation_id')
-            : ApiKey::query()->whereNull('organisation_id');
+        $hasInstanceAccess = $this->perimeter->hasInstanceAccess($actor);
+        $perimeter = $this->resolvedPerimeter($request, $hasInstanceAccess);
 
-        if ($isOrganisationArea && ! $this->perimeter->hasInstanceAccess($actor)) {
-            $keys->where('owner_id', $actor->id)
+        $keys = ApiKey::query();
+
+        if (! $hasInstanceAccess) {
+            $keys->whereNotNull('organisation_id')
+                ->where('owner_id', $actor->id)
                 ->whereIn('organisation_id', $this->perimeter->organisations($actor, 'manage')->select('organizations.id'));
+        } elseif ($perimeter === self::PERIMETER_INSTALLATION) {
+            $keys->whereNull('organisation_id');
+        } elseif ($perimeter === self::PERIMETER_ORGANISATION) {
+            $keys->whereNotNull('organisation_id');
         }
 
         $search = $this->validatedSearch($request);
@@ -91,18 +105,22 @@ final class ApiKeyController extends Controller
                 'previous_key_valid_until' => $apiKey->previous_key_valid_until?->toIso8601String(),
                 'revoked_at' => $apiKey->revoked_at?->toIso8601String(),
                 'created_at' => $apiKey->created_at?->toIso8601String(),
+                'organisation_id' => $apiKey->organisation_id,
             ]);
 
         $issuedAt = CarbonImmutable::now();
+        $organisations = $this->perimeter
+            ->organisations($actor, 'manage', shouldIncludeInstance: false)
+            ->orderBy('name')
+            ->get(['id', 'name']);
 
         return Inertia::render('settings/api-keys', [
             'apiKeys' => $apiKeys,
             'search' => $search,
+            'perimeter' => $perimeter,
+            'hasInstanceAccess' => $hasInstanceAccess,
             'hasApiKeys' => $apiKeys->total() > 0 || ($search !== '' && $keys->exists()),
-            'isOrganisationArea' => $isOrganisationArea,
-            'organisations' => $isOrganisationArea
-                ? $this->perimeter->organisations($actor, 'manage', shouldIncludeInstance: false)->orderBy('name')->get(['id', 'name'])
-                : [],
+            'organisations' => $organisations,
             'availableScopes' => ApiKeyScopeEnum::values(),
             // A date-only expiry is midnight UTC, so the first future date is tomorrow.
             'earliestExpiryDate' => $issuedAt->addDay()->toDateString(),
@@ -124,7 +142,10 @@ final class ApiKeyController extends Controller
             'toast' => ['type' => 'success', 'message' => __('API key created.')],
         ]);
 
-        return to_route(ApiKeyManagementAreaEnum::forOrganisation($issuedApiKey->apiKey->organisation_id)->value);
+        return to_route(
+            ApiKeyManagementAreaEnum::Account->value,
+            ApiKeyManagementAreaEnum::perimeterQuery($issuedApiKey->apiKey->organisation_id),
+        );
     }
 
     public function destroy(Request $request, ApiKey $apiKey, RevokeApiKeyAction $revokeApiKeyAction): RedirectResponse
@@ -140,6 +161,23 @@ final class ApiKeyController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('API key revoked.')]);
 
-        return to_route(ApiKeyManagementAreaEnum::forOrganisation($apiKey->organisation_id)->value);
+        return to_route(
+            ApiKeyManagementAreaEnum::Account->value,
+            ApiKeyManagementAreaEnum::perimeterQuery($apiKey->organisation_id),
+        );
+    }
+
+    private function resolvedPerimeter(Request $request, bool $hasInstanceAccess): string
+    {
+        if (! $hasInstanceAccess) {
+            return self::PERIMETER_ORGANISATION;
+        }
+
+        $perimeter = $request->string('perimeter')->toString();
+
+        return match ($perimeter) {
+            self::PERIMETER_INSTALLATION, self::PERIMETER_ORGANISATION => $perimeter,
+            default => self::PERIMETER_ALL,
+        };
     }
 }

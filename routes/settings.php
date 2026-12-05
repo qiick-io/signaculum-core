@@ -33,6 +33,10 @@ Route::middleware(['auth'])->group(function () {
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('settings/api-keys', [ApiKeyController::class, 'settingsIndex'])
+        ->middleware('permission:'.PermissionEnum::CanShowApiKeys->value)
+        ->name('settings.api-keys.index');
+
     Route::get('settings/organisations/api-keys', [ApiKeyController::class, 'organisationIndex'])
         ->middleware('permission:'.PermissionEnum::CanShowApiKeys->value)
         ->name('settings.organisation-api-keys.index');

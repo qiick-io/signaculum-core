@@ -56,6 +56,6 @@ final class ApiKeyCreatorDemotedNotification extends Notification implements Sho
             ->subject(__("{$copy}.subject", $replacements, $locale))
             ->line(__("{$copy}.intro", $replacements, $locale))
             ->line(__("{$copy}.advice", [], $locale))
-            ->action(__("{$copy}.action", [], $locale), route('admin.api-keys.index'));
+            ->action(__("{$copy}.action", [], $locale), route('settings.api-keys.index'));
     }
 }

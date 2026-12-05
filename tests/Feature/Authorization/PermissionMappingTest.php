@@ -23,7 +23,7 @@ function formerInstanceAdminGetRoutes(): array
         ['admin.applications.index', PermissionEnum::CanShowApplications->value],
         ['admin.activity-logs.index', PermissionEnum::CanShowActivityLogs->value],
         ['admin.api-keys.index', PermissionEnum::CanShowApiKeys->value],
-        ['settings.organisation-api-keys.index', PermissionEnum::CanShowApiKeys->value],
+        ['settings.api-keys.index', PermissionEnum::CanShowApiKeys->value],
         ['admin.groups.index', PermissionEnum::CanShowGroups->value],
         ['instance.edit', PermissionEnum::CanManageSettings->value],
     ];
@@ -40,7 +40,7 @@ it('allows delegated admins to open tenant surfaces and refuses installation set
     accessFixtureWrite($admin, fn () => $admin->assignRole(RoleEnum::Admin->value));
 
     if ($routeName === 'admin.api-keys.index') {
-        $this->actingAs($admin)->get(route($routeName))->assertRedirect(route('settings.organisation-api-keys.index'));
+        $this->actingAs($admin)->get(route($routeName))->assertRedirect(route('settings.api-keys.index'));
 
         return;
     }
@@ -50,5 +50,11 @@ it('allows delegated admins to open tenant surfaces and refuses installation set
 })->with(array_map(fn (array $pair): string => $pair[0], formerInstanceAdminGetRoutes()));
 
 it('admits a super-admin on every former instance-admin GET', function (string $routeName): void {
+    if ($routeName === 'admin.api-keys.index') {
+        $this->actingAs(instanceAdmin())->get(route($routeName))->assertRedirect(route('settings.api-keys.index'));
+
+        return;
+    }
+
     $this->actingAs(instanceAdmin())->get(route($routeName))->assertOk();
 })->with(array_map(fn (array $pair): string => $pair[0], formerInstanceAdminGetRoutes()));

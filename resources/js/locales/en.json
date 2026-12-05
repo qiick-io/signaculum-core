@@ -104,7 +104,7 @@
         "applications": "Applications",
         "activityLog": "Activity Log",
         "organizations": "Organisations",
-        "apiKeys": "Instance API keys",
+        "apiKeys": "API keys",
         "agents": "Agents",
         "groups": "Groups"
     },
@@ -465,7 +465,10 @@
             "getLink": "Run php artisan signaculum:setup-link on the server and open the link it prints.",
             "requiredHint": "Fields marked with * are required.",
             "organisationName": "Organisation name",
-            "submit": "Create organisation and owner"
+            "submit": "Create organisation and owner",
+            "closedTitle": "Signaculum is already set up",
+            "signIn": "Sign in",
+            "goToDashboard": "Back to dashboard"
         },
         "register": {
             "title": "Create an account",
@@ -652,11 +655,10 @@
             }
         },
         "apiKeys": {
-            "title": "Instance API keys",
-            "organisationLink": "Organisation API keys",
+            "title": "API keys",
             "empty": "No API keys yet.",
             "createTitle": "Create API key",
-            "expiresAtHint": "Keys expire at 00:00 UTC on the chosen date. The latest allowed date is {{date}}.",
+            "expiresAtHint": "Expiry is required. Keys expire at 00:00 UTC on the chosen date. The latest allowed date is {{date}}.",
             "search": "Search API keys",
             "emptyDescription": "Create a key to authenticate requests to the Admin REST API.",
             "noGrantableAccess": "You need permission to manage API keys for this instance or an organisation.",
@@ -664,7 +666,10 @@
                 "users": "Users",
                 "applications": "Applications",
                 "organisations": "Organisations"
-            }
+            },
+            "perimeterAll": "All keys",
+            "perimeterInstallation": "Installation",
+            "perimeterOrganisation": "Organisation"
         },
         "agents": {
             "head": "Agents",
@@ -1047,7 +1052,7 @@
         "groups": {
             "account": "Account",
             "instance": "Instance",
-            "domain": "Organisations"
+            "domain": "Mail"
         },
         "items": {
             "profile": "Profile",
@@ -1059,9 +1064,9 @@
             "authentication-security": "Authentication & Security",
             "appearance": "Appearance",
             "email-templates": "Email templates",
-            "webhooks": "Webhooks",
             "report-a-bug": "Report a Bug",
-            "api-keys": "API keys"
+            "api-keys": "API keys",
+            "integrations": "Integrations"
         }
     },
     "secretOnce": {

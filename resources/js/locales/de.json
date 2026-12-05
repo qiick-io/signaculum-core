@@ -104,7 +104,7 @@
         "applications": "Anwendungen",
         "activityLog": "Aktivitätsprotokoll",
         "organizations": "Organisationen",
-        "apiKeys": "Instanz-API-Schlüssel",
+        "apiKeys": "API-Schlüssel",
         "agents": "Agenten",
         "groups": "Gruppen"
     },
@@ -465,7 +465,10 @@
             "getLink": "Führe php artisan signaculum:setup-link auf dem Server aus und öffne den ausgegebenen Link.",
             "requiredHint": "Mit * markierte Felder sind erforderlich.",
             "organisationName": "Name der Organisation",
-            "submit": "Organisation und Inhaberkonto erstellen"
+            "submit": "Organisation und Inhaberkonto erstellen",
+            "closedTitle": "Signaculum ist bereits eingerichtet",
+            "signIn": "Anmelden",
+            "goToDashboard": "Zurück zum Dashboard"
         },
         "register": {
             "title": "Konto erstellen",
@@ -652,11 +655,10 @@
             }
         },
         "apiKeys": {
-            "title": "Instanz-API-Schlüssel",
-            "organisationLink": "API-Schlüssel für Organisationen",
+            "title": "API-Schlüssel",
             "empty": "Noch keine API-Schlüssel.",
             "createTitle": "API-Schlüssel erstellen",
-            "expiresAtHint": "Schlüssel laufen am gewählten Datum um 00:00 UTC ab. Das späteste erlaubte Datum ist {{date}}.",
+            "expiresAtHint": "Ablaufdatum ist erforderlich. Schlüssel laufen um 00:00 UTC am gewählten Datum ab. Das späteste erlaubte Datum ist {{date}}.",
             "search": "API-Schlüssel suchen",
             "emptyDescription": "Erstelle einen Schlüssel, um Anfragen an die Admin-REST-API zu authentifizieren.",
             "noGrantableAccess": "Du benötigst die Berechtigung, API-Schlüssel für diese Instanz oder eine Organisation zu verwalten.",
@@ -664,7 +666,10 @@
                 "users": "Benutzer",
                 "applications": "Anwendungen",
                 "organisations": "Organisationen"
-            }
+            },
+            "perimeterAll": "Alle Schlüssel",
+            "perimeterInstallation": "Installation",
+            "perimeterOrganisation": "Organisation"
         },
         "agents": {
             "head": "Agenten",
@@ -1047,7 +1052,7 @@
         "groups": {
             "account": "Konto",
             "instance": "Instanz",
-            "domain": "Organisationen"
+            "domain": "E-Mail"
         },
         "items": {
             "profile": "Profil",
@@ -1059,9 +1064,9 @@
             "authentication-security": "Authentifizierung & Sicherheit",
             "appearance": "Darstellung",
             "email-templates": "E-Mail-Vorlagen",
-            "webhooks": "Webhooks",
             "report-a-bug": "Bug melden",
-            "api-keys": "API-Schlüssel"
+            "api-keys": "API-Schlüssel",
+            "integrations": "Integrationen"
         }
     },
     "secretOnce": {

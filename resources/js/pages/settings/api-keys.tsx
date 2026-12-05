@@ -1,10 +1,11 @@
 import type { InertiaFormProps } from '@inertiajs/react';
-import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { KeyRound } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DataTable } from '@/components/admin/data-table';
 import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
+import type { FilterBarView } from '@/components/admin/filter-bar';
 import { OrganisationField } from '@/components/admin/organisation-field';
 import type { OrganisationOption } from '@/components/admin/organisation-field';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
@@ -35,22 +36,26 @@ import { useReturnFocus } from '@/hooks/use-return-focus';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { listPerPageQuery } from '@/lib/list-per-page';
-import { destroy, index, store } from '@/routes/admin/api-keys';
+import { destroy, store } from '@/routes/admin/api-keys';
 import { update as rotate } from '@/routes/admin/api-keys/secret';
-import { index as organisationIndex } from '@/routes/settings/organisation-api-keys';
+import { index as settingsApiKeys } from '@/routes/settings/api-keys';
 import type { Paginated } from '@/types';
+
+type ApiKeyPerimeter = 'all' | 'installation' | 'organisation';
 
 type ApiKeyRow = ApiKeyListRow & {
     uuid: string;
     expires_at: string;
+    organisation_id: string | null;
 };
 
 type Props = {
     apiKeys: Paginated<Omit<ApiKeyRow, 'id'>>;
     search: string;
+    perimeter: ApiKeyPerimeter;
+    hasInstanceAccess: boolean;
     hasApiKeys: boolean;
     availableScopes: string[];
-    isOrganisationArea: boolean;
     earliestExpiryDate: string;
     defaultExpiryDate: string;
     organisations: OrganisationOption[];
@@ -65,13 +70,14 @@ const API_KEY_RESOURCES = {
 } as const;
 const ACCESS_LEVELS = ['read', 'write'] as const;
 
-/** Manages keys for the Admin REST API with the fleet issue, rotate and revoke flow. */
+/** Account → API keys: installation and organisation credentials in one fleet console. */
 export default function ApiKeysIndex({
     apiKeys,
     search: serverSearch,
+    perimeter,
+    hasInstanceAccess,
     hasApiKeys,
     availableScopes,
-    isOrganisationArea,
     organisations,
     earliestExpiryDate,
     defaultExpiryDate,
@@ -80,17 +86,13 @@ export default function ApiKeysIndex({
     const { t, i18n } = useTranslation();
     const { flash } = usePage();
     const { can } = useCan();
-    const keyIndex = isOrganisationArea ? organisationIndex : index;
-    const title = t(
-        isOrganisationArea
-            ? 'settingsNavigation.items.api-keys'
-            : 'admin.apiKeys.title',
-    );
+    const title = t('settingsNavigation.items.api-keys');
     const canManageKeys = can(PermissionEnum.CanManageApiKeys);
+    const canCreateOrganisationKey = organisations.length > 0;
     const canCreateKey =
         canManageKeys &&
         availableScopes.length > 0 &&
-        (!isOrganisationArea || organisations.length > 0);
+        (hasInstanceAccess || canCreateOrganisationKey);
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const [keyToRevoke, setKeyToRevoke] = useState<ApiKeyRow | null>(null);
     const [isRevoking, setIsRevoking] = useState(false);
@@ -102,7 +104,7 @@ export default function ApiKeysIndex({
         name: '',
         scopes: [],
         organisation_id:
-            isOrganisationArea && organisations.length === 1
+            !hasInstanceAccess && organisations.length === 1
                 ? organisations[0].id
                 : '',
         expires_at: defaultExpiryDate,
@@ -110,33 +112,77 @@ export default function ApiKeysIndex({
         rate_limit_per_minute: '',
     });
 
-    const visitSearch = useCallback(
-        (value: string) => {
-            const query = value.trim();
-
-            if (query === serverSearch) {
-                return;
-            }
+    const visitList = useCallback(
+        (next: { search?: string; perimeter?: ApiKeyPerimeter }) => {
+            const nextSearch = next.search ?? serverSearch;
+            const nextPerimeter = next.perimeter ?? perimeter;
 
             router.get(
-                keyIndex.url({
+                settingsApiKeys.url({
                     query: {
-                        search: query || undefined,
+                        search: nextSearch.trim() || undefined,
+                        perimeter:
+                            hasInstanceAccess && nextPerimeter !== 'all'
+                                ? nextPerimeter
+                                : undefined,
                         per_page: listPerPageQuery(apiKeys.per_page),
                     },
                 }),
                 {},
                 {
-                    only: ['apiKeys', 'search', 'hasApiKeys'],
+                    only: [
+                        'apiKeys',
+                        'search',
+                        'hasApiKeys',
+                        'perimeter',
+                        'hasInstanceAccess',
+                    ],
                     preserveState: true,
                     preserveScroll: true,
                     replace: true,
                 },
             );
         },
-        [apiKeys.per_page, keyIndex, serverSearch],
+        [apiKeys.per_page, hasInstanceAccess, perimeter, serverSearch],
+    );
+
+    const visitSearch = useCallback(
+        (value: string) => {
+            if (value.trim() === serverSearch) {
+                return;
+            }
+
+            visitList({ search: value });
+        },
+        [serverSearch, visitList],
     );
     useDebouncedServerSearch(search, serverSearch, visitSearch);
+
+    const perimeterViews: FilterBarView[] | undefined = hasInstanceAccess
+        ? (
+              [
+                  ['all', t('admin.apiKeys.perimeterAll')],
+                  [
+                      'installation',
+                      t('admin.apiKeys.perimeterInstallation'),
+                  ],
+                  [
+                      'organisation',
+                      t('admin.apiKeys.perimeterOrganisation'),
+                  ],
+              ] as const
+          ).map(([id, label]) => ({
+              id,
+              label,
+              href: settingsApiKeys.url({
+                  query: {
+                      search: serverSearch.trim() || undefined,
+                      perimeter: id === 'all' ? undefined : id,
+                      per_page: listPerPageQuery(apiKeys.per_page),
+                  },
+              }),
+          }))
+        : undefined;
 
     const handleCreateOpenChange = (isOpen: boolean) => {
         if (form.processing) {
@@ -200,6 +246,11 @@ export default function ApiKeysIndex({
         });
     };
 
+    const clearListFilters = () => {
+        setSearch('');
+        visitList({ search: '', perimeter: 'all' });
+    };
+
     const sharedColumns = useApiKeyColumns<ApiKeyRow>({
         onRotate: canManageKeys ? handleRotate : undefined,
         onRevoke: setKeyToRevoke,
@@ -220,21 +271,15 @@ export default function ApiKeysIndex({
 
     const keyList = (
         <PageLayout
-            description={
-                !isOrganisationArea && (
-                    <Button asChild variant="link" className="px-0">
-                        <Link href={organisationIndex()}>
-                            {t('admin.apiKeys.organisationLink')}
-                        </Link>
-                    </Button>
-                )
-            }
             filters={
                 <FilterBar
                     search={search}
                     onSearchChange={setSearch}
                     searchPlaceholder={t('admin.apiKeys.search')}
-                    isDisabled={!hasApiKeys}
+                    isDisabled={!hasApiKeys && perimeter === 'all'}
+                    views={perimeterViews}
+                    activeViewId={hasInstanceAccess ? perimeter : undefined}
+                    onClearAll={clearListFilters}
                 />
             }
         >
@@ -256,7 +301,7 @@ export default function ApiKeysIndex({
                     action={createAction}
                 />
             ) : apiKeys.total === 0 ? (
-                <FilterBarNoResults onClearAll={() => setSearch('')} />
+                <FilterBarNoResults onClearAll={clearListFilters} />
             ) : (
                 <DataTable
                     data={apiKeys.data.map((key) => ({
@@ -278,24 +323,22 @@ export default function ApiKeysIndex({
     return (
         <Dialog open={isCreateOpen} onOpenChange={handleCreateOpenChange}>
             <AppLayout
-                breadcrumbs={[{ title, href: keyIndex.url() }]}
+                breadcrumbs={[
+                    { title, href: settingsApiKeys.url() },
+                ]}
                 headerActions={createAction}
             >
                 <Head title={title} />
                 <h1 className="sr-only">{title}</h1>
-                {isOrganisationArea ? (
-                    <SettingsLayout wide>{keyList}</SettingsLayout>
-                ) : (
-                    keyList
-                )}
+                <SettingsLayout wide>{keyList}</SettingsLayout>
 
                 <CreateApiKeyDialogContent
                     form={form}
                     organisations={organisations}
-                    availableScopes={availableScopes}
-                    isOrganisationArea={isOrganisationArea}
+                    hasInstanceAccess={hasInstanceAccess}
                     earliestExpiryDate={earliestExpiryDate}
                     latestExpiryDate={latestExpiryDate}
+                    availableScopes={availableScopes}
                     hasIssuedSecret={Boolean(flash?.plain_text_api_key)}
                     onCancel={() => handleCreateOpenChange(false)}
                     onSubmit={handleCreate}
@@ -340,25 +383,23 @@ export default function ApiKeysIndex({
 }
 
 type CreateApiKeyValues = ApiKeyFormValues & { organisation_id: string };
-type CreateApiKeyDialogContentProps = Pick<
-    Props,
-    | 'organisations'
-    | 'isOrganisationArea'
-    | 'earliestExpiryDate'
-    | 'latestExpiryDate'
-    | 'availableScopes'
-> & {
+type CreateApiKeyDialogContentProps = {
     form: InertiaFormProps<CreateApiKeyValues>;
+    organisations: OrganisationOption[];
+    hasInstanceAccess: boolean;
+    earliestExpiryDate: string;
+    latestExpiryDate: string;
+    availableScopes: string[];
     hasIssuedSecret: boolean;
     onCancel: () => void;
     onSubmit: () => void;
 };
 
-/** Adds the organisation perimeter field and required expiry to the shared issue form. */
+/** Organisation perimeter slot and required expiry on the shared issue form. */
 function CreateApiKeyDialogContent({
     form,
     organisations,
-    isOrganisationArea,
+    hasInstanceAccess,
     earliestExpiryDate,
     latestExpiryDate,
     availableScopes,
@@ -418,17 +459,15 @@ function CreateApiKeyDialogContent({
                     onFieldChange={form.setData}
                     onSubmit={onSubmit}
                 >
-                    {isOrganisationArea && (
-                        <OrganisationField
-                            organisations={organisations}
-                            hasInstanceAccess={false}
-                            value={form.data.organisation_id}
-                            onChange={(organisationId) =>
-                                form.setData('organisation_id', organisationId)
-                            }
-                            error={form.errors.organisation_id}
-                        />
-                    )}
+                    <OrganisationField
+                        organisations={organisations}
+                        hasInstanceAccess={hasInstanceAccess}
+                        value={form.data.organisation_id}
+                        onChange={(organisationId) =>
+                            form.setData('organisation_id', organisationId)
+                        }
+                        error={form.errors.organisation_id}
+                    />
                 </ApiKeyForm>
             </div>
             <DialogFooter>

@@ -4,7 +4,6 @@ import {
     Bot,
     Building2,
     House,
-    KeyRound,
     ScrollText,
     Settings,
     Users,
@@ -29,7 +28,6 @@ import { useCan } from '@/hooks/use-can';
 import { dashboard } from '@/routes';
 import { index as adminActivityLogsIndex } from '@/routes/admin/activity-logs';
 import { index as adminAgentsIndex } from '@/routes/admin/agents';
-import { index as adminApiKeysIndex } from '@/routes/admin/api-keys';
 import { index as adminApplicationsIndex } from '@/routes/admin/applications';
 import { index as adminUsersIndex } from '@/routes/admin/users';
 import { index as adminGroupsIndex } from '@/routes/admin/groups';
@@ -42,7 +40,7 @@ import { edit as editProfile } from '@/routes/profile';
  */
 export function AppSidebar() {
     const { t } = useTranslation();
-    const { can, auth } = useCan();
+    const { can } = useCan();
 
     const platformNavItems: MainNavItem[] = [
         {
@@ -102,16 +100,6 @@ export function AppSidebar() {
                       href: adminActivityLogsIndex(),
                       icon: ScrollText,
                       activePrefix: '/admin/activity-logs',
-                  } satisfies MainNavItem,
-              ]
-            : []),
-        ...(auth.canViewInstanceApiKeys
-            ? [
-                  {
-                      title: t('nav.apiKeys'),
-                      href: adminApiKeysIndex(),
-                      icon: KeyRound,
-                      activePrefix: '/admin/api-keys',
                   } satisfies MainNavItem,
               ]
             : []),

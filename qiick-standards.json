@@ -1,9 +1,11 @@
 {
     "$comment": "qiick standards pack: https://github.com/qiick-io/app-ui/tree/7b508f81e9c12b4b1156dc11901090b7703e8b0f/standards. Sync: node <app-ui>/scripts/sync-standards.mjs --target .",
     "ref": "7b508f81e9c12b4b1156dc11901090b7703e8b0f",
-    "uiPreset": "Signaculum (rose, 348°) once app-ui ships it; until then the shared base theme",
+    "uiPreset": "Signaculum (rose, 348\u00b0) once app-ui ships it; until then the shared base theme",
     "php": true,
-    "frontendRoots": ["resources/js"],
+    "frontendRoots": [
+        "resources/js"
+    ],
     "app": true,
     "oxlint": true,
     "requiredItems": [
@@ -16,10 +18,36 @@
         "date-picker"
     ],
     "settingsUi": {
-        "divergences": {
-            "api-key-domain-location": {
-                "reason": "Organisation API keys are scoped to a managed organisation and have one console under Settings → Organisations → API keys. Installation-wide credentials have a separate Admin → Instance API keys console that links to the organisation console.",
-                "decision": "https://github.com/qiick-io/signaculum-core/pull/366",
+        "divergences": {},
+        "absentPages": {
+            "sidebar": {
+                "reason": "Instance has no sidebar module order settings yet.",
+                "decision": "https://github.com/qiick-io/app-ui/issues/394",
+                "review_by": "2027-05-01"
+            },
+            "performance": {
+                "reason": "Instance has no performance console in Settings yet.",
+                "decision": "https://github.com/qiick-io/app-ui/issues/394",
+                "review_by": "2027-05-01"
+            },
+            "roles": {
+                "reason": "Access \u2192 Roles is not a settings screen yet; roles stay on users and groups.",
+                "decision": "https://github.com/qiick-io/app-ui/issues/394",
+                "review_by": "2027-05-01"
+            },
+            "permissions": {
+                "reason": "Access \u2192 Permissions is not a settings screen yet; permissions sync via signaculum:sync-permissions.",
+                "decision": "https://github.com/qiick-io/app-ui/issues/394",
+                "review_by": "2027-05-01"
+            },
+            "jobs": {
+                "reason": "System \u2192 Jobs is not offered yet (database queue without a Settings console).",
+                "decision": "https://github.com/qiick-io/app-ui/issues/394",
+                "review_by": "2027-05-01"
+            },
+            "system": {
+                "reason": "System \u2192 System health settings page is not offered yet (/health stays outside Settings).",
+                "decision": "https://github.com/qiick-io/app-ui/issues/394",
                 "review_by": "2027-05-01"
             }
         }
@@ -82,5 +110,7 @@
             "issue": "https://github.com/qiick-io/signaculum-core/issues/221"
         }
     },
-    "patterns": ["date-picker"]
+    "patterns": [
+        "date-picker"
+    ]
 }

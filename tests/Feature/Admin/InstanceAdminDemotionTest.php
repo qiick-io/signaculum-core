@@ -275,7 +275,7 @@ describe('the other instance admins are told about the keys', function (): void 
                         "The API key Sync key 1 ({$apiKey->key_prefix}) on Signaculum was created by Ada Keys ({$this->creator->subject}), who is no longer an instance admin.",
                         'The key cannot authenticate while its creator lacks instance access. Create a replacement key for integrations that still need access.',
                     ])
-                    ->and($mail->actionUrl)->toBe(route('admin.api-keys.index'))
+                    ->and($mail->actionUrl)->toBe(route('settings.api-keys.index'))
                     ->and($notification->via($this->actingSuperAdmin))->toBe(['mail']);
 
                 return true;
