@@ -1,9 +1,11 @@
 {
     "$comment": "qiick standards pack: https://github.com/qiick-io/app-ui/tree/db58af6e1e3d72ba825c19ff5f91a196c88b8210/standards. Sync: node <app-ui>/scripts/sync-standards.mjs --target .",
     "ref": "db58af6e1e3d72ba825c19ff5f91a196c88b8210",
-    "uiPreset": "Signaculum (rose, 348°) once app-ui ships it; until then the shared base theme",
+    "uiPreset": "Signaculum (rose, 348\u00b0) once app-ui ships it; until then the shared base theme",
     "php": true,
-    "frontendRoots": ["resources/js"],
+    "frontendRoots": [
+        "resources/js"
+    ],
     "app": true,
     "oxlint": true,
     "requiredItems": [
@@ -16,7 +18,13 @@
         "date-picker"
     ],
     "settingsUi": {
-        "divergences": {},
+        "divergences": {
+            "settings-navigation": {
+                "reason": "Fleet Instance map includes Mail and a System group; registry pin 68648958 still ships the pre-Mail check-settings-ui. Drop when components.json moves to the Mail SHA.",
+                "decision": "https://github.com/qiick-io/signaculum-core/issues/367",
+                "review_by": "2027-03-01"
+            }
+        },
         "absentPages": {}
     },
     "conformance": {
@@ -77,5 +85,7 @@
             "issue": "https://github.com/qiick-io/signaculum-core/issues/221"
         }
     },
-    "patterns": ["date-picker"]
+    "patterns": [
+        "date-picker"
+    ]
 }

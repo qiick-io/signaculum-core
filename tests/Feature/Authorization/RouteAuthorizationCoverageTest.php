@@ -92,7 +92,6 @@ const WRITE_ROUTES_WITHOUT_SESSION = [
     'POST login/email-code/verify' => 'guest: email sign-in code, throttled',
     'POST two-factor-challenge' => 'guest: second factor of a pending sign-in, throttled',
     'POST passkeys/login' => 'guest: passkey sign-in, throttled',
-    'POST register' => 'guest: registration',
     'POST forgot-password' => 'guest: password reset request, throttled',
     'POST reset-password' => 'guest: the reset token is the credential',
     'POST setup/validate' => 'guest: verifies the one-time setup token against the empty instance, throttled',

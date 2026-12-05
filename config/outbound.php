@@ -188,7 +188,7 @@ return [
             'notify_owner' => $boolean(env('OUTBOUND_WEBHOOK_AUTO_DISABLE_NOTIFY_OWNER', true)),
             // The email's only link: the Webhooks settings page lists every endpoint. From
             // APP_URL, never from the request that triggered the disable.
-            'endpoint_url' => rtrim((string) env('APP_URL', 'http://localhost'), '/').'/settings/instance/webhooks',
+            'endpoint_url' => rtrim((string) env('APP_URL', 'http://localhost'), '/').'/settings/integrations',
         ],
 
         /*
