@@ -1,34 +1,34 @@
-import type { ColumnDef } from '@tanstack/react-table';
-import { Head } from '@inertiajs/react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import type { ColumnDef } from "@tanstack/react-table";
+import { Head } from "@inertiajs/react";
+import { Download } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { DataTable, dataTableExpandColumn } from "@/components/admin/data-table";
+import { FilterBar } from "@/components/admin/filter-bar";
+import { TruncatedText } from "@/components/admin/truncated-text";
+import { PageLayout } from "@/components/layout/page-layout";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
-    DataTable,
-    dataTableExpandColumn,
-} from '@/components/admin/data-table';
-import { FilterBar } from '@/components/admin/filter-bar';
-import { TruncatedText } from '@/components/admin/truncated-text';
-import { PageLayout } from '@/components/layout/page-layout';
-import { Badge } from '@/components/ui/badge';
-import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search';
-import { useFilterBarVisit } from '@/hooks/use-filter-bar-visit';
-import AppLayout from '@/layouts/app-layout';
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useDebouncedServerSearch } from "@/hooks/use-debounced-server-search";
+import { useFilterBarVisit } from "@/hooks/use-filter-bar-visit";
+import AppLayout from "@/layouts/app-layout";
+import { defaultFilterValues, filterValuesToParams, parseFilterValues } from "@/lib/filter-bar";
+import type { FilterDefinition, FilterValues } from "@/lib/filter-bar";
+import { formatDateTime } from "@/lib/format";
+import { normalizePaginated } from "@/lib/pagination";
+import type { LaravelPaginated } from "@/lib/pagination";
 import {
-    defaultFilterValues,
-    filterValuesToParams,
-    parseFilterValues,
-} from '@/lib/filter-bar';
-import type { FilterDefinition, FilterValues } from '@/lib/filter-bar';
-import { formatDateTime } from '@/lib/format';
-import { normalizePaginated } from '@/lib/pagination';
-import type { LaravelPaginated } from '@/lib/pagination';
-import { index as activityLogsIndex } from '@/routes/admin/activity-logs';
-import type {
-    AdminActivityLogRow,
-    AdminUserRef,
-    BreadcrumbItem,
-    Paginated,
-} from '@/types';
+    exportMethod as activityLogsExport,
+    index as activityLogsIndex,
+} from "@/routes/admin/activity-logs";
+import type { AdminActivityLogRow, AdminUserRef, BreadcrumbItem, Paginated } from "@/types";
 
 type Filters = {
     search?: string;
@@ -61,30 +61,30 @@ export default function AdminActivityLogsIndex({
     activityLogs: activityLogsProp,
     users: usersProp,
     events = [],
-    logNames = ['default', 'auth', 'settings', 'ldap'],
+    logNames = ["default", "auth", "settings", "ldap"],
     filters = {},
+    exportRowLimit = 10000,
 }: {
-    activityLogs:
-        | LaravelPaginated<AdminActivityLogRow>
-        | Paginated<AdminActivityLogRow>;
+    activityLogs: LaravelPaginated<AdminActivityLogRow> | Paginated<AdminActivityLogRow>;
     users: AdminUserRef[];
     events?: string[];
     logNames?: string[];
     filters?: Filters;
+    exportRowLimit?: number;
 }) {
     const { t } = useTranslation();
     const activityLogs = normalizePaginated(activityLogsProp);
     const users = useMemo(() => usersProp ?? [], [usersProp]);
-    const [search, setSearch] = useState(filters.search ?? '');
+    const [search, setSearch] = useState(filters.search ?? "");
 
     useEffect(() => {
-        setSearch(filters.search ?? '');
+        setSearch(filters.search ?? "");
     }, [filters.search]);
 
     const breadcrumbs: BreadcrumbItem[] = useMemo(
         () => [
             {
-                title: t('activityLog.title'),
+                title: t("activityLog.title"),
                 href: activityLogsIndex.url(),
             },
         ],
@@ -92,7 +92,7 @@ export default function AdminActivityLogsIndex({
     );
 
     const visitFilters = useFilterBarVisit({
-        only: ['activityLogs', 'filters', 'users', 'events', 'logNames'],
+        only: ["activityLogs", "filters", "users", "events", "logNames"],
     });
 
     const onDebouncedSearch = useCallback(
@@ -102,14 +102,14 @@ export default function AdminActivityLogsIndex({
         [visitFilters],
     );
 
-    useDebouncedServerSearch(search, filters.search ?? '', onDebouncedSearch);
+    useDebouncedServerSearch(search, filters.search ?? "", onDebouncedSearch);
 
     const formatDate = (value: string): string => formatDateTime(value);
 
     const eventLabel = useCallback(
         (eventName: string | null | undefined): string => {
             if (!eventName) {
-                return '—';
+                return "—";
             }
 
             return t(`activityLog.events.${eventName}`, {
@@ -120,45 +120,44 @@ export default function AdminActivityLogsIndex({
     );
 
     const logNameLabel = useCallback(
-        (name: string): string =>
-            t(`activityLog.logs.${name}`, { defaultValue: name }),
+        (name: string): string => t(`activityLog.logs.${name}`, { defaultValue: name }),
         [t],
     );
 
     const filterDefinitions = useMemo<FilterDefinition[]>(
         () => [
             {
-                key: 'user',
-                param: 'user_ids',
-                label: t('activityLog.columns.user'),
-                type: 'multiSelect',
+                key: "user",
+                param: "user_ids",
+                label: t("activityLog.columns.user"),
+                type: "multiSelect",
                 options: users.map((user) => ({
                     value: String(user.id),
                     label: user.name || user.email,
                 })),
             },
             {
-                key: 'event',
-                label: t('activityLog.columns.action'),
-                type: 'select',
+                key: "event",
+                label: t("activityLog.columns.action"),
+                type: "select",
                 options: events.map((eventName) => ({
                     value: eventName,
                     label: eventLabel(eventName),
                 })),
             },
             {
-                key: 'log_name',
-                label: t('activityLog.logName'),
-                type: 'select',
+                key: "log_name",
+                label: t("activityLog.logName"),
+                type: "select",
                 options: logNames.map((name) => ({
                     value: name,
                     label: logNameLabel(name),
                 })),
             },
             {
-                key: 'date',
-                label: t('activityLog.columns.date'),
-                type: 'dateRange',
+                key: "date",
+                label: t("activityLog.columns.date"),
+                type: "dateRange",
             },
         ],
         [eventLabel, events, logNameLabel, logNames, t, users],
@@ -166,7 +165,7 @@ export default function AdminActivityLogsIndex({
 
     const filterValues = useMemo<FilterValues>(() => {
         const query = new URLSearchParams(
-            typeof window === 'undefined' ? '' : window.location.search,
+            typeof window === "undefined" ? "" : window.location.search,
         );
         const values = parseFilterValues(filterDefinitions, query);
         const userIds = resolveInitialUserId(filters);
@@ -185,8 +184,8 @@ export default function AdminActivityLogsIndex({
 
         if (filters.date_from || filters.date_to) {
             values.date = {
-                from: filters.date_from ?? '',
-                to: filters.date_to ?? '',
+                from: filters.date_from ?? "",
+                to: filters.date_to ?? "",
             };
         }
 
@@ -199,7 +198,7 @@ export default function AdminActivityLogsIndex({
         const hasMeta = Object.keys(meta).length > 0;
 
         if (!hasChanges && !hasMeta) {
-            return t('activityLog.noChanges');
+            return t("activityLog.noChanges");
         }
 
         if (hasChanges && hasMeta) {
@@ -211,18 +210,18 @@ export default function AdminActivityLogsIndex({
 
     const columns: ColumnDef<AdminActivityLogRow>[] = [
         dataTableExpandColumn<AdminActivityLogRow>({
-            expandLabel: t('activityLog.expand'),
-            collapseLabel: t('activityLog.collapse'),
+            expandLabel: t("activityLog.expand"),
+            collapseLabel: t("activityLog.collapse"),
         }),
         {
-            id: 'created_at',
-            header: t('activityLog.columns.date'),
-            meta: { cellClassName: 'text-sm whitespace-nowrap tabular-nums' },
+            id: "created_at",
+            header: t("activityLog.columns.date"),
+            meta: { cellClassName: "text-sm whitespace-nowrap tabular-nums" },
             cell: ({ row }) => formatDate(row.original.created_at),
         },
         {
-            id: 'user',
-            header: t('activityLog.columns.user'),
+            id: "user",
+            header: t("activityLog.columns.user"),
             cell: ({ row }) =>
                 row.original.causer ? (
                     <div className="text-sm">
@@ -232,64 +231,99 @@ export default function AdminActivityLogsIndex({
                         </div>
                     </div>
                 ) : (
-                    <span className="text-sm text-muted-foreground">
-                        {t('activityLog.system')}
-                    </span>
+                    <span className="text-sm text-muted-foreground">{t("activityLog.system")}</span>
                 ),
         },
         {
-            id: 'action',
-            header: t('activityLog.columns.action'),
-            cell: ({ row }) => (
-                <Badge variant="secondary">
-                    {eventLabel(row.original.event)}
-                </Badge>
-            ),
+            id: "action",
+            header: t("activityLog.columns.action"),
+            cell: ({ row }) => <Badge variant="secondary">{eventLabel(row.original.event)}</Badge>,
         },
         {
-            id: 'description',
-            header: t('activityLog.columns.description'),
-            meta: { cellClassName: 'max-w-xs text-sm' },
-            cell: ({ row }) => (
-                <TruncatedText text={row.original.description || '—'} />
-            ),
+            id: "description",
+            header: t("activityLog.columns.description"),
+            meta: { cellClassName: "max-w-xs text-sm" },
+            cell: ({ row }) => <TruncatedText text={row.original.description || "—"} />,
         },
         {
-            id: 'subject',
-            header: t('activityLog.columns.subject'),
-            meta: { cellClassName: 'text-sm' },
+            id: "subject",
+            header: t("activityLog.columns.subject"),
+            meta: { cellClassName: "text-sm" },
             cell: ({ row }) =>
                 row.original.subject ? (
                     <>
                         {row.original.subject.type} {row.original.subject.label}
                     </>
                 ) : (
-                    '—'
+                    "—"
                 ),
         },
     ];
 
+    const exportHref = useCallback(
+        (format: "csv" | "json") =>
+            activityLogsExport.url({
+                query: {
+                    format,
+                    search: search || undefined,
+                    user_ids:
+                        Array.isArray(filters.user_ids) && filters.user_ids.length > 0
+                            ? filters.user_ids.join(",")
+                            : filters.user_id
+                              ? String(filters.user_id)
+                              : undefined,
+                    event: filters.event || undefined,
+                    log_name: filters.log_name || undefined,
+                    date_from: filters.date_from || undefined,
+                    date_to: filters.date_to || undefined,
+                },
+            }),
+        [filters, search],
+    );
+
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={t('activityLog.title')} />
+        <AppLayout
+            breadcrumbs={breadcrumbs}
+            headerActions={
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button type="button" variant="outline" size="sm">
+                            <Download className="size-3.5" />
+                            {t("common.export")}
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuLabel>
+                            {t("activityLog.exportHint", {
+                                limit: exportRowLimit,
+                            })}
+                        </DropdownMenuLabel>
+                        <DropdownMenuItem asChild>
+                            <a href={exportHref("json")}>{t("activityLog.exportJson")}</a>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem asChild>
+                            <a href={exportHref("csv")}>{t("activityLog.exportCsv")}</a>
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            }
+        >
+            <Head title={t("activityLog.title")} />
 
             <PageLayout
                 filters={
                     <FilterBar
                         search={search}
                         onSearchChange={setSearch}
-                        searchPlaceholder={t('activityLog.searchPlaceholder')}
+                        searchPlaceholder={t("activityLog.searchPlaceholder")}
                         filters={filterDefinitions}
                         values={filterValues}
                         onValuesChange={(next: FilterValues) => {
-                            const params = filterValuesToParams(
-                                filterDefinitions,
-                                next,
-                            );
+                            const params = filterValuesToParams(filterDefinitions, next);
                             const dateValue = next.date;
 
                             if (
-                                typeof dateValue === 'object' &&
+                                typeof dateValue === "object" &&
                                 !Array.isArray(dateValue) &&
                                 dateValue !== null
                             ) {
@@ -305,7 +339,7 @@ export default function AdminActivityLogsIndex({
                         }}
                         // Clear all: every filter back to its default and the search emptied in ONE visit.
                         onClearAll={() => {
-                            setSearch('');
+                            setSearch("");
                             visitFilters({
                                 ...filterValuesToParams(
                                     filterDefinitions,
@@ -329,15 +363,15 @@ export default function AdminActivityLogsIndex({
                             <div className="grid gap-2 text-sm sm:grid-cols-2">
                                 <div>
                                     <span className="text-muted-foreground">
-                                        {t('activityLog.logName')}:
-                                    </span>{' '}
-                                    {logNameLabel(row.log_name ?? 'default')}
+                                        {t("activityLog.logName")}:
+                                    </span>{" "}
+                                    {logNameLabel(row.log_name ?? "default")}
                                 </div>
                                 <div>
                                     <span className="text-muted-foreground">
-                                        {t('activityLog.ipAddress')}:
-                                    </span>{' '}
-                                    {row.properties.ip ?? '—'}
+                                        {t("activityLog.ipAddress")}:
+                                    </span>{" "}
+                                    {row.properties.ip ?? "—"}
                                 </div>
                             </div>
                             <pre className="overflow-x-auto rounded-md bg-muted p-3 text-xs">
@@ -346,9 +380,7 @@ export default function AdminActivityLogsIndex({
                         </div>
                     )}
                     emptyState={
-                        <span className="text-muted-foreground">
-                            {t('activityLog.empty')}
-                        </span>
+                        <span className="text-muted-foreground">{t("activityLog.empty")}</span>
                     }
                 />
             </PageLayout>

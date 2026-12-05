@@ -360,3 +360,15 @@ it('cleans the activity log with the retention setting', function () {
     expect(Activity::query()->where('log_name', 'default')->pluck('description')->all())->toBe(['recent'])
         ->and(Activity::query()->where('log_name', 'access')->count())->toBe(3);
 });
+
+test('an instance admin can export activity logs as json and csv', function () {
+    $this->actingAs(activityAdmin())
+        ->get(route('admin.activity-logs.export', ['format' => 'json']))
+        ->assertOk()
+        ->assertHeader('content-type', 'application/json; charset=UTF-8');
+
+    $this->actingAs(activityAdmin())
+        ->get(route('admin.activity-logs.export', ['format' => 'csv']))
+        ->assertOk()
+        ->assertHeader('content-type', 'text/csv; charset=UTF-8');
+});

@@ -43,6 +43,7 @@ Route::middleware(['auth', 'verified'])->prefix('admin')->name('admin.')->group(
     Route::delete('applications/{application}', [ApplicationController::class, 'destroy'])->name('applications.destroy')->middleware('permission:'.PermissionEnum::CanDeleteApplications->value);
 
     Route::get('activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');
+    Route::get('activity-logs/export', [ActivityLogController::class, 'export'])->name('activity-logs.export');
 
     Route::get('groups', [UserGroupController::class, 'index'])->name('groups.index');
     Route::post('groups', [UserGroupController::class, 'store'])->name('groups.store');
