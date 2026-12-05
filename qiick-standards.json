@@ -20,7 +20,6 @@
         "settings-form-actions",
         "setup-closed",
         "roles-page",
-        "sidebar-modules",
         "error-page",
         "route-progress",
         "toast",
@@ -108,8 +107,7 @@
             "review_by": "2027-05-01",
             "issue": "https://github.com/qiick-io/signaculum-core/issues/221"
         },
-        "roles-page": "Signaculum Access → Roles / Permissions are read-only catalogues under settings; assignment stays on organisation membership, Users and Groups instead of the shared editable Roles page (https://github.com/qiick-io/app-ui/blob/develop/docs/roles-and-permissions.md#roles-page).",
-        "sidebar-modules": "Signaculum is the IdP and ships a fixed main navigation; Instance → Sidebar is a read-only explanation page, not a sidebar_modules editor (documented in app-ui settings.md)."
+        "roles-page": "Signaculum Access → Roles / Permissions are read-only catalogues under settings; assignment stays on organisation membership, Users and Groups instead of the shared editable Roles page (https://github.com/qiick-io/app-ui/blob/develop/docs/roles-and-permissions.md#roles-page)."
     },
     "patterns": ["date-picker"]
 }
