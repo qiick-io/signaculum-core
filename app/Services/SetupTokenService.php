@@ -18,6 +18,8 @@ use SensitiveParameter;
  */
 final class SetupTokenService
 {
+    private const int TOKEN_LENGTH = 48;
+
     private const array STATE_SETTING = [
         'scope' => SettingsRepositoryService::SCOPE_INSTANCE,
         'scope_id' => '',
@@ -38,7 +40,7 @@ final class SetupTokenService
                 return null;
             }
 
-            $token = Str::random(48);
+            $token = Str::random(self::TOKEN_LENGTH);
             $setting->update(['value' => [
                 'hash' => hash('sha256', $token),
                 'expires_at' => now()->addHour()->getTimestamp(),
@@ -50,7 +52,8 @@ final class SetupTokenService
 
     public function isValid(#[SensitiveParameter] mixed $token): bool
     {
-        return $this->matches($this->state()->first()?->value, $token) && ! $this->hasUsers();
+        return is_string($token) && strlen($token) === self::TOKEN_LENGTH
+            && $this->matches($this->state()->first()?->value, $token) && ! $this->hasUsers();
     }
 
     /**
@@ -72,10 +75,9 @@ final class SetupTokenService
         });
     }
 
-    private function matches(mixed $state, #[SensitiveParameter] mixed $token): bool
+    private function matches(mixed $state, #[SensitiveParameter] string $token): bool
     {
-        return is_string($token) && strlen($token) === 48
-            && is_array($state) && is_string($state['hash'] ?? null)
+        return is_array($state) && is_string($state['hash'] ?? null)
             && is_int($state['expires_at'] ?? null) && $state['expires_at'] > now()->getTimestamp()
             && hash_equals($state['hash'], hash('sha256', $token));
     }

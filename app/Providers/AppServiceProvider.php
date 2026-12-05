@@ -559,7 +559,8 @@ class AppServiceProvider extends ServiceProvider
      * `php artisan serve` only passes a short env whitelist into the PHP built-in
      * server worker, so bootstrap/app.php getenv('TRUSTED_PROXIES') is often empty
      * there. Config is loaded from `.env` after Dotenv, so this boot hook is the
-     * reliable place for local Docker conformance and CI `artisan serve`.
+     * reliable place for local Docker conformance and CI `artisan serve`. An
+     * empty override leaves Laravel Cloud's managed proxy detection in effect.
      */
     protected function configureTrustedProxies(): void
     {
@@ -569,9 +570,10 @@ class AppServiceProvider extends ServiceProvider
             URL::forceScheme('https');
         }
 
-        $trustedProxies = config('app.trusted_proxies');
+        $configuredProxies = config('app.trusted_proxies');
+        $trustedProxies = is_string($configuredProxies) ? trim($configuredProxies) : '';
 
-        if (! is_string($trustedProxies) || $trustedProxies === '') {
+        if ($trustedProxies === '') {
             return;
         }
 
@@ -579,7 +581,7 @@ class AppServiceProvider extends ServiceProvider
             $trustedProxies === '*'
                 ? '*'
                 : array_values(array_filter(array_map(
-                    static fn (string $proxy): string => trim($proxy),
+                    trim(...),
                     explode(',', $trustedProxies),
                 ))),
         );

@@ -61,10 +61,9 @@ return [
     | Trusted Proxies
     |--------------------------------------------------------------------------
     |
-    | Comma-separated addresses, or `*` behind a TLS terminator such as the
-    | OpenID Foundation conformance proxy. Empty keeps Laravel's default
-    | (no forwarded headers). Never set `*` on a public edge without a
-    | trusted reverse proxy in front.
+    | Comma-separated proxy addresses or CIDRs. Empty leaves Laravel's
+    | managed proxy detection in effect. Use `*` only when a trusted
+    | proxy sanitizes forwarding headers and has exclusive origin access.
     |
     */
 

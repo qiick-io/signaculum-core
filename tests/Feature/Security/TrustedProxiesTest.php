@@ -24,6 +24,7 @@ function bootWithTrustedProxies(?string $trustedProxies): void
     Route::get('/_test/forwarded-scheme', fn (Request $request) => response()->json([
         'is_secure' => $request->isSecure(),
         'host' => $request->getHost(),
+        'address' => $request->ip(),
     ]));
 }
 
@@ -35,17 +36,26 @@ afterEach(function (): void {
 test('forwarded headers are ignored when no proxy is trusted', function (): void {
     bootWithTrustedProxies(null);
 
-    $this->get('http://localhost/_test/forwarded-scheme', ['X-Forwarded-Proto' => 'https', 'X-Forwarded-Host' => 'spoofed.example'])
-        ->assertJson(['is_secure' => false])
+    $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10'])
+        ->get('http://localhost/_test/forwarded-scheme', ['X-Forwarded-Proto' => 'https', 'X-Forwarded-Host' => 'spoofed.example', 'X-Forwarded-For' => '192.0.2.11'])
+        ->assertJson(['is_secure' => false, 'address' => '192.0.2.10'])
         ->assertJsonMissing(['host' => 'spoofed.example']);
 });
 
-test('forwarded scheme and host are honoured from a trusted proxy', function (): void {
-    bootWithTrustedProxies('*');
+test('a configured proxy chain yields the first untrusted address', function (): void {
+    bootWithTrustedProxies('10.0.0.0/24, 198.51.100.0/24');
+
+    $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.10'])
+        ->get('http://localhost/_test/forwarded-scheme', ['X-Forwarded-For' => '192.0.2.11, 192.0.2.10, 198.51.100.12'])
+        ->assertJson(['address' => '192.0.2.10']);
+});
+
+test('forwarded scheme and host are honoured from a trusted proxy', function (string $trustedProxies): void {
+    bootWithTrustedProxies($trustedProxies);
 
     $this->get('http://localhost/_test/forwarded-scheme', ['X-Forwarded-Proto' => 'https', 'X-Forwarded-Host' => 'idp.example'])
         ->assertJson(['is_secure' => true, 'host' => 'idp.example']);
-});
+})->with(['*', ' * ']);
 
 test('a proxy outside the trusted list is not honoured', function (): void {
     bootWithTrustedProxies('10.0.0.1, 10.0.0.2');
