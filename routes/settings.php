@@ -13,9 +13,13 @@ use App\Http\Controllers\Settings\InstanceLocalizationSettingsController;
 use App\Http\Controllers\Settings\InstanceSecuritySettingsController;
 use App\Http\Controllers\Settings\InstanceSettingsController;
 use App\Http\Controllers\Settings\LocaleController;
+use App\Http\Controllers\Settings\PerformanceSettingsController;
+use App\Http\Controllers\Settings\PermissionsSettingsController;
 use App\Http\Controllers\Settings\ProfileController;
+use App\Http\Controllers\Settings\RolesSettingsController;
 use App\Http\Controllers\Settings\SecurityController;
 use App\Http\Controllers\Settings\SettingsPlaceholderController;
+use App\Http\Controllers\Settings\SidebarSettingsController;
 use App\Http\Controllers\Settings\WebhookController;
 use App\Models\Setting;
 use Illuminate\Auth\Middleware\RequirePassword;
@@ -103,8 +107,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('settings/appearance', [AppearanceSettingsController::class, 'edit'])->name('appearance.edit');
         Route::put('settings/appearance', [AppearanceSettingsController::class, 'update'])->name('appearance.update');
 
+        Route::get('settings/sidebar', [SidebarSettingsController::class, 'edit'])->name('settings.sidebar.edit');
+
+        Route::get('settings/performance', [PerformanceSettingsController::class, 'edit'])->name('settings.performance.edit');
+        Route::post('settings/performance/flush-permissions', [PerformanceSettingsController::class, 'flushSpatiePermissions'])
+            ->name('settings.performance.flush-permissions');
+
+        Route::get('settings/roles', [RolesSettingsController::class, 'index'])->name('settings.roles.index');
+        Route::get('settings/permissions', [PermissionsSettingsController::class, 'index'])->name('settings.permissions.index');
+
         Route::get('settings/{settingsPage}', SettingsPlaceholderController::class)
-            ->whereIn('settingsPage', ['sidebar', 'performance', 'roles', 'permissions', 'jobs', 'system'])
+            ->whereIn('settingsPage', ['jobs', 'system'])
             ->name('settings.placeholder');
     });
 });

@@ -412,27 +412,61 @@
         },
         "sidebar": {
             "title": "Barra laterale",
-            "description": "Scegli i moduli e l’ordine nella barra laterale.",
-            "emptyTitle": "Preferenze barra laterale non ancora disponibili",
-            "emptyDescription": "Questa istanza usa la barra laterale fissa. L’ordine dei moduli arriverà qui."
+            "description": "Moduli di navigazione di questa installazione.",
+            "emptyTitle": "Barra laterale dell’applicazione fissa",
+            "emptyDescription": "Signaculum è il provider di identità e fornisce una navigazione principale fissa. Ordine e visibilità dei moduli non sono configurabili qui (eccezione di prodotto documentata)."
         },
         "performance": {
             "title": "Prestazioni",
             "description": "Opzioni di cache e runtime per questa installazione.",
             "emptyTitle": "Impostazioni prestazioni non ancora disponibili",
-            "emptyDescription": "I controlli di cache e prestazioni appariranno qui quando saranno pronti."
+            "emptyDescription": "I controlli di cache e prestazioni compariranno su questa pagina.",
+            "statusTitle": "Stato runtime",
+            "statusDescription": "Vista in sola lettura della configurazione runtime.",
+            "cacheStore": "CACHE_STORE",
+            "queueConnection": "QUEUE_CONNECTION",
+            "appEnv": "APP_ENV",
+            "appDebug": "APP_DEBUG",
+            "yes": "Sì",
+            "no": "No",
+            "bootstrapTitle": "Cache bootstrap Laravel",
+            "bootstrapDescription": "Config, route, eventi e pacchetti memorizzati in bootstrap/cache.",
+            "configCached": "Config in cache",
+            "routesCached": "Route in cache",
+            "eventsCached": "Eventi in cache",
+            "packagesCached": "Pacchetti in cache",
+            "flushTitle": "Svuota le cache",
+            "flushDescription": "Cancella cache mirate.",
+            "flushSpatiePermissionsTitle": "Permessi Spatie",
+            "flushSpatiePermissionsDescription": "Cancella la cache ruoli e permessi di Spatie.",
+            "flushSpatiePermissionsButton": "Svuota cache permessi",
+            "flushing": "Svuotamento…"
         },
         "roles": {
             "title": "Ruoli",
-            "description": "Rivedi i ruoli disponibili su questa installazione.",
+            "description": "Ruoli integrati e sincronizzati di questa installazione. Assegna i ruoli da Utenti e Gruppi.",
             "emptyTitle": "I ruoli sono gestiti altrove per ora",
-            "emptyDescription": "Assegna i ruoli da Utenti e Gruppi finché questa pagina non è collegata."
+            "emptyDescription": "Assegna i ruoli da Utenti e Gruppi fino a quando questa pagina non sarà collegata.",
+            "empty": "Nessun ruolo sincronizzato. Esegui signaculum:sync-permissions.",
+            "systemBadge": "Sistema",
+            "columns": {
+                "name": "Nome",
+                "permissions": "Permessi",
+                "permissionNames": "Nomi dei permessi"
+            }
         },
         "permissions": {
             "title": "Permessi",
-            "description": "Rivedi i permessi di questa installazione.",
+            "description": "Permessi sincronizzati di questa installazione. Le modifiche arrivano da signaculum:sync-permissions.",
             "emptyTitle": "I permessi si sincronizzano da riga di comando per ora",
-            "emptyDescription": "Esegui signaculum:sync-permissions finché questa pagina non li elenca."
+            "emptyDescription": "Esegui signaculum:sync-permissions finché questa pagina non li elenca.",
+            "empty": "Nessun permesso sincronizzato. Esegui signaculum:sync-permissions.",
+            "columns": {
+                "name": "Nome",
+                "resource": "Risorsa",
+                "roles": "Ruoli",
+                "guard": "Guard"
+            }
         },
         "jobs": {
             "title": "Processi",

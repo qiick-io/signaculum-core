@@ -17,10 +17,6 @@ final class SettingsPlaceholderController extends Controller
 {
     /** @var list<string> */
     private const PAGES = [
-        'sidebar',
-        'performance',
-        'roles',
-        'permissions',
         'jobs',
         'system',
     ];
