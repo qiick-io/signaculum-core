@@ -47,7 +47,8 @@ final class StoreApiKeyRequest extends FormRequest
             'scopes.*' => ['required', 'string', 'distinct', Rule::enum(ApiKeyScopeEnum::class)],
             'expires_at' => $this->apiKeyExpiryRules(),
             'ip_allowlist' => ['nullable', 'string', 'max:2000'],
-            'rate_limit_per_minute' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            // Fleet baseline (app-ui api-keys): optional per-key ceiling, max 10000/min.
+            'rate_limit_per_minute' => ['nullable', 'integer', 'min:1', 'max:10000'],
         ];
     }
 

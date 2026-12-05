@@ -412,27 +412,61 @@
         },
         "sidebar": {
             "title": "Seitenleiste",
-            "description": "Module und Reihenfolge in der Seitenleiste wählen.",
-            "emptyTitle": "Seitenleisten-Einstellungen noch nicht verfügbar",
-            "emptyDescription": "Diese Instanz nutzt die feste Anwendungs-Seitenleiste. Modulreihenfolge folgt hier."
+            "description": "Navigationsmodule dieser Installation.",
+            "emptyTitle": "Feste Anwendungs-Seitenleiste",
+            "emptyDescription": "Signaculum ist der Identitätsanbieter und liefert eine feste Hauptnavigation. Modulreihenfolge und Sichtbarkeit sind hier nicht konfigurierbar (dokumentierte Produktausnahme)."
         },
         "performance": {
             "title": "Leistung",
             "description": "Cache- und Laufzeitoptionen für diese Installation.",
             "emptyTitle": "Leistungseinstellungen noch nicht verfügbar",
-            "emptyDescription": "Cache- und Leistungssteuerungen erscheinen hier, sobald sie verfügbar sind."
+            "emptyDescription": "Cache- und Leistungssteuerungen erscheinen später auf dieser Seite.",
+            "statusTitle": "Laufzeitstatus",
+            "statusDescription": "Schreibgeschützte Ansicht der Laufzeitkonfiguration.",
+            "cacheStore": "CACHE_STORE",
+            "queueConnection": "QUEUE_CONNECTION",
+            "appEnv": "APP_ENV",
+            "appDebug": "APP_DEBUG",
+            "yes": "Ja",
+            "no": "Nein",
+            "bootstrapTitle": "Laravel-Bootstrap-Cache",
+            "bootstrapDescription": "Config, Routen, Events und Pakete unter bootstrap/cache.",
+            "configCached": "Config gecacht",
+            "routesCached": "Routen gecacht",
+            "eventsCached": "Events gecacht",
+            "packagesCached": "Pakete gecacht",
+            "flushTitle": "Caches leeren",
+            "flushDescription": "Gezielte Caches löschen.",
+            "flushSpatiePermissionsTitle": "Spatie-Berechtigungen",
+            "flushSpatiePermissionsDescription": "Rollen- und Berechtigungs-Cache von Spatie leeren.",
+            "flushSpatiePermissionsButton": "Berechtigungs-Cache leeren",
+            "flushing": "Wird geleert…"
         },
         "roles": {
             "title": "Rollen",
-            "description": "Verfügbare Rollen dieser Installation prüfen.",
+            "description": "Eingebaute und synchronisierte Rollen dieser Installation. Rollen über Benutzer und Gruppen zuweisen.",
             "emptyTitle": "Rollen werden vorerst woanders verwaltet",
-            "emptyDescription": "Rollen über Benutzer und Gruppen zuweisen, bis diese Seite angebunden ist."
+            "emptyDescription": "Rollen über Benutzer und Gruppen zuweisen, bis diese Seite angebunden ist.",
+            "empty": "Noch keine Rollen synchronisiert. signaculum:sync-permissions ausführen.",
+            "systemBadge": "System",
+            "columns": {
+                "name": "Name",
+                "permissions": "Berechtigungen",
+                "permissionNames": "Berechtigungsnamen"
+            }
         },
         "permissions": {
             "title": "Berechtigungen",
-            "description": "Berechtigungen dieser Installation prüfen.",
+            "description": "Synchronisierte Berechtigungen dieser Installation. Änderungen kommen von signaculum:sync-permissions.",
             "emptyTitle": "Berechtigungen werden vorerst per Kommando synchronisiert",
-            "emptyDescription": "signaculum:sync-permissions ausführen, bis diese Seite sie listet."
+            "emptyDescription": "signaculum:sync-permissions ausführen, bis diese Seite sie listet.",
+            "empty": "Noch keine Berechtigungen synchronisiert. signaculum:sync-permissions ausführen.",
+            "columns": {
+                "name": "Name",
+                "resource": "Ressource",
+                "roles": "Rollen",
+                "guard": "Guard"
+            }
         },
         "jobs": {
             "title": "Jobs",

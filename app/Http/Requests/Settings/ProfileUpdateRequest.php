@@ -8,10 +8,11 @@ use App\Concerns\ProfileValidationRules;
 use App\Models\User;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 /**
- * Validates profile name, email, locale and timezone updates for the signed-in user.
+ * Validates profile name, email, username, locale and timezone updates for the signed-in user.
+ * Username is canonicalised here (and on admin user requests) so the unique rule is
+ * case-insensitive on SQLite; the field rules themselves live on {@see ProfileValidationRules}.
  */
 class ProfileUpdateRequest extends FormRequest
 {
@@ -35,10 +36,6 @@ class ProfileUpdateRequest extends FormRequest
         /** @var User $user */
         $user = $this->user();
 
-        return [
-            ...$this->profileRules($user->id),
-            'locale' => ['required', 'string', Rule::in(array_keys((array) config('i18n.available_locales', ['en' => 'English'])))],
-            'timezone' => ['required', 'string', 'timezone:all'],
-        ];
+        return $this->profileRules($user->id);
     }
 }

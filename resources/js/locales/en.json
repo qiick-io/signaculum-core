@@ -412,27 +412,61 @@
         },
         "sidebar": {
             "title": "Sidebar",
-            "description": "Choose which modules appear in the sidebar and their order.",
-            "emptyTitle": "Sidebar preferences are not available yet",
-            "emptyDescription": "This instance uses the fixed application sidebar. Module order settings will land here."
+            "description": "Navigation modules for this installation.",
+            "emptyTitle": "Fixed application sidebar",
+            "emptyDescription": "Signaculum is the identity provider and ships a fixed main navigation. Module order and visibility are not configurable here (documented product exception)."
         },
         "performance": {
             "title": "Performance",
             "description": "Cache and runtime options for this installation.",
             "emptyTitle": "Performance settings are not available yet",
-            "emptyDescription": "Cache and performance controls will appear on this page when they ship."
+            "emptyDescription": "Cache and performance controls will appear on this page when they ship.",
+            "statusTitle": "Runtime status",
+            "statusDescription": "Read-only view of the runtime configuration.",
+            "cacheStore": "CACHE_STORE",
+            "queueConnection": "QUEUE_CONNECTION",
+            "appEnv": "APP_ENV",
+            "appDebug": "APP_DEBUG",
+            "yes": "Yes",
+            "no": "No",
+            "bootstrapTitle": "Laravel bootstrap cache",
+            "bootstrapDescription": "Config, routes, events, and packages cached under bootstrap/cache.",
+            "configCached": "Config cached",
+            "routesCached": "Routes cached",
+            "eventsCached": "Events cached",
+            "packagesCached": "Packages cached",
+            "flushTitle": "Flush caches",
+            "flushDescription": "Clear targeted caches.",
+            "flushSpatiePermissionsTitle": "Spatie permissions",
+            "flushSpatiePermissionsDescription": "Clear Spatie's role and permission cache.",
+            "flushSpatiePermissionsButton": "Flush permission cache",
+            "flushing": "Flushing…"
         },
         "roles": {
             "title": "Roles",
-            "description": "Review the roles available on this installation.",
+            "description": "Built-in and synced roles on this installation. Assign roles from Users and Groups.",
             "emptyTitle": "Roles are managed elsewhere for now",
-            "emptyDescription": "Assign roles from Users and Groups until this settings page is wired."
+            "emptyDescription": "Assign roles from Users and Groups until this settings page is wired.",
+            "empty": "No roles are synced yet. Run signaculum:sync-permissions.",
+            "systemBadge": "System",
+            "columns": {
+                "name": "Name",
+                "permissions": "Permissions",
+                "permissionNames": "Permission names"
+            }
         },
         "permissions": {
             "title": "Permissions",
-            "description": "Review permissions granted on this installation.",
+            "description": "Permissions synced for this installation. Changes come from signaculum:sync-permissions.",
             "emptyTitle": "Permissions are synced from the command line for now",
-            "emptyDescription": "Run signaculum:sync-permissions until this settings page lists them."
+            "emptyDescription": "Run signaculum:sync-permissions until this settings page lists them.",
+            "empty": "No permissions are synced yet. Run signaculum:sync-permissions.",
+            "columns": {
+                "name": "Name",
+                "resource": "Resource",
+                "roles": "Roles",
+                "guard": "Guard"
+            }
         },
         "jobs": {
             "title": "Jobs",

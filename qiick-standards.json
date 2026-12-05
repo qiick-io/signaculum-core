@@ -107,7 +107,7 @@
             "review_by": "2027-05-01",
             "issue": "https://github.com/qiick-io/signaculum-core/issues/221"
         },
-        "roles-page": "Signaculum manages access through organisation membership and access views instead of the shared instance Roles page (https://github.com/qiick-io/app-ui/blob/develop/docs/roles-and-permissions.md#roles-page)."
+        "roles-page": "Signaculum Access → Roles / Permissions are read-only catalogues under settings; assignment stays on organisation membership, Users and Groups instead of the shared editable Roles page (https://github.com/qiick-io/app-ui/blob/develop/docs/roles-and-permissions.md#roles-page)."
     },
     "patterns": ["date-picker"]
 }

@@ -59,7 +59,47 @@ it('shows the granular password policy fields to instance admins', function () {
             ->where('instance.password_require_numbers', false)
             ->where('instance.password_require_symbols', false)
             ->where('instance.password_reject_compromised', false)
-            ->missing('passwordPolicies'));
+            ->where('instance.password_policy', 'weak')
+            ->where('passwordPolicies', SettingsRepositoryService::PASSWORD_POLICIES));
+});
+
+it('accepts the fleet password_policy alias and expands it into discrete flags', function () {
+    $this->actingAs(passwordPolicyAdmin())
+        ->put(route('instance.security.update'), [
+            'password_policy' => 'strong',
+            'login_max_attempts' => 5,
+            'login_lockout_threshold' => 5,
+            'login_lockout_minutes' => 15,
+            'two_factor_required' => '0',
+            'email_code_login_enabled' => '0',
+        ])
+        ->assertRedirect(route('instance.security.edit'));
+
+    $settings = app(SettingsRepositoryService::class);
+
+    expect($settings->passwordMinLength())->toBe(15)
+        ->and($settings->requiresPasswordMixedCase())->toBeTrue()
+        ->and($settings->requiresPasswordNumbers())->toBeTrue()
+        ->and($settings->requiresPasswordSymbols())->toBeTrue()
+        ->and($settings->rejectsCompromisedPasswords())->toBeTrue()
+        ->and($settings->passwordPolicy())->toBe('strong');
+});
+
+it('keeps discrete password flags when both the alias and flags are sent', function () {
+    $this->actingAs(passwordPolicyAdmin())
+        ->put(route('instance.security.update'), granularSecurityPayload([
+            'password_policy' => 'strong',
+            'password_min_length' => 10,
+            'password_require_symbols' => '0',
+            'password_reject_compromised' => '0',
+        ]))
+        ->assertRedirect(route('instance.security.edit'));
+
+    $settings = app(SettingsRepositoryService::class);
+
+    expect($settings->passwordMinLength())->toBe(10)
+        ->and($settings->requiresPasswordSymbols())->toBeFalse()
+        ->and($settings->rejectsCompromisedPasswords())->toBeFalse();
 });
 
 it('saves the granular password policy and enforces it on Password::default', function () {
