@@ -11,6 +11,7 @@ import {
     PopoverContent,
     PopoverTrigger,
 } from '@/components/ui/popover';
+import { appLocale } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { isTimePickerValue } from '../../lib/date-picker';
 
@@ -81,12 +82,6 @@ function toWireDate(date: Date): string {
 
 function toWireTime(date: Date): string {
     return `${twoDigits(date.getHours())}:${twoDigits(date.getMinutes())}`;
-}
-
-function appLocale(language: string | undefined): string {
-    const raw = (language || 'en').split('-')[0]?.toLowerCase() ?? 'en';
-
-    return raw in DAY_PICKER_LOCALES ? raw : 'en';
 }
 
 /**

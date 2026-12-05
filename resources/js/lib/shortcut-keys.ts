@@ -12,7 +12,7 @@ const MODIFIERS = ['mod', 'ctrl', 'alt', 'shift'] as const;
 
 type ShortcutModifier = (typeof MODIFIERS)[number];
 
-export type ParsedShortcut = {
+type ParsedShortcut = {
     modifiers: Set<ShortcutModifier>;
     key: string;
 };
@@ -32,7 +32,7 @@ export const RESERVED_SHORTCUTS = {
  * @param definition - `mod+k`, `shift+?`, `j`
  * @throws {Error} When a part is not a known modifier or there is no key
  */
-export function parseShortcut(definition: string): ParsedShortcut {
+function parseShortcut(definition: string): ParsedShortcut {
     const parts = definition.toLowerCase().split('+');
     const key = parts.pop();
 

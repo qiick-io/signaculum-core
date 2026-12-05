@@ -6,6 +6,8 @@
         "resources/js/components/admin/actions-overflow.tsx",
         "resources/js/components/admin/data-table-faceted-filter.tsx",
         "resources/js/components/admin/data-table.tsx",
+        "resources/js/components/admin/page-load-state.tsx",
+        "resources/js/components/error-page.tsx",
         "resources/js/components/layout/page-header.tsx",
         "resources/js/components/layout/page-layout.tsx",
         "resources/js/components/settings-form-actions.tsx",
@@ -43,6 +45,7 @@
         ],
         "resources/js/lib/api-key-scopes.ts": ["exports"],
         "resources/js/lib/filter-bar.ts": ["exports", "types"],
+        "resources/js/lib/format.ts": ["exports"],
         "resources/js/components/admin/filter-bar-fields.tsx": ["types"],
         "resources/js/components/admin/filter-bar.tsx": ["types"]
     }
