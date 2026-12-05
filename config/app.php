@@ -19,6 +19,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Application version and build
+    |--------------------------------------------------------------------------
+    |
+    | Shown under the sidebar user menu as "vX.Y.Z · sha". The version tracks
+    | the Composer package line; the optional build label comes from APP_BUILD.
+    |
+    */
+
+    'version' => env('APP_VERSION', '1.0.0-beta.1'),
+
+    // Fleet name is APP_BUILD; APP_BUILD_SHA remains a temporary fallback for older deploys.
+    'build' => env('APP_BUILD', env('APP_BUILD_SHA')),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Environment
     |--------------------------------------------------------------------------
     |

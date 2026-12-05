@@ -106,7 +106,8 @@
         "organizations": "Organisationen",
         "apiKeys": "API-Schlüssel",
         "agents": "Agenten",
-        "groups": "Gruppen"
+        "groups": "Gruppen",
+        "dashboard": "Dashboard"
     },
     "realtime": {
         "connected": "Realtime verbunden",
@@ -455,7 +456,9 @@
         "language": "Sprache",
         "logOut": "Abmelden",
         "reduceMotion": "Bewegung reduzieren",
-        "settings": "Einstellungen"
+        "settings": "Einstellungen",
+        "reportBug": "Fehler melden",
+        "buildCommit": "Build {{id}}: Commit öffnen"
     },
     "oauth": {
         "authorize": {
@@ -1094,7 +1097,9 @@
         "selected": "{{label}}: {{value}}.",
         "timeZoneError": "Die Zeitzone ist ungültig.",
         "today": "Heute, {{date}}",
-        "zonedFormat": "Format: {{example}} ({{timeZone}})."
+        "zonedFormat": "Format: {{example}} ({{timeZone}}).",
+        "timeFormat": "Verwenden Sie das 24-Stunden-Format, zum Beispiel {{example}}.",
+        "timeFormatError": "Geben Sie eine gültige Uhrzeit im 24-Stunden-Format ein, zum Beispiel {{example}}."
     },
     "settingsNavigation": {
         "title": "Einstellungen",
@@ -1137,6 +1142,63 @@
     "dateRangePicker": {
         "start": "Startdatum und Uhrzeit",
         "end": "Enddatum und Uhrzeit",
-        "apply": "Anwenden"
+        "apply": "Anwenden",
+        "startTime": "Startzeit",
+        "endTime": "Endzeit"
+    },
+    "commandPalette": {
+        "description": "Seiten, Datensätze und Aktionen suchen.",
+        "empty": "Keine Ergebnisse.",
+        "open": "Befehlspalette öffnen",
+        "placeholder": "Suchen oder springen zu…",
+        "recent": "Zuletzt geöffnet",
+        "searchFailed": "Suche fehlgeschlagen. Nur lokale Ergebnisse werden angezeigt.",
+        "searching": "Suche läuft…",
+        "title": "Befehlspalette",
+        "trigger": "Suchen"
+    },
+    "setupClosed": {
+        "title": "Bereits eingerichtet",
+        "signIn": "Anmelden"
+    },
+    "invitationFlow": {
+        "title": "Einladung",
+        "unavailable": "Diese Einladung ist nicht mehr verfügbar.",
+        "signInAs": "Melden Sie sich als {{email}} an, um fortzufahren.",
+        "signIn": "Anmelden",
+        "join": "Treten Sie {{name}} bei.",
+        "accept": "Einladung annehmen",
+        "email": "E-Mail",
+        "password": "Passwort",
+        "confirmPassword": "Passwort bestätigen",
+        "setPassword": "Passwort festlegen",
+        "setPasskey": "Passkey einrichten"
+    },
+    "shortcuts": {
+        "description": "Auf dieser Seite aktive Tastenkürzel.",
+        "groupGeneral": "Allgemein",
+        "groupList": "Liste",
+        "groupNavigation": "Navigation",
+        "showHelp": "Tastenkürzel anzeigen",
+        "singleKeyOff": "Einzeltasten-Kürzel sind in deinen Einstellungen deaktiviert; Kürzel mit ⌘ / Strg funktionieren weiterhin.",
+        "title": "Tastenkürzel"
+    },
+    "unsavedChanges": {
+        "title": "Ungespeicherte Änderungen",
+        "description": "Möchten Sie das Formular verlassen und Ihre Änderungen verwerfen?",
+        "discard": "Änderungen verwerfen",
+        "keepEditing": "Weiter bearbeiten"
+    },
+    "pageLoad": {
+        "loading": "Ergebnisse werden geladen",
+        "error": "Ergebnisse konnten nicht geladen werden",
+        "description": "Versuche erneut, diese Ergebnisse zu laden.",
+        "retrying": "Erneuter Versuch…",
+        "retry": "Erneut versuchen"
+    },
+    "dataTable": {
+        "filters": "Filter",
+        "activeFilters_one": "{{count}} aktiver Filter",
+        "activeFilters_other": "{{count}} aktive Filter"
     }
 }

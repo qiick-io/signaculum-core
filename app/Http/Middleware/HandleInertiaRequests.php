@@ -52,12 +52,23 @@ class HandleInertiaRequests extends Middleware
     {
         $settings = app(SettingsRepositoryService::class);
 
+        $appVersion = (string) config('app.version', 'dev');
+        $buildRaw = config('app.build');
+        $buildId = is_string($buildRaw) && $buildRaw !== ''
+            ? substr($buildRaw, 0, 7)
+            : null;
+
         return [
             ...parent::share($request),
             'name' => $settings->appName(),
             'locale' => app()->getLocale(),
             'availableLocales' => config('i18n.available_locales'),
             'instanceSettings' => ['reportBugUrl' => $settings->reportBugUrl()],
+            'appVersion' => $appVersion,
+            'appBuild' => $buildId === null ? null : [
+                'id' => $buildId,
+                'url' => 'https://github.com/qiick-io/signaculum-core/commit/'.$buildId,
+            ],
             // Instance theme, with organisation logo/colour overrides when an org context is known.
             'projectAppearance' => fn (): array => app(OrganizationBrandingService::class)->effectiveAppearance($request),
             'auth' => (function () use ($request): array {

@@ -538,6 +538,8 @@ function SidebarMenuButton({
     />
   )
 
+  // Skip tooltips on mobile: a focused Tooltip registers a dismissable layer
+  // that steals the first Escape, so the navigation sheet would stay open.
   if (!tooltip || isMobile) {
     return button
   }

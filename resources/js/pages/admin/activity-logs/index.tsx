@@ -19,6 +19,7 @@ import {
     parseFilterValues,
 } from '@/lib/filter-bar';
 import type { FilterDefinition, FilterValues } from '@/lib/filter-bar';
+import { formatDateTime } from '@/lib/format';
 import { normalizePaginated } from '@/lib/pagination';
 import type { LaravelPaginated } from '@/lib/pagination';
 import { index as activityLogsIndex } from '@/routes/admin/activity-logs';
@@ -103,8 +104,7 @@ export default function AdminActivityLogsIndex({
 
     useDebouncedServerSearch(search, filters.search ?? '', onDebouncedSearch);
 
-    const formatDate = (value: string): string =>
-        new Date(value).toLocaleString();
+    const formatDate = (value: string): string => formatDateTime(value);
 
     const eventLabel = useCallback(
         (eventName: string | null | undefined): string => {

@@ -2,8 +2,10 @@ import { router, usePage } from '@inertiajs/react';
 import { NavUser } from '@/components/nav-user';
 import { UserMenuContent } from '@/components/user-menu-content';
 import { useAccessibilityPreferences } from '@/hooks/use-accessibility-preferences';
+import { useAppearance } from '@/hooks/use-appearance';
 import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
 import i18n from '@/lib/i18n';
+import { defaultReportBugHref } from '@/lib/product-info';
 import { logout } from '@/routes';
 import { update as updateLocale } from '@/routes/locale';
 import { edit } from '@/routes/profile';
@@ -11,13 +13,14 @@ import type { User } from '@/types';
 
 /**
  * Signaculum's user menu on the registry `nav-user` item (app-ui): profile settings, language
- * (saved on the server, then applied to i18next and `<html lang>`), accessibility
- * and logout. The registry components are generic; this wires them to Signaculum's routes, hooks
- * and shared props.
+ * (saved on the server, then applied to i18next and `<html lang>`), appearance, accessibility,
+ * Report a Bug and logout. The registry components are generic; this wires them to Signaculum's
+ * routes, hooks and shared props.
  */
 function AppUserMenuContent({ user }: { user: User }) {
     const cleanup = useMobileNavigation();
-    const { locale, availableLocales } = usePage().props;
+    const { locale, availableLocales, instanceSettings } = usePage().props;
+    const { appearance, updateAppearance } = useAppearance();
     const {
         highContrastEnabled,
         reduceMotionEnabled,
@@ -49,6 +52,9 @@ function AppUserMenuContent({ user }: { user: User }) {
             user={user}
             settingsHref={edit()}
             logoutHref={logout()}
+            reportBugHref={
+                instanceSettings.reportBugUrl?.trim() || defaultReportBugHref
+            }
             onNavigate={cleanup}
             // Drop the Inertia page cache so the next user never sees this one's pages.
             onLogout={() => router.flushAll()}
@@ -57,6 +63,7 @@ function AppUserMenuContent({ user }: { user: User }) {
                 options: availableLocales,
                 onChange: changeLocale,
             }}
+            appearance={{ value: appearance, onChange: updateAppearance }}
             accessibility={{
                 highContrast: highContrastEnabled,
                 reduceMotion: reduceMotionEnabled,
@@ -68,18 +75,22 @@ function AppUserMenuContent({ user }: { user: User }) {
 }
 
 /**
- * The sidebar user menu for the signed-in user. Signaculum has no realtime connection, so the
- * avatar shows no connection dot.
+ * The sidebar user menu for the signed-in user, with the release version line under it.
+ * Signaculum has no realtime connection, so the avatar shows no connection dot.
  */
 export function AppNavUser() {
-    const { auth } = usePage().props;
+    const { auth, appVersion, appBuild } = usePage().props;
 
     if (!auth.user) {
         return null;
     }
 
     return (
-        <NavUser user={auth.user}>
+        <NavUser
+            user={auth.user}
+            version={appVersion || 'dev'}
+            build={appBuild ?? undefined}
+        >
             <AppUserMenuContent user={auth.user} />
         </NavUser>
     );
