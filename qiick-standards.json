@@ -1,7 +1,7 @@
 {
-    "$comment": "qiick standards pack: https://github.com/qiick-io/app-ui/tree/6cc71a926d2bdda79bd172e8e002ebb4bed58584/standards. Sync: node <app-ui>/scripts/sync-standards.mjs --target .",
-    "ref": "6cc71a926d2bdda79bd172e8e002ebb4bed58584",
-    "uiPreset": "Signaculum (rose, 348\u00b0) once app-ui ships it; until then the shared base theme",
+    "$comment": "qiick standards pack: https://github.com/qiick-io/app-ui/tree/db58af6e1e3d72ba825c19ff5f91a196c88b8210/standards. Sync: node <app-ui>/scripts/sync-standards.mjs --target .",
+    "ref": "db58af6e1e3d72ba825c19ff5f91a196c88b8210",
+    "uiPreset": "Signaculum (rose, 348°) once app-ui ships it; until then the shared base theme",
     "php": true,
     "frontendRoots": ["resources/js"],
     "app": true,
@@ -16,13 +16,7 @@
         "date-picker"
     ],
     "settingsUi": {
-        "divergences": {
-            "settings-navigation": {
-                "reason": "Instance \u2192 Mail is ahead of pin 6cc71a9; app-ui will add Mail to the Instance standard.",
-                "decision": "https://github.com/qiick-io/signaculum-core/issues/367",
-                "review_by": "2027-03-01"
-            }
-        },
+        "divergences": {},
         "absentPages": {}
     },
     "conformance": {

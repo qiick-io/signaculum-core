@@ -1,7 +1,9 @@
+import type { ColumnDef } from '@tanstack/react-table';
 import { Form, Head, Link } from '@inertiajs/react';
 import { Building2, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import OrganizationController from '@/actions/App/Http/Controllers/OrganizationController';
+import { DataTable } from '@/components/admin/data-table';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import Heading from '@/components/heading';
 import { PageLayout } from '@/components/layout/page-layout';
@@ -13,14 +15,6 @@ import {
     FieldLabel,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
 import {
     index as organizationsIndex,
@@ -48,6 +42,27 @@ export default function OrganizationsIndex({
         {
             title: t('organizations.breadcrumb'),
             href: organizationsIndex(),
+        },
+    ];
+
+    const columns: ColumnDef<OrganizationRow>[] = [
+        {
+            id: 'name',
+            header: t('common.name'),
+            cell: ({ row: { original: organization } }) => (
+                <Link
+                    href={organizationsShow(organization.slug)}
+                    className="font-medium underline-offset-4 hover:underline"
+                >
+                    {organization.name}
+                </Link>
+            ),
+        },
+        {
+            id: 'slug',
+            header: t('organizations.slug'),
+            meta: { cellClassName: 'text-muted-foreground' },
+            cell: ({ row }) => row.original.slug,
         },
     ];
 
@@ -127,35 +142,11 @@ export default function OrganizationsIndex({
                             description={t('organizations.emptyDescription')}
                         />
                     ) : (
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>{t('common.name')}</TableHead>
-                                    <TableHead>
-                                        {t('organizations.slug')}
-                                    </TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {organizations.map((organization) => (
-                                    <TableRow key={organization.id}>
-                                        <TableCell>
-                                            <Link
-                                                href={organizationsShow(
-                                                    organization.slug,
-                                                )}
-                                                className="font-medium underline-offset-4 hover:underline"
-                                            >
-                                                {organization.name}
-                                            </Link>
-                                        </TableCell>
-                                        <TableCell className="text-muted-foreground">
-                                            {organization.slug}
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
+                        <DataTable
+                            data={organizations}
+                            columns={columns}
+                            getRowId={(organization) => organization.id}
+                        />
                     )}
                 </div>
             </PageLayout>

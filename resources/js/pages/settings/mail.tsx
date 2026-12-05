@@ -24,7 +24,6 @@ import {
 } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
@@ -162,37 +161,35 @@ export default function MailSettingsPage({
                     title={t('settingsNavigation.items.mail')}
                     description={t('settings.mail.pageDescription')}
                 />
-                <Tabs
-                    value={tab}
-                    activationMode="manual"
-                    className="overflow-x-auto border-b"
+                <nav
+                    aria-label={t('settings.mail.tabsLabel')}
+                    className="flex flex-wrap gap-1 overflow-x-auto border-b"
                 >
-                    <TabsList
-                        variant="line"
-                        aria-label={t('settings.mail.tabsLabel')}
+                    <Link
+                        href={MAIL_HREF}
+                        aria-current={tab === 'templates' ? 'page' : undefined}
+                        className={
+                            tab === 'templates'
+                                ? 'relative inline-flex items-center gap-1.5 px-2 py-1 text-sm font-medium text-foreground after:absolute after:inset-x-0 after:bottom-[-1px] after:h-0.5 after:bg-foreground'
+                                : 'inline-flex items-center gap-1.5 px-2 py-1 text-sm font-medium text-foreground/60 hover:text-foreground'
+                        }
                     >
-                        <TabsTrigger
-                            value="templates"
-                            asChild
-                            aria-controls={undefined}
-                        >
-                            <Link href={MAIL_HREF}>
-                                <FileText className="size-4" aria-hidden />
-                                {t('settings.mail.tabs.templates')}
-                            </Link>
-                        </TabsTrigger>
-                        <TabsTrigger
-                            value="delivery"
-                            asChild
-                            aria-controls={undefined}
-                        >
-                            <Link href={MAIL_DELIVERY_HREF}>
-                                <Send className="size-4" aria-hidden />
-                                {t('settings.mail.tabs.delivery')}
-                            </Link>
-                        </TabsTrigger>
-                    </TabsList>
-                </Tabs>
+                        <FileText className="size-4" aria-hidden />
+                        {t('settings.mail.tabs.templates')}
+                    </Link>
+                    <Link
+                        href={MAIL_DELIVERY_HREF}
+                        aria-current={tab === 'delivery' ? 'page' : undefined}
+                        className={
+                            tab === 'delivery'
+                                ? 'relative inline-flex items-center gap-1.5 px-2 py-1 text-sm font-medium text-foreground after:absolute after:inset-x-0 after:bottom-[-1px] after:h-0.5 after:bg-foreground'
+                                : 'inline-flex items-center gap-1.5 px-2 py-1 text-sm font-medium text-foreground/60 hover:text-foreground'
+                        }
+                    >
+                        <Send className="size-4" aria-hidden />
+                        {t('settings.mail.tabs.delivery')}
+                    </Link>
+                </nav>
                 {tab === 'delivery' ? (
                     <PageEmptyState
                         icon={Send}
@@ -204,8 +201,8 @@ export default function MailSettingsPage({
                 ) : (
                     <Form
                         {...InstanceEmailTemplatesController.update[
-                        '/settings/mail'
-                    ].form()}
+                            '/settings/mail'
+                        ].form()}
                         options={{ preserveScroll: true }}
                         className="space-y-12"
                         noValidate
