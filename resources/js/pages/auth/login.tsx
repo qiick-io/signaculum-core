@@ -1,10 +1,10 @@
 import { Form, Head } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
-import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
@@ -62,8 +62,16 @@ export default function Login({
                                     required
                                     autoComplete="email"
                                     placeholder="email@example.com"
+                                    aria-invalid={Boolean(errors.email)}
+                                    aria-describedby={
+                                        errors.email
+                                            ? 'login-email-error'
+                                            : undefined
+                                    }
                                 />
-                                <InputError message={errors.email} />
+                                <FieldError id="login-email-error">
+                                    {errors.email}
+                                </FieldError>
                             </div>
 
                             <div className="grid gap-2">
@@ -86,8 +94,16 @@ export default function Login({
                                     required
                                     autoComplete="current-password"
                                     placeholder={t('common.password')}
+                                    aria-invalid={Boolean(errors.password)}
+                                    aria-describedby={
+                                        errors.password
+                                            ? 'login-password-error'
+                                            : undefined
+                                    }
                                 />
-                                <InputError message={errors.password} />
+                                <FieldError id="login-password-error">
+                                    {errors.password}
+                                </FieldError>
                             </div>
 
                             <div className="flex items-center space-x-3">
@@ -137,8 +153,16 @@ export default function Login({
                                 autoComplete="email"
                                 placeholder="email@example.com"
                                 aria-label={t('auth.emailCode.email')}
+                                aria-invalid={Boolean(errors.email)}
+                                aria-describedby={
+                                    errors.email
+                                        ? 'login-email-code-error'
+                                        : undefined
+                                }
                             />
-                            <InputError message={errors.email} />
+                            <FieldError id="login-email-code-error">
+                                {errors.email}
+                            </FieldError>
                             <Button
                                 type="submit"
                                 variant="secondary"

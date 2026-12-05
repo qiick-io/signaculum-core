@@ -23,8 +23,12 @@ final class ApplicationQueryService
      */
     public function paginate(ApplicationFilterData $filters): LengthAwarePaginator
     {
-        // Agent and service clients (#317) are managed on Admin → Agents, never as applications.
-        $query = Client::query()->where('revoked', false)->whereNull('principal_id');
+        // Agent and service clients (#317) have their own list. Passport's personal
+        // access clients issue personal tokens and are not registered applications.
+        $query = Client::query()
+            ->where('revoked', false)
+            ->whereNull('principal_id')
+            ->whereJsonDoesntContain('grant_types', 'personal_access');
 
         if ($filters->search !== '') {
             $term = '%'.$filters->search.'%';

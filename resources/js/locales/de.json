@@ -39,6 +39,7 @@
         "name": "Name",
         "offline": "Offline",
         "online": "Online",
+        "pageOf": "Seite {{page}} von {{total}}",
         "pageRange": "{{from}}–{{to}} von {{total}}",
         "perPageOption": "{{count}} / Seite",
         "rowsPerPage": "Zeilen pro Seite",
@@ -94,10 +95,9 @@
         }
     },
     "nav": {
-        "documentation": "Dokumentation",
+        "accountMenu": "Kontomenü für {{name}}",
         "home": "Startseite",
         "platform": "Plattform",
-        "repository": "Repository",
         "settings": "Einstellungen",
         "admin": "Administration",
         "users": "Benutzer",

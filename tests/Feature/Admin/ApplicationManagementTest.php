@@ -68,6 +68,23 @@ test('an instance admin lists applications with the inertia page', function () {
             ->where('applications.data.0.is_first_party', false));
 });
 
+test('the applications list excludes Passport personal access clients before pagination', function () {
+    $application = createOidcClient();
+    app(ClientRepository::class)->createPersonalAccessGrantClient('Signaculum Personal Access Client');
+
+    $this->actingAs(instanceAdminForApplications())
+        ->get(route('admin.applications.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('applications.data', 1)
+            ->where('applications.data.0.id', $application->getKey())
+            ->where('applications.meta.total', 1));
+
+    $this->get(route('admin.applications.index', ['search' => 'Personal Access']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('applications.data', 0)
+            ->where('applications.meta.total', 0));
+});
+
 test('the applications list searches sorts and paginates', function () {
     $admin = instanceAdminForApplications();
     app(ClientRepository::class)->createAuthorizationCodeGrantClient(
