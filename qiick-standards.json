@@ -18,12 +18,23 @@
     "settingsUi": {
         "divergences": {
             "settings-navigation": {
-                "reason": "Fleet Instance map includes Mail and a System group; registry pin 68648958 still ships the pre-Mail check-settings-ui. Drop when components.json moves to the Mail SHA.",
+                "reason": "Registry pin 68648958 still runs pre-Mail check-settings-ui (Instance order and System group). Drop when components.json moves to the Mail SHA; AI Models/Tools stay documented in absentPages.",
                 "decision": "https://github.com/qiick-io/signaculum-core/issues/367",
                 "review_by": "2027-03-01"
             }
         },
-        "absentPages": {}
+        "absentPages": {
+            "models": {
+                "reason": "Signaculum is an OIDC provider with no AI features; AI \u2192 Models is not offered.",
+                "decision": "https://github.com/qiick-io/signaculum-core/issues/367",
+                "review_by": "2027-05-01"
+            },
+            "tools": {
+                "reason": "Signaculum is an OIDC provider with no AI features; AI \u2192 Tools is not offered.",
+                "decision": "https://github.com/qiick-io/signaculum-core/issues/367",
+                "review_by": "2027-05-01"
+            }
+        }
     },
     "conformance": {
         "userModel": "App\\Models\\User",
