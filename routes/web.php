@@ -6,6 +6,7 @@ use App\Http\Controllers\AcceptInvitationController;
 use App\Http\Controllers\Auth\EmailLoginCodeController;
 use App\Http\Controllers\Auth\SetupController;
 use App\Http\Controllers\BrandingController;
+use App\Http\Controllers\CommandPaletteSearchController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Oidc\EndSessionController;
 use App\Http\Controllers\OrganizationBrandingController;
@@ -70,6 +71,10 @@ Route::post('invitations/{token}', [AcceptInvitationController::class, 'store'])
     ->name('invitations.accept.store');
 
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('search', CommandPaletteSearchController::class)
+        ->middleware('throttle:60,1')
+        ->name('search');
+
     Route::get('dashboard', DashboardController::class)->name('dashboard');
 
     Route::delete('impersonation', StopImpersonationController::class)->name('impersonation.destroy');

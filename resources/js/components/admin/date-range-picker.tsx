@@ -1,10 +1,9 @@
 import { CalendarIcon } from 'lucide-react';
 import { useState } from 'react';
-import type { FormEvent } from 'react';
 import type { DateRange } from 'react-day-picker';
-import { de, enGB, enUS, it } from 'react-day-picker/locale';
+import { de, enUS, it } from 'react-day-picker/locale';
 import { useTranslation } from 'react-i18next';
-import { DatePicker } from '@/components/admin/date-picker';
+import { TimePicker } from '@/components/admin/time-picker';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import {
@@ -12,8 +11,8 @@ import {
     PopoverContent,
     PopoverTrigger,
 } from '@/components/ui/popover';
-import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
+import { isTimePickerValue } from '../../lib/date-picker';
 
 /**
  * The bounds of the range as wire strings: `YYYY-MM-DD`, or `YYYY-MM-DDTHH:mm` (local time)
@@ -45,12 +44,7 @@ const FIELD_FOCUS_RING =
 const FIELD_OPEN_BORDER =
     'aria-expanded:border-ring data-[state=open]:border-ring';
 
-const DAY_PICKER_LOCALES: Record<string, typeof enUS> = {
-    de,
-    en: enUS,
-    'en-GB': enGB,
-    it,
-};
+const DAY_PICKER_LOCALES: Record<string, typeof enUS> = { de, en: enUS, it };
 
 const WIRE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?$/;
 
@@ -90,10 +84,6 @@ function toWireTime(date: Date): string {
 }
 
 function appLocale(language: string | undefined): string {
-    if (language === 'en-GB') {
-        return language;
-    }
-
     const raw = (language || 'en').split('-')[0]?.toLowerCase() ?? 'en';
 
     return raw in DAY_PICKER_LOCALES ? raw : 'en';
@@ -104,8 +94,8 @@ function appLocale(language: string | undefined): string {
  * externa-core: the first click sets the start, the second the end (either order); while the end
  * is being picked, the hovered day previews the band. Without `withTime` the range commits on the
  * second click and the popover closes. With `withTime` (#247 in excubia-app) the popover adds a
- * start and an end date-time under the calendar and the range commits with Apply, as
- * `YYYY-MM-DDTHH:mm` in local time. Both bounds also support localized keyboard entry.
+ * start and an end time under the calendar and the range commits with Apply, as
+ * `YYYY-MM-DDTHH:mm` in local time. The calendar and the time inputs are keyboard reachable.
  */
 export function DateRangePicker({
     value,
@@ -120,7 +110,6 @@ export function DateRangePicker({
     max,
 }: DateRangePickerProps) {
     const { t, i18n } = useTranslation();
-    const isMobile = useIsMobile();
     const [isOpen, setIsOpen] = useState(false);
     const [pendingStart, setPendingStart] = useState<Date | undefined>();
     const [hoveredDay, setHoveredDay] = useState<Date | undefined>();
@@ -154,10 +143,12 @@ export function DateRangePicker({
         ...(min ? [{ before: min }] : []),
         ...(max ? [{ after: max }] : []),
     ];
-    const start = draft?.from ? `${toWireDate(draft.from)}T${startTime}` : null;
-    const end = draft?.to ? `${toWireDate(draft.to)}T${endTime}` : null;
-    const minBound = min ? `${toWireDate(min)}T${DEFAULT_START_TIME}` : undefined;
-    const maxBound = max ? `${toWireDate(max)}T${DEFAULT_END_TIME}` : undefined;
+    const startTimeValue = startTime || DEFAULT_START_TIME;
+    const endTimeValue = endTime || DEFAULT_END_TIME;
+    const hasValidTimes =
+        isTimePickerValue(startTimeValue) && isTimePickerValue(endTimeValue);
+    const canApply =
+        draft?.from !== undefined && draft.to !== undefined && hasValidTimes;
 
     const resetPending = (): void => {
         setPendingStart(undefined);
@@ -198,37 +189,16 @@ export function DateRangePicker({
         onChange({ from: toWireDate(start), to: toWireDate(end) });
     };
 
-    const changeBound = (bound: 'from' | 'to', wire: string | null) => {
-        const [date, time] = wire?.split('T') ?? [];
-        resetPending();
-        setDraft((current) => ({
-            from: current?.from,
-            to: current?.to,
-            [bound]: date ? parseWireDate(date) : undefined,
-        }));
-
-        if (bound === 'from') {
-            setStartTime(time ?? DEFAULT_START_TIME);
-        } else {
-            setEndTime(time ?? DEFAULT_END_TIME);
-        }
-    };
-
-    const apply = (event: FormEvent<HTMLFormElement>): void => {
-        event.preventDefault();
-
-        if (!event.currentTarget.checkValidity()) {
-            event.currentTarget.querySelector<HTMLElement>(':invalid')?.focus();
-
-            return;
-        }
-
-        if (!start || !end || start > end) {
+    const apply = (): void => {
+        if (!draft?.from || !draft.to || !hasValidTimes) {
             return;
         }
 
         setIsOpen(false);
-        onChange({ from: start, to: end });
+        onChange({
+            from: `${toWireDate(draft.from)}T${startTimeValue}`,
+            to: `${toWireDate(draft.to)}T${endTimeValue}`,
+        });
     };
 
     const clear = (): void => {
@@ -262,7 +232,7 @@ export function DateRangePicker({
             <PopoverContent className="w-auto overflow-hidden p-0" align="end">
                 <Calendar
                     mode="range"
-                    numberOfMonths={isMobile ? 1 : 2}
+                    numberOfMonths={2}
                     locale={DAY_PICKER_LOCALES[locale]}
                     selected={selected}
                     defaultMonth={pendingStart ?? from ?? to ?? max}
@@ -275,60 +245,47 @@ export function DateRangePicker({
                     onDayMouseLeave={() => setHoveredDay(undefined)}
                 />
                 {withTime ? (
-                    <form noValidate onSubmit={apply}>
-                        <div className="grid gap-3 border-t p-3 sm:grid-cols-2">
-                            <DatePicker
-                                label={t('dateRangePicker.start')}
-                                value={start}
-                                onChange={(wire) => changeBound('from', wire)}
-                                hasTime
-                                required
-                                min={minBound}
-                                max={end ?? maxBound}
-                            />
-                            <DatePicker
-                                label={t('dateRangePicker.end')}
-                                value={end}
-                                onChange={(wire) => changeBound('to', wire)}
-                                hasTime
-                                required
-                                min={start ?? minBound}
-                                max={maxBound}
-                            />
-                        </div>
-                        <div className="flex justify-end gap-2 border-t p-2">
-                            {hasValue && (
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    data-test={dataTest ? `${dataTest}-clear` : undefined}
-                                    onClick={clear}
-                                >
-                                    {clearLabel}
-                                </Button>
-                            )}
+                    <div className="grid grid-cols-2 gap-3 border-t p-3">
+                        <TimePicker
+                            label={t('dateRangePicker.startTime')}
+                            value={startTime}
+                            onChange={setStartTime}
+                        />
+                        <TimePicker
+                            label={t('dateRangePicker.endTime')}
+                            value={endTime}
+                            onChange={setEndTime}
+                        />
+                    </div>
+                ) : null}
+                {hasValue || withTime ? (
+                    <div className="flex justify-end gap-2 border-t p-2">
+                        {hasValue ? (
                             <Button
-                                type="submit"
+                                type="button"
+                                variant="ghost"
                                 size="sm"
-                                disabled={!start || !end}
-                                data-test={dataTest ? `${dataTest}-apply` : undefined}
+                                data-test={
+                                    dataTest ? `${dataTest}-clear` : undefined
+                                }
+                                onClick={clear}
+                            >
+                                {clearLabel}
+                            </Button>
+                        ) : null}
+                        {withTime ? (
+                            <Button
+                                type="button"
+                                size="sm"
+                                disabled={!canApply}
+                                data-test={
+                                    dataTest ? `${dataTest}-apply` : undefined
+                                }
+                                onClick={apply}
                             >
                                 {t('dateRangePicker.apply')}
                             </Button>
-                        </div>
-                    </form>
-                ) : hasValue ? (
-                    <div className="flex justify-end gap-2 border-t p-2">
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            data-test={dataTest ? `${dataTest}-clear` : undefined}
-                            onClick={clear}
-                        >
-                            {clearLabel}
-                        </Button>
+                        ) : null}
                     </div>
                 ) : null}
             </PopoverContent>

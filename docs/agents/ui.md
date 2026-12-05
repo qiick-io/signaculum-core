@@ -47,7 +47,7 @@ Dashboard widgets follow product needs. Use the shared KPI tile and compact empt
 
 ## Theme
 
-Tokens come from the `@qiick/theme` registry item: one shared base (surfaces, the two-tone shell, text, borders) plus brand-only presets (Teal = Externa, Blue = Excubia, Rose = Signaculum). Each product imports one brand preset over the shared base and keeps the shared surface tokens. Translate UI copy through react-i18next in English, Italian and German. Use `@qiick/format` for locale-aware display formatting. This repo's preset: **Signaculum (rose, 348°) once app-ui ships it; until then the shared base theme**.
+Tokens come from the `@qiick/theme` registry item: one shared base (surfaces, the two-tone shell, text, borders) plus brand-only presets (Teal = Externa, Blue = Excubia, Rose = Signaculum). Each product imports one brand preset over the shared base and keeps the shared surface tokens. Translate UI copy through react-i18next in English, Italian and German. Use `@qiick/format` for locale-aware display formatting. This repo's preset: **Signaculum (rose, 348°)**.
 
 ## Account provisioning
 

@@ -1,8 +1,7 @@
-import { Form, Head } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
 import AcceptInvitationController from '@/actions/App/Http/Controllers/AcceptInvitationController';
-import { Button } from '@/components/ui/button';
-import TextLink from '@/components/text-link';
+import { InvitationFlow } from '@/components/auth/invitation-flow';
 import { login } from '@/routes';
 
 type AcceptInvitationProps = {
@@ -13,7 +12,8 @@ type AcceptInvitationProps = {
 };
 
 /**
- * Auth layout page to accept (or see why not) an organisation invitation.
+ * Auth layout page to accept (or see why not) an organisation invitation, using
+ * the shared `@qiick/invitation-flow` states.
  */
 export default function AcceptInvitation({
     status,
@@ -24,54 +24,27 @@ export default function AcceptInvitation({
     const { t } = useTranslation();
     const name = organizationName ?? t('organizations.title');
 
+    const invitation =
+        status === 'expired'
+            ? ({ state: 'unavailable' } as const)
+            : status === 'guest'
+              ? ({
+                    state: 'sign-in',
+                    signInHref: login.url(),
+                    email,
+                } as const)
+              : ({
+                    state: 'accept',
+                    acceptHref: AcceptInvitationController.store.url({
+                        token,
+                    }),
+                    organisationName: name,
+                } as const);
+
     return (
         <>
-            <Head title={t('organizations.accept.head')} />
-
-            <div className="space-y-4 text-center">
-                {status === 'expired' ? (
-                    <p className="text-muted-foreground">
-                        {t('organizations.accept.expired', { name })}
-                    </p>
-                ) : null}
-
-                {status === 'guest' ? (
-                    <>
-                        <p className="text-muted-foreground">
-                            {t('organizations.accept.guest', {
-                                name,
-                                email,
-                            })}
-                        </p>
-                        <TextLink href={login()}>
-                            {t('organizations.accept.signIn')}
-                        </TextLink>
-                    </>
-                ) : null}
-
-                {status === 'ready' ? (
-                    <>
-                        <p className="text-muted-foreground">
-                            {t('organizations.accept.ready', {
-                                name,
-                                email,
-                            })}
-                        </p>
-                        <Form
-                            {...AcceptInvitationController.store.form({
-                                token,
-                            })}
-                            className="flex justify-center"
-                        >
-                            {({ processing }) => (
-                                <Button type="submit" disabled={processing}>
-                                    {t('organizations.accept.confirm')}
-                                </Button>
-                            )}
-                        </Form>
-                    </>
-                ) : null}
-            </div>
+            <Head title={t('invitationFlow.title')} />
+            <InvitationFlow {...invitation} />
         </>
     );
 }

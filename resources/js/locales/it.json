@@ -106,7 +106,8 @@
         "organizations": "Organizzazioni",
         "apiKeys": "Chiavi API",
         "agents": "Agenti",
-        "groups": "Gruppi"
+        "groups": "Gruppi",
+        "dashboard": "Dashboard"
     },
     "realtime": {
         "connected": "Realtime connesso",
@@ -455,7 +456,9 @@
         "language": "Lingua",
         "logOut": "Esci",
         "reduceMotion": "Riduci movimento",
-        "settings": "Impostazioni"
+        "settings": "Impostazioni",
+        "reportBug": "Segnala un problema",
+        "buildCommit": "Build {{id}}: apri il commit"
     },
     "oauth": {
         "authorize": {
@@ -1094,7 +1097,9 @@
         "selected": "{{label}}: {{value}}.",
         "timeZoneError": "Il fuso orario non è valido.",
         "today": "Oggi, {{date}}",
-        "zonedFormat": "Formato: {{example}} ({{timeZone}})."
+        "zonedFormat": "Formato: {{example}} ({{timeZone}}).",
+        "timeFormat": "Usa il formato a 24 ore, ad esempio {{example}}.",
+        "timeFormatError": "Inserisci un orario valido nel formato a 24 ore, ad esempio {{example}}."
     },
     "settingsNavigation": {
         "title": "Impostazioni",
@@ -1137,6 +1142,63 @@
     "dateRangePicker": {
         "start": "Data e ora di inizio",
         "end": "Data e ora di fine",
-        "apply": "Applica"
+        "apply": "Applica",
+        "startTime": "Ora di inizio",
+        "endTime": "Ora di fine"
+    },
+    "commandPalette": {
+        "description": "Cerca pagine, record e azioni.",
+        "empty": "Nessun risultato.",
+        "open": "Apri la palette dei comandi",
+        "placeholder": "Cerca o vai a…",
+        "recent": "Recenti",
+        "searchFailed": "Ricerca non riuscita. Mostro solo i risultati locali.",
+        "searching": "Ricerca in corso…",
+        "title": "Palette dei comandi",
+        "trigger": "Cerca"
+    },
+    "setupClosed": {
+        "title": "Configurazione già completata",
+        "signIn": "Accedi"
+    },
+    "invitationFlow": {
+        "title": "Invito",
+        "unavailable": "Questo invito non è più disponibile.",
+        "signInAs": "Accedi come {{email}} per continuare.",
+        "signIn": "Accedi",
+        "join": "Entra in {{name}}.",
+        "accept": "Accetta invito",
+        "email": "Email",
+        "password": "Password",
+        "confirmPassword": "Conferma password",
+        "setPassword": "Imposta password",
+        "setPasskey": "Configura una passkey"
+    },
+    "shortcuts": {
+        "description": "Scorciatoie attive in questa schermata.",
+        "groupGeneral": "Generale",
+        "groupList": "Lista",
+        "groupNavigation": "Navigazione",
+        "showHelp": "Mostra le scorciatoie da tastiera",
+        "singleKeyOff": "Le scorciatoie a un tasto sono disattivate nelle tue impostazioni; quelle con ⌘ / Ctrl funzionano ancora.",
+        "title": "Scorciatoie da tastiera"
+    },
+    "unsavedChanges": {
+        "title": "Modifiche non salvate",
+        "description": "Vuoi lasciare il modulo e scartare le modifiche?",
+        "discard": "Scarta modifiche",
+        "keepEditing": "Continua a modificare"
+    },
+    "pageLoad": {
+        "loading": "Caricamento dei risultati",
+        "error": "Impossibile caricare i risultati",
+        "description": "Riprova a caricare questi risultati.",
+        "retrying": "Nuovo tentativo…",
+        "retry": "Riprova"
+    },
+    "dataTable": {
+        "filters": "Filtri",
+        "activeFilters_one": "{{count}} filtro attivo",
+        "activeFilters_other": "{{count}} filtri attivi"
     }
 }

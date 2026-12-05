@@ -1,9 +1,10 @@
 import { Form, Head } from '@inertiajs/react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import InstanceSettingsController from '@/actions/App/Http/Controllers/Settings/InstanceSettingsController';
 import Heading from '@/components/heading';
 import { SettingsFormActions } from '@/components/settings-form-actions';
+import { UnsavedChangesGuard } from '@/components/unsaved-changes-guard';
 import {
     Field,
     FieldDescription,
@@ -44,6 +45,11 @@ function buildFormState(instance: GeneralInstanceSettings) {
 export default function InstanceSettingsPage({ instance }: Props) {
     const { t } = useTranslation();
     const [form, setForm] = useState(() => buildFormState(instance));
+    const initialForm = useMemo(() => buildFormState(instance), [instance]);
+    const isDirty = useMemo(
+        () => JSON.stringify(form) !== JSON.stringify(initialForm),
+        [form, initialForm],
+    );
 
     const breadcrumbs: BreadcrumbItem[] = [
         {
@@ -59,6 +65,10 @@ export default function InstanceSettingsPage({ instance }: Props) {
             <h1 className="sr-only">{t('settings.instance.head')}</h1>
 
             <SettingsLayout>
+                <UnsavedChangesGuard
+                    isDirty={isDirty}
+                    onDiscard={() => setForm(initialForm)}
+                />
                 <Form
                     {...InstanceSettingsController.update.form()}
                     options={{ preserveScroll: true }}

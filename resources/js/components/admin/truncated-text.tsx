@@ -19,26 +19,26 @@ export function TruncatedText({ text, className }: TruncatedTextProps) {
     const [truncated, setTruncated] = useState(false);
 
     const measure = useCallback(() => {
-        const element = ref.current;
+        const el = ref.current;
 
-        if (!element) {
+        if (!el) {
             return;
         }
 
-        setTruncated(element.scrollWidth > element.clientWidth + 1);
+        setTruncated(el.scrollWidth > el.clientWidth + 1);
     }, []);
 
     useLayoutEffect(() => {
         measure();
 
-        const element = ref.current;
+        const el = ref.current;
 
-        if (!element || typeof ResizeObserver === 'undefined') {
+        if (!el || typeof ResizeObserver === 'undefined') {
             return;
         }
 
         const observer = new ResizeObserver(() => measure());
-        observer.observe(element);
+        observer.observe(el);
 
         return () => observer.disconnect();
     }, [measure, text]);

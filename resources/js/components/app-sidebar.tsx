@@ -44,7 +44,7 @@ export function AppSidebar() {
 
     const platformNavItems: MainNavItem[] = [
         {
-            title: t('nav.home'),
+            title: t('nav.dashboard'),
             href: dashboard(),
             icon: House,
         },

@@ -19,6 +19,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Application version and build
+    |--------------------------------------------------------------------------
+    |
+    | Shown under the sidebar user menu as "vX.Y.Z · sha". The version tracks
+    | the Composer package line; the optional build SHA comes from deploy.
+    |
+    */
+
+    'version' => env('APP_VERSION', '1.0.0-beta.1'),
+
+    'build_sha' => env('APP_BUILD_SHA'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Environment
     |--------------------------------------------------------------------------
     |

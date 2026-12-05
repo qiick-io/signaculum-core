@@ -1,26 +1,18 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/ui/button';
+import { SetupClosed } from '@/components/auth/setup-closed';
 import AuthLayout from '@/layouts/auth-layout';
-import { dashboard, login } from '@/routes';
+import { login } from '@/routes';
 
-/** Directs visitors to the app once the first-owner wizard has closed. */
-export default function SetupClosed() {
+/** Directs visitors to sign-in once the first-owner wizard has closed. */
+export default function SetupClosedPage() {
     const { t } = useTranslation();
-    const { auth } = usePage().props;
-    const title = t('auth.setup.closedTitle');
-    const isSignedIn = auth.user !== null;
+    const title = t('setupClosed.title');
 
     return (
         <AuthLayout title={title}>
             <Head title={title} />
-            <Button asChild>
-                <Link href={isSignedIn ? dashboard() : login()}>
-                    {isSignedIn
-                        ? t('auth.setup.goToDashboard')
-                        : t('auth.setup.signIn')}
-                </Link>
-            </Button>
+            <SetupClosed signInHref={login.url()} />
         </AuthLayout>
     );
 }
