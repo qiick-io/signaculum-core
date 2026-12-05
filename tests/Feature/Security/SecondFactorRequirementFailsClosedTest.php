@@ -21,7 +21,6 @@ use Laravel\Passkeys\Passkey;
 function enableSecondFactorFeatures(bool $isTotpEnabled, bool $isPasskeysEnabled): void
 {
     config(['fortify.features' => array_values(array_filter([
-        Features::registration(),
         Features::resetPasswords(),
         Features::emailVerification(),
         $isTotpEnabled ? Features::twoFactorAuthentication(['confirm' => true, 'confirmPassword' => true]) : null,

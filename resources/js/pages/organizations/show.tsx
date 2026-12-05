@@ -1,7 +1,9 @@
+import type { ColumnDef } from '@tanstack/react-table';
 import { Form, Head, router } from '@inertiajs/react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import OrganizationMemberController from '@/actions/App/Http/Controllers/OrganizationMemberController';
+import { DataTable, DataTableRowActions } from '@/components/admin/data-table';
 import Heading from '@/components/heading';
 import { PageLayout } from '@/components/layout/page-layout';
 import {
@@ -18,14 +20,6 @@ import {
     FieldLabel,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
 import {
     index as organizationsIndex,
@@ -103,6 +97,135 @@ export default function OrganizationShow({
         return current.filter((entry) => entry !== role);
     };
 
+    const columns: ColumnDef<OrganizationMember>[] = [
+        {
+            id: 'name',
+            header: t('common.name'),
+            cell: ({ row }) => row.original.name,
+        },
+        {
+            id: 'email',
+            header: t('common.email'),
+            meta: { cellClassName: 'text-muted-foreground' },
+            cell: ({ row }) => row.original.email,
+        },
+        {
+            id: 'roles',
+            header: t('organizations.members.rolesLabel'),
+            meta: { isRowClickIgnored: true },
+            cell: ({ row: { original: member } }) =>
+                can.manageMembers ? (
+                    <div className="flex flex-wrap gap-3">
+                        {ORGANIZATION_ROLES.map((role) => {
+                            const isChecked = (
+                                memberRoles[member.user_id] ?? []
+                            ).includes(role);
+
+                            return (
+                                <label
+                                    key={role}
+                                    className="flex items-center gap-2 text-sm"
+                                >
+                                    <Checkbox
+                                        checked={isChecked}
+                                        onCheckedChange={(checked) => {
+                                            setMemberRoles((previous) => ({
+                                                ...previous,
+                                                [member.user_id]: toggleRole(
+                                                    previous[member.user_id] ??
+                                                        [],
+                                                    role,
+                                                    checked === true,
+                                                ),
+                                            }));
+                                        }}
+                                    />
+                                    {roleLabel(role)}
+                                </label>
+                            );
+                        })}
+                    </div>
+                ) : (
+                    <div className="flex flex-wrap gap-1">
+                        {member.roles.map((role) => (
+                            <Badge key={role} variant="secondary">
+                                {roleLabel(role)}
+                            </Badge>
+                        ))}
+                    </div>
+                ),
+        },
+        ...(can.manageMembers
+            ? [
+                  {
+                      id: 'actions',
+                      header: t('common.actions'),
+                      size: 40,
+                      meta: {
+                          headerClassName: 'w-[1%] text-right',
+                          cellClassName: 'text-right',
+                          isRowClickIgnored: true,
+                      },
+                      cell: ({
+                          row: { original: member },
+                      }: {
+                          row: { original: OrganizationMember };
+                      }) => (
+                          <DataTableRowActions label={t('common.actions')}>
+                              <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => {
+                                      router.put(
+                                          OrganizationMemberController.update.url(
+                                              {
+                                                  organization:
+                                                      organization.slug,
+                                                  user: member.user_id,
+                                              },
+                                          ),
+                                          {
+                                              roles:
+                                                  memberRoles[member.user_id] ??
+                                                  [],
+                                          },
+                                          {
+                                              preserveScroll: true,
+                                          },
+                                      );
+                                  }}
+                              >
+                                  {t('common.save')}
+                              </Button>
+                              <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="destructive"
+                                  onClick={() => {
+                                      router.delete(
+                                          OrganizationMemberController.destroy.url(
+                                              {
+                                                  organization:
+                                                      organization.slug,
+                                                  user: member.user_id,
+                                              },
+                                          ),
+                                          {
+                                              preserveScroll: true,
+                                          },
+                                      );
+                                  }}
+                              >
+                                  {t('organizations.members.remove')}
+                              </Button>
+                          </DataTableRowActions>
+                      ),
+                  } satisfies ColumnDef<OrganizationMember>,
+              ]
+            : []),
+    ];
+
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={organization.name} />
@@ -118,151 +241,19 @@ export default function OrganizationShow({
                         description={t('organizations.members.description')}
                     />
 
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>{t('common.name')}</TableHead>
-                                <TableHead>{t('common.email')}</TableHead>
-                                <TableHead>
-                                    {t('organizations.members.rolesLabel')}
-                                </TableHead>
-                                {can.manageMembers ? (
-                                    <TableHead>{t('common.actions')}</TableHead>
-                                ) : null}
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {members.map((member) => (
-                                <TableRow key={member.user_id}>
-                                    <TableCell>{member.name}</TableCell>
-                                    <TableCell className="text-muted-foreground">
-                                        {member.email}
-                                    </TableCell>
-                                    <TableCell>
-                                        {can.manageMembers ? (
-                                            <div className="flex flex-wrap gap-3">
-                                                {ORGANIZATION_ROLES.map(
-                                                    (role) => {
-                                                        const isChecked = (
-                                                            memberRoles[
-                                                                member.user_id
-                                                            ] ?? []
-                                                        ).includes(role);
-
-                                                        return (
-                                                            <label
-                                                                key={role}
-                                                                className="flex items-center gap-2 text-sm"
-                                                            >
-                                                                <Checkbox
-                                                                    checked={
-                                                                        isChecked
-                                                                    }
-                                                                    onCheckedChange={(
-                                                                        checked,
-                                                                    ) => {
-                                                                        setMemberRoles(
-                                                                            (
-                                                                                previous,
-                                                                            ) => ({
-                                                                                ...previous,
-                                                                                [member.user_id]:
-                                                                                    toggleRole(
-                                                                                        previous[
-                                                                                            member
-                                                                                                .user_id
-                                                                                        ] ??
-                                                                                            [],
-                                                                                        role,
-                                                                                        checked ===
-                                                                                            true,
-                                                                                    ),
-                                                                            }),
-                                                                        );
-                                                                    }}
-                                                                />
-                                                                {roleLabel(
-                                                                    role,
-                                                                )}
-                                                            </label>
-                                                        );
-                                                    },
-                                                )}
-                                            </div>
-                                        ) : (
-                                            <div className="flex flex-wrap gap-1">
-                                                {member.roles.map((role) => (
-                                                    <Badge
-                                                        key={role}
-                                                        variant="secondary"
-                                                    >
-                                                        {roleLabel(role)}
-                                                    </Badge>
-                                                ))}
-                                            </div>
-                                        )}
-                                    </TableCell>
-                                    {can.manageMembers ? (
-                                        <TableCell>
-                                            <div className="flex flex-wrap gap-2">
-                                                <Button
-                                                    type="button"
-                                                    size="sm"
-                                                    variant="outline"
-                                                    onClick={() => {
-                                                        router.put(
-                                                            OrganizationMemberController.update.url(
-                                                                {
-                                                                    organization:
-                                                                        organization.slug,
-                                                                    user: member.user_id,
-                                                                },
-                                                            ),
-                                                            {
-                                                                roles:
-                                                                    memberRoles[
-                                                                        member
-                                                                            .user_id
-                                                                    ] ?? [],
-                                                            },
-                                                            {
-                                                                preserveScroll: true,
-                                                            },
-                                                        );
-                                                    }}
-                                                >
-                                                    {t('common.save')}
-                                                </Button>
-                                                <Button
-                                                    type="button"
-                                                    size="sm"
-                                                    variant="destructive"
-                                                    onClick={() => {
-                                                        router.delete(
-                                                            OrganizationMemberController.destroy.url(
-                                                                {
-                                                                    organization:
-                                                                        organization.slug,
-                                                                    user: member.user_id,
-                                                                },
-                                                            ),
-                                                            {
-                                                                preserveScroll: true,
-                                                            },
-                                                        );
-                                                    }}
-                                                >
-                                                    {t(
-                                                        'organizations.members.remove',
-                                                    )}
-                                                </Button>
-                                            </div>
-                                        </TableCell>
-                                    ) : null}
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
+                    <DataTable
+                        data={members}
+                        columns={columns}
+                        getRowId={(member) => String(member.user_id)}
+                        columnPinning={
+                            can.manageMembers
+                                ? {
+                                      left: ['name'],
+                                      right: ['actions'],
+                                  }
+                                : undefined
+                        }
+                    />
 
                     {can.manageMembers ? (
                         <Form

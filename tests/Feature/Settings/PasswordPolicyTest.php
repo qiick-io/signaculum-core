@@ -30,7 +30,6 @@ function granularSecurityPayload(array $overrides = []): array
         'login_max_attempts' => 5,
         'login_lockout_threshold' => 5,
         'login_lockout_minutes' => 15,
-        'registration_enabled' => '0',
         'two_factor_required' => '0',
         'email_code_login_enabled' => '0',
         ...$overrides,
@@ -54,7 +53,7 @@ it('shows the granular password policy fields to instance admins', function () {
         ->get(route('instance.security.edit'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('settings/instance/security')
+            ->component('settings/authentication-security')
             ->where('instance.password_min_length', 8)
             ->where('instance.password_require_mixed_case', false)
             ->where('instance.password_require_numbers', false)

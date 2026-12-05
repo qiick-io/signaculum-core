@@ -11,7 +11,7 @@ use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /**
- * Admin → API keys as the console page receives it: every listed field, newest key first, and
+ * Account → API keys as the console page receives it: every listed field, newest key first, and
  * the confirmation each action shows.
  */
 beforeEach(function (): void {
@@ -38,11 +38,13 @@ it('lists every field of each key, newest first', function (): void {
         'revoked_at' => now(),
     ])->save();
 
-    $this->actingAs($this->admin)->get(route('admin.api-keys.index'))
+    $this->actingAs($this->admin)->get(route('settings.api-keys.index'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('settings/api-keys')
             ->where('availableScopes', ApiKeyScopeEnum::values())
+            ->where('perimeter', 'all')
+            ->where('hasInstanceAccess', true)
             ->missingFlash('plain_text_api_key')
             ->where('apiKeys.data', [
                 [
@@ -57,6 +59,7 @@ it('lists every field of each key, newest first', function (): void {
                     'previous_key_valid_until' => now()->addDay()->toIso8601String(),
                     'revoked_at' => now()->toIso8601String(),
                     'created_at' => now()->toIso8601String(),
+                    'organisation_id' => null,
                 ],
                 [
                     'uuid' => $sameSecondFirst->public_id,
@@ -70,6 +73,7 @@ it('lists every field of each key, newest first', function (): void {
                     'previous_key_valid_until' => null,
                     'revoked_at' => null,
                     'created_at' => now()->toIso8601String(),
+                    'organisation_id' => null,
                 ],
                 [
                     'uuid' => $oldestKey->public_id,
@@ -83,6 +87,7 @@ it('lists every field of each key, newest first', function (): void {
                     'previous_key_valid_until' => null,
                     'revoked_at' => null,
                     'created_at' => now()->subHour()->toIso8601String(),
+                    'organisation_id' => null,
                 ],
             ]));
 });
@@ -95,7 +100,7 @@ it('searches and paginates API keys by name', function (): void {
     consoleKey($this->admin, 'Backups');
 
     $this->actingAs($this->admin)
-        ->get(route('admin.api-keys.index', ['search' => 'Integration', 'per_page' => 10, 'page' => 2]))
+        ->get(route('settings.api-keys.index', ['search' => 'Integration', 'per_page' => 10, 'page' => 2]))
         ->assertInertia(fn (Assert $page) => $page
             ->where('search', 'Integration')
             ->where('hasApiKeys', true)
@@ -105,7 +110,7 @@ it('searches and paginates API keys by name', function (): void {
             ->where('apiKeys.data.0.name', 'Integration 1'));
 });
 
-it('lists installation and organisation keys in their own consoles', function (): void {
+it('filters installation and organisation keys on the account console', function (): void {
     $installationKey = consoleKey($this->admin, 'Instance integration');
     $organisation = createOrganizationWithOwner($this->admin);
 
@@ -116,35 +121,38 @@ it('lists installation and organisation keys in their own consoles', function ()
             'scopes' => [ApiKeyScopeEnum::UsersRead->value],
             'expires_at' => apiKeyExpiryInput(),
         ])
-        ->assertRedirect(route('settings.organisation-api-keys.index'));
+        ->assertRedirect(route('settings.api-keys.index', ['perimeter' => 'organisation']));
 
-    $this->get(route('settings.organisation-api-keys.index'))
+    $this->get(route('settings.api-keys.index', ['perimeter' => 'organisation']))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('isOrganisationArea', true)
+            ->where('perimeter', 'organisation')
+            ->where('hasInstanceAccess', true)
             ->has('apiKeys.data', 1)
             ->where('apiKeys.data.0.name', 'Organisation integration')
             ->hasFlash('plain_text_api_key'));
 
-    $this->get(route('admin.api-keys.index'))
+    $this->get(route('settings.api-keys.index', ['perimeter' => 'installation']))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('isOrganisationArea', false)
-            ->where('organisations', [])
+            ->where('perimeter', 'installation')
             ->has('apiKeys.data', 1)
             ->where('apiKeys.data.0.uuid', $installationKey->public_id)
             ->missingFlash('plain_text_api_key'));
 
+    $this->get(route('admin.api-keys.index'))
+        ->assertRedirect(route('settings.api-keys.index'));
+
     $organisationKey = ApiKey::query()->where('organisation_id', $organisation->id)->sole();
     $this->put(route('admin.api-keys.secret.update', $organisationKey), ['expires_at' => apiKeyExpiryInput()])
-        ->assertRedirect(route('settings.organisation-api-keys.index'));
-    $this->get(route('settings.organisation-api-keys.index'))
+        ->assertRedirect(route('settings.api-keys.index', ['perimeter' => 'organisation']));
+    $this->get(route('settings.api-keys.index', ['perimeter' => 'organisation']))
         ->assertInertia(fn (Assert $page) => $page->hasFlash('issued_api_key.reason', 'rotated'));
     $this->delete(route('admin.api-keys.destroy', $organisationKey))
-        ->assertRedirect(route('settings.organisation-api-keys.index'));
+        ->assertRedirect(route('settings.api-keys.index', ['perimeter' => 'organisation']));
 
     expect($organisationKey->fresh()?->isRevoked())->toBeTrue();
 });
 
-it('keeps the existing organisation boundary on the settings console and its old link', function (): void {
+it('keeps the organisation boundary for non-instance managers on the account console', function (): void {
     $owner = User::factory()->create();
     $owner->givePermissionTo(PermissionEnum::CanShowApiKeys->value, PermissionEnum::CanManageApiKeys->value);
     $organisation = createOrganizationWithOwner($owner);
@@ -158,14 +166,18 @@ it('keeps the existing organisation boundary on the settings console and its old
     }
 
     $this->actingAs($owner)->get(route('admin.api-keys.index'))
-        ->assertRedirect(route('settings.organisation-api-keys.index'));
+        ->assertRedirect(route('settings.api-keys.index'));
     $this->get(route('settings.organisation-api-keys.index'))
+        ->assertRedirect(route('settings.api-keys.index', ['perimeter' => 'organisation']));
+    $this->get(route('settings.api-keys.index'))
         ->assertInertia(fn (Assert $page) => $page
+            ->where('hasInstanceAccess', false)
+            ->where('perimeter', 'organisation')
             ->has('organisations', 1)
             ->where('organisations.0.id', $organisation->id)
             ->has('apiKeys.data', 1)
             ->where('apiKeys.data.0.uuid', ApiKey::query()->where('organisation_id', $organisation->id)->sole()->public_id));
-    $this->actingAs(User::factory()->create())->get(route('settings.organisation-api-keys.index'))->assertForbidden();
+    $this->actingAs(User::factory()->create())->get(route('settings.api-keys.index'))->assertForbidden();
 });
 
 it('confirms creating, rotating and revoking a key', function (): void {

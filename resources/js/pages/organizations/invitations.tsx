@@ -1,7 +1,9 @@
+import type { ColumnDef } from '@tanstack/react-table';
 import { Form, Head, router } from '@inertiajs/react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import OrganizationInvitationController from '@/actions/App/Http/Controllers/OrganizationInvitationController';
+import { DataTable, DataTableRowActions } from '@/components/admin/data-table';
 import Heading from '@/components/heading';
 import { PageLayout } from '@/components/layout/page-layout';
 import {
@@ -18,14 +20,6 @@ import {
     FieldLabel,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
 import {
     index as organizationsIndex,
@@ -102,6 +96,101 @@ export default function OrganizationInvitations({
         return current.filter((entry) => entry !== role);
     };
 
+    const columns: ColumnDef<OrganizationInvitationRow>[] = [
+        {
+            id: 'email',
+            header: t('common.email'),
+            cell: ({ row }) => row.original.email,
+        },
+        {
+            id: 'roles',
+            header: t('organizations.members.rolesLabel'),
+            cell: ({ row: { original: invitation } }) => (
+                <div className="flex flex-wrap gap-1">
+                    {invitation.roles.map((role) => (
+                        <Badge key={role} variant="secondary">
+                            {roleLabel(role)}
+                        </Badge>
+                    ))}
+                </div>
+            ),
+        },
+        {
+            id: 'expires',
+            header: t('organizations.invitations.expires'),
+            meta: { cellClassName: 'text-muted-foreground' },
+            cell: ({ row: { original: invitation } }) =>
+                invitation.is_expired
+                    ? t('organizations.invitations.expired')
+                    : invitation.expires_at,
+        },
+        ...(can.manageMembers
+            ? [
+                  {
+                      id: 'actions',
+                      header: t('common.actions'),
+                      size: 40,
+                      meta: {
+                          headerClassName: 'w-[1%] text-right',
+                          cellClassName: 'text-right',
+                          isRowClickIgnored: true,
+                      },
+                      cell: ({
+                          row: { original: invitation },
+                      }: {
+                          row: { original: OrganizationInvitationRow };
+                      }) => (
+                          <DataTableRowActions label={t('common.actions')}>
+                              <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => {
+                                      router.put(
+                                          OrganizationInvitationController.update.url(
+                                              {
+                                                  organization:
+                                                      organization.slug,
+                                                  invitation: invitation.id,
+                                              },
+                                          ),
+                                          {},
+                                          {
+                                              preserveScroll: true,
+                                          },
+                                      );
+                                  }}
+                              >
+                                  {t('organizations.invitations.resend')}
+                              </Button>
+                              <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="destructive"
+                                  onClick={() => {
+                                      router.delete(
+                                          OrganizationInvitationController.destroy.url(
+                                              {
+                                                  organization:
+                                                      organization.slug,
+                                                  invitation: invitation.id,
+                                              },
+                                          ),
+                                          {
+                                              preserveScroll: true,
+                                          },
+                                      );
+                                  }}
+                              >
+                                  {t('organizations.invitations.revoke')}
+                              </Button>
+                          </DataTableRowActions>
+                      ),
+                  } satisfies ColumnDef<OrganizationInvitationRow>,
+              ]
+            : []),
+    ];
+
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head
@@ -125,118 +214,24 @@ export default function OrganizationInvitations({
                         description={t('organizations.invitations.description')}
                     />
 
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>{t('common.email')}</TableHead>
-                                <TableHead>
-                                    {t('organizations.members.rolesLabel')}
-                                </TableHead>
-                                <TableHead>
-                                    {t('organizations.invitations.expires')}
-                                </TableHead>
-                                {can.manageMembers ? (
-                                    <TableHead>{t('common.actions')}</TableHead>
-                                ) : null}
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {invitations.length === 0 ? (
-                                <TableRow>
-                                    <TableCell
-                                        colSpan={can.manageMembers ? 4 : 3}
-                                        className="text-muted-foreground"
-                                    >
-                                        {t('organizations.invitations.empty')}
-                                    </TableCell>
-                                </TableRow>
-                            ) : (
-                                invitations.map((invitation) => (
-                                    <TableRow key={invitation.id}>
-                                        <TableCell>
-                                            {invitation.email}
-                                        </TableCell>
-                                        <TableCell>
-                                            <div className="flex flex-wrap gap-1">
-                                                {invitation.roles.map(
-                                                    (role) => (
-                                                        <Badge
-                                                            key={role}
-                                                            variant="secondary"
-                                                        >
-                                                            {roleLabel(role)}
-                                                        </Badge>
-                                                    ),
-                                                )}
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className="text-muted-foreground">
-                                            {invitation.is_expired
-                                                ? t(
-                                                      'organizations.invitations.expired',
-                                                  )
-                                                : invitation.expires_at}
-                                        </TableCell>
-                                        {can.manageMembers ? (
-                                            <TableCell>
-                                                <div className="flex flex-wrap gap-2">
-                                                    <Button
-                                                        type="button"
-                                                        size="sm"
-                                                        variant="outline"
-                                                        onClick={() => {
-                                                            router.put(
-                                                                OrganizationInvitationController.update.url(
-                                                                    {
-                                                                        organization:
-                                                                            organization.slug,
-                                                                        invitation:
-                                                                            invitation.id,
-                                                                    },
-                                                                ),
-                                                                {},
-                                                                {
-                                                                    preserveScroll: true,
-                                                                },
-                                                            );
-                                                        }}
-                                                    >
-                                                        {t(
-                                                            'organizations.invitations.resend',
-                                                        )}
-                                                    </Button>
-                                                    <Button
-                                                        type="button"
-                                                        size="sm"
-                                                        variant="destructive"
-                                                        onClick={() => {
-                                                            router.delete(
-                                                                OrganizationInvitationController.destroy.url(
-                                                                    {
-                                                                        organization:
-                                                                            organization.slug,
-                                                                        invitation:
-                                                                            invitation.id,
-                                                                    },
-                                                                ),
-                                                                {
-                                                                    preserveScroll: true,
-                                                                },
-                                                            );
-                                                        }}
-                                                    >
-                                                        {t(
-                                                            'organizations.invitations.revoke',
-                                                        )}
-                                                    </Button>
-                                                </div>
-                                            </TableCell>
-                                        ) : null}
-                                    </TableRow>
-                                ))
-                            )}
-                        </TableBody>
-                    </Table>
+                    <DataTable
+                        data={invitations}
+                        columns={columns}
+                        getRowId={(invitation) => String(invitation.id)}
+                        columnPinning={
+                            can.manageMembers
+                                ? {
+                                      left: ['email'],
+                                      right: ['actions'],
+                                  }
+                                : undefined
+                        }
+                        emptyState={
+                            <span className="text-muted-foreground">
+                                {t('organizations.invitations.empty')}
+                            </span>
+                        }
+                    />
 
                     {can.manageMembers ? (
                         <Form

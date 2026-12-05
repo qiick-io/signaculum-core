@@ -104,7 +104,7 @@
         "applications": "Anwendungen",
         "activityLog": "Aktivitätsprotokoll",
         "organizations": "Organisationen",
-        "apiKeys": "Instanz-API-Schlüssel",
+        "apiKeys": "API-Schlüssel",
         "agents": "Agenten",
         "groups": "Gruppen"
     },
@@ -171,7 +171,12 @@
             "emptyTitle": "Keine verbundenen Apps",
             "head": "Verbundene Apps",
             "removeAccess": "Zugriff entfernen",
-            "title": "Verbundene Apps"
+            "title": "Verbundene Apps",
+            "tabsLabel": "Bereiche verbundene Apps",
+            "tabs": {
+                "account": "Ihre Apps",
+                "clients": "OAuth-Clients"
+            }
         },
         "instance": {
             "breadcrumb": "Allgemein",
@@ -208,10 +213,6 @@
             "reportBugUrlHint": "Leer lassen, um den Issue-Tracker von Signaculum zu verwenden.",
             "reportingDescription": "Optionale Links für Problem-, Bug- und Fehlermeldungen",
             "reportingTitle": "Melde-URLs",
-            "registrationDescription": "Öffentliche Registrierung ist auf einem geschlossenen IdP standardmäßig aus; schalten Sie sie ein, wenn diese Instanz neue Konten annehmen soll (z. B. qiick Cloud).",
-            "registrationEnabled": "Selbstregistrierung erlauben",
-            "registrationEnabledHint": "Wenn aktiv, können Gäste über die Anmeldeseite ein Konto erstellen. Wenn deaktiviert, können nur Instanz-Admins Benutzer anlegen.",
-            "registrationTitle": "Benutzerregistrierung",
             "securityDescription": "Passwortstärke, Login-Limits und Zwei-Faktor-Richtlinie",
             "securityNav": {
                 "breadcrumb": "Authentifizierung & Sicherheit",
@@ -395,6 +396,54 @@
             "url": "Endpunkt-URL",
             "urlDescription": "Exakte URL für POSTs. Private und Loopback-Hosts werden abgelehnt, außer die Einstellung oben ist aktiv.",
             "events": "Ereignisse"
+        },
+        "mail": {
+            "breadcrumb": "E-Mail",
+            "head": "E-Mail",
+            "pageDescription": "Transaktionale E-Mail-Texte und Zustellung für diese Instanz.",
+            "tabsLabel": "E-Mail-Bereiche",
+            "tabs": {
+                "templates": "Vorlagen",
+                "delivery": "Zustellung"
+            },
+            "deliveryEmptyTitle": "Zustelleinstellungen sind hier noch nicht verfügbar",
+            "deliveryEmptyDescription": "SMTP und Absender erscheinen auf diesem Tab. Vorlagen enthält Verifikation, Reset und Einladungen."
+        },
+        "sidebar": {
+            "title": "Seitenleiste",
+            "description": "Module und Reihenfolge in der Seitenleiste wählen.",
+            "emptyTitle": "Seitenleisten-Einstellungen noch nicht verfügbar",
+            "emptyDescription": "Diese Instanz nutzt die feste Anwendungs-Seitenleiste. Modulreihenfolge folgt hier."
+        },
+        "performance": {
+            "title": "Leistung",
+            "description": "Cache- und Laufzeitoptionen für diese Installation.",
+            "emptyTitle": "Leistungseinstellungen noch nicht verfügbar",
+            "emptyDescription": "Cache- und Leistungssteuerungen erscheinen hier, sobald sie verfügbar sind."
+        },
+        "roles": {
+            "title": "Rollen",
+            "description": "Verfügbare Rollen dieser Installation prüfen.",
+            "emptyTitle": "Rollen werden vorerst woanders verwaltet",
+            "emptyDescription": "Rollen über Benutzer und Gruppen zuweisen, bis diese Seite angebunden ist."
+        },
+        "permissions": {
+            "title": "Berechtigungen",
+            "description": "Berechtigungen dieser Installation prüfen.",
+            "emptyTitle": "Berechtigungen werden vorerst per Kommando synchronisiert",
+            "emptyDescription": "signaculum:sync-permissions ausführen, bis diese Seite sie listet."
+        },
+        "jobs": {
+            "title": "Jobs",
+            "description": "Warteschlangen- und fehlgeschlagene Jobs prüfen.",
+            "emptyTitle": "Job-Konsole noch nicht verfügbar",
+            "emptyDescription": "Queue-Worker laufen weiter im Hintergrund. Eine Job-Seite folgt hier."
+        },
+        "system": {
+            "title": "System",
+            "description": "Installationsgesundheit und Systeminformationen.",
+            "emptyTitle": "Systemeinstellungen noch nicht verfügbar",
+            "emptyDescription": "/health/live und /health/ready nutzen, bis eine Systemseite folgt."
         }
     },
     "userMenu": {
@@ -465,7 +514,10 @@
             "getLink": "Führe php artisan signaculum:setup-link auf dem Server aus und öffne den ausgegebenen Link.",
             "requiredHint": "Mit * markierte Felder sind erforderlich.",
             "organisationName": "Name der Organisation",
-            "submit": "Organisation und Inhaberkonto erstellen"
+            "submit": "Organisation und Inhaberkonto erstellen",
+            "closedTitle": "Signaculum ist bereits eingerichtet",
+            "signIn": "Anmelden",
+            "goToDashboard": "Zurück zum Dashboard"
         },
         "register": {
             "title": "Konto erstellen",
@@ -652,11 +704,10 @@
             }
         },
         "apiKeys": {
-            "title": "Instanz-API-Schlüssel",
-            "organisationLink": "API-Schlüssel für Organisationen",
+            "title": "API-Schlüssel",
             "empty": "Noch keine API-Schlüssel.",
             "createTitle": "API-Schlüssel erstellen",
-            "expiresAtHint": "Schlüssel laufen am gewählten Datum um 00:00 UTC ab. Das späteste erlaubte Datum ist {{date}}.",
+            "expiresAtHint": "Ablaufdatum ist erforderlich. Schlüssel laufen um 00:00 UTC am gewählten Datum ab. Das späteste erlaubte Datum ist {{date}}.",
             "search": "API-Schlüssel suchen",
             "emptyDescription": "Erstelle einen Schlüssel, um Anfragen an die Admin-REST-API zu authentifizieren.",
             "noGrantableAccess": "Du benötigst die Berechtigung, API-Schlüssel für diese Instanz oder eine Organisation zu verwalten.",
@@ -664,7 +715,10 @@
                 "users": "Benutzer",
                 "applications": "Anwendungen",
                 "organisations": "Organisationen"
-            }
+            },
+            "perimeterAll": "Alle Schlüssel",
+            "perimeterInstallation": "Installation",
+            "perimeterOrganisation": "Organisation"
         },
         "agents": {
             "head": "Agenten",
@@ -1047,21 +1101,28 @@
         "groups": {
             "account": "Konto",
             "instance": "Instanz",
-            "domain": "Organisationen"
+            "access": "Zugriff",
+            "system": "System"
         },
         "items": {
-            "profile": "Profil",
-            "security": "Sicherheit",
-            "sessions": "Sitzungen",
+            "profile": "Profile",
+            "security": "Security",
+            "sessions": "Sessions",
             "connected-apps": "Verbundene Apps",
-            "general": "Allgemein",
+            "api-keys": "API-Schlüssel",
+            "general": "General",
             "localization": "Lokalisierung",
             "authentication-security": "Authentifizierung & Sicherheit",
-            "appearance": "Darstellung",
-            "email-templates": "E-Mail-Vorlagen",
-            "webhooks": "Webhooks",
-            "report-a-bug": "Bug melden",
-            "api-keys": "API-Schlüssel"
+            "mail": "E-Mail",
+            "appearance": "Erscheinungsbild",
+            "sidebar": "Seitenleiste",
+            "performance": "Leistung",
+            "integrations": "Integrationen",
+            "roles": "Rollen",
+            "permissions": "Berechtigungen",
+            "jobs": "Jobs",
+            "system": "System",
+            "report-a-bug": "Fehler melden"
         }
     },
     "secretOnce": {

@@ -110,7 +110,7 @@ describe('the creation form', function (): void {
                 'ip_allowlist' => null,
                 'rate_limit_per_minute' => null,
             ])
-            ->assertRedirect(route('admin.api-keys.index'));
+            ->assertRedirect(route('settings.api-keys.index', ['perimeter' => 'installation']));
 
         $apiKey = ApiKey::query()->sole();
 

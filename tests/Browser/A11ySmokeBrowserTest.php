@@ -41,7 +41,7 @@ it('has no critical or serious axe issues on email templates and exposes a named
     $this->actingAs(instanceAdmin());
 
     foreach (['light', 'dark'] as $mode) {
-        $page = visitA11y('/settings/instance/email-templates', $mode)
+        $page = visitA11y('/settings/mail', $mode)
             ->assertPresent('#main-content')
             ->assertAttribute(
                 '[data-test="email-template-type"]',

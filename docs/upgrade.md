@@ -67,7 +67,7 @@ For `1.0.0-beta.1` (first tagged release):
 - New dependency: `spatie/laravel-activitylog`.
 - Authentication & security settings replace the old `weak` / `medium` / `strong` password presets with granular fields. Re-save that page after upgrade if you relied on a stored preset; enable “Reject breached passwords” explicitly if you want the HIBP check (it is never implied).
 - Email-code login and outbound webhooks need a **queue worker**. Mail (verification, reset, invitations, email codes) and webhook delivery are queued.
-- Admin REST API keys are created under Admin → API keys after upgrade; there is no seed key.
+- Admin REST API keys are created under Settings → Account → API keys after upgrade; there is no seed key.
 
 ## Beta database cutover (`1.0.0-beta.2`)
 

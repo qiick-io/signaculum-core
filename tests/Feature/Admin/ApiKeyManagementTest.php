@@ -27,9 +27,9 @@ it('shows the plain-text key once and stores only its hash', function (): void {
 
     $this->actingAs($admin)
         ->post(route('admin.api-keys.store'), ['name' => 'CI key', 'scopes' => [ApiKeyScopeEnum::UsersRead->value], 'expires_at' => apiKeyExpiryInput()])
-        ->assertRedirect(route('admin.api-keys.index'));
+        ->assertRedirect(route('settings.api-keys.index', ['perimeter' => 'installation']));
 
-    $firstLoad = $this->actingAs($admin)->get(route('admin.api-keys.index'));
+    $firstLoad = $this->actingAs($admin)->get(route('settings.api-keys.index'));
     $plainTextToken = $firstLoad->viewData('page')['flash']['plain_text_api_key'];
     $apiKey = ApiKey::query()->where('name', 'CI key')->sole();
 
@@ -42,7 +42,7 @@ it('shows the plain-text key once and stores only its hash', function (): void {
         ->hasFlash('plain_text_api_key', $plainTextToken)
         ->hasFlash('issued_api_key', ['name' => 'CI key', 'reason' => 'created']));
 
-    $this->actingAs($admin)->get(route('admin.api-keys.index'))
+    $this->actingAs($admin)->get(route('settings.api-keys.index'))
         ->assertInertia(fn ($page) => $page->missingFlash('plain_text_api_key'));
 });
 
@@ -91,10 +91,10 @@ it('rotates a key in place: same row, prefix, scopes and audit trail', function 
     $this->freezeSecond();
 
     $this->actingAs($admin)->put(route('admin.api-keys.secret.update', $issuedApiKey->apiKey->public_id), ['expires_at' => apiKeyExpiryInput()])
-        ->assertRedirect(route('admin.api-keys.index'));
+        ->assertRedirect(route('settings.api-keys.index', ['perimeter' => 'installation']));
 
     $after = $issuedApiKey->apiKey->fresh();
-    $page = $this->actingAs($admin)->get(route('admin.api-keys.index'));
+    $page = $this->actingAs($admin)->get(route('settings.api-keys.index'));
     $page->assertInertia(fn ($page) => $page->hasFlash('issued_api_key', [
         'name' => 'Rotating',
         'reason' => 'rotated',
@@ -131,12 +131,12 @@ it('lets any instance admin rotate or revoke an instance_service key', function 
     $issuedApiKey = app(CreateApiKeyAction::class)->execute($owner, new ApiKeyData('Mine', [ApiKeyScopeEnum::UsersRead->value], expiresAt: apiKeyExpiry()));
 
     $this->actingAs($otherAdmin)->put(route('admin.api-keys.secret.update', $issuedApiKey->apiKey->public_id), ['expires_at' => apiKeyExpiryInput()])
-        ->assertRedirect(route('admin.api-keys.index'));
+        ->assertRedirect(route('settings.api-keys.index', ['perimeter' => 'installation']));
 
     expect($issuedApiKey->apiKey->fresh()?->isActive())->toBeTrue();
 
     $this->actingAs($otherAdmin)->delete(route('admin.api-keys.destroy', $issuedApiKey->apiKey->public_id))
-        ->assertRedirect(route('admin.api-keys.index'));
+        ->assertRedirect(route('settings.api-keys.index', ['perimeter' => 'installation']));
 
     expect($issuedApiKey->apiKey->fresh()?->isRevoked())->toBeTrue();
 });
@@ -144,7 +144,7 @@ it('lets any instance admin rotate or revoke an instance_service key', function 
 it('refuses key management to users who are not instance admins', function (): void {
     $user = User::factory()->create();
 
-    $this->actingAs($user)->get(route('admin.api-keys.index'))->assertForbidden();
+    $this->actingAs($user)->get(route('settings.api-keys.index'))->assertForbidden();
     $this->actingAs($user)
         ->post(route('admin.api-keys.store'), ['name' => 'Sneaky', 'scopes' => [ApiKeyScopeEnum::UsersRead->value]])
         ->assertForbidden();
@@ -203,7 +203,7 @@ it('revokes a key and keeps the row', function (): void {
     $issuedApiKey = app(CreateApiKeyAction::class)->execute($admin, new ApiKeyData('Gone', [ApiKeyScopeEnum::UsersRead->value], expiresAt: apiKeyExpiry()));
 
     $this->actingAs($admin)->delete(route('admin.api-keys.destroy', $issuedApiKey->apiKey->public_id))
-        ->assertRedirect(route('admin.api-keys.index'));
+        ->assertRedirect(route('settings.api-keys.index', ['perimeter' => 'installation']));
 
     expect($issuedApiKey->apiKey->fresh()?->revoked_at)->not->toBeNull();
 

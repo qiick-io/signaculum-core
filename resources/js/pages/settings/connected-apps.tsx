@@ -1,6 +1,6 @@
 import type { ColumnDef } from '@tanstack/react-table';
-import { Head, router, usePage } from '@inertiajs/react';
-import { AppWindow, Unplug } from 'lucide-react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { AppWindow, KeyRound, Unplug } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DataTable, DataTableRowActions } from '@/components/admin/data-table';
@@ -10,9 +10,13 @@ import { PageEmptyState } from '@/components/admin/page-empty-state';
 import { ConfirmDestructiveDialog } from '@/components/confirm-destructive-dialog';
 import Heading from '@/components/heading';
 import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { PermissionEnum } from '@/enums/permission-enum';
+import { useCan } from '@/hooks/use-can';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { formatRelativeTime } from '@/lib/relative-time';
+import { index as adminApplications } from '@/routes/admin/applications';
 import {
     destroy,
     index as connectedApplicationsIndex,
@@ -30,6 +34,8 @@ export default function ConnectedApplications({
 }) {
     const { t } = useTranslation();
     const { locale } = usePage().props;
+    const { can } = useCan();
+    const canManageClients = can(PermissionEnum.CanShowApplications);
     const [applicationToRevoke, setApplicationToRevoke] =
         useState<ConnectedApplication | null>(null);
     const [isConfirming, setIsConfirming] = useState(false);
@@ -132,6 +138,53 @@ export default function ConnectedApplications({
                             'settings.connectedApplications.description',
                         )}
                     />
+                    {canManageClients ? (
+                        <Tabs
+                            value="account"
+                            activationMode="manual"
+                            className="overflow-x-auto border-b"
+                        >
+                            <TabsList
+                                variant="line"
+                                aria-label={t(
+                                    'settings.connectedApplications.tabsLabel',
+                                )}
+                            >
+                                <TabsTrigger
+                                    value="account"
+                                    asChild
+                                    aria-controls={undefined}
+                                >
+                                    <Link
+                                        href={connectedApplicationsIndex.url()}
+                                    >
+                                        <AppWindow
+                                            className="size-4"
+                                            aria-hidden
+                                        />
+                                        {t(
+                                            'settings.connectedApplications.tabs.account',
+                                        )}
+                                    </Link>
+                                </TabsTrigger>
+                                <TabsTrigger
+                                    value="clients"
+                                    asChild
+                                    aria-controls={undefined}
+                                >
+                                    <Link href={adminApplications.url()}>
+                                        <KeyRound
+                                            className="size-4"
+                                            aria-hidden
+                                        />
+                                        {t(
+                                            'settings.connectedApplications.tabs.clients',
+                                        )}
+                                    </Link>
+                                </TabsTrigger>
+                            </TabsList>
+                        </Tabs>
+                    ) : null}
 
                     {applications.length === 0 ? (
                         <PageEmptyState

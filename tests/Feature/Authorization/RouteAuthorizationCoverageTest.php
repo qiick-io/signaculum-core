@@ -68,7 +68,9 @@ const SESSION_ROUTES_ANY_USER_MAY_USE = [
     'GET settings/sessions' => 'own browser sessions',
     'DELETE settings/sessions/others' => 'own browser sessions',
     'DELETE settings/sessions/{publicId}' => 'own browser sessions (scoped to the signed-in user)',
-    'GET settings/connected-applications' => 'own consents',
+    'GET settings/connected-apps' => 'own consents',
+    'GET settings/connected-applications' => 'redirect to connected-apps',
+    'DELETE settings/connected-apps/{clientId}' => 'own consents (scoped to the signed-in user)',
     'DELETE settings/connected-applications/{clientId}' => 'own consents (scoped to the signed-in user)',
     'DELETE impersonation' => 'ends the impersonation held in this session',
     'POST logout' => 'ends the signed-in user\'s own session',
@@ -90,7 +92,6 @@ const WRITE_ROUTES_WITHOUT_SESSION = [
     'POST login/email-code/verify' => 'guest: email sign-in code, throttled',
     'POST two-factor-challenge' => 'guest: second factor of a pending sign-in, throttled',
     'POST passkeys/login' => 'guest: passkey sign-in, throttled',
-    'POST register' => 'guest: registration',
     'POST forgot-password' => 'guest: password reset request, throttled',
     'POST reset-password' => 'guest: the reset token is the credential',
     'POST setup/validate' => 'guest: verifies the one-time setup token against the empty instance, throttled',
@@ -181,6 +182,7 @@ beforeEach(function (): void {
         'invitation' => fn (): Model => $invitation,
         'webhook' => fn (): Model => $webhook,
         'agent' => fn (): Model => $agent,
+        'settingsPage' => fn (): string => 'sidebar',
     ];
     $this->payloadsByRouteName = [
         'admin.groups.bulk' => ['action' => 'force_delete', 'ids' => [$this->group->getKey()]],

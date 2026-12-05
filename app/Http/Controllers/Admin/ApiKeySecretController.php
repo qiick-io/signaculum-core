@@ -36,6 +36,9 @@ final class ApiKeySecretController extends Controller
             'toast' => ['type' => 'success', 'message' => __('API key rotated.')],
         ]);
 
-        return to_route(ApiKeyManagementAreaEnum::forOrganisation($apiKey->organisation_id)->value);
+        return to_route(
+            ApiKeyManagementAreaEnum::forOrganisation($apiKey->organisation_id)->value,
+            ApiKeyManagementAreaEnum::perimeterQuery($apiKey->organisation_id),
+        );
     }
 }

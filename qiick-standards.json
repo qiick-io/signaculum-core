@@ -1,7 +1,7 @@
 {
-    "$comment": "qiick standards pack: https://github.com/qiick-io/app-ui/tree/7b508f81e9c12b4b1156dc11901090b7703e8b0f/standards. Sync: node <app-ui>/scripts/sync-standards.mjs --target .",
-    "ref": "7b508f81e9c12b4b1156dc11901090b7703e8b0f",
-    "uiPreset": "Signaculum (rose, 348°) once app-ui ships it; until then the shared base theme",
+    "$comment": "qiick standards pack: https://github.com/qiick-io/app-ui/tree/db58af6e1e3d72ba825c19ff5f91a196c88b8210/standards. Sync: node <app-ui>/scripts/sync-standards.mjs --target .",
+    "ref": "db58af6e1e3d72ba825c19ff5f91a196c88b8210",
+    "uiPreset": "Signaculum (rose, 348\u00b0) once app-ui ships it; until then the shared base theme",
     "php": true,
     "frontendRoots": ["resources/js"],
     "app": true,
@@ -17,9 +17,21 @@
     ],
     "settingsUi": {
         "divergences": {
-            "api-key-domain-location": {
-                "reason": "Organisation API keys are scoped to a managed organisation and have one console under Settings → Organisations → API keys. Installation-wide credentials have a separate Admin → Instance API keys console that links to the organisation console.",
-                "decision": "https://github.com/qiick-io/signaculum-core/pull/366",
+            "settings-navigation": {
+                "reason": "Registry pin 68648958 still runs pre-Mail check-settings-ui (Instance order and System group). Drop when components.json moves to the Mail SHA; AI Models/Tools stay documented in absentPages.",
+                "decision": "https://github.com/qiick-io/signaculum-core/issues/367",
+                "review_by": "2027-03-01"
+            }
+        },
+        "absentPages": {
+            "models": {
+                "reason": "Signaculum is an OIDC provider with no AI features; AI \u2192 Models is not offered.",
+                "decision": "https://github.com/qiick-io/signaculum-core/issues/367",
+                "review_by": "2027-05-01"
+            },
+            "tools": {
+                "reason": "Signaculum is an OIDC provider with no AI features; AI \u2192 Tools is not offered.",
+                "decision": "https://github.com/qiick-io/signaculum-core/issues/367",
                 "review_by": "2027-05-01"
             }
         }

@@ -207,12 +207,10 @@ function SetupField({
             </FieldLabel>
             {type === 'password' ? (
                 <PasswordInput {...inputProps} passwordrules={passwordRules} />
+            ) : type === 'email' ? (
+                <Input {...inputProps} type="email" spellCheck={false} />
             ) : (
-                <Input
-                    {...inputProps}
-                    type={type}
-                    spellCheck={type === 'email' ? false : undefined}
-                />
+                <Input {...inputProps} type="text" />
             )}
             <FieldError id={`${name}-error`}>{error}</FieldError>
         </Field>

@@ -76,7 +76,7 @@ it('accepts a key that expires exactly at the maximum lifetime', function (): vo
     $this->actingAs($this->admin)
         ->post(route('admin.api-keys.store'), apiKeyCreationPayload(['expires_at' => now()->addDays(365)->toDateTimeString()]))
         ->assertSessionHasNoErrors()
-        ->assertRedirect(route('admin.api-keys.index'));
+        ->assertRedirect(route('settings.api-keys.index', ['perimeter' => 'installation']));
 
     expect(ApiKey::query()->sole()->expires_at->equalTo(now()->addDays(365)))->toBeTrue();
 });
@@ -84,7 +84,7 @@ it('accepts a key that expires exactly at the maximum lifetime', function (): vo
 it('accepts the latest date the console form proposes', function (): void {
     $this->travelTo(now()->setTime(23, 59, 59));
 
-    $this->actingAs($this->admin)->get(route('admin.api-keys.index'))
+    $this->actingAs($this->admin)->get(route('settings.api-keys.index'))
         ->assertInertia(fn ($page) => $page
             ->where('earliestExpiryDate', now()->addDay()->toDateString())
             ->where('defaultExpiryDate', now()->addDays(90)->toDateString())
@@ -107,7 +107,7 @@ it('reads the maximum lifetime from configuration', function (): void {
 
     $this->actingAs($this->admin)
         ->postJson(route('admin.api-keys.store'), apiKeyCreationPayload(['expires_at' => now()->addDays(30)->toDateTimeString()]))
-        ->assertRedirect(route('admin.api-keys.index'));
+        ->assertRedirect(route('settings.api-keys.index', ['perimeter' => 'installation']));
 });
 
 it('refuses an expiry outside the lifetime even when called from code', function (CarbonImmutable $expiresAt): void {
@@ -128,7 +128,7 @@ it('sets the expiry chosen at rotation, up to the maximum counted from the rotat
     $this->actingAs($this->admin)
         ->put(route('admin.api-keys.secret.update', $apiKey->public_id), ['expires_at' => now()->addDays(365)->toDateTimeString()])
         ->assertSessionHasNoErrors()
-        ->assertRedirect(route('admin.api-keys.index'));
+        ->assertRedirect(route('settings.api-keys.index', ['perimeter' => 'installation']));
 
     expect($apiKey->fresh()?->expires_at->equalTo(now()->addDays(365)))->toBeTrue();
 });

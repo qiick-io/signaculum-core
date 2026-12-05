@@ -43,7 +43,7 @@ final class WebhookController extends Controller
             ->orderByDesc('id')
             ->get();
 
-        return Inertia::render('settings/instance/webhooks', [
+        return Inertia::render('settings/integrations', [
             'webhooks' => WebhookResource::collection($webhooks),
             'availableEvents' => WebhookEventEnum::values(),
             'settings' => $this->settings->forEditOnly(['webhooks_allow_private_urls']),

@@ -7,7 +7,7 @@ use App\Models\User;
 
 require_once __DIR__.'/BrowserSeedHelpers.php';
 
-it('orders the settings navigation and links to the single organisation key console', function (string $mode): void {
+it('orders the settings navigation and opens the account API keys console', function (string $mode): void {
     $this->actingAs(instanceAdmin());
     $page = visitA11y(route('profile.edit', absolute: false), $mode);
     $browserPage = $page->page()->setViewportSize(390, 844);
@@ -15,8 +15,9 @@ it('orders the settings navigation and links to the single organisation key cons
     $navigation->waitFor();
 
     expect($navigation->getByRole('link')->allTextContents())->toBe([
-        'Profile', 'Security', 'Sessions', 'Connected apps', 'General', 'Localization',
-        'Authentication & Security', 'Appearance', 'Email templates', 'Webhooks', 'API keys', 'Report a Bug',
+        'Profile', 'Security', 'Sessions', 'Connected apps', 'API keys', 'General', 'Localization',
+        'Authentication & Security', 'Mail', 'Appearance', 'Sidebar', 'Performance', 'Integrations',
+        'Roles', 'Permissions', 'Jobs', 'System', 'Report a Bug',
     ])->and($navigation->getByRole('link', ['name' => 'Profile', 'exact' => true])->getAttribute('aria-current'))->toBe('page');
     $page->assertSee('Manage your account and settings.');
 
@@ -25,13 +26,11 @@ it('orders the settings navigation and links to the single organisation key cons
     $navigation->getByRole('link', ['name' => 'Appearance', 'exact' => true])->click();
     $page->assertPathIs(route('appearance.edit', absolute: false))->assertNoJavaScriptErrors();
     $navigation->getByRole('link', ['name' => 'API keys', 'exact' => true])->click();
-    $page->assertPathIs(route('settings.organisation-api-keys.index', absolute: false))->assertNoJavaScriptErrors();
+    $page->assertPathIs(route('settings.api-keys.index', absolute: false))->assertNoJavaScriptErrors();
     expect($navigation->getByRole('link', ['name' => 'API keys', 'exact' => true])->getAttribute('aria-current'))->toBe('page');
 
     $page = visitA11y(route('admin.api-keys.index', absolute: false), $mode);
-    $page->assertSee('Instance API keys');
-    $page->page()->getByRole('link', ['name' => 'Organisation API keys', 'exact' => true])->click();
-    $page->assertPathIs(route('settings.organisation-api-keys.index', absolute: false))->assertNoJavaScriptErrors();
+    $page->assertPathIs(route('settings.api-keys.index', absolute: false))->assertSee('API keys');
 
     $this->actingAs(User::factory()->create());
     $page = visitA11y(route('profile.edit', absolute: false), $mode);
@@ -45,7 +44,7 @@ it('issues a key with localized expiry, shows its secret once and confirms revoc
     $admin->forceFill(['locale' => $locale])->save();
     $this->actingAs($admin);
 
-    $path = route('admin.api-keys.index', absolute: false);
+    $path = route('settings.api-keys.index', absolute: false);
     $page = visitA11y($path, $mode);
     $browserPage = $page->page();
     $create = $browserPage->locator('button[data-slot="dialog-trigger"]')->first();
@@ -53,7 +52,7 @@ it('issues a key with localized expiry, shows its secret once and confirms revoc
 
     $dialog = $browserPage->getByRole('dialog');
     $dialog->locator('#api-key-create-form-name')->fill('Browser integration');
-    expect($dialog->locator('select[name="organisation_id"]')->count())->toBe(0);
+    expect($dialog->locator('select[name="organisation_id"]')->count())->toBe(1);
     $permissions = $dialog->locator('fieldset select')->first();
     $permissions->selectOption('write');
 

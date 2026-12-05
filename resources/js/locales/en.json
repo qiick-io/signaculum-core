@@ -104,7 +104,7 @@
         "applications": "Applications",
         "activityLog": "Activity Log",
         "organizations": "Organisations",
-        "apiKeys": "Instance API keys",
+        "apiKeys": "API keys",
         "agents": "Agents",
         "groups": "Groups"
     },
@@ -171,7 +171,12 @@
             "emptyTitle": "No connected apps",
             "head": "Connected apps",
             "removeAccess": "Remove access",
-            "title": "Connected apps"
+            "title": "Connected apps",
+            "tabsLabel": "Connected apps sections",
+            "tabs": {
+                "account": "Your apps",
+                "clients": "OAuth clients"
+            }
         },
         "instance": {
             "breadcrumb": "General",
@@ -208,10 +213,6 @@
             "reportBugUrlHint": "Leave empty to use the Signaculum issue tracker.",
             "reportingDescription": "Where \"Report a bug\" in the settings nav points",
             "reportingTitle": "Bug reports",
-            "registrationDescription": "Public sign-up is off by default on a closed IdP; turn it on when this instance should accept new accounts (for example qiick Cloud).",
-            "registrationEnabled": "Allow self-registration",
-            "registrationEnabledHint": "When enabled, guests can create an account from the login page. When disabled, only instance admins can create users.",
-            "registrationTitle": "User registration",
             "securityDescription": "Password strength, login limits, and two-factor policy",
             "securityNav": {
                 "breadcrumb": "Authentication & Security",
@@ -395,6 +396,54 @@
             "url": "Endpoint URL",
             "urlDescription": "Exact URL Signaculum will POST to. Private and loopback hosts are refused unless the setting above is on.",
             "events": "Events"
+        },
+        "mail": {
+            "breadcrumb": "Mail",
+            "head": "Mail",
+            "pageDescription": "Transactional email copy and delivery for this instance.",
+            "tabsLabel": "Mail sections",
+            "tabs": {
+                "templates": "Templates",
+                "delivery": "Delivery"
+            },
+            "deliveryEmptyTitle": "Delivery settings are not configured here yet",
+            "deliveryEmptyDescription": "SMTP and sender options will appear on this tab. Use the Templates tab for verification, reset and invitation emails."
+        },
+        "sidebar": {
+            "title": "Sidebar",
+            "description": "Choose which modules appear in the sidebar and their order.",
+            "emptyTitle": "Sidebar preferences are not available yet",
+            "emptyDescription": "This instance uses the fixed application sidebar. Module order settings will land here."
+        },
+        "performance": {
+            "title": "Performance",
+            "description": "Cache and runtime options for this installation.",
+            "emptyTitle": "Performance settings are not available yet",
+            "emptyDescription": "Cache and performance controls will appear on this page when they ship."
+        },
+        "roles": {
+            "title": "Roles",
+            "description": "Review the roles available on this installation.",
+            "emptyTitle": "Roles are managed elsewhere for now",
+            "emptyDescription": "Assign roles from Users and Groups until this settings page is wired."
+        },
+        "permissions": {
+            "title": "Permissions",
+            "description": "Review permissions granted on this installation.",
+            "emptyTitle": "Permissions are synced from the command line for now",
+            "emptyDescription": "Run signaculum:sync-permissions until this settings page lists them."
+        },
+        "jobs": {
+            "title": "Jobs",
+            "description": "Inspect queued and failed jobs for this installation.",
+            "emptyTitle": "Jobs console is not available yet",
+            "emptyDescription": "Queue workers still run in the background. A jobs screen will appear here later."
+        },
+        "system": {
+            "title": "System",
+            "description": "Installation health and system information.",
+            "emptyTitle": "System settings are not available yet",
+            "emptyDescription": "Use /health/live and /health/ready until a System settings page ships."
         }
     },
     "userMenu": {
@@ -465,7 +514,10 @@
             "getLink": "Run php artisan signaculum:setup-link on the server and open the link it prints.",
             "requiredHint": "Fields marked with * are required.",
             "organisationName": "Organisation name",
-            "submit": "Create organisation and owner"
+            "submit": "Create organisation and owner",
+            "closedTitle": "Signaculum is already set up",
+            "signIn": "Sign in",
+            "goToDashboard": "Back to dashboard"
         },
         "register": {
             "title": "Create an account",
@@ -652,11 +704,10 @@
             }
         },
         "apiKeys": {
-            "title": "Instance API keys",
-            "organisationLink": "Organisation API keys",
+            "title": "API keys",
             "empty": "No API keys yet.",
             "createTitle": "Create API key",
-            "expiresAtHint": "Keys expire at 00:00 UTC on the chosen date. The latest allowed date is {{date}}.",
+            "expiresAtHint": "Expiry is required. Keys expire at 00:00 UTC on the chosen date. The latest allowed date is {{date}}.",
             "search": "Search API keys",
             "emptyDescription": "Create a key to authenticate requests to the Admin REST API.",
             "noGrantableAccess": "You need permission to manage API keys for this instance or an organisation.",
@@ -664,7 +715,10 @@
                 "users": "Users",
                 "applications": "Applications",
                 "organisations": "Organisations"
-            }
+            },
+            "perimeterAll": "All keys",
+            "perimeterInstallation": "Installation",
+            "perimeterOrganisation": "Organisation"
         },
         "agents": {
             "head": "Agents",
@@ -1047,21 +1101,28 @@
         "groups": {
             "account": "Account",
             "instance": "Instance",
-            "domain": "Organisations"
+            "access": "Access",
+            "system": "System"
         },
         "items": {
             "profile": "Profile",
             "security": "Security",
             "sessions": "Sessions",
             "connected-apps": "Connected apps",
+            "api-keys": "API keys",
             "general": "General",
             "localization": "Localization",
             "authentication-security": "Authentication & Security",
+            "mail": "Mail",
             "appearance": "Appearance",
-            "email-templates": "Email templates",
-            "webhooks": "Webhooks",
-            "report-a-bug": "Report a Bug",
-            "api-keys": "API keys"
+            "sidebar": "Sidebar",
+            "performance": "Performance",
+            "integrations": "Integrations",
+            "roles": "Roles",
+            "permissions": "Permissions",
+            "jobs": "Jobs",
+            "system": "System",
+            "report-a-bug": "Report a Bug"
         }
     },
     "secretOnce": {

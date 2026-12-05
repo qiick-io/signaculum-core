@@ -27,10 +27,10 @@ function generalSettingsPayload(array $overrides = []): array
 }
 
 dataset('instance settings pages', [
-    'general' => ['instance.edit', 'settings/instance'],
-    'localization' => ['instance.localization.edit', 'settings/instance/localization'],
-    'authentication & security' => ['instance.security.edit', 'settings/instance/security'],
-    'email templates' => ['instance.email-templates.edit', 'settings/instance/email-templates'],
+    'general' => ['instance.edit', 'settings/general'],
+    'localization' => ['instance.localization.edit', 'settings/localization'],
+    'authentication & security' => ['instance.security.edit', 'settings/authentication-security'],
+    'mail' => ['settings.mail.edit', 'settings/mail'],
     'appearance' => ['appearance.edit', 'settings/appearance'],
 ]);
 
@@ -38,7 +38,7 @@ dataset('instance settings writes', [
     'general' => ['put', 'instance.update'],
     'localization' => ['put', 'instance.localization.update'],
     'authentication & security' => ['put', 'instance.security.update'],
-    'email templates' => ['put', 'instance.email-templates.update'],
+    'mail' => ['put', 'settings.mail.update'],
     'appearance' => ['put', 'appearance.update'],
 ]);
 
@@ -85,7 +85,6 @@ it('shows the defaults until a value is saved', function () {
             ->where('instance.login_max_attempts', 5)
             ->where('instance.login_lockout_threshold', 5)
             ->where('instance.login_lockout_minutes', 15)
-            ->where('instance.registration_enabled', false)
             ->where('instance.two_factor_required', false));
 });
 
@@ -138,25 +137,10 @@ it('saves the authentication and security settings and the app uses them', funct
         ->and($settings->requiresPasswordSymbols())->toBeFalse()
         ->and($settings->rejectsCompromisedPasswords())->toBeFalse()
         ->and($settings->loginMaxAttempts())->toBe(3)
-        ->and($settings->isRegistrationEnabled())->toBeFalse()
         ->and($settings->isTwoFactorRequired())->toBeFalse();
 
     expect(validator(['password' => 'alllowercase'], ['password' => Password::default()])->fails())->toBeTrue()
         ->and(validator(['password' => 'Mixed1Case'], ['password' => Password::default()])->passes())->toBeTrue();
-});
-
-it('turns self-registration on from authentication and security settings', function () {
-    $this->actingAs(instanceAdmin())
-        ->put(route('instance.security.update'), securitySettingsPayload([
-            'registration_enabled' => '1',
-        ]))
-        ->assertRedirect(route('instance.security.edit'));
-
-    expect(app(SettingsRepositoryService::class)->isRegistrationEnabled())->toBeTrue();
-
-    $this->post(route('logout'));
-
-    $this->get(route('register'))->assertOk();
 });
 
 it('validates the authentication and security settings', function () {
@@ -167,7 +151,6 @@ it('validates the authentication and security settings', function () {
             'login_max_attempts' => 0,
             'login_lockout_threshold' => 0,
             'login_lockout_minutes' => 0,
-            'registration_enabled' => 'maybe',
             'two_factor_required' => 'maybe',
         ]))
         ->assertSessionHasErrors([
@@ -176,7 +159,6 @@ it('validates the authentication and security settings', function () {
             'login_max_attempts',
             'login_lockout_threshold',
             'login_lockout_minutes',
-            'registration_enabled',
             'two_factor_required',
         ]);
 });

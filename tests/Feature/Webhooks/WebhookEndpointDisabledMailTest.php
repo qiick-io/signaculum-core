@@ -124,6 +124,6 @@ it('links the mail to the configured application url, not the request host', fun
     Notification::assertSentTo($creator, WebhookEndpointDisabledNotification::class, function (WebhookEndpointDisabledNotification $notification) use ($creator): bool {
         $actionUrl = (string) $notification->toMail($creator)->actionUrl;
 
-        return ! str_contains($actionUrl, 'attacker.example.net') && str_ends_with($actionUrl, '/settings/instance/webhooks');
+        return ! str_contains($actionUrl, 'attacker.example.net') && str_ends_with($actionUrl, '/settings/integrations');
     });
 });

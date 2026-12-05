@@ -251,7 +251,7 @@ it('keeps the old secret working through the grace window after a rotation, then
     ['plain' => $oldToken, 'apiKey' => $apiKey, 'admin' => $admin] = adminApiKey([ApiKeyScopeEnum::UsersRead->value]);
 
     $this->actingAs($admin, 'web')->put(route('admin.api-keys.secret.update', $apiKey->public_id), ['expires_at' => apiKeyExpiryInput()])->assertRedirect();
-    $newToken = $this->get(route('admin.api-keys.index'))->viewData('page')['flash']['plain_text_api_key'];
+    $newToken = $this->get(route('settings.api-keys.index'))->viewData('page')['flash']['plain_text_api_key'];
 
     expect($newToken)->toBeString()->toStartWith($apiKey->key_prefix)->not->toBe($oldToken);
 

@@ -23,7 +23,7 @@ address must be written in dotted decimal.
 
 | Type                              | When                                            |
 | --------------------------------- | ----------------------------------------------- |
-| `user.created`                    | Admin create or self-registration               |
+| `user.created`                    | Admin create or invitation acceptance           |
 | `user.updated`                    | Admin or profile update                         |
 | `user.deleted`                    | Account deletion (after the erasure: `id` only) |
 | `user.locked`                     | Login lockout after failed attempts             |

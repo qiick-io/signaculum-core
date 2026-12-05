@@ -72,7 +72,7 @@ function normalizeWebhooks(webhooks: Props['webhooks']): WebhookRow[] {
 }
 
 /**
- * Settings → Webhooks: register outbound event endpoints, signing secrets,
+ * Settings → Integrations: register outbound event endpoints, signing secrets,
  * and the private-URL SSRF opt-in for local QA.
  */
 export default function InstanceWebhooksPage({
@@ -95,7 +95,7 @@ export default function InstanceWebhooksPage({
     const breadcrumbs: BreadcrumbItem[] = useMemo(
         () => [
             {
-                title: t('settings.layout.webhooks'),
+                title: t('settingsNavigation.items.integrations'),
                 href: webhooksIndex.url(),
             },
         ],
@@ -133,12 +133,12 @@ export default function InstanceWebhooksPage({
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={t('settings.webhooks.head')} />
+            <Head title={t('settingsNavigation.items.integrations')} />
             <SettingsLayout wide>
                 <div className="space-y-6">
                     <div className="flex items-start justify-between gap-4">
                         <Heading
-                            title={t('settings.webhooks.title')}
+                            title={t('settingsNavigation.items.integrations')}
                             description={t('settings.webhooks.description')}
                         />
                         <Button type="button" onClick={openCreate}>

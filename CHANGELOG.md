@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **One fleet settings map** (#367): Account holds Profile → Security → Sessions → Connected apps → **API keys** (installation and organisation keys on one page with a perimeter filter). Instance keeps General → Localization → Authentication & Security → **Mail** (templates tab; delivery empty until SMTP) → Appearance → Sidebar → Performance → **Integrations** (webhooks). Access and System pages ship with the shared empty state. Admin → Instance API keys and Settings → Organisations → API keys redirect into Account. Closed `/setup` shows a dedicated page instead of a generic 403.
+- **Invite-only accounts** (#367): public self-registration stays off (`Features::registration()` removed). The `registration_enabled` instance setting and Authentication & security toggle are gone; users join through organisation invitations or first-owner setup.
+
 ### Fixed
 
 - **The filter bar never disappears on an empty list** (#337, qiick-io/app-ui#333): applications, users and groups no longer hide the bar while the list is empty, so nothing jumps when the first record arrives and the status and trash filters stay reachable. A search or filter that matches nothing keeps every control enabled and shows "No results for these filters" with **Clear all filters**. Before the first application the search stays in place, disabled (`aria-disabled`). The `@qiick` registry pin moves to app-ui#333.
