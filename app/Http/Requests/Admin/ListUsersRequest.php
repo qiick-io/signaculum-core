@@ -41,7 +41,8 @@ final class ListUsersRequest extends FormRequest
         $sort = in_array($sort, UserQueryService::SORTABLE_COLUMNS, true) ? $sort : 'created_at';
         $direction = $this->string('direction', 'desc')->toString() === 'asc' ? 'asc' : 'desc';
         $status = $this->string('status')->toString();
-        $status = in_array($status, ['active', 'deactivated'], true) ? $status : 'active';
+        // Empty / unknown ⇒ every user (peers list all; status is a badge + optional filter).
+        $status = in_array($status, ['active', 'deactivated'], true) ? $status : null;
 
         return new UserFilterData(
             search: $this->validatedSearch($this),

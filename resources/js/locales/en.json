@@ -57,7 +57,8 @@
         "continue": "Continue",
         "close": "Close",
         "confirm": "Confirm",
-        "edit": "Edit"
+        "edit": "Edit",
+        "export": "Export"
     },
     "confirmDestructive": {
         "typeToConfirm": "Type \"{{name}}\" to confirm"
@@ -595,6 +596,8 @@
                 "updated": "Updated",
                 "name": "Name",
                 "email": "Email",
+                "roles": "Roles",
+                "groups": "Groups",
                 "status": "Status",
                 "actions": "Actions"
             },
@@ -872,9 +875,35 @@
             "agents": "Agents",
             "ldap": "LDAP"
         },
-        "ipAddress": "IP"
+        "ipAddress": "IP",
+        "exportHint": "Up to {{limit}} rows with the current filters",
+        "exportJson": "Download JSON",
+        "exportCsv": "Download CSV"
     },
     "errors": {
+        "dashboard": "Back to dashboard",
+        "signIn": "Sign in",
+        "requestId": "Reference: {{id}}",
+        "403": {
+            "head": "Forbidden",
+            "title": "You do not have permission",
+            "description": "This page needs a different role or permission. Ask an instance admin if you need access."
+        },
+        "404": {
+            "head": "Not found",
+            "title": "Page not found",
+            "description": "That address does not match anything here. Check the URL or go back."
+        },
+        "500": {
+            "head": "Something went wrong",
+            "title": "Something went wrong",
+            "description": "An unexpected error occurred. Try again in a moment."
+        },
+        "503": {
+            "head": "Unavailable",
+            "title": "Temporarily unavailable",
+            "description": "Signaculum is briefly unavailable. Please try again soon."
+        },
         "forbidden": {
             "head": "Forbidden",
             "title": "You do not have permission",
@@ -1200,5 +1229,17 @@
         "filters": "Filters",
         "activeFilters_one": "{{count}} active filter",
         "activeFilters_other": "{{count}} active filters"
+    },
+    "notifications": {
+        "title": "Notifications",
+        "description": "What happened while you were away.",
+        "loading": "Loading…",
+        "empty": "No notifications yet.",
+        "loadFailed": "Could not load notifications.",
+        "updateFailed": "Could not update notifications.",
+        "untitled": "Notification",
+        "markAllRead": "Mark all as read",
+        "markRead": "Mark as read",
+        "markUnread": "Mark as unread"
     }
 }

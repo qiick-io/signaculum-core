@@ -48,7 +48,9 @@ test('an instance admin lists users with the inertia page', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/users/index')
             ->has('users.data', 2)
-            ->where('filters.status', 'active'));
+            ->where('filters.status', null)
+            ->has('users.data.0.roles')
+            ->has('users.data.0.groups'));
 });
 
 test('the users list searches sorts filters and paginates', function () {

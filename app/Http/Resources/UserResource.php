@@ -30,7 +30,9 @@ final class UserResource extends JsonResource
      *     created_at: string|null,
      *     updated_at: string|null,
      *     can_update: bool,
-     *     can_impersonate: bool
+     *     can_impersonate: bool,
+     *     roles: list<array{id: int, name: string}>,
+     *     groups: list<array{id: int, name: string}>
      * }
      */
     public function toArray(Request $request): array
@@ -38,6 +40,20 @@ final class UserResource extends JsonResource
         /** @var UserDirectoryEntryData $entry */
         $entry = $this->resource;
         $user = $entry->user;
+
+        $roles = $user->relationLoaded('roles')
+            ? $user->roles->map(static fn ($role): array => [
+                'id' => (int) $role->id,
+                'name' => (string) $role->name,
+            ])->values()->all()
+            : [];
+
+        $groups = $user->relationLoaded('groups')
+            ? $user->groups->map(static fn ($group): array => [
+                'id' => (int) $group->id,
+                'name' => (string) $group->name,
+            ])->values()->all()
+            : [];
 
         return [
             'id' => $user->id,
@@ -55,6 +71,8 @@ final class UserResource extends JsonResource
             'updated_at' => $user->updated_at?->toIso8601String(),
             'can_update' => Gate::allows('canUpdateDirectoryEntry', [User::class, $entry]),
             'can_impersonate' => Gate::allows('canImpersonateDirectoryEntry', [User::class, $entry]),
+            'roles' => $roles,
+            'groups' => $groups,
         ];
     }
 }

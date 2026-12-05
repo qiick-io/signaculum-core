@@ -57,7 +57,8 @@
         "continue": "Continua",
         "close": "Chiudi",
         "confirm": "Conferma",
-        "edit": "Modifica"
+        "edit": "Modifica",
+        "export": "Esporta"
     },
     "confirmDestructive": {
         "typeToConfirm": "Digita \"{{name}}\" per confermare"
@@ -595,6 +596,8 @@
                 "updated": "Aggiornato",
                 "name": "Nome",
                 "email": "Email",
+                "roles": "Ruoli",
+                "groups": "Gruppi",
                 "status": "Stato",
                 "actions": "Azioni"
             },
@@ -872,9 +875,35 @@
             "agents": "Agenti",
             "ldap": "LDAP"
         },
-        "ipAddress": "IP"
+        "ipAddress": "IP",
+        "exportHint": "Fino a {{limit}} righe con i filtri attuali",
+        "exportJson": "Scarica JSON",
+        "exportCsv": "Scarica CSV"
     },
     "errors": {
+        "dashboard": "Torna alla dashboard",
+        "signIn": "Accedi",
+        "requestId": "Riferimento: {{id}}",
+        "403": {
+            "head": "Non autorizzato",
+            "title": "Non hai il permesso",
+            "description": "Questa pagina richiede un ruolo o un permesso diverso. Chiedi a un admin di istanza se ti serve l'accesso."
+        },
+        "404": {
+            "head": "Non trovato",
+            "title": "Pagina non trovata",
+            "description": "Questo indirizzo non corrisponde a nulla. Controlla l'URL o torna indietro."
+        },
+        "500": {
+            "head": "Qualcosa è andato storto",
+            "title": "Qualcosa è andato storto",
+            "description": "Si è verificato un errore imprevisto. Riprova tra un momento."
+        },
+        "503": {
+            "head": "Non disponibile",
+            "title": "Temporaneamente non disponibile",
+            "description": "Signaculum non è disponibile per un momento. Riprova tra poco."
+        },
         "forbidden": {
             "head": "Non autorizzato",
             "title": "Non hai il permesso",
@@ -1200,5 +1229,17 @@
         "filters": "Filtri",
         "activeFilters_one": "{{count}} filtro attivo",
         "activeFilters_other": "{{count}} filtri attivi"
+    },
+    "notifications": {
+        "title": "Notifiche",
+        "description": "Cosa è successo mentre non c'eri.",
+        "loading": "Caricamento…",
+        "empty": "Nessuna notifica.",
+        "loadFailed": "Impossibile caricare le notifiche.",
+        "updateFailed": "Impossibile aggiornare le notifiche.",
+        "untitled": "Notifica",
+        "markAllRead": "Segna tutte come lette",
+        "markRead": "Segna come letta",
+        "markUnread": "Segna come non letta"
     }
 }

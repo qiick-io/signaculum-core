@@ -61,7 +61,7 @@ type PendingUserAction =
 
 type UserSortField = 'name' | 'email' | 'created_at' | 'updated_at';
 type UserSortDirection = 'asc' | 'desc';
-type UserStatusFilter = 'active' | 'deactivated';
+type UserStatusFilter = 'active' | 'deactivated' | '';
 
 const USER_SORT_FIELDS: UserSortField[] = [
     'name',
@@ -76,7 +76,8 @@ function isUserSortField(value: string): value is UserSortField {
 
 type Filters = {
     search?: string;
-    status?: UserStatusFilter;
+    /** Empty / omitted = every user (status is a column badge). */
+    status?: UserStatusFilter | null;
     sort?: UserSortField;
     direction?: UserSortDirection;
 };
@@ -103,7 +104,6 @@ export default function AdminUsersIndex({
                 key: 'status',
                 label: t('admin.users.columns.status'),
                 type: 'select',
-                defaultValue: 'active',
                 options: [
                     {
                         value: 'active',
@@ -142,7 +142,10 @@ export default function AdminUsersIndex({
         (overrides: Partial<Filters> = {}) => {
             const nextSearch =
                 overrides.search !== undefined ? overrides.search : search;
-            const nextStatus = overrides.status ?? filters.status ?? 'active';
+            const nextStatus =
+                overrides.status !== undefined
+                    ? overrides.status
+                    : (filters.status ?? '');
             const nextSort = overrides.sort ?? sort;
             const nextDirection = overrides.direction ?? direction;
 
@@ -150,7 +153,7 @@ export default function AdminUsersIndex({
                 usersIndex.url({
                     query: {
                         search: nextSearch || undefined,
-                        status: nextStatus,
+                        status: nextStatus || undefined,
                         sort: nextSort,
                         direction: nextDirection,
                         per_page: listPerPageQuery(users.per_page),
@@ -215,8 +218,8 @@ export default function AdminUsersIndex({
     };
 
     const activeStatus =
-        (filterValues.status as UserStatusFilter | undefined) ?? 'active';
-    const hasActiveFilters = search.trim() !== '' || activeStatus !== 'active';
+        (filterValues.status as UserStatusFilter | undefined) ?? '';
+    const hasActiveFilters = search.trim() !== '' || activeStatus !== '';
     // Every filter back to its default and the search emptied in ONE visit (the bar's Clear all
     // and the no results state).
     const clearAllFilters = (): void => {
@@ -434,6 +437,40 @@ export default function AdminUsersIndex({
                 />
             ),
             cell: ({ row }) => <TruncatedText text={row.original.email} />,
+        },
+        {
+            id: 'roles',
+            header: t('admin.users.columns.roles'),
+            meta: { cellClassName: 'max-w-[12rem]' },
+            cell: ({ row }) =>
+                row.original.roles.length === 0 ? (
+                    <span className="text-muted-foreground">—</span>
+                ) : (
+                    <span className="inline-flex flex-wrap gap-1">
+                        {row.original.roles.map((role) => (
+                            <Badge key={role.id} variant="secondary">
+                                {role.name}
+                            </Badge>
+                        ))}
+                    </span>
+                ),
+        },
+        {
+            id: 'groups',
+            header: t('admin.users.columns.groups'),
+            meta: { cellClassName: 'max-w-[12rem]' },
+            cell: ({ row }) =>
+                row.original.groups.length === 0 ? (
+                    <span className="text-muted-foreground">—</span>
+                ) : (
+                    <span className="inline-flex flex-wrap gap-1">
+                        {row.original.groups.map((group) => (
+                            <Badge key={group.id} variant="outline">
+                                {group.name}
+                            </Badge>
+                        ))}
+                    </span>
+                ),
         },
         {
             id: 'status',
