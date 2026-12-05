@@ -23,6 +23,8 @@ declare module '@inertiajs/core' {
             appVersion: string;
             /** Short commit or label when the deploy supplies APP_BUILD. */
             appBuild: { id: string; url?: string } | null;
+            /** In-app notification centre badge (refreshed on navigation). */
+            notifications: { unread_count: number };
             [key: string]: unknown;
         };
         flashDataType: {

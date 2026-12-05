@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\ImpersonationService;
 use App\Services\OrganizationBrandingService;
 use App\Services\SettingsRepositoryService;
+use App\Services\UserNotificationsService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 use Qiick\Access\EffectivePermissionResolver;
@@ -89,6 +90,12 @@ class HandleInertiaRequests extends Middleware
                     'impersonation' => app(ImpersonationService::class)->sharedState($request),
                 ];
             })(),
+            // Bell unread badge: refreshed on every visit (no realtime required).
+            'notifications' => fn (): array => [
+                'unread_count' => $request->user() instanceof User
+                    ? app(UserNotificationsService::class)->unreadCount($request->user())
+                    : 0,
+            ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }
