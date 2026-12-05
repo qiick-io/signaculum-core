@@ -7,9 +7,9 @@ namespace App\Console\Commands;
 use App\Actions\CreateUserAction;
 use App\Enums\RoleEnum;
 use App\Models\Role;
-use App\Models\User;
 use App\Services\Authorization\SuperAdminGuardService;
 use App\Services\InitialSuperAdminPasswordService;
+use App\Services\SetupTokenService;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -40,8 +40,9 @@ final class CreateUserCommand extends Command
     public function handle(
         CreateUserAction $createUser,
         InitialSuperAdminPasswordService $initialSuperAdminPassword,
+        SetupTokenService $setupTokens,
     ): int {
-        if (! User::query()->useWritePdo()->exists()) {
+        if (! $setupTokens->isClosed()) {
             $this->components->error('Create the first owner in the browser with php artisan signaculum:setup-link.');
 
             return self::FAILURE;

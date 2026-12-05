@@ -75,6 +75,25 @@ it('requires creating the first user in the browser', function (): void {
     $this->assertDatabaseCount('users', 0);
 });
 
+it('recovers a super-admin from the console when only erased accounts remain', function (): void {
+    $tombstone = User::factory()->create(['deleted_at' => now()]);
+
+    $this->artisan('signaculum:setup-link')->assertFailed();
+    $this->artisan('signaculum:create-user', [
+        '--first-name' => 'Recovery',
+        '--email' => 'recovery@example.test',
+        '--password' => 'correct-horse-battery',
+        '--role' => 'super-admin',
+        '--no-interaction' => true,
+    ])->assertSuccessful();
+
+    $administrator = User::query()->sole();
+    expect($administrator->email)->toBe('recovery@example.test')
+        ->and($administrator->isSuperAdmin())->toBeTrue()
+        ->and($tombstone->refresh()->trashed())->toBeTrue();
+    $this->artisan('signaculum:setup-link')->assertFailed();
+});
+
 it('prunes stale permissions when sync-permissions runs with --prune', function (): void {
     syncPermissions();
 

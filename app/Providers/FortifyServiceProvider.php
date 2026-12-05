@@ -6,11 +6,13 @@ namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Http\Requests\Auth\ValidateSetupLinkRequest;
 use App\Http\Responses\LogoutResponse;
 use App\Models\User;
 use App\Services\LdapBindAuthenticationService;
 use App\Services\LoginLockoutService;
 use App\Services\SettingsRepositoryService;
+use App\Services\SetupTokenService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -201,7 +203,12 @@ class FortifyServiceProvider extends ServiceProvider
      */
     private function configureRateLimiting(): void
     {
-        RateLimiter::for('first-run-setup', fn (Request $request): Limit => Limit::perMinute(10)->by((string) $request->ip()));
+        RateLimiter::for('first-run-setup', function (Request $request): Limit {
+            $hasValidLink = app(SetupTokenService::class)->isValid(ValidateSetupLinkRequest::tokenFromBody($request));
+
+            // Only a verified link gets its own bucket. Guesses share the resolved client IP.
+            return Limit::perMinute(10)->by($hasValidLink ? 'valid-link' : 'ip:'.$request->ip());
+        });
 
         RateLimiter::for('two-factor', function (Request $request) {
             return Limit::perMinute(5)->by($request->session()->get('login.id'));

@@ -10,10 +10,12 @@ use App\Models\Organization;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\SetupTokenService;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Testing\AssertableInertia;
 
@@ -75,6 +77,33 @@ it('shares a rate limit between link checks and setup submissions', function ():
     }
 
     $this->postJson(route('setup.store'))->assertTooManyRequests();
+});
+
+it('protects the valid link from guesses sharing its client address', function (): void {
+    $token = app(SetupTokenService::class)->issue();
+
+    for ($attempt = 0; $attempt < 10; $attempt++) {
+        $this->postJson(route('setup.validate'), ['setup_token' => Str::random(48)])->assertForbidden();
+    }
+
+    $this->postJson(route('setup.store'), ['setup_token' => Str::random(48)])->assertTooManyRequests();
+    $this->postJson(route('setup.validate', ['setup_token' => $token]))->assertTooManyRequests();
+    $this->postJson(route('setup.validate'), ['setup_token' => $token])->assertNoContent();
+});
+
+it('shares a setup attempt bucket only for the same client behind a trusted proxy', function (): void {
+    TrustProxies::at(['10.0.0.0/24']);
+    $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.10']);
+
+    for ($attempt = 0; $attempt < 10; $attempt++) {
+        $this->postJson(route('setup.validate'), [], ['X-Forwarded-For' => '192.0.2.10'])->assertForbidden();
+    }
+
+    // The proxy appends the real client address, so changing an earlier hop cannot reset the limit.
+    $this->postJson(route('setup.store'), [], ['X-Forwarded-For' => '192.0.2.11, 192.0.2.10'])
+        ->assertTooManyRequests();
+    $this->postJson(route('setup.validate'), [], ['X-Forwarded-For' => '192.0.2.11'])
+        ->assertForbidden();
 });
 
 it('locks setup for an existing account including a soft-deleted account', function (bool $isDeleted): void {
