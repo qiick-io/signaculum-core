@@ -30,9 +30,8 @@ use Laravel\Passkeys\Passkeys;
 use RuntimeException;
 
 /**
- * Fortify views, actions and rate limiters. Registration stays registered as a Fortify feature
- * so the routes exist, but the instance setting `registration_enabled` (off by default) gates
- * the register view, the CreateNewUser action and the login "Sign up" link.
+ * Fortify views, actions and rate limiters. Public self-registration is off: users join through
+ * organisation invitations (or the first-owner setup wizard).
  */
 class FortifyServiceProvider extends ServiceProvider
 {
@@ -161,8 +160,6 @@ class FortifyServiceProvider extends ServiceProvider
 
             return Inertia::render('auth/login', [
                 'canResetPassword' => Features::enabled(Features::resetPasswords()),
-                'canRegister' => Features::enabled(Features::registration())
-                    && $settings->isRegistrationEnabled(),
                 'canEmailCodeLogin' => $settings->isEmailCodeLoginEnabled(),
                 'status' => $request->session()->get('status'),
             ]);
@@ -181,17 +178,6 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::verifyEmailView(fn (Request $request) => Inertia::render('auth/verify-email', [
             'status' => $request->session()->get('status'),
         ]));
-
-        Fortify::registerView(function () {
-            if (! Features::enabled(Features::registration())
-                || ! app(SettingsRepositoryService::class)->isRegistrationEnabled()) {
-                abort(403);
-            }
-
-            return Inertia::render('auth/register', [
-                'passwordRules' => Password::defaults()->toPasswordRulesString(),
-            ]);
-        });
 
         Fortify::twoFactorChallengeView(fn () => Inertia::render('auth/two-factor-challenge'));
 

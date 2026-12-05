@@ -31,10 +31,17 @@
                     "label": "Authentication & Security",
                     "icon": "LockKeyhole"
                 },
+                { "id": "mail", "label": "Mail", "icon": "Mail" },
                 {
                     "id": "appearance",
                     "label": "Appearance",
                     "icon": "Palette"
+                },
+                { "id": "sidebar", "label": "Sidebar", "icon": "PanelLeft" },
+                {
+                    "id": "performance",
+                    "label": "Performance",
+                    "icon": "Gauge"
                 },
                 {
                     "id": "integrations",
@@ -44,14 +51,23 @@
             ]
         },
         {
-            "id": "domain",
-            "label": "Mail",
+            "id": "access",
+            "label": "Access",
             "items": [
+                { "id": "roles", "label": "Roles", "icon": "Users" },
                 {
-                    "id": "email-templates",
-                    "label": "Email templates",
-                    "icon": "Mail"
+                    "id": "permissions",
+                    "label": "Permissions",
+                    "icon": "ShieldCheck"
                 }
+            ]
+        },
+        {
+            "id": "system",
+            "label": "System",
+            "items": [
+                { "id": "jobs", "label": "Jobs", "icon": "ListTodo" },
+                { "id": "system", "label": "System", "icon": "Server" }
             ]
         }
     ],

@@ -1,24 +1,3 @@
-import {
-    AppWindow,
-    Bot,
-    Bug,
-    Gauge,
-    Globe,
-    History,
-    Info,
-    KeyRound,
-    ListTodo,
-    LockKeyhole,
-    Palette,
-    PanelLeft,
-    Plug,
-    Server,
-    Shield,
-    ShieldCheck,
-    User,
-    Users,
-    Wrench,
-} from 'lucide-react';
 import type { ElementType, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -29,11 +8,7 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 
-type SettingsNavigationEntry = {
-    id: string;
-    label: string;
-    icon?: string;
-};
+type SettingsNavigationEntry = { id: string; label: string };
 type SettingsNavigationGroup = SettingsNavigationEntry & {
     items: readonly SettingsNavigationEntry[];
 };
@@ -60,32 +35,6 @@ type SettingsNavigationProps = {
         children: ReactNode;
     }>;
 };
-
-/**
- * Canonical Lucide icons for the one fleet settings map.
- * Pass these through the `links` prop so every product shows the same glyphs.
- */
-export const settingsNavigationIcons = {
-    profile: User,
-    security: Shield,
-    sessions: History,
-    'connected-apps': AppWindow,
-    'api-keys': KeyRound,
-    general: Info,
-    localization: Globe,
-    'authentication-security': LockKeyhole,
-    appearance: Palette,
-    sidebar: PanelLeft,
-    performance: Gauge,
-    integrations: Plug,
-    roles: Users,
-    permissions: ShieldCheck,
-    jobs: ListTodo,
-    system: Server,
-    models: Bot,
-    tools: Wrench,
-    'report-a-bug': Bug,
-} as const;
 
 /** Render the settings menu in the checked manifest's order, with the bug link last. */
 export function SettingsNavigation({

@@ -15,6 +15,7 @@ use App\Http\Controllers\Settings\InstanceSettingsController;
 use App\Http\Controllers\Settings\LocaleController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
+use App\Http\Controllers\Settings\SettingsPlaceholderController;
 use App\Http\Controllers\Settings\WebhookController;
 use App\Models\Setting;
 use Illuminate\Auth\Middleware\RequirePassword;
@@ -61,33 +62,50 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware(RequirePassword::class)
         ->name('sessions.destroy');
 
-    Route::get('settings/connected-applications', [ConnectedApplicationController::class, 'index'])->name('connected-applications.index');
-    Route::delete('settings/connected-applications/{clientId}', [ConnectedApplicationController::class, 'destroy'])->name('connected-applications.destroy');
+    Route::get('settings/connected-apps', [ConnectedApplicationController::class, 'index'])->name('connected-applications.index');
+    Route::get('settings/connected-applications', function () {
+        return redirect()->route('connected-applications.index');
+    });
+    Route::delete('settings/connected-apps/{clientId}', [ConnectedApplicationController::class, 'destroy'])->name('connected-applications.destroy');
+    Route::delete('settings/connected-applications/{clientId}', [ConnectedApplicationController::class, 'destroy']);
 
     // Instance settings, as Excubia's project settings, for instance admins (SettingPolicy).
     // `can` runs after route-model binding; `permission` checks the same permission before it,
     // so a missing webhook answers 403 like an existing one.
     Route::middleware(['permission:'.PermissionEnum::CanManageSettings->value, 'can:update,'.Setting::class])->group(function () {
-        Route::get('settings/instance', [InstanceSettingsController::class, 'edit'])->name('instance.edit');
-        Route::put('settings/instance', [InstanceSettingsController::class, 'update'])->name('instance.update');
+        Route::get('settings/general', [InstanceSettingsController::class, 'edit'])->name('instance.edit');
+        Route::put('settings/general', [InstanceSettingsController::class, 'update'])->name('instance.update');
+        Route::redirect('settings/instance', '/settings/general');
 
-        Route::get('settings/instance/localization', [InstanceLocalizationSettingsController::class, 'edit'])->name('instance.localization.edit');
-        Route::put('settings/instance/localization', [InstanceLocalizationSettingsController::class, 'update'])->name('instance.localization.update');
+        Route::get('settings/localization', [InstanceLocalizationSettingsController::class, 'edit'])->name('instance.localization.edit');
+        Route::put('settings/localization', [InstanceLocalizationSettingsController::class, 'update'])->name('instance.localization.update');
+        Route::redirect('settings/instance/localization', '/settings/localization');
 
-        Route::get('settings/instance/security', [InstanceSecuritySettingsController::class, 'edit'])->name('instance.security.edit');
-        Route::put('settings/instance/security', [InstanceSecuritySettingsController::class, 'update'])->name('instance.security.update');
+        Route::get('settings/authentication-security', [InstanceSecuritySettingsController::class, 'edit'])->name('instance.security.edit');
+        Route::put('settings/authentication-security', [InstanceSecuritySettingsController::class, 'update'])->name('instance.security.update');
+        Route::redirect('settings/instance/security', '/settings/authentication-security');
 
-        Route::get('settings/instance/email-templates', [InstanceEmailTemplatesController::class, 'edit'])->name('instance.email-templates.edit');
-        Route::put('settings/instance/email-templates', [InstanceEmailTemplatesController::class, 'update'])->name('instance.email-templates.update');
+        Route::get('settings/mail', [InstanceEmailTemplatesController::class, 'edit'])->name('settings.mail.edit');
+        Route::put('settings/mail', [InstanceEmailTemplatesController::class, 'update'])->name('settings.mail.update');
+        Route::get('settings/instance/email-templates', function () {
+            return redirect()->route('settings.mail.edit');
+        })->name('instance.email-templates.edit');
+        Route::put('settings/instance/email-templates', [InstanceEmailTemplatesController::class, 'update'])
+            ->name('instance.email-templates.update');
 
-        Route::get('settings/instance/webhooks', [WebhookController::class, 'index'])->name('instance.webhooks.index');
-        Route::post('settings/instance/webhooks', [WebhookController::class, 'store'])->name('instance.webhooks.store');
-        Route::put('settings/instance/webhooks/private-urls', [WebhookController::class, 'updatePrivateUrlsSetting'])->name('instance.webhooks.private-urls.update');
-        Route::put('settings/instance/webhooks/{webhook}', [WebhookController::class, 'update'])->name('instance.webhooks.update');
-        Route::delete('settings/instance/webhooks/{webhook}', [WebhookController::class, 'destroy'])->name('instance.webhooks.destroy');
+        Route::get('settings/integrations', [WebhookController::class, 'index'])->name('instance.webhooks.index');
+        Route::post('settings/integrations', [WebhookController::class, 'store'])->name('instance.webhooks.store');
+        Route::put('settings/integrations/private-urls', [WebhookController::class, 'updatePrivateUrlsSetting'])->name('instance.webhooks.private-urls.update');
+        Route::put('settings/integrations/{webhook}', [WebhookController::class, 'update'])->name('instance.webhooks.update');
+        Route::delete('settings/integrations/{webhook}', [WebhookController::class, 'destroy'])->name('instance.webhooks.destroy');
+        Route::redirect('settings/instance/webhooks', '/settings/integrations');
 
         Route::get('settings/appearance', [AppearanceSettingsController::class, 'edit'])->name('appearance.edit');
         Route::put('settings/appearance', [AppearanceSettingsController::class, 'update'])->name('appearance.update');
+
+        Route::get('settings/{settingsPage}', SettingsPlaceholderController::class)
+            ->whereIn('settingsPage', ['sidebar', 'performance', 'roles', 'permissions', 'jobs', 'system'])
+            ->name('settings.placeholder');
     });
 });
 

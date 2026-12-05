@@ -1,6 +1,6 @@
 # Password policy
 
-Instance admins configure password rules under **Settings → Authentication & security**. The same rule applies to registration, password reset, password change, and admin-created users (via Laravel `Password::defaults()` and `PasswordValidationRules`).
+Instance admins configure password rules under **Settings → Authentication & security**. The same rule applies to invitation acceptance, password reset, password change, and admin-created users (via Laravel `Password::defaults()` and `PasswordValidationRules`).
 
 ## Settings
 

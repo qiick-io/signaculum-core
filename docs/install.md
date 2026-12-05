@@ -98,7 +98,7 @@ Unauthenticated:
 ## Next steps
 
 1. Complete [First run](#first-run) to sign in as the instance owner.
-2. Review Settings → Authentication & security: registration (off by default), password policy, optional email-code login, optional breached-password check — [Password policy](./password-policy.md).
+2. Review Settings → Authentication & security: password policy, optional email-code login, optional breached-password check — [Password policy](./password-policy.md). Public self-registration stays off; add users through invitations.
 3. Register an OIDC application — [OIDC clients](./clients.md).
 4. Create organisations and invite members — [Organisations](./organizations.md). Optional: require MFA enrolment per organisation.
 5. (Optional) Create Admin API keys under Settings → Account → API keys — [Admin REST API](./admin-api.md).

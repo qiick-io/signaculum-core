@@ -171,7 +171,12 @@
             "emptyTitle": "Nessuna app collegata",
             "head": "App collegate",
             "removeAccess": "Rimuovi accesso",
-            "title": "App collegate"
+            "title": "App collegate",
+            "tabsLabel": "Sezioni app collegate",
+            "tabs": {
+                "account": "Le tue app",
+                "clients": "Client OAuth"
+            }
         },
         "instance": {
             "breadcrumb": "Generale",
@@ -208,10 +213,6 @@
             "reportBugUrlHint": "Lascia vuoto per usare il tracker delle issue di Signaculum.",
             "reportingDescription": "Link opzionali per segnalare problemi, bug ed errori",
             "reportingTitle": "URL di segnalazione",
-            "registrationDescription": "La registrazione pubblica è disattivata di default su un IdP chiuso; attivala quando questa istanza deve accettare nuovi account (ad esempio qiick Cloud).",
-            "registrationEnabled": "Consenti auto-registrazione",
-            "registrationEnabledHint": "Se attiva, gli ospiti possono creare un account dalla pagina di login. Se disattiva, solo gli admin dell'istanza possono creare utenti.",
-            "registrationTitle": "Registrazione utenti",
             "securityDescription": "Sicurezza password, limite tentativi di login e policy 2FA",
             "securityNav": {
                 "breadcrumb": "Autenticazione e sicurezza",
@@ -395,6 +396,54 @@
             "url": "URL endpoint",
             "urlDescription": "URL esatto a cui Signaculum invierà il POST. Host privati e loopback sono rifiutati salvo l’impostazione sopra.",
             "events": "Eventi"
+        },
+        "mail": {
+            "breadcrumb": "Posta",
+            "head": "Posta",
+            "pageDescription": "Testi delle email transazionali e consegna per questa istanza.",
+            "tabsLabel": "Sezioni posta",
+            "tabs": {
+                "templates": "Modelli",
+                "delivery": "Consegna"
+            },
+            "deliveryEmptyTitle": "Le impostazioni di consegna non sono ancora qui",
+            "deliveryEmptyDescription": "SMTP e mittente appariranno in questa scheda. Usa Modelli per verifica, reset e inviti."
+        },
+        "sidebar": {
+            "title": "Barra laterale",
+            "description": "Scegli i moduli e l’ordine nella barra laterale.",
+            "emptyTitle": "Preferenze barra laterale non ancora disponibili",
+            "emptyDescription": "Questa istanza usa la barra laterale fissa. L’ordine dei moduli arriverà qui."
+        },
+        "performance": {
+            "title": "Prestazioni",
+            "description": "Opzioni di cache e runtime per questa installazione.",
+            "emptyTitle": "Impostazioni prestazioni non ancora disponibili",
+            "emptyDescription": "I controlli di cache e prestazioni appariranno qui quando saranno pronti."
+        },
+        "roles": {
+            "title": "Ruoli",
+            "description": "Rivedi i ruoli disponibili su questa installazione.",
+            "emptyTitle": "I ruoli sono gestiti altrove per ora",
+            "emptyDescription": "Assegna i ruoli da Utenti e Gruppi finché questa pagina non è collegata."
+        },
+        "permissions": {
+            "title": "Permessi",
+            "description": "Rivedi i permessi di questa installazione.",
+            "emptyTitle": "I permessi si sincronizzano da riga di comando per ora",
+            "emptyDescription": "Esegui signaculum:sync-permissions finché questa pagina non li elenca."
+        },
+        "jobs": {
+            "title": "Processi",
+            "description": "Ispeziona i processi in coda e quelli non riusciti.",
+            "emptyTitle": "La console processi non è ancora disponibile",
+            "emptyDescription": "I worker della coda restano in background. Una schermata processi arriverà qui."
+        },
+        "system": {
+            "title": "Sistema",
+            "description": "Salute e informazioni di sistema dell’installazione.",
+            "emptyTitle": "Impostazioni di sistema non ancora disponibili",
+            "emptyDescription": "Usa /health/live e /health/ready finché non arriva una pagina Sistema."
         }
     },
     "userMenu": {
@@ -1052,21 +1101,28 @@
         "groups": {
             "account": "Account",
             "instance": "Istanza",
-            "domain": "Posta"
+            "access": "Accesso",
+            "system": "Sistema"
         },
         "items": {
-            "profile": "Profilo",
-            "security": "Sicurezza",
-            "sessions": "Sessioni",
+            "profile": "Profile",
+            "security": "Security",
+            "sessions": "Sessions",
             "connected-apps": "App collegate",
-            "general": "Generale",
-            "localization": "Localizzazione",
-            "authentication-security": "Autenticazione e sicurezza",
-            "appearance": "Aspetto",
-            "email-templates": "Modelli email",
-            "report-a-bug": "Segnala un Bug",
             "api-keys": "Chiavi API",
-            "integrations": "Integrazioni"
+            "general": "General",
+            "localization": "Localization",
+            "authentication-security": "Autenticazione e sicurezza",
+            "mail": "Posta",
+            "appearance": "Appearance",
+            "sidebar": "Barra laterale",
+            "performance": "Prestazioni",
+            "integrations": "Integrazioni",
+            "roles": "Ruoli",
+            "permissions": "Permessi",
+            "jobs": "Processi",
+            "system": "Sistema",
+            "report-a-bug": "Segnala un bug"
         }
     },
     "secretOnce": {

@@ -24,7 +24,7 @@ final class ConnectedApplicationController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        return Inertia::render('settings/connected-applications', [
+        return Inertia::render('settings/connected-apps', [
             'applications' => $connectedApplicationService->applicationsFor($user),
         ]);
     }

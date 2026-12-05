@@ -27,7 +27,7 @@ test('connected apps lists the applications with live tokens', function () {
     $this->get(route('connected-applications.index'))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
-            ->component('settings/connected-applications')
+            ->component('settings/connected-apps')
             ->has('applications', 1)
             ->where('applications.0.clientId', $this->client->getKey())
             ->where('applications.0.name', 'Example app')

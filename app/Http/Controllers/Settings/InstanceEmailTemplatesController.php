@@ -10,12 +10,12 @@ use App\Http\Requests\Settings\UpdateInstanceEmailTemplatesRequest;
 use App\Services\EmailTemplateService;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Settings → Email templates: instance-admin editable copy for verification, password
- * reset and organisation invitations, with locale defaults from lang/{locale}/mail.php.
+ * Instance → Mail: transactional email templates (and later SMTP/sender) for instance admins.
  */
 final class InstanceEmailTemplatesController extends Controller
 {
@@ -26,13 +26,16 @@ final class InstanceEmailTemplatesController extends Controller
         private readonly EmailTemplateService $emailTemplates,
     ) {}
 
-    public function edit(): Response
+    public function edit(Request $request): Response
     {
-        return Inertia::render('settings/instance/email-templates', [
+        $tab = $request->query('tab') === 'delivery' ? 'delivery' : 'templates';
+
+        return Inertia::render('settings/mail', [
             'templates' => $this->emailTemplates->forEdit(),
             'defaults' => $this->emailTemplates->defaultsForEdit(),
             'placeholders' => $this->emailTemplates->placeholdersForEdit(),
             'availableLocales' => config('i18n.available_locales'),
+            'tab' => $tab,
         ]);
     }
 
@@ -44,6 +47,6 @@ final class InstanceEmailTemplatesController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Settings saved.')]);
 
-        return to_route('instance.email-templates.edit');
+        return to_route('settings.mail.edit');
     }
 }

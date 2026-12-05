@@ -8,6 +8,5 @@
     "resources/js/components/admin/date-range-picker.tsx": "Keeps both dates and times editable with the shared localized DatePicker alongside the range calendar and Apply action (#365).",
     "resources/js/components/admin/time-picker.tsx": "Omitted because Signaculum's range bounds edit dates and times together with the shared DatePicker (#365).",
     "resources/js/lib/date-picker.ts": "Keeps time validation internal because Signaculum uses the combined DatePicker and has no separate TimePicker consumer (#365).",
-    "resources/js/components/api-keys/api-key-form.tsx": "The server supplies the UTC date-only expiry bounds and default because the installation can configure a shorter lifetime (#365).",
-    "resources/js/components/settings-navigation.tsx": "Ships the one fleet settings map icon set (Integrations Plug, Connected apps AppWindow, Models/Tools) ahead of the published registry pin; drop when app-ui #394 is on the standards pin (#367)."
+    "resources/js/components/api-keys/api-key-form.tsx": "The server supplies the UTC date-only expiry bounds and default because the installation can configure a shorter lifetime (#365)."
 }

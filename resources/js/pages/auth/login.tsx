@@ -10,7 +10,6 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import PasskeyVerify from '@/components/passkey-verify';
 import i18n from 'i18next';
-import { register } from '@/routes';
 import { store } from '@/routes/login';
 import { store as sendEmailCode } from '@/routes/login/email-code';
 import { request } from '@/routes/password';
@@ -18,17 +17,16 @@ import { request } from '@/routes/password';
 type Props = {
     status?: string;
     canResetPassword: boolean;
-    canRegister?: boolean;
     canEmailCodeLogin?: boolean;
 };
 
 /**
- * Guest auth: email/password login with optional passkey, email code, and registration link.
+ * Guest auth: email/password login with optional passkey and email code.
+ * Public self-registration is off; accounts come from invitations or admin create.
  */
 export default function Login({
     status,
     canResetPassword,
-    canRegister = false,
     canEmailCodeLogin = false,
 }: Props) {
     const { t } = useTranslation();
@@ -123,15 +121,6 @@ export default function Login({
                                 {t('auth.login.submit')}
                             </Button>
                         </div>
-
-                        {canRegister && (
-                            <div className="text-center text-sm text-muted-foreground">
-                                {t('auth.login.noAccount')}{' '}
-                                <TextLink href={register()}>
-                                    {t('auth.login.signUp')}
-                                </TextLink>
-                            </div>
-                        )}
                     </>
                 )}
             </Form>

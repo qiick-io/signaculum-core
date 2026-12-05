@@ -25,7 +25,6 @@ export type InstanceSettingsForm = {
     login_max_attempts: number;
     login_lockout_threshold: number;
     login_lockout_minutes: number;
-    registration_enabled: boolean;
     two_factor_required: boolean;
     email_code_login_enabled: boolean;
 };

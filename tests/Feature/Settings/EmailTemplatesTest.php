@@ -97,10 +97,10 @@ it('builds a mail message from the resolved template and placeholders', function
 
 it('shows the email templates page to instance admins with defaults', function () {
     $this->actingAs(emailTemplatesAdmin())
-        ->get(route('instance.email-templates.edit'))
+        ->get(route('settings.mail.edit'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('settings/instance/email-templates')
+            ->component('settings/mail')
             ->has('templates.verification.en.subject')
             ->has('defaults.verification.en.subject')
             ->has('placeholders.verification')
@@ -109,13 +109,13 @@ it('shows the email templates page to instance admins with defaults', function (
 
 it('keeps the email templates page from users who are not instance admins', function () {
     $this->actingAs(User::factory()->create())
-        ->get(route('instance.email-templates.edit'))
+        ->get(route('settings.mail.edit'))
         ->assertForbidden();
 });
 
 it('saves email template overrides', function () {
     $this->actingAs(emailTemplatesAdmin())
-        ->put(route('instance.email-templates.update'), [
+        ->put(route('settings.mail.update'), [
             'templates' => [
                 'verification' => [
                     'en' => [
@@ -151,7 +151,7 @@ it('saves email template overrides', function () {
                 ],
             ],
         ])
-        ->assertRedirect(route('instance.email-templates.edit'))
+        ->assertRedirect(route('settings.mail.edit'))
         ->assertInertiaFlash('toast.type', 'success');
 
     $resolved = app(EmailTemplateService::class)

@@ -644,7 +644,6 @@ function securitySettingsPayload(array $overrides = []): array
         'login_max_attempts' => 3,
         'login_lockout_threshold' => 5,
         'login_lockout_minutes' => 15,
-        'registration_enabled' => '0',
         'two_factor_required' => '0',
         'email_code_login_enabled' => '0',
         ...$overrides,

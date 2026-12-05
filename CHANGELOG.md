@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **One fleet settings map** (#367): Account holds Profile → Security → Sessions → Connected apps → **API keys** (installation and organisation keys on one page with a perimeter filter). Instance keeps General → Localization → Authentication & Security → Appearance → **Integrations** (webhooks); Email templates move to the **Mail** product group. Admin → Instance API keys and Settings → Organisations → API keys redirect into Account. Closed `/setup` shows a dedicated page instead of a generic 403. Sidebar, Performance, Roles, Permissions, Jobs and System are documented as absent until those screens ship.
+- **One fleet settings map** (#367): Account holds Profile → Security → Sessions → Connected apps → **API keys** (installation and organisation keys on one page with a perimeter filter). Instance keeps General → Localization → Authentication & Security → **Mail** (templates tab; delivery empty until SMTP) → Appearance → Sidebar → Performance → **Integrations** (webhooks). Access and System pages ship with the shared empty state. Admin → Instance API keys and Settings → Organisations → API keys redirect into Account. Closed `/setup` shows a dedicated page instead of a generic 403.
+- **Invite-only accounts** (#367): public self-registration stays off (`Features::registration()` removed). The `registration_enabled` instance setting and Authentication & security toggle are gone; users join through organisation invitations or first-owner setup.
 
 ### Fixed
 

@@ -16,7 +16,8 @@ it('orders the settings navigation and opens the account API keys console', func
 
     expect($navigation->getByRole('link')->allTextContents())->toBe([
         'Profile', 'Security', 'Sessions', 'Connected apps', 'API keys', 'General', 'Localization',
-        'Authentication & Security', 'Appearance', 'Integrations', 'Email templates', 'Report a Bug',
+        'Authentication & Security', 'Mail', 'Appearance', 'Sidebar', 'Performance', 'Integrations',
+        'Roles', 'Permissions', 'Jobs', 'System', 'Report a Bug',
     ])->and($navigation->getByRole('link', ['name' => 'Profile', 'exact' => true])->getAttribute('aria-current'))->toBe('page');
     $page->assertSee('Manage your account and settings.');
 

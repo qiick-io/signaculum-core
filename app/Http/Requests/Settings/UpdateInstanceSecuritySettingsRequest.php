@@ -11,7 +11,7 @@ use Illuminate\Foundation\Http\FormRequest;
 
 /**
  * Validates Settings → Authentication & security: granular password policy, rate limit,
- * lockout, self-registration and required two-factor authentication.
+ * lockout and required two-factor authentication.
  */
 final class UpdateInstanceSecuritySettingsRequest extends FormRequest
 {
@@ -35,7 +35,6 @@ final class UpdateInstanceSecuritySettingsRequest extends FormRequest
             'login_max_attempts' => ['required', 'integer', 'between:1,100'],
             'login_lockout_threshold' => ['required', 'integer', 'between:1,100'],
             'login_lockout_minutes' => ['required', 'integer', 'between:1,1440'],
-            'registration_enabled' => ['required', 'boolean'],
             'two_factor_required' => ['required', 'boolean'],
             'email_code_login_enabled' => ['required', 'boolean'],
         ];
@@ -51,7 +50,6 @@ final class UpdateInstanceSecuritySettingsRequest extends FormRequest
      *     login_max_attempts: int,
      *     login_lockout_threshold: int,
      *     login_lockout_minutes: int,
-     *     registration_enabled: bool,
      *     two_factor_required: bool,
      *     email_code_login_enabled: bool
      * }
@@ -67,7 +65,6 @@ final class UpdateInstanceSecuritySettingsRequest extends FormRequest
             'login_max_attempts' => $this->integer('login_max_attempts'),
             'login_lockout_threshold' => $this->integer('login_lockout_threshold'),
             'login_lockout_minutes' => $this->integer('login_lockout_minutes'),
-            'registration_enabled' => $this->boolean('registration_enabled'),
             'two_factor_required' => $this->boolean('two_factor_required'),
             'email_code_login_enabled' => $this->boolean('email_code_login_enabled'),
         ];

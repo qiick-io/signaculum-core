@@ -136,7 +136,7 @@ it('lists the endpoints for an instance admin with their recent deliveries', fun
     $this->actingAs(instanceAdmin())->get(route('instance.webhooks.index'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('settings/instance/webhooks')
+            ->component('settings/integrations')
             ->has('webhooks.data', 1)
             ->where('webhooks.data.0.public_id', $webhook->public_id)
             ->where('webhooks.data.0.url', 'https://hooks.example.com/existing')
