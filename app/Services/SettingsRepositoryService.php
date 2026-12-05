@@ -35,6 +35,14 @@ final class SettingsRepositoryService
 
     public const int PASSWORD_MIN_LENGTH_CEILING = 128;
 
+    /**
+     * Fleet enum used by Excubia / Instituta / Externa. Signaculum stores discrete flags and
+     * maps this alias both ways so shared clients keep working.
+     *
+     * @var list<string>
+     */
+    public const array PASSWORD_POLICIES = ['weak', 'medium', 'strong'];
+
     public const array APPEARANCES = ['system', 'light', 'dark'];
 
     /**
@@ -248,6 +256,65 @@ final class SettingsRepositoryService
     public function projectColorDark(): ?string
     {
         return $this->hexColor('project_color_dark');
+    }
+
+    /**
+     * Expand a fleet `password_policy` enum into Signaculum's discrete flags.
+     * Returns null when the value is unknown so validation can reject it.
+     *
+     * @return array{
+     *     password_min_length: int,
+     *     password_require_mixed_case: bool,
+     *     password_require_numbers: bool,
+     *     password_require_symbols: bool,
+     *     password_reject_compromised: bool
+     * }|null
+     */
+    public static function flagsFromPasswordPolicy(string $passwordPolicy): ?array
+    {
+        return match ($passwordPolicy) {
+            'weak' => [
+                'password_min_length' => 8,
+                'password_require_mixed_case' => false,
+                'password_require_numbers' => false,
+                'password_require_symbols' => false,
+                'password_reject_compromised' => false,
+            ],
+            'medium' => [
+                'password_min_length' => 12,
+                'password_require_mixed_case' => true,
+                'password_require_numbers' => true,
+                'password_require_symbols' => false,
+                'password_reject_compromised' => false,
+            ],
+            'strong' => [
+                'password_min_length' => 15,
+                'password_require_mixed_case' => true,
+                'password_require_numbers' => true,
+                'password_require_symbols' => true,
+                'password_reject_compromised' => true,
+            ],
+            default => null,
+        };
+    }
+
+    /**
+     * Derive the closest fleet enum from the stored discrete flags (for read APIs / peers).
+     */
+    public function passwordPolicy(): string
+    {
+        if ($this->rejectsCompromisedPasswords() || $this->passwordMinLength() >= 15) {
+            return 'strong';
+        }
+
+        if (
+            $this->passwordMinLength() >= 12
+            || ($this->requiresPasswordMixedCase() && $this->requiresPasswordNumbers())
+        ) {
+            return 'medium';
+        }
+
+        return 'weak';
     }
 
     /**

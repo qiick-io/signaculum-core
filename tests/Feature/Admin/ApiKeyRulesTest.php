@@ -60,7 +60,7 @@ describe('the creation form', function (): void {
         'an allowlist that is not text' => [['ip_allowlist' => ['10.0.0.1']], 'ip_allowlist', 'The ip allowlist field must be a string.'],
         'an allowlist too long' => [['ip_allowlist' => str_repeat('1', 2001)], 'ip_allowlist', 'The ip allowlist field must not be greater than 2000 characters.'],
         'a rate limit that is not a number' => [['rate_limit_per_minute' => 'fast'], 'rate_limit_per_minute', 'The rate limit per minute field must be an integer.'],
-        'a rate limit too high' => [['rate_limit_per_minute' => 100001], 'rate_limit_per_minute', 'The rate limit per minute field must not be greater than 100000.'],
+        'a rate limit too high' => [['rate_limit_per_minute' => 10001], 'rate_limit_per_minute', 'The rate limit per minute field must not be greater than 10000.'],
     ]);
 
     it('refuses an allowlist entry that is not an address or a range that fits it', function (string $entry): void {

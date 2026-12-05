@@ -8,14 +8,43 @@ use App\Services\SettingsRepositoryService;
 use App\Traits\AuthorizesInstanceSettingsTrait;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /**
  * Validates Settings → Authentication & security: granular password policy, rate limit,
  * lockout and required two-factor authentication.
+ *
+ * Peers that still send the fleet `password_policy` enum (`weak` / `medium` / `strong`) are
+ * accepted: the enum expands into the discrete flags when those flags are absent. Discrete
+ * fields always win when both shapes arrive, so no richer Signaculum setting is dropped.
  */
 final class UpdateInstanceSecuritySettingsRequest extends FormRequest
 {
     use AuthorizesInstanceSettingsTrait;
+
+    /**
+     * Expand a lone `password_policy` alias into the discrete flags before validation.
+     */
+    protected function prepareForValidation(): void
+    {
+        if (! $this->filled('password_policy')) {
+            return;
+        }
+
+        if ($this->hasAnyDiscretePasswordFlags()) {
+            return;
+        }
+
+        $flags = SettingsRepositoryService::flagsFromPasswordPolicy(
+            $this->string('password_policy')->toString(),
+        );
+
+        if ($flags === null) {
+            return;
+        }
+
+        $this->merge($flags);
+    }
 
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
@@ -23,6 +52,8 @@ final class UpdateInstanceSecuritySettingsRequest extends FormRequest
     public function rules(): array
     {
         return [
+            // Optional fleet alias; discrete flags below remain the stored shape.
+            'password_policy' => ['sometimes', 'string', Rule::in(SettingsRepositoryService::PASSWORD_POLICIES)],
             'password_min_length' => [
                 'required',
                 'integer',
@@ -68,5 +99,14 @@ final class UpdateInstanceSecuritySettingsRequest extends FormRequest
             'two_factor_required' => $this->boolean('two_factor_required'),
             'email_code_login_enabled' => $this->boolean('email_code_login_enabled'),
         ];
+    }
+
+    private function hasAnyDiscretePasswordFlags(): bool
+    {
+        return $this->exists('password_min_length')
+            || $this->exists('password_require_mixed_case')
+            || $this->exists('password_require_numbers')
+            || $this->exists('password_require_symbols')
+            || $this->exists('password_reject_compromised');
     }
 }

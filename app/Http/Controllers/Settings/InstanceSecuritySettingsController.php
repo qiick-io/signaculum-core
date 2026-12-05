@@ -34,19 +34,24 @@ final class InstanceSecuritySettingsController extends Controller
      */
     public function edit(): Response
     {
+        $instance = $this->settings->forEditOnly([
+            'password_min_length',
+            'password_require_mixed_case',
+            'password_require_numbers',
+            'password_require_symbols',
+            'password_reject_compromised',
+            'login_max_attempts',
+            'login_lockout_threshold',
+            'login_lockout_minutes',
+            'two_factor_required',
+            'email_code_login_enabled',
+        ]);
+        // Derived alias for fleet clients that still read `password_policy`; UI keeps discrete flags.
+        $instance['password_policy'] = $this->settings->passwordPolicy();
+
         return Inertia::render('settings/authentication-security', [
-            'instance' => $this->settings->forEditOnly([
-                'password_min_length',
-                'password_require_mixed_case',
-                'password_require_numbers',
-                'password_require_symbols',
-                'password_reject_compromised',
-                'login_max_attempts',
-                'login_lockout_threshold',
-                'login_lockout_minutes',
-                'two_factor_required',
-                'email_code_login_enabled',
-            ]),
+            'instance' => $instance,
+            'passwordPolicies' => SettingsRepositoryService::PASSWORD_POLICIES,
             'unavailableSecondFactor' => $this->secondFactorAvailabilityService->isAnyMethodEnabled() ? null : [
                 'mfaRequiredOrganizationNames' => $this->secondFactorAvailabilityService->unsatisfiableOrganizationNames(),
             ],

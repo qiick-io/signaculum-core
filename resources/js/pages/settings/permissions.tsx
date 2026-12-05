@@ -1,16 +1,104 @@
-import { ShieldCheck } from 'lucide-react';
-import { SettingsPlaceholderPage } from '@/components/settings/settings-placeholder-page';
+import type { ColumnDef } from '@tanstack/react-table';
+import { Head } from '@inertiajs/react';
+import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import { DataTable } from '@/components/admin/data-table';
+import Heading from '@/components/heading';
+import { PageLayout } from '@/components/layout/page-layout';
+import { Badge } from '@/components/ui/badge';
+import AppLayout from '@/layouts/app-layout';
+import SettingsLayout from '@/layouts/settings/layout';
+import { normalizePaginated } from '@/lib/pagination';
+import type { LaravelPaginated } from '@/lib/pagination';
+import type { BreadcrumbItem, Paginated } from '@/types';
 
-/** Access → Permissions: permission sync remains the Artisan command for now. */
-export default function PermissionsSettingsPage() {
+type PermissionRow = {
+    id: number;
+    name: string;
+    guard_name: string;
+    resource: string | null;
+    roles: string[];
+};
+
+/**
+ * Access → Permissions: read-only catalogue of synced permissions.
+ */
+export default function PermissionsSettingsPage({
+    permissions: permissionsProp,
+}: {
+    permissions: LaravelPaginated<PermissionRow> | Paginated<PermissionRow>;
+}) {
+    const { t } = useTranslation();
+    const permissions = normalizePaginated(permissionsProp);
+
+    const breadcrumbs: BreadcrumbItem[] = useMemo(
+        () => [
+            {
+                title: t('settingsNavigation.items.permissions'),
+                href: '/settings/permissions',
+            },
+        ],
+        [t],
+    );
+
+    const columns: ColumnDef<PermissionRow>[] = [
+        {
+            id: 'name',
+            header: t('settings.permissions.columns.name'),
+            meta: { cellClassName: 'font-mono text-sm' },
+            cell: ({ row }) => row.original.name,
+        },
+        {
+            id: 'resource',
+            header: t('settings.permissions.columns.resource'),
+            meta: { cellClassName: 'text-muted-foreground' },
+            cell: ({ row }) => row.original.resource ?? '—',
+        },
+        {
+            id: 'roles',
+            header: t('settings.permissions.columns.roles'),
+            cell: ({ row }) => (
+                <div className="flex flex-wrap gap-1">
+                    {row.original.roles.map((role) => (
+                        <Badge key={role} variant="secondary">
+                            {role}
+                        </Badge>
+                    ))}
+                </div>
+            ),
+        },
+        {
+            id: 'guard',
+            header: t('settings.permissions.columns.guard'),
+            meta: { cellClassName: 'text-muted-foreground' },
+            cell: ({ row }) => row.original.guard_name,
+        },
+    ];
+
     return (
-        <SettingsPlaceholderPage
-            titleKey="settings.permissions.title"
-            descriptionKey="settings.permissions.description"
-            emptyTitleKey="settings.permissions.emptyTitle"
-            emptyDescriptionKey="settings.permissions.emptyDescription"
-            icon={ShieldCheck}
-            breadcrumbHref="/settings/permissions"
-        />
+        <AppLayout breadcrumbs={breadcrumbs}>
+            <Head title={t('settingsNavigation.items.permissions')} />
+
+            <SettingsLayout wide>
+                <Heading
+                    variant="small"
+                    title={t('settingsNavigation.items.permissions')}
+                    description={t('settings.permissions.description')}
+                />
+                <PageLayout className="p-0">
+                    <DataTable
+                        columns={columns}
+                        data={permissions.data ?? []}
+                        getRowId={(permission) => String(permission.id)}
+                        pagination={permissions}
+                        emptyState={
+                            <span className="text-muted-foreground">
+                                {t('settings.permissions.empty')}
+                            </span>
+                        }
+                    />
+                </PageLayout>
+            </SettingsLayout>
+        </AppLayout>
     );
 }
