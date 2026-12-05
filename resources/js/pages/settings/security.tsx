@@ -49,6 +49,11 @@ export default function Security({ passwordRules, ...props }: Props) {
             <h1 className="sr-only">{t('settings.security.head')}</h1>
 
             <SettingsLayout>
+                <Heading
+                    variant="small"
+                    title={t('settingsNavigation.items.security')}
+                    description={t('settings.security.pageDescription')}
+                />
                 <div className="space-y-12">
                     <div className="space-y-6">
                         <Heading

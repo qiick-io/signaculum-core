@@ -60,6 +60,13 @@ export default function InstanceLocalizationSettingsPage({
             </h1>
 
             <SettingsLayout>
+                <Heading
+                    variant="small"
+                    title={t('settingsNavigation.items.localization')}
+                    description={t(
+                        'settings.instance.localization.pageDescription',
+                    )}
+                />
                 <Form
                     {...InstanceLocalizationSettingsController.update.form()}
                     options={{ preserveScroll: true }}

@@ -9,6 +9,8 @@ use App\Actions\RevokeApiKeyAction;
 use App\Enums\ApiKeyScopeEnum;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreApiKeyRequest;
+use App\Http\Requests\Concerns\ValidatesListPerPageTrait;
+use App\Http\Requests\Concerns\ValidatesSearchQueryTrait;
 use App\Models\ApiKey;
 use App\Models\User;
 use App\Services\Access\OrganisationPerimeterService;
@@ -26,6 +28,9 @@ use Inertia\Response;
  */
 final class ApiKeyController extends Controller
 {
+    use ValidatesListPerPageTrait;
+    use ValidatesSearchQueryTrait;
+
     public function __construct(
         private readonly OrganisationPerimeterService $perimeter,
         private readonly ApiKeyLifetimeService $apiKeyLifetimeService,
@@ -44,11 +49,14 @@ final class ApiKeyController extends Controller
                 ->whereIn('organisation_id', $this->perimeter->organisations($actor, 'manage')->select('organizations.id'));
         }
 
-        $apiKeys = $keys
+        $search = $this->validatedSearch($request);
+        $apiKeys = (clone $keys)
+            ->when($search !== '', fn ($query) => $query->whereLike('name', '%'.$search.'%'))
             ->orderByDesc('created_at')
             ->orderByDesc('id')
-            ->get()
-            ->map(static fn (ApiKey $apiKey): array => [
+            ->paginate($this->validatedListPerPage($request))
+            ->withQueryString()
+            ->through(static fn (ApiKey $apiKey): array => [
                 'uuid' => $apiKey->public_id,
                 'name' => $apiKey->name,
                 'key_prefix' => $apiKey->key_prefix,
@@ -64,13 +72,14 @@ final class ApiKeyController extends Controller
 
         return Inertia::render('admin/api-keys/index', [
             'apiKeys' => $apiKeys,
+            'search' => $search,
+            'hasApiKeys' => $apiKeys->total() > 0 || ($search !== '' && $keys->exists()),
             'hasInstanceAccess' => $this->perimeter->hasInstanceAccess($actor),
             'organisations' => $this->perimeter->organisations($actor, 'manage', shouldIncludeInstance: false)
                 ->orderBy('name')->get(['id', 'name']),
             'availableScopes' => ApiKeyScopeEnum::values(),
             // The form's date picker: a whole day, so the latest day that stays within the limit.
             'latestExpiryDate' => $this->apiKeyLifetimeService->latestExpiryFor(CarbonImmutable::now())->toDateString(),
-            'plainTextSecret' => $request->session()->pull('plain_text_api_key'),
         ]);
     }
 
@@ -81,8 +90,11 @@ final class ApiKeyController extends Controller
 
         $issuedApiKey = $createApiKeyAction->execute($user, $request->apiKeyData());
 
-        $request->session()->flash('plain_text_api_key', $issuedApiKey->plainTextToken);
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('API key created.')]);
+        Inertia::flash([
+            'plain_text_api_key' => $issuedApiKey->plainTextToken,
+            'issued_api_key' => ['name' => $issuedApiKey->apiKey->name, 'reason' => 'created'],
+            'toast' => ['type' => 'success', 'message' => __('API key created.')],
+        ]);
 
         return to_route('admin.api-keys.index');
     }

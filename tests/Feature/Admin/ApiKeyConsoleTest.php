@@ -42,8 +42,8 @@ it('lists every field of each key, newest first', function (): void {
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/api-keys/index')
             ->where('availableScopes', ApiKeyScopeEnum::values())
-            ->where('plainTextSecret', null)
-            ->where('apiKeys', [
+            ->missingFlash('plain_text_api_key')
+            ->where('apiKeys.data', [
                 [
                     'uuid' => $sameSecondSecond->public_id,
                     'name' => 'Same second, second',
@@ -84,6 +84,24 @@ it('lists every field of each key, newest first', function (): void {
                     'created_at' => now()->subHour()->toIso8601String(),
                 ],
             ]));
+});
+
+it('searches and paginates API keys by name', function (): void {
+    foreach (range(1, 11) as $number) {
+        consoleKey($this->admin, 'Integration '.$number);
+    }
+
+    consoleKey($this->admin, 'Backups');
+
+    $this->actingAs($this->admin)
+        ->get(route('admin.api-keys.index', ['search' => 'Integration', 'per_page' => 10, 'page' => 2]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('search', 'Integration')
+            ->where('hasApiKeys', true)
+            ->where('apiKeys.total', 11)
+            ->where('apiKeys.per_page', 10)
+            ->has('apiKeys.data', 1)
+            ->where('apiKeys.data.0.name', 'Integration 1'));
 });
 
 it('confirms creating, rotating and revoking a key', function (): void {

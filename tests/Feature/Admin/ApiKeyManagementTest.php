@@ -29,18 +29,21 @@ it('shows the plain-text key once and stores only its hash', function (): void {
         ->post(route('admin.api-keys.store'), ['name' => 'CI key', 'scopes' => [ApiKeyScopeEnum::UsersRead->value], 'expires_at' => apiKeyExpiryInput()])
         ->assertRedirect(route('admin.api-keys.index'));
 
-    $plainTextToken = session('plain_text_api_key');
+    $firstLoad = $this->actingAs($admin)->get(route('admin.api-keys.index'));
+    $plainTextToken = $firstLoad->viewData('page')['flash']['plain_text_api_key'];
     $apiKey = ApiKey::query()->where('name', 'CI key')->sole();
 
     expect($plainTextToken)->toBeString()->toStartWith($apiKey->key_prefix)
         ->and($apiKey->key_hash)->toBe('$sha256$v=1$'.hash('sha256', $plainTextToken))
         ->and($apiKey->created_by)->toBe($admin->getKey());
 
-    $this->actingAs($admin)->get(route('admin.api-keys.index'))
-        ->assertInertia(fn ($page) => $page->where('plainTextSecret', $plainTextToken));
+    $firstLoad->assertInertia(fn ($page) => $page
+        ->missing('plainTextSecret')
+        ->hasFlash('plain_text_api_key', $plainTextToken)
+        ->hasFlash('issued_api_key', ['name' => 'CI key', 'reason' => 'created']));
 
     $this->actingAs($admin)->get(route('admin.api-keys.index'))
-        ->assertInertia(fn ($page) => $page->where('plainTextSecret', null));
+        ->assertInertia(fn ($page) => $page->missingFlash('plain_text_api_key'));
 });
 
 it('never writes the plain-text key to the key row, its attributes or the activity log', function (): void {
@@ -91,6 +94,12 @@ it('rotates a key in place: same row, prefix, scopes and audit trail', function 
         ->assertRedirect(route('admin.api-keys.index'));
 
     $after = $issuedApiKey->apiKey->fresh();
+    $page = $this->actingAs($admin)->get(route('admin.api-keys.index'));
+    $page->assertInertia(fn ($page) => $page->hasFlash('issued_api_key', [
+        'name' => 'Rotating',
+        'reason' => 'rotated',
+        'previous_secret_valid_until' => $after?->previous_key_valid_until?->toIso8601String(),
+    ]));
 
     expect(ApiKey::query()->count())->toBe(1)
         ->and($after?->public_id)->toBe($before?->public_id)
@@ -99,7 +108,7 @@ it('rotates a key in place: same row, prefix, scopes and audit trail', function 
         ->and($after?->key_hash)->not->toBe($before?->key_hash)
         ->and($after?->previous_key_hash)->toBe($before?->key_hash)
         ->and($after?->previous_key_valid_until?->equalTo(now()->addHours(24)))->toBeTrue()
-        ->and(session('plain_text_api_key'))->toStartWith((string) $before?->key_prefix);
+        ->and($page->viewData('page')['flash']['plain_text_api_key'])->toStartWith((string) $before?->key_prefix);
 });
 
 it('refuses to rotate a revoked or expired key', function (array $keyState): void {

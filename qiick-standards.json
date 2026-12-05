@@ -6,6 +6,24 @@
     "frontendRoots": ["resources/js"],
     "app": true,
     "oxlint": true,
+    "requiredItems": [
+        "settings-navigation",
+        "api-key-form",
+        "api-key-scope-picker",
+        "api-key-secret-dialog",
+        "api-key-list-row",
+        "api-key-scopes",
+        "date-picker"
+    ],
+    "settingsUi": {
+        "divergences": {
+            "api-key-expiry-required": {
+                "reason": "Admin REST API credentials must expire within the configured maximum lifetime. The create form proposes the latest full date within that limit.",
+                "decision": "https://github.com/qiick-io/signaculum-core/issues/365",
+                "review_by": "2027-05-01"
+            }
+        }
+    },
     "conformance": {
         "userModel": "App\\Models\\User",
         "publicIdColumn": "subject",
@@ -63,5 +81,6 @@
             "review_by": "2027-05-01",
             "issue": "https://github.com/qiick-io/signaculum-core/issues/221"
         }
-    }
+    },
+    "patterns": ["date-picker"]
 }

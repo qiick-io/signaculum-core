@@ -1,0 +1,31 @@
+{
+    "apiKeyLocation": "admin",
+    "groups": [
+        {
+            "id": "account",
+            "label": "Account",
+            "items": [
+                { "id": "profile", "label": "Profile" },
+                { "id": "security", "label": "Security" },
+                { "id": "sessions", "label": "Sessions" },
+                { "id": "connected-apps", "label": "Connected apps" }
+            ]
+        },
+        {
+            "id": "instance",
+            "label": "Instance",
+            "items": [
+                { "id": "general", "label": "General" },
+                { "id": "localization", "label": "Localization" },
+                {
+                    "id": "authentication-security",
+                    "label": "Authentication & Security"
+                },
+                { "id": "appearance", "label": "Appearance" },
+                { "id": "email-templates", "label": "Email templates" },
+                { "id": "webhooks", "label": "Webhooks" }
+            ]
+        }
+    ],
+    "footer": { "id": "report-a-bug", "label": "Report a Bug" }
+}
