@@ -5,6 +5,8 @@
     "resources/js/components/ui/sidebar.tsx": "Names the mobile navigation sheet, exposes a full-size close button, returns focus to the toggle and omits mobile tooltips so Escape reaches the sheet (#361).",
     "resources/js/components/app-shell.tsx": "The app sidebar layout owns focus restoration so the sidebar and the main landmark stay in sync after navigation (#361).",
     "resources/js/hooks/use-focus-after-navigation.ts": "Preserves the skip link as the first Tab stop on fresh loads and uses the product focus helper for client-side visits (#361).",
-    "resources/js/components/admin/date-range-picker.tsx": "Uses the shared localized DatePicker for the range bounds ahead of the upstream date-range picker update. Keeps the range calendar and its Apply action (#365).",
-    "resources/js/components/api-keys/api-key-form.tsx": "Forwards the server-supplied minimum and maximum expiry to the shared DatePicker for fleet lifetime enforcement (#365)."
+    "resources/js/components/admin/date-range-picker.tsx": "Keeps both dates and times editable with the shared localized DatePicker alongside the range calendar and Apply action (#365).",
+    "resources/js/components/admin/time-picker.tsx": "Omitted because Signaculum's range bounds edit dates and times together with the shared DatePicker (#365).",
+    "resources/js/lib/date-picker.ts": "Keeps time validation internal because Signaculum uses the combined DatePicker and has no separate TimePicker consumer (#365).",
+    "resources/js/components/api-keys/api-key-form.tsx": "The server supplies the UTC date-only expiry bounds and default because the installation can configure a shorter lifetime (#365)."
 }

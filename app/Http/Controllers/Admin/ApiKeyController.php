@@ -95,7 +95,7 @@ final class ApiKeyController extends Controller
 
         $issuedAt = CarbonImmutable::now();
 
-        return Inertia::render('admin/api-keys/index', [
+        return Inertia::render('settings/api-keys', [
             'apiKeys' => $apiKeys,
             'search' => $search,
             'hasApiKeys' => $apiKeys->total() > 0 || ($search !== '' && $keys->exists()),

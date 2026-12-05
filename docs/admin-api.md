@@ -11,9 +11,9 @@ Keys run on [`qiick/laravel-api-keys`](https://github.com/qiick-io/laravel-api-k
 configured in `config/api-keys.php`): token format, verification order, refusals, rate limits,
 rotation and expiry notices are the fleet's, and Signaculum adds its owner rule and lifetime cap.
 
-1. For a tenant key, open **Settings → Organisations → Organisation API keys** and select a managed organisation.
+1. For a tenant key, open **Settings → Organisations → API keys** and select a managed organisation.
    The issuing human membership owns the key, and the credential ceiling follows that
-   membership's live grants. A super-admin can issue an installation key in **Admin → API keys**, owned by the
+   membership's live grants. A super-admin can issue an installation key in **Admin → Instance API keys**, owned by the
    singleton `instance_service` principal. The issuer must retain live instance access, and the
    installation ceiling and the key's scopes govern each request. The token is shown once.
 2. Send `Authorization: Bearer sig_live_…` (`sig_test_…` outside production). For a tenant key,
@@ -60,7 +60,7 @@ rotation and expiry notices are the fleet's, and Signaculum adds its owner rule 
 10. **When the issuer loses instance access**, demotion and deactivation cause their installation
     keys to return `401 invalid_token` on the next request. The unexpired, unrevoked key records
     stay available for review. The other active super-admins get one mail per affected key with
-    a link to **Admin → API keys**. An active super-admin can issue a replacement for any
+    a link to **Admin → Instance API keys**. An active super-admin can issue a replacement for any
     integration that still needs access. Deleting the issuer permanently revokes their keys and
     sends a separate notice, including for keys whose issuer had already been demoted.
 

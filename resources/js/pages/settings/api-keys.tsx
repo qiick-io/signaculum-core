@@ -1,6 +1,5 @@
-import type { ColumnDef } from '@tanstack/react-table';
 import type { InertiaFormProps } from '@inertiajs/react';
-import { Head, router, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { KeyRound } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,7 +8,6 @@ import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
 import { OrganisationField } from '@/components/admin/organisation-field';
 import type { OrganisationOption } from '@/components/admin/organisation-field';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
-import { TruncatedText } from '@/components/admin/truncated-text';
 import { ApiKeyForm } from '@/components/api-keys/api-key-form';
 import type { ApiKeyFormValues } from '@/components/api-keys/api-key-form';
 import {
@@ -68,7 +66,7 @@ const API_KEY_RESOURCES = {
 const ACCESS_LEVELS = ['read', 'write'] as const;
 
 /** Manages keys for the Admin REST API with the fleet issue, rotate and revoke flow. */
-export default function AdminApiKeysIndex({
+export default function ApiKeysIndex({
     apiKeys,
     search: serverSearch,
     hasApiKeys,
@@ -85,7 +83,7 @@ export default function AdminApiKeysIndex({
     const keyIndex = isOrganisationArea ? organisationIndex : index;
     const title = t(
         isOrganisationArea
-            ? 'settingsNavigation.items.organisation-api-keys'
+            ? 'settingsNavigation.items.api-keys'
             : 'admin.apiKeys.title',
     );
     const canManageKeys = can(PermissionEnum.CanManageApiKeys);
@@ -206,20 +204,9 @@ export default function AdminApiKeysIndex({
         onRotate: canManageKeys ? handleRotate : undefined,
         onRevoke: setKeyToRevoke,
     });
-    const columns = sharedColumns
-        .filter((column) => canManageKeys || column.id !== 'actions')
-        .map<ColumnDef<ApiKeyRow>>((column) => {
-            if (column.id === 'name') {
-                return {
-                    ...column,
-                    cell: ({ row }) => (
-                        <TruncatedText text={row.original.name} />
-                    ),
-                };
-            }
-
-            return column.id === 'actions' ? { ...column, size: 72 } : column;
-        });
+    const columns = sharedColumns.filter(
+        (column) => canManageKeys || column.id !== 'actions',
+    );
     const createAction = canManageKeys && (
         <DialogTrigger asChild>
             <Button disabled={!canCreateKey}>
@@ -233,6 +220,15 @@ export default function AdminApiKeysIndex({
 
     const keyList = (
         <PageLayout
+            description={
+                !isOrganisationArea && (
+                    <Button asChild variant="link" className="px-0">
+                        <Link href={organisationIndex()}>
+                            {t('admin.apiKeys.organisationLink')}
+                        </Link>
+                    </Button>
+                )
+            }
             filters={
                 <FilterBar
                     search={search}

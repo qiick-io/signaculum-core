@@ -19,6 +19,6 @@
     },
     "iconLibrary": "lucide",
     "registries": {
-        "@qiick": "https://raw.githubusercontent.com/qiick-io/app-ui/f2dce6f537b0d425c96fcf2318dfdab96104e53c/public/r/{name}.json"
+        "@qiick": "https://raw.githubusercontent.com/qiick-io/app-ui/68648958b46f3bbaa37cfda4f270bffbdbb674a0/public/r/{name}.json"
     }
 }

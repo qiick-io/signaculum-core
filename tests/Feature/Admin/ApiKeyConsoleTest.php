@@ -41,7 +41,7 @@ it('lists every field of each key, newest first', function (): void {
     $this->actingAs($this->admin)->get(route('admin.api-keys.index'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('admin/api-keys/index')
+            ->component('settings/api-keys')
             ->where('availableScopes', ApiKeyScopeEnum::values())
             ->missingFlash('plain_text_api_key')
             ->where('apiKeys.data', [

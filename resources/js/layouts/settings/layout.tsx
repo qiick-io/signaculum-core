@@ -82,10 +82,7 @@ export default function SettingsLayout({
             : {}),
         ...(can(PermissionEnum.CanShowApiKeys)
             ? {
-                  'organisation-api-keys': settingsLink(
-                      organisationApiKeys.url(),
-                      KeyRound,
-                  ),
+                  'api-keys': settingsLink(organisationApiKeys.url(), KeyRound),
               }
             : {}),
         'report-a-bug': {

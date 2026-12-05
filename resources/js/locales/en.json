@@ -104,7 +104,7 @@
         "applications": "Applications",
         "activityLog": "Activity Log",
         "organizations": "Organisations",
-        "apiKeys": "API keys",
+        "apiKeys": "Instance API keys",
         "agents": "Agents",
         "groups": "Groups"
     },
@@ -652,7 +652,8 @@
             }
         },
         "apiKeys": {
-            "title": "API keys",
+            "title": "Instance API keys",
+            "organisationLink": "Organisation API keys",
             "empty": "No API keys yet.",
             "createTitle": "Create API key",
             "expiresAtHint": "Keys expire at 00:00 UTC on the chosen date. The latest allowed date is {{date}}.",
@@ -1060,7 +1061,7 @@
             "email-templates": "Email templates",
             "webhooks": "Webhooks",
             "report-a-bug": "Report a Bug",
-            "organisation-api-keys": "Organisation API keys"
+            "api-keys": "API keys"
         }
     },
     "secretOnce": {

@@ -1,5 +1,5 @@
 {
-    "apiKeyLocation": "admin",
+    "apiKeyLocation": "domain",
     "groups": [
         {
             "id": "account",
@@ -29,12 +29,7 @@
         {
             "id": "domain",
             "label": "Organisations",
-            "items": [
-                {
-                    "id": "organisation-api-keys",
-                    "label": "Organisation API keys"
-                }
-            ]
+            "items": [{ "id": "api-keys", "label": "API keys" }]
         }
     ],
     "footer": { "id": "report-a-bug", "label": "Report a Bug" }

@@ -7,7 +7,7 @@ use App\Models\User;
 
 require_once __DIR__.'/BrowserSeedHelpers.php';
 
-it('orders the settings navigation and leaves API keys under Admin', function (string $mode): void {
+it('orders the settings navigation and links to the single organisation key console', function (string $mode): void {
     $this->actingAs(instanceAdmin());
     $page = visitA11y(route('profile.edit', absolute: false), $mode);
     $browserPage = $page->page()->setViewportSize(390, 844);
@@ -16,7 +16,7 @@ it('orders the settings navigation and leaves API keys under Admin', function (s
 
     expect($navigation->getByRole('link')->allTextContents())->toBe([
         'Profile', 'Security', 'Sessions', 'Connected apps', 'General', 'Localization',
-        'Authentication & Security', 'Appearance', 'Email templates', 'Webhooks', 'Organisation API keys', 'Report a Bug',
+        'Authentication & Security', 'Appearance', 'Email templates', 'Webhooks', 'API keys', 'Report a Bug',
     ])->and($navigation->getByRole('link', ['name' => 'Profile', 'exact' => true])->getAttribute('aria-current'))->toBe('page');
     $page->assertSee('Manage your account and settings.');
 
@@ -24,7 +24,13 @@ it('orders the settings navigation and leaves API keys under Admin', function (s
     $page->assertScript('() => document.documentElement.classList.contains("dark")', true);
     $navigation->getByRole('link', ['name' => 'Appearance', 'exact' => true])->click();
     $page->assertPathIs(route('appearance.edit', absolute: false))->assertNoJavaScriptErrors();
-    $navigation->getByRole('link', ['name' => 'Organisation API keys', 'exact' => true])->click();
+    $navigation->getByRole('link', ['name' => 'API keys', 'exact' => true])->click();
+    $page->assertPathIs(route('settings.organisation-api-keys.index', absolute: false))->assertNoJavaScriptErrors();
+    expect($navigation->getByRole('link', ['name' => 'API keys', 'exact' => true])->getAttribute('aria-current'))->toBe('page');
+
+    $page = visitA11y(route('admin.api-keys.index', absolute: false), $mode);
+    $page->assertSee('Instance API keys');
+    $page->page()->getByRole('link', ['name' => 'Organisation API keys', 'exact' => true])->click();
     $page->assertPathIs(route('settings.organisation-api-keys.index', absolute: false))->assertNoJavaScriptErrors();
 
     $this->actingAs(User::factory()->create());

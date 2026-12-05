@@ -104,7 +104,7 @@
         "applications": "Applicazioni",
         "activityLog": "Registro attività",
         "organizations": "Organizzazioni",
-        "apiKeys": "Chiavi API",
+        "apiKeys": "Chiavi API dell’istanza",
         "agents": "Agenti",
         "groups": "Gruppi"
     },
@@ -652,7 +652,8 @@
             }
         },
         "apiKeys": {
-            "title": "Chiavi API",
+            "title": "Chiavi API dell’istanza",
+            "organisationLink": "Chiavi API delle organizzazioni",
             "empty": "Nessuna chiave API ancora.",
             "createTitle": "Crea chiave API",
             "expiresAtHint": "Le chiavi scadono alle 00:00 UTC della data scelta. La data massima consentita è {{date}}.",
@@ -1060,7 +1061,7 @@
             "email-templates": "Modelli email",
             "webhooks": "Webhook",
             "report-a-bug": "Segnala un Bug",
-            "organisation-api-keys": "Chiavi API delle organizzazioni"
+            "api-keys": "Chiavi API"
         }
     },
     "secretOnce": {

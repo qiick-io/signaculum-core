@@ -104,7 +104,7 @@
         "applications": "Anwendungen",
         "activityLog": "Aktivitätsprotokoll",
         "organizations": "Organisationen",
-        "apiKeys": "API-Schlüssel",
+        "apiKeys": "Instanz-API-Schlüssel",
         "agents": "Agenten",
         "groups": "Gruppen"
     },
@@ -652,7 +652,8 @@
             }
         },
         "apiKeys": {
-            "title": "API-Schlüssel",
+            "title": "Instanz-API-Schlüssel",
+            "organisationLink": "API-Schlüssel für Organisationen",
             "empty": "Noch keine API-Schlüssel.",
             "createTitle": "API-Schlüssel erstellen",
             "expiresAtHint": "Schlüssel laufen am gewählten Datum um 00:00 UTC ab. Das späteste erlaubte Datum ist {{date}}.",
@@ -1060,7 +1061,7 @@
             "email-templates": "E-Mail-Vorlagen",
             "webhooks": "Webhooks",
             "report-a-bug": "Bug melden",
-            "organisation-api-keys": "API-Schlüssel für Organisationen"
+            "api-keys": "API-Schlüssel"
         }
     },
     "secretOnce": {
