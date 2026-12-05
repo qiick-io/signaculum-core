@@ -26,14 +26,14 @@ use function Laravel\Prompts\text;
 /**
  * Creates an IdP user from the CLI. The way in when mail is not configured: there is no
  * public sign-up. The email is marked verified because the operator created the account.
- * The first user defaults to super-admin; later users default to reader.
+ * The first owner is created through the browser setup flow.
  */
 #[Signature('signaculum:create-user
     {--first-name= : First name}
     {--last-name= : Last name (optional)}
     {--email= : Login email}
     {--password= : Password (required with --no-interaction)}
-    {--role= : Role name (default: super-admin for the first user, reader afterwards)}')]
+    {--role= : Role name (default: reader)}')]
 #[Description('Create a Signaculum user (password prompted unless passed)')]
 final class CreateUserCommand extends Command
 {
@@ -41,9 +41,15 @@ final class CreateUserCommand extends Command
         CreateUserAction $createUser,
         InitialSuperAdminPasswordService $initialSuperAdminPassword,
     ): int {
+        if (! User::query()->useWritePdo()->exists()) {
+            $this->components->error('Create the first owner in the browser with php artisan signaculum:setup-link.');
+
+            return self::FAILURE;
+        }
+
         $this->callSilently('signaculum:sync-permissions');
 
-        $defaultRole = User::query()->exists() ? RoleEnum::Reader->value : RoleEnum::SuperAdmin->value;
+        $defaultRole = RoleEnum::Reader->value;
         $roles = Role::query()->orderBy('name')->pluck('name')->all();
 
         if ($roles === []) {

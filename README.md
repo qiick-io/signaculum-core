@@ -66,9 +66,10 @@ composer create-project qiick/signaculum-core my-signaculum
 cd my-signaculum
 nvm use
 php artisan signaculum:install
+php artisan signaculum:setup-link
 ```
 
-`create-project` only copies `.env` and generates `APP_KEY`. **Finish with `signaculum:install`** (migrate, Passport keys, signing key, first admin).
+`create-project` copies `.env` and generates `APP_KEY`. The local installer migrates and prepares keys and permissions. Open the link printed by `signaculum:setup-link` within one hour to create your organisation and first owner.
 
 > **Install only — not the update channel.** After the first tree exists, put the new code in place and run `php artisan signaculum:upgrade`. Do not run `create-project` again. Details: [Upgrade](./docs/upgrade.md).
 
@@ -78,11 +79,7 @@ Run a queue worker in every environment that sends mail or webhooks (`php artisa
 
 ### Docker
 
-```bash
-docker compose up --build
-# http://localhost:8080 · GET /health/live · GET /health/ready
-docker compose exec signaculum php artisan signaculum:install --no-interaction --force --no-npm
-```
+Follow the [Docker Compose quick start](./docs/install.md#docker-compose-quick-start) to configure the container and open a first-run link.
 
 GHCR images (`ghcr.io/qiick-io/signaculum-core`) publish on `v*` tags after the maintainer releases.
 

@@ -452,6 +452,14 @@
             "noAccount": "Don't have an account?",
             "signUp": "Sign up"
         },
+        "setup": {
+            "title": "Set up Signaculum",
+            "checkingLink": "Checking the setup link…",
+            "getLink": "Run php artisan signaculum:setup-link on the server and open the link it prints.",
+            "requiredHint": "Fields marked with * are required.",
+            "organisationName": "Organisation name",
+            "submit": "Create organisation and owner"
+        },
         "register": {
             "title": "Create an account",
             "description": "Enter your details below to create your account",

@@ -34,6 +34,8 @@ Commands in order, and what success looks like after each one (fleet convention 
 
 5. Check `GET /health/ready` (`200`), confirm `php artisan api-keys:check` is still clean, and sign in as an administrator.
 
+For a first deployment, configure `APP_KEY`, `APP_URL` and the database through the host environment before running the steps above. Generate any missing Passport keys with `php artisan passport:keys` and the initial signing key with `php artisan signaculum:rotate-signing-key`. Once the app is reachable, run `php artisan signaculum:setup-link` in the runtime environment and complete [First run](../install.md#first-run).
+
 ## Rollback
 
 - **Code only** (the new release broke something and its migrations were expand-only, F21): put the previous release back, run `composer install`, `php artisan optimize:clear` and `php artisan queue:restart`. The schema stays and the previous release works with it.

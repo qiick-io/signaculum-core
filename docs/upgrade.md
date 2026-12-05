@@ -2,6 +2,8 @@
 
 How to move an existing Signaculum install to a newer release. **Do not** run `composer create-project` again — that only copies a fresh tree once.
 
+Existing accounts keep setup closed. Initialize a newly provisioned empty instance using [First run](./install.md#first-run).
+
 ## Steps
 
 1. Put the new code in place (git merge / checkout of a release tag, image pull, or `signaculum:upgrade --sync-upstream=vX.Y.Z`).
@@ -84,19 +86,18 @@ For `1.0.0-beta.1` (first tagged release):
     - PostgreSQL / MySQL: drop the database and create it again, empty, with the same name and owner.
     - Docker: stop the stack and remove the volume that holds `database/` (for SQLite) or recreate the database on the server; keep the `storage/` volume.
 3. Put the beta.2 code in place and install dependencies, as in the steps above.
-4. Build the empty schema and the first administrator (with `INITIAL_SUPER_ADMIN_*` set in `.env`):
+4. Build the empty schema and sync permissions:
 
     ```bash
     php artisan migrate --force
     php artisan signaculum:sync-permissions
-    php artisan db:seed --class=CreateSuperAdminSeeder --force
     php artisan signaculum:rotate-signing-key
     php artisan optimize:clear
     ```
 
-    With Docker, `RUN_MIGRATIONS=true` runs the first two on boot; run the last three with `docker compose exec signaculum php artisan …`.
+    With Docker, `RUN_MIGRATIONS=true` runs the first two on boot. Run the remaining commands with `docker compose exec signaculum php artisan …`.
 
-5. Start the app and the queue worker, sign in as the administrator, and register the applications, organisations, API keys and webhooks again.
+5. Start the app and the queue worker. Follow [First run](./install.md#first-run) to create the owner in the browser, then register the applications, organisations, API keys and webhooks again.
 
 ## After upgrade
 

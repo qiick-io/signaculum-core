@@ -452,6 +452,14 @@
             "noAccount": "Non hai un account?",
             "signUp": "Registrati"
         },
+        "setup": {
+            "title": "Configura Signaculum",
+            "checkingLink": "Verifica del link di configurazione…",
+            "getLink": "Esegui php artisan signaculum:setup-link sul server e apri il link mostrato.",
+            "requiredHint": "I campi contrassegnati con * sono obbligatori.",
+            "organisationName": "Nome dell’organizzazione",
+            "submit": "Crea organizzazione e account proprietario"
+        },
         "register": {
             "title": "Crea un account",
             "description": "Inserisci i tuoi dati per creare l’account",

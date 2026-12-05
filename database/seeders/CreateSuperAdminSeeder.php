@@ -7,24 +7,31 @@ namespace Database\Seeders;
 use App\Actions\SetInstanceAdminAction;
 use App\Models\User;
 use App\Services\InitialSuperAdminPasswordService;
+use App\Services\InstallEnvironmentGuardService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Artisan;
 
 /**
- * Creates the initial super-admin from config/super_admin.php.
- *
- * Outside `local` / `testing` the admin is created only when
- * `INITIAL_SUPER_ADMIN_PASSWORD` is set, is not the known default `password`,
- * and passes `Password::defaults()`. Never modifies an existing user
- * (decision 2026-11-19).
+ * Seeds a development or test super-admin from config/super_admin.php.
+ * Existing users are left alone.
  */
 class CreateSuperAdminSeeder extends Seeder
 {
     /** @var list<string> */
     public const ENVIRONMENTS = ['local', 'testing'];
 
-    public function run(InitialSuperAdminPasswordService $initialSuperAdminPassword): void
+    public function run(InitialSuperAdminPasswordService $initialSuperAdminPassword, InstallEnvironmentGuardService $environmentGuard): void
     {
+        // A console --env option changes the detected environment, not the loaded configuration.
+        $isTesting = app()->environment('testing') && config('app.env') === 'testing';
+
+        if (! app()->environment(self::ENVIRONMENTS)
+            || (! $isTesting && $environmentGuard->hasProtectedConfiguration())) {
+            $this->command?->warn('Skipped the initial super-admin. Use php artisan signaculum:setup-link.');
+
+            return;
+        }
+
         $password = config('super_admin.password');
         $passwordValue = is_string($password) ? $password : null;
         $reasons = $initialSuperAdminPassword->rejectionReasons($passwordValue);

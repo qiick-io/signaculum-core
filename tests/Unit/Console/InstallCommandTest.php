@@ -3,13 +3,18 @@
 declare(strict_types=1);
 
 use App\Console\Commands\InstallCommand;
+use App\Models\User;
+use App\Services\InstallEnvironmentGuardService;
+use Illuminate\Container\Container;
+use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Laravel\Passport\Passport;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\BufferedOutput;
 
 /*
  * Parallel workers each get their own database but share storage/, so one Passport key pair
@@ -33,6 +38,7 @@ beforeEach(function () {
     File::ensureDirectoryExists($this->installDirectory);
     File::copy(base_path('.env.example'), $this->installDirectory.'/.env.example');
     app()->useEnvironmentPath($this->installDirectory);
+    app()->instance(InstallEnvironmentGuardService::RUNTIME_CONFIGURATION_BINDING, false);
 });
 
 afterEach(function () {
@@ -53,12 +59,39 @@ test('signaculum:install is registered', function () {
     expect(Artisan::all())->toHaveKey('signaculum:install');
 });
 
-test('install refuses a production .env without --force', function () {
-    File::put(app()->environmentFilePath(), "APP_ENV=production\nAPP_KEY=\n");
+test('install refuses production even with --force or a different environment option', function () {
+    $productionEnvironment = "APP_ENV=\"production\" # managed\nAPP_KEY=\n";
+    File::put(app()->environmentFilePath(), $productionEnvironment);
 
-    $this->artisan(InstallCommand::class)
-        ->expectsOutputToContain('Refusing: APP_ENV looks like production')
+    $this->artisan(InstallCommand::class, ['--force' => true, '--env' => 'local'])
+        ->expectsOutputToContain('Refusing to write .env')
         ->assertFailed();
+
+    expect(File::get(app()->environmentFilePath()))->toBe($productionEnvironment);
+});
+
+test('an abbreviated install still refuses externally supplied configuration', function () {
+    app()->instance(InstallEnvironmentGuardService::RUNTIME_CONFIGURATION_BINDING, true);
+
+    $output = new BufferedOutput;
+    $input = new ArrayInput(['command' => 'signaculum:inst', '--force' => true, '--no-interaction' => true]);
+
+    expect(app(Kernel::class)->handle($input, $output))->toBe(1)
+        ->and($output->fetch())->toContain('Refusing to write .env')
+        ->and(File::exists(app()->environmentFilePath()))->toBeFalse();
+});
+
+test('the framework captures runtime settings before loading dot-env', function () {
+    // PHPUnit provided the runtime APP_ENV and database settings, outside any .env file.
+    $originalApplication = app();
+
+    try {
+        $application = require base_path('bootstrap/app.php');
+
+        expect($application->make(InstallEnvironmentGuardService::RUNTIME_CONFIGURATION_BINDING))->toBeTrue();
+    } finally {
+        Container::setInstance($originalApplication);
+    }
 });
 
 test('install refuses when .env.example is missing', function () {
@@ -84,150 +117,36 @@ test('install refuses an existing .env without --force in non-interactive mode',
         ->assertFailed();
 });
 
-test('install skips creating an administrator when a user already exists', function () {
+test('install migrates sqlite and creates keys while deferring the owner to the browser', function (bool $hasNoOwnerOption) {
     $sqlitePath = useInstallSqliteDatabase($this->installDirectory);
-    setInstallAdminEnvironment(
-        email: 'admin@example.com',
-        password: 'password',
-        firstName: 'Ada',
-        lastName: 'Lovelace',
-    );
+    $options = ['--force' => true, '--no-npm' => true, '--no-interaction' => true];
 
-    try {
-        $this->artisan(InstallCommand::class, [
-            '--force' => true,
-            '--no-npm' => true,
-            '--no-interaction' => true,
-        ])->assertSuccessful();
-
-        config([
-            'database.connections.sqlite.database' => $sqlitePath,
-        ]);
-        DB::purge('sqlite');
-
-        $this->artisan(InstallCommand::class, [
-            '--force' => true,
-            '--no-npm' => true,
-            '--no-interaction' => true,
-        ])
-            ->expectsOutputToContain('An account already exists')
-            ->assertSuccessful();
-
-        expect(DB::connection('sqlite')->table('users')->count())->toBe(1);
-    } finally {
-        clearInstallAdminEnvironment();
+    if ($hasNoOwnerOption) {
+        $options['--no-owner'] = true;
     }
-});
 
-test('install migrates sqlite, creates keys and the first administrator', function () {
-    $sqlitePath = useInstallSqliteDatabase($this->installDirectory);
-    setInstallAdminEnvironment(
-        email: 'Admin@Example.COM',
-        password: 'password',
-        firstName: 'Ada',
-        lastName: 'Lovelace',
-    );
+    $this->artisan(InstallCommand::class, $options)
+        ->expectsOutputToContain('php artisan signaculum:setup-link')
+        ->expectsOutputToContain('Install complete.')
+        ->assertSuccessful();
 
-    try {
-        $this->artisan(InstallCommand::class, [
-            '--force' => true,
-            '--no-npm' => true,
-            '--no-interaction' => true,
-        ])
-            ->expectsOutputToContain('Created the first administrator [admin@example.com].')
-            ->expectsOutputToContain('Install complete.')
-            ->assertSuccessful();
+    expect(Schema::connection('sqlite')->hasTable('users'))->toBeTrue()
+        ->and(Schema::connection('sqlite')->hasTable('signing_keys'))->toBeTrue()
+        ->and(DB::connection('sqlite')->table('users')->count())->toBe(0)
+        ->and(DB::connection('sqlite')->table('signing_keys')->whereNull('retired_at')->count())->toBe(1)
+        ->and(File::exists($this->passportKeyDirectory.'/oauth-private.key'))->toBeTrue()
+        ->and(File::exists($this->passportKeyDirectory.'/oauth-public.key'))->toBeTrue()
+        ->and(File::get(app()->environmentFilePath()))->toContain('APP_NAME=Signaculum')
+        ->and(File::get(app()->environmentFilePath()))->toContain('DB_CONNECTION=sqlite')
+        ->and(File::get(app()->environmentFilePath()))->toContain('DB_DATABASE='.$sqlitePath);
 
-        config([
-            'database.connections.sqlite.database' => $sqlitePath,
-        ]);
-        DB::purge('sqlite');
+    $owner = User::factory()->create();
 
-        $administrator = DB::connection('sqlite')->table('users')->where('email', 'admin@example.com')->first();
+    $this->artisan(InstallCommand::class, $options)->assertSuccessful();
 
-        expect(Schema::connection('sqlite')->hasTable('users'))->toBeTrue()
-            ->and(Schema::connection('sqlite')->hasTable('signing_keys'))->toBeTrue()
-            ->and(DB::connection('sqlite')->table('users')->count())->toBe(1)
-            ->and(DB::connection('sqlite')->table('signing_keys')->whereNull('retired_at')->count())->toBe(1)
-            ->and($administrator)->not->toBeNull()
-            ->and($administrator->first_name)->toBe('Ada')
-            ->and($administrator->last_name)->toBe('Lovelace')
-            ->and(DB::connection('sqlite')->table('model_has_roles')
-                ->join('roles', 'roles.id', '=', 'model_has_roles.role_id')
-                ->where('model_has_roles.model_id', $administrator->id)
-                ->where('roles.name', 'super-admin')
-                ->exists())->toBeTrue()
-            ->and((bool) $administrator->is_active)->toBeTrue()
-            ->and(is_string($administrator->password) && Hash::check('password', $administrator->password))->toBeTrue()
-            ->and(File::exists($this->passportKeyDirectory.'/oauth-private.key'))->toBeTrue()
-            ->and(File::exists($this->passportKeyDirectory.'/oauth-public.key'))->toBeTrue()
-            ->and(File::get(app()->environmentFilePath()))->toContain('APP_NAME=Signaculum')
-            ->and(File::get(app()->environmentFilePath()))->toContain('DB_CONNECTION=sqlite')
-            ->and(File::get(app()->environmentFilePath()))->toContain('DB_DATABASE='.$sqlitePath);
-    } finally {
-        clearInstallAdminEnvironment();
-    }
-});
-
-test('install fails closed under --no-interaction when no password is provided', function () {
-    $sqlitePath = useInstallSqliteDatabase($this->installDirectory);
-    setInstallAdminEnvironment(
-        email: 'generated@example.com',
-        password: null,
-        firstName: 'Generated',
-        lastName: 'Admin',
-    );
-
-    try {
-        $this->artisan(InstallCommand::class, [
-            '--force' => true,
-            '--no-npm' => true,
-            '--no-interaction' => true,
-        ])
-            ->expectsOutputToContain('INITIAL_SUPER_ADMIN_PASSWORD is required')
-            ->assertFailed();
-    } finally {
-        clearInstallAdminEnvironment();
-    }
-});
-
-test('install refuses the known default password when APP_ENV is staging', function () {
-    $sqlitePath = useInstallSqliteDatabase($this->installDirectory);
-    setInstallAdminEnvironment(
-        email: 'staging-admin@example.com',
-        password: 'password',
-        firstName: 'Staging',
-        lastName: 'Admin',
-    );
-    putenv('SIGNACULUM_INSTALL_APP_ENV=staging');
-    $_ENV['SIGNACULUM_INSTALL_APP_ENV'] = 'staging';
-    $_SERVER['SIGNACULUM_INSTALL_APP_ENV'] = 'staging';
-
-    try {
-        $this->artisan(InstallCommand::class, [
-            '--force' => true,
-            '--no-npm' => true,
-            '--no-interaction' => true,
-        ])
-            ->expectsOutputToContain('must not be the known default')
-            ->assertFailed();
-    } finally {
-        putenv('SIGNACULUM_INSTALL_APP_ENV');
-        unset($_ENV['SIGNACULUM_INSTALL_APP_ENV'], $_SERVER['SIGNACULUM_INSTALL_APP_ENV']);
-        clearInstallAdminEnvironment();
-    }
-});
-
-test('install refuses a production APP_ENV in an existing .env without --force', function () {
-    File::put(app()->environmentFilePath(), "APP_ENV=production\nAPP_KEY=\n");
-
-    $this->artisan(InstallCommand::class, [
-        '--no-npm' => true,
-        '--no-interaction' => true,
-    ])
-        ->expectsOutputToContain('Refusing: APP_ENV looks like production')
-        ->assertFailed();
-});
+    expect(User::query()->sole()->id)->toBe($owner->id)
+        ->and(DB::connection('sqlite')->table('signing_keys')->whereNull('retired_at')->count())->toBe(1);
+})->with([false, true]);
 
 /**
  * Points a non-interactive install at an empty SQLite file inside the test's own directory.
@@ -265,68 +184,6 @@ function installFileFingerprints(): array
     return $fingerprints;
 }
 
-/**
- * Drive `signaculum:install` credentials via INITIAL_SUPER_ADMIN_* (and the legacy
- * SIGNACULUM_ADMIN_* aliases). Clears Dotenv-loaded defaults from the process env
- * so a local `.env` with `password` cannot mask the test fixtures.
- */
-function setInstallAdminEnvironment(
-    string $email,
-    ?string $password,
-    string $firstName,
-    string $lastName,
-): void {
-    $pairs = [
-        'INITIAL_SUPER_ADMIN_EMAIL' => $email,
-        'INITIAL_SUPER_ADMIN_FIRST_NAME' => $firstName,
-        'INITIAL_SUPER_ADMIN_LAST_NAME' => $lastName,
-        'SIGNACULUM_ADMIN_EMAIL' => $email,
-        'SIGNACULUM_ADMIN_FIRST_NAME' => $firstName,
-        'SIGNACULUM_ADMIN_LAST_NAME' => $lastName,
-    ];
-
-    foreach ($pairs as $key => $value) {
-        putenv("{$key}={$value}");
-        $_ENV[$key] = $value;
-        $_SERVER[$key] = $value;
-    }
-
-    if ($password === null) {
-        putenv('INITIAL_SUPER_ADMIN_PASSWORD');
-        putenv('SIGNACULUM_ADMIN_PASSWORD');
-        unset($_ENV['INITIAL_SUPER_ADMIN_PASSWORD'], $_ENV['SIGNACULUM_ADMIN_PASSWORD']);
-        unset($_SERVER['INITIAL_SUPER_ADMIN_PASSWORD'], $_SERVER['SIGNACULUM_ADMIN_PASSWORD']);
-
-        return;
-    }
-
-    putenv("INITIAL_SUPER_ADMIN_PASSWORD={$password}");
-    putenv("SIGNACULUM_ADMIN_PASSWORD={$password}");
-    $_ENV['INITIAL_SUPER_ADMIN_PASSWORD'] = $password;
-    $_ENV['SIGNACULUM_ADMIN_PASSWORD'] = $password;
-    $_SERVER['INITIAL_SUPER_ADMIN_PASSWORD'] = $password;
-    $_SERVER['SIGNACULUM_ADMIN_PASSWORD'] = $password;
-}
-
-function clearInstallAdminEnvironment(): void
-{
-    foreach ([
-        'INITIAL_SUPER_ADMIN_EMAIL',
-        'INITIAL_SUPER_ADMIN_PASSWORD',
-        'INITIAL_SUPER_ADMIN_FIRST_NAME',
-        'INITIAL_SUPER_ADMIN_LAST_NAME',
-        'SIGNACULUM_ADMIN_EMAIL',
-        'SIGNACULUM_ADMIN_PASSWORD',
-        'SIGNACULUM_ADMIN_FIRST_NAME',
-        'SIGNACULUM_ADMIN_LAST_NAME',
-        'SIGNACULUM_ADMIN_NAME',
-        'SIGNACULUM_INSTALL_APP_ENV',
-    ] as $key) {
-        putenv($key);
-        unset($_ENV[$key], $_SERVER[$key]);
-    }
-}
-
 test('install env helpers escape values and apply mysql credentials', function () {
     $command = app(InstallCommand::class);
     $setEnv = new ReflectionMethod(InstallCommand::class, 'setEnv');
@@ -360,21 +217,18 @@ test('install env helpers escape values and apply mysql credentials', function (
         ->and($apply->invoke($command, $env, 'sqlite', []))->toBe($env);
 });
 
-test('install helpers escape empty values and detect a missing production env', function () {
+test('install helpers escape empty values and handle missing environment values', function () {
     $command = app(InstallCommand::class);
     $escape = new ReflectionMethod(InstallCommand::class, 'escapeEnvValue');
-    $looksLikeProduction = new ReflectionMethod(InstallCommand::class, 'looksLikeProduction');
     $environmentValue = new ReflectionMethod(InstallCommand::class, 'environmentValue');
 
     $escape->setAccessible(true);
-    $looksLikeProduction->setAccessible(true);
     $environmentValue->setAccessible(true);
 
     expect(File::exists(app()->environmentFilePath()))->toBeFalse()
         ->and($escape->invoke($command, ''))->toBe('""')
         ->and($escape->invoke($command, 'plain'))->toBe('plain')
         ->and($escape->invoke($command, 'hash#tag'))->toBe('"hash#tag"')
-        ->and($looksLikeProduction->invoke($command))->toBeFalse()
         ->and($environmentValue->invoke($command, 'SIGNACULUM_MISSING_KEY', 'fallback'))->toBe('fallback');
 });
 

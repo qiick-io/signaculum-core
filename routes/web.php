@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\AcceptInvitationController;
 use App\Http\Controllers\Auth\EmailLoginCodeController;
+use App\Http\Controllers\Auth\SetupController;
 use App\Http\Controllers\BrandingController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Oidc\EndSessionController;
@@ -21,6 +22,13 @@ use Illuminate\Support\Facades\Route;
  * Signaculum has no public landing page: the root sends people to their account.
  */
 Route::redirect('/', '/dashboard')->name('home');
+
+Route::get('setup', [SetupController::class, 'show'])->name('setup.show');
+
+Route::prefix('setup')->name('setup.')->middleware('throttle:first-run-setup')->group(function (): void {
+    Route::post('validate', [SetupController::class, 'validateLink'])->name('validate');
+    Route::post('/', [SetupController::class, 'store'])->name('store');
+});
 
 Route::middleware('guest')->group(function (): void {
     Route::get('login/email-code', [EmailLoginCodeController::class, 'create'])

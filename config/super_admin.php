@@ -9,12 +9,9 @@ return [
     | Initial super-admin (CreateSuperAdminSeeder)
     |--------------------------------------------------------------------------
     |
-    | `db:seed` creates the first super-admin from these values when the email
-    | is free. In `local` / `testing` any set password is accepted (including the
-    | example `password`). Everywhere else `INITIAL_SUPER_ADMIN_PASSWORD` must be
-    | set, must not be the known default `password`, and must pass the password
-    | policy — otherwise the seeder skips. Servers can also create the first
-    | admin at /setup.
+    | In local and testing, the seeder uses these values to create a fixture
+    | when the email is free and the password is set. On deployments the
+    | first owner uses the browser link from signaculum:setup-link.
     |
     */
 

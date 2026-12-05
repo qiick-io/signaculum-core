@@ -1,6 +1,7 @@
 # Quick start. The image migrates when RUN_MIGRATIONS=true.
-# Create the first administrator once the container is up:
-#   docker compose exec signaculum php artisan signaculum:install --no-interaction --force --no-npm
+# Prepare the signing key and open the setup link after the container starts:
+#   docker compose exec signaculum php artisan signaculum:rotate-signing-key
+#   docker compose exec signaculum php artisan signaculum:setup-link
 # Do not use create-project to upgrade. Use signaculum:upgrade.
 
 services:
@@ -12,7 +13,9 @@ services:
             - '8080:80'
         environment:
             APP_ENV: local
+            APP_KEY: ${APP_KEY:?Set APP_KEY in the Compose environment}
             APP_DEBUG: 'true'
+            APP_URL: http://localhost:8080
             DB_CONNECTION: sqlite
             DB_DATABASE: /var/www/html/database/database.sqlite
             RUN_MIGRATIONS: 'true'
