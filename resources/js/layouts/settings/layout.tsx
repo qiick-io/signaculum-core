@@ -105,7 +105,7 @@ export default function SettingsLayout({
 
                 <div
                     className={cn(
-                        'lg:min-h-0 lg:flex-1 lg:overflow-y-auto',
+                        'min-w-0 lg:min-h-0 lg:flex-1 lg:overflow-y-auto',
                         wide ? 'md:max-w-4xl' : 'md:max-w-2xl',
                     )}
                 >

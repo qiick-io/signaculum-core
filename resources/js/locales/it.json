@@ -1067,5 +1067,10 @@
         "copyFailed": "Impossibile copiare il segreto. È selezionato: copialo con la tastiera.",
         "acknowledge": "Ho salvato il segreto in un luogo sicuro",
         "done": "Fatto"
+    },
+    "dateRangePicker": {
+        "start": "Data e ora di inizio",
+        "end": "Data e ora di fine",
+        "apply": "Applica"
     }
 }

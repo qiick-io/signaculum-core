@@ -78,6 +78,28 @@ it('issues a key with localized expiry, shows its secret once and confirms revoc
     expect($key->scopes)->toBe(['users:write'])
         ->and($key->expires_at->toDateTimeString())->toBe($expiry->toDateTimeString());
 
+    $browserPage->setViewportSize(390, 844);
+    expect($browserPage->evaluate(<<<'JS'
+        () => {
+            const panel = document.querySelector('[data-slot="table-panel-scroll"]');
+            const name = panel?.querySelector('td[data-pinned="left"]');
+            const actions = panel?.querySelector('td[data-pinned="right"]');
+
+            if (!panel || !name || !actions) {
+                return false;
+            }
+
+            const left = name.getBoundingClientRect().left;
+            const right = actions.getBoundingClientRect().right;
+            panel.scrollLeft = panel.scrollWidth;
+
+            return panel.scrollLeft > 0
+                && Math.abs(name.getBoundingClientRect().left - left) < 1
+                && Math.abs(actions.getBoundingClientRect().right - right) < 1
+                && document.documentElement.scrollWidth === window.innerWidth;
+        }
+        JS))->toBeTrue();
+
     $browserPage->locator('[data-test="api-key-rotate"]')->click();
     $secret->waitFor();
     expect(hash('sha256', $secret->inputValue()))->not->toBe(hash('sha256', $plainTextKey));

@@ -1067,5 +1067,10 @@
         "copyFailed": "Das Geheimnis konnte nicht kopiert werden. Es ist markiert: Kopieren Sie es mit der Tastatur.",
         "acknowledge": "Ich habe das Geheimnis sicher gespeichert",
         "done": "Fertig"
+    },
+    "dateRangePicker": {
+        "start": "Startdatum und Uhrzeit",
+        "end": "Enddatum und Uhrzeit",
+        "apply": "Anwenden"
     }
 }

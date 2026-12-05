@@ -1,3 +1,4 @@
+import type { ColumnDef } from '@tanstack/react-table';
 import type { InertiaFormProps } from '@inertiajs/react';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { KeyRound } from 'lucide-react';
@@ -8,6 +9,7 @@ import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
 import { OrganisationField } from '@/components/admin/organisation-field';
 import type { OrganisationOption } from '@/components/admin/organisation-field';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
+import { TruncatedText } from '@/components/admin/truncated-text';
 import { ApiKeyForm } from '@/components/api-keys/api-key-form';
 import type { ApiKeyFormValues } from '@/components/api-keys/api-key-form';
 import {
@@ -188,10 +190,24 @@ export default function AdminApiKeysIndex({
         });
     };
 
-    const columns = useApiKeyColumns<ApiKeyRow>({
+    const sharedColumns = useApiKeyColumns<ApiKeyRow>({
         onRotate: canManageKeys ? handleRotate : undefined,
         onRevoke: setKeyToRevoke,
     });
+    const columns = sharedColumns
+        .filter((column) => canManageKeys || column.id !== 'actions')
+        .map<ColumnDef<ApiKeyRow>>((column) => {
+            if (column.id === 'name') {
+                return {
+                    ...column,
+                    cell: ({ row }) => (
+                        <TruncatedText text={row.original.name} />
+                    ),
+                };
+            }
+
+            return column.id === 'actions' ? { ...column, size: 72 } : column;
+        });
     const createAction = canManageKeys && (
         <DialogTrigger asChild>
             <Button disabled={!canCreateKey}>
@@ -248,20 +264,13 @@ export default function AdminApiKeysIndex({
                                 ...key,
                                 id: key.uuid,
                             }))}
-                            columns={
-                                canManageKeys
-                                    ? columns
-                                    : columns.filter(
-                                          (column) => column.id !== 'actions',
-                                      )
-                            }
+                            columns={columns}
                             getRowId={(key) => key.uuid}
                             pagination={apiKeys}
-                            columnPinning={
-                                canManageKeys
-                                    ? { right: ['actions'] }
-                                    : undefined
-                            }
+                            columnPinning={{
+                                left: ['name'],
+                                right: canManageKeys ? ['actions'] : [],
+                            }}
                         />
                     )}
                 </PageLayout>

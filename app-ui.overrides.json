@@ -4,5 +4,6 @@
     "resources/js/components/app-sidebar-header.tsx": "Uses the sidebar trigger directly on mobile so its tooltip cannot intercept Escape from the drawer (#361).",
     "resources/js/components/ui/sidebar.tsx": "Names the mobile navigation sheet, exposes a full-size close button, returns focus to the toggle and omits mobile tooltips so Escape reaches the sheet (#361).",
     "resources/js/components/app-shell.tsx": "The app sidebar layout owns focus restoration so the sidebar and the main landmark stay in sync after navigation (#361).",
-    "resources/js/hooks/use-focus-after-navigation.ts": "Preserves the skip link as the first Tab stop on fresh loads and uses the product focus helper for client-side visits (#361)."
+    "resources/js/hooks/use-focus-after-navigation.ts": "Preserves the skip link as the first Tab stop on fresh loads and uses the product focus helper for client-side visits (#361).",
+    "resources/js/components/admin/date-range-picker.tsx": "Uses the shared localized DatePicker for the range bounds ahead of the upstream date-range picker update. Keeps the range calendar and its Apply action (#365)."
 }
