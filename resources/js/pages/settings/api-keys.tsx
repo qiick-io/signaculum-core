@@ -162,14 +162,8 @@ export default function ApiKeysIndex({
         ? (
               [
                   ['all', t('admin.apiKeys.perimeterAll')],
-                  [
-                      'installation',
-                      t('admin.apiKeys.perimeterInstallation'),
-                  ],
-                  [
-                      'organisation',
-                      t('admin.apiKeys.perimeterOrganisation'),
-                  ],
+                  ['installation', t('admin.apiKeys.perimeterInstallation')],
+                  ['organisation', t('admin.apiKeys.perimeterOrganisation')],
               ] as const
           ).map(([id, label]) => ({
               id,
@@ -323,9 +317,7 @@ export default function ApiKeysIndex({
     return (
         <Dialog open={isCreateOpen} onOpenChange={handleCreateOpenChange}>
             <AppLayout
-                breadcrumbs={[
-                    { title, href: settingsApiKeys.url() },
-                ]}
+                breadcrumbs={[{ title, href: settingsApiKeys.url() }]}
                 headerActions={createAction}
             >
                 <Head title={title} />

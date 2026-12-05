@@ -3,9 +3,7 @@
     "ref": "7b508f81e9c12b4b1156dc11901090b7703e8b0f",
     "uiPreset": "Signaculum (rose, 348\u00b0) once app-ui ships it; until then the shared base theme",
     "php": true,
-    "frontendRoots": [
-        "resources/js"
-    ],
+    "frontendRoots": ["resources/js"],
     "app": true,
     "oxlint": true,
     "requiredItems": [
@@ -110,7 +108,5 @@
             "issue": "https://github.com/qiick-io/signaculum-core/issues/221"
         }
     },
-    "patterns": [
-        "date-picker"
-    ]
+    "patterns": ["date-picker"]
 }
