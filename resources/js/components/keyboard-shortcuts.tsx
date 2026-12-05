@@ -225,7 +225,7 @@ export function useShortcut({
 }
 
 /** The key caps of a definition on this platform, for hints next to a control. */
-function useShortcutKeyCaps(keys: string): string[] {
+export function useShortcutKeyCaps(keys: string): string[] {
     const { isApplePlatform } = useShortcutsContext();
 
     return useMemo(
