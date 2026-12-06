@@ -7,5 +7,6 @@
     "resources/js/components/ui/dialog.tsx": "Sticky header / DialogBody / sticky footer layout ahead of the app-ui pin that ships DialogBody (qiick-io/app-ui#408).",
     "resources/js/components/ui/drawer.tsx": "Optional showCloseButton on DrawerContent ahead of the app-ui pin that ships it (qiick-io/app-ui#408).",
     "resources/js/components/keyboard-shortcuts.tsx": "Uses DialogBody for the sticky overlay layout ahead of the app-ui pin (qiick-io/app-ui#408).",
-    "resources/js/components/settings-form-actions.tsx": "Wraps FormFooterActions ahead of the app-ui pin (qiick-io/app-ui#408)."
+    "resources/js/components/settings-form-actions.tsx": "Wraps FormFooterActions ahead of the app-ui pin (qiick-io/app-ui#408).",
+    "resources/js/components/form-footer-actions.tsx": "Structured auxiliaryAction/destructiveAction footer button rule ahead of the app-ui pin (qiick-io/app-ui#408)."
 }
