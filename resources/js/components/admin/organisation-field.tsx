@@ -1,10 +1,7 @@
-import { useId } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Combobox } from '@/components/admin/combobox';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
-import {
-    NativeSelect,
-    NativeSelectOption,
-} from '@/components/ui/native-select';
 
 export type OrganisationOption = { id: string; name: string };
 
@@ -29,48 +26,45 @@ export function OrganisationField({
     const errorId = `${fieldId}-error`;
     const onlyOrganisation =
         organisations.length === 1 ? organisations[0]?.id : undefined;
+    const emptyValue = '';
+    const [internalValue, setInternalValue] = useState(
+        value ??
+            (hasInstanceAccess ? emptyValue : (onlyOrganisation ?? emptyValue)),
+    );
+    const selectedValue = value ?? internalValue;
+    const options = useMemo(() => {
+        const emptyLabel = t(
+            hasInstanceAccess
+                ? 'common.instanceWide'
+                : 'common.chooseOrganisation',
+        );
+
+        return [
+            { value: emptyValue, label: emptyLabel },
+            ...organisations.map((organisation) => ({
+                value: organisation.id,
+                label: organisation.name,
+            })),
+        ];
+    }, [organisations, hasInstanceAccess, t]);
 
     return (
         <Field data-invalid={error ? true : undefined}>
             <FieldLabel htmlFor={fieldId}>
                 {t('common.organisation')}
             </FieldLabel>
-            <NativeSelect
+            <input type="hidden" name="organisation_id" value={selectedValue} />
+            <Combobox
                 id={fieldId}
-                name="organisation_id"
-                value={value}
-                defaultValue={
-                    value === undefined
-                        ? hasInstanceAccess
-                            ? ''
-                            : onlyOrganisation
-                        : undefined
-                }
-                onChange={
-                    onChange
-                        ? (event) => onChange(event.target.value)
-                        : undefined
-                }
-                required={!hasInstanceAccess}
-                aria-invalid={error ? true : undefined}
-                aria-describedby={error ? errorId : undefined}
-            >
-                <NativeSelectOption value="" disabled={!hasInstanceAccess}>
-                    {t(
-                        hasInstanceAccess
-                            ? 'common.instanceWide'
-                            : 'common.chooseOrganisation',
-                    )}
-                </NativeSelectOption>
-                {organisations.map((organisation) => (
-                    <NativeSelectOption
-                        key={organisation.id}
-                        value={organisation.id}
-                    >
-                        {organisation.name}
-                    </NativeSelectOption>
-                ))}
-            </NativeSelect>
+                options={options}
+                value={selectedValue}
+                onValueChange={(nextValue) => {
+                    setInternalValue(nextValue);
+                    onChange?.(nextValue);
+                }}
+                aria-label={t('common.organisation')}
+                className="w-full"
+            />
             <FieldError id={errorId}>{error}</FieldError>
         </Field>
     );

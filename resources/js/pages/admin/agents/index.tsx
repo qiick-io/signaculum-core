@@ -25,9 +25,13 @@ import {
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import {
-    NativeSelect,
-    NativeSelectOption,
-} from '@/components/ui/native-select';
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import { Combobox } from '@/components/admin/combobox';
 import { useClipboard } from '@/hooks/use-clipboard';
 import AppLayout from '@/layouts/app-layout';
 import {
@@ -72,6 +76,21 @@ export default function AdminAgentsIndex({
     issuedCredentials = null,
 }: Props) {
     const { t } = useTranslation();
+    const [agentType, setAgentType] = useState(types[0] ?? '');
+    const [agentOrganisationId, setAgentOrganisationId] = useState('');
+    const organisationOptions = useMemo(
+        () => [
+            {
+                value: '',
+                label: t('admin.agents.organisationPlaceholder'),
+            },
+            ...organisations.map((organisation) => ({
+                value: organisation.id,
+                label: organisation.name,
+            })),
+        ],
+        [organisations, t],
+    );
     const [, copy] = useClipboard();
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const [agentToSuspend, setAgentToSuspend] = useState<AgentRow | null>(null);
@@ -280,24 +299,21 @@ export default function AdminAgentsIndex({
                                             <FieldLabel htmlFor="agent-type">
                                                 {t('admin.agents.type')}
                                             </FieldLabel>
-                                            <NativeSelect
-                                                id="agent-type"
-                                                name="type"
-                                                required
-                                                defaultValue={types[0]}
-                                                className="w-full"
-                                            >
-                                                {types.map((type) => (
-                                                    <NativeSelectOption
-                                                        key={type}
-                                                        value={type}
-                                                    >
-                                                        {t(
-                                                            `admin.agents.types.${type}`,
-                                                        )}
-                                                    </NativeSelectOption>
-                                                ))}
-                                            </NativeSelect>
+                                            <>
+                                                <input type="hidden" name="type" value={agentType} />
+                                                <Select value={agentType} onValueChange={setAgentType}>
+                                                    <SelectTrigger id="agent-type" className="w-full">
+                                                        <SelectValue />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {types.map((type) => (
+                                                            <SelectItem key={type} value={type}>
+                                                                {t(`admin.agents.types.${type}`)}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                            </>
                                             <FieldError>
                                                 {errors.type}
                                             </FieldError>
@@ -306,36 +322,17 @@ export default function AdminAgentsIndex({
                                             <FieldLabel htmlFor="agent-organisation">
                                                 {t('admin.agents.organisation')}
                                             </FieldLabel>
-                                            <NativeSelect
-                                                id="agent-organisation"
-                                                name="organisation_id"
-                                                required
-                                                defaultValue=""
-                                                className="w-full"
-                                            >
-                                                <NativeSelectOption
-                                                    value=""
-                                                    disabled
-                                                >
-                                                    {t(
-                                                        'admin.agents.organisationPlaceholder',
-                                                    )}
-                                                </NativeSelectOption>
-                                                {organisations.map(
-                                                    (organisation) => (
-                                                        <NativeSelectOption
-                                                            key={
-                                                                organisation.id
-                                                            }
-                                                            value={
-                                                                organisation.id
-                                                            }
-                                                        >
-                                                            {organisation.name}
-                                                        </NativeSelectOption>
-                                                    ),
-                                                )}
-                                            </NativeSelect>
+                                            <>
+                                                <input type="hidden" name="organisation_id" value={agentOrganisationId} />
+                                                <Combobox
+                                                    id="agent-organisation"
+                                                    options={organisationOptions}
+                                                    value={agentOrganisationId}
+                                                    onValueChange={setAgentOrganisationId}
+                                                    aria-label={t('admin.agents.organisation')}
+                                                    className="w-full"
+                                                />
+                                            </>
                                             <FieldError>
                                                 {errors.organisation_id}
                                             </FieldError>

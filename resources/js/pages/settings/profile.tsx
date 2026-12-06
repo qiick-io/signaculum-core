@@ -1,6 +1,8 @@
 import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { Download } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Combobox } from '@/components/admin/combobox';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
 import DeleteUser from '@/components/delete-user';
 import Heading from '@/components/heading';
@@ -15,9 +17,13 @@ import {
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import {
-    NativeSelect,
-    NativeSelectOption,
-} from '@/components/ui/native-select';
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import { timezoneComboboxOptions } from '@/lib/timezone-combobox-options';
 import { Separator } from '@/components/ui/separator';
 import { useAppearance } from '@/hooks/use-appearance';
 import AppLayout from '@/layouts/app-layout';
@@ -45,6 +51,14 @@ export default function Profile({
     const { t } = useTranslation();
     const { auth, availableLocales, locale: pageLocale } = usePage().props;
     const user = auth.user;
+    const [locale, setLocale] = useState(
+        user?.locale ?? pageLocale ?? 'en',
+    );
+    const [timezone, setTimezone] = useState(user?.timezone ?? 'UTC');
+    const timezoneOptions = useMemo(
+        () => timezoneComboboxOptions(timezones, timezone),
+        [timezones, timezone],
+    );
 
     const breadcrumbs: BreadcrumbItem[] = [
         {
@@ -206,38 +220,40 @@ export default function Profile({
                                                 {t('settings.profile.locale')}
                                             </FieldLabel>
 
-                                            <NativeSelect
-                                                id="locale"
-                                                name="locale"
-                                                required
-                                                defaultValue={
-                                                    user.locale ??
-                                                    pageLocale ??
-                                                    'en'
-                                                }
-                                                className="w-full"
-                                                aria-invalid={
-                                                    errors.locale
-                                                        ? true
-                                                        : undefined
-                                                }
-                                                aria-describedby={
-                                                    errors.locale
-                                                        ? 'locale-error'
-                                                        : undefined
-                                                }
+                                            <input type="hidden" name="locale" value={locale} />
+                                            <Select
+                                                value={locale}
+                                                onValueChange={setLocale}
                                             >
-                                                {Object.entries(
-                                                    availableLocales,
-                                                ).map(([code, label]) => (
-                                                    <NativeSelectOption
-                                                        key={code}
-                                                        value={code}
-                                                    >
-                                                        {label}
-                                                    </NativeSelectOption>
-                                                ))}
-                                            </NativeSelect>
+                                                <SelectTrigger
+                                                    id="locale"
+                                                    className="w-full"
+                                                    aria-invalid={
+                                                        errors.locale
+                                                            ? true
+                                                            : undefined
+                                                    }
+                                                    aria-describedby={
+                                                        errors.locale
+                                                            ? 'locale-error'
+                                                            : undefined
+                                                    }
+                                                >
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {Object.entries(
+                                                        availableLocales,
+                                                    ).map(([code, label]) => (
+                                                        <SelectItem
+                                                            key={code}
+                                                            value={code}
+                                                        >
+                                                            {label}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
 
                                             <FieldError id="locale-error">
                                                 {errors.locale}
@@ -255,34 +271,17 @@ export default function Profile({
                                                 {t('settings.profile.timezone')}
                                             </FieldLabel>
 
-                                            <NativeSelect
+                                            <input type="hidden" name="timezone" value={timezone} />
+                                            <Combobox
                                                 id="timezone"
-                                                name="timezone"
-                                                required
-                                                defaultValue={
-                                                    user.timezone ?? 'UTC'
-                                                }
+                                                options={timezoneOptions}
+                                                value={timezone}
+                                                onValueChange={setTimezone}
+                                                aria-label={t(
+                                                    'settings.profile.timezone',
+                                                )}
                                                 className="w-full"
-                                                aria-invalid={
-                                                    errors.timezone
-                                                        ? true
-                                                        : undefined
-                                                }
-                                                aria-describedby={
-                                                    errors.timezone
-                                                        ? 'timezone-error'
-                                                        : undefined
-                                                }
-                                            >
-                                                {timezones.map((timezone) => (
-                                                    <NativeSelectOption
-                                                        key={timezone}
-                                                        value={timezone}
-                                                    >
-                                                        {timezone}
-                                                    </NativeSelectOption>
-                                                ))}
-                                            </NativeSelect>
+                                            />
 
                                             <FieldError id="timezone-error">
                                                 {errors.timezone}
@@ -368,13 +367,11 @@ function PersonalThemePreference() {
             <FieldLabel htmlFor="personal-theme">
                 {t('settings.profile.personalTheme')}
             </FieldLabel>
-            <NativeSelect
-                id="personal-theme"
+            <Select
                 value={appearance}
-                aria-describedby="personal-theme-description"
-                onChange={(event) => {
+                onValueChange={(selectedValue) => {
                     const selectedMode = themeModes.find(
-                        (mode) => mode === event.target.value,
+                        (mode) => mode === selectedValue,
                     );
 
                     if (selectedMode) {
@@ -382,12 +379,21 @@ function PersonalThemePreference() {
                     }
                 }}
             >
-                {themeModes.map((mode) => (
-                    <NativeSelectOption key={mode} value={mode}>
-                        {t(`settings.appearance.${mode}`)}
-                    </NativeSelectOption>
-                ))}
-            </NativeSelect>
+                <SelectTrigger
+                    id="personal-theme"
+                    className="w-full"
+                    aria-describedby="personal-theme-description"
+                >
+                    <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                    {themeModes.map((mode) => (
+                        <SelectItem key={mode} value={mode}>
+                            {t(`settings.appearance.${mode}`)}
+                        </SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
             <FieldDescription id="personal-theme-description">
                 {t('settings.profile.personalThemeDescription')}
             </FieldDescription>
