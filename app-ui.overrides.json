@@ -3,5 +3,7 @@
     "resources/js/components/nav-user.tsx": "Labels the account menu with the user's full name so the collapsed sidebar and avatar-initials states keep an accessible name (#361).",
     "resources/js/hooks/use-focus-after-navigation.ts": "Skips the initial Inertia navigate so a fresh page load keeps the skip link as the first Tab stop (#359).",
     "resources/js/components/ui/sidebar.tsx": "Mobile sheet uses the translated Main navigation title, keeps the Close control visible, returns focus to the sidebar trigger, and skips menu-button tooltips so Escape closes the drawer (#359).",
-    "resources/js/components/admin/date-range-picker.tsx": "Uses the shared fleet appLocale helper from @/lib/format instead of a local copy (#371)."
+    "resources/js/components/admin/date-range-picker.tsx": "Uses the shared fleet appLocale helper from @/lib/format instead of a local copy (#371).",
+    "resources/js/components/ui/dropdown-menu.tsx": "Selected state uses a trailing check mark like Select (F50), not a leading radio Indicator (#381).",
+    "resources/js/components/api-keys/api-key-scope-picker.tsx": "Permission levels use the registry Select instead of NativeSelect (F50 / docs/forms.md) (#381)."
 }
