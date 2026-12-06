@@ -123,7 +123,7 @@ export function Combobox({
                                         data-checked={isSelected}
                                         onSelect={() => {
                                             onValueChange(option.value);
-                                            setOpen(false);
+                                            setIsOpen(false);
                                         }}
                                     >
                                         <span className="flex-1 truncate">
