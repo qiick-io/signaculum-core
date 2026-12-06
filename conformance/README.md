@@ -41,9 +41,10 @@ Requirements: Docker Compose, PHP 8.4, Composer, Node 26, Java 21 (suite build),
     DB_CONNECTION=sqlite
     ```
 
-3. Migrate, install Passport keys, seed the conformance user and clients:
+3. Generate independent values for `OIDC_TOKEN_ENCRYPTION_KEY` and `PASSKEYS_USER_HANDLE_SECRET` and enable `OIDC_BACKCHANNEL_LOGOUT_ALLOW_PRIVATE_HOSTS=true` in this test environment. Check the configuration, migrate, install Passport keys and seed the conformance user and clients:
 
     ```bash
+    php artisan signaculum:check
     php artisan migrate --force
     php artisan passport:keys --force
     php conformance/seed.php
@@ -59,6 +60,8 @@ Requirements: Docker Compose, PHP 8.4, Composer, Node 26, Java 21 (suite build),
       up -d mongodb nginx server chrome signaculum-proxy
     ```
 
-6. Render plan configs and run the browser worker + `scripts/run-test-plan.py` (see the workflow for the exact invocations). Export zips land under `conformance-results/`; `conformance/check-results.py` fails only on blocking outcomes.
+    The CI overlay publishes the suite's TLS endpoint on `127.0.0.1:443` for back-channel notifications. Browser callbacks still use port 8443.
+
+6. Render plan configs and run the browser worker + `scripts/run-test-plan.py` (see the workflow for the exact invocations). Export zips land under `conformance-results/`. `conformance/check-results.py` fails only on blocking outcomes.
 
 Never relax PKCE/nonce outside this environment. Record failing modules on the PR for the maintainer; do not change required checks from this work.
