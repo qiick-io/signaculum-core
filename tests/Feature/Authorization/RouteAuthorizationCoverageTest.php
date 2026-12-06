@@ -31,6 +31,10 @@ use Qiick\Access\Principals\PrincipalDirectory;
 const SESSION_ROUTES_ANY_USER_MAY_USE = [
     'GET dashboard' => 'the signed-in user\'s own dashboard',
     'GET search' => 'command-palette record search; empty groups when the user has no matching permissions',
+    'GET notifications' => 'the signed-in user\'s own notification centre',
+    'GET notifications/unread-count' => 'the signed-in user\'s own unread notification count',
+    'POST notifications/read' => 'marks the signed-in user\'s own notifications as read',
+    'POST notifications/unread' => 'marks the signed-in user\'s own notifications as unread',
     'GET email/verify' => 'own email verification',
     'GET email/verify/{id}/{hash}' => 'own email verification (signed link)',
     'POST email/verification-notification' => 'own email verification',

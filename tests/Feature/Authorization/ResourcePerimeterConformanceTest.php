@@ -186,9 +186,11 @@ it('keeps a delegated directory page of 50 users within a fixed query budget', f
     }
 
     $rows = collect($page['data'])->keyBy('id');
+    // Default status is all (catalogue): actor + 47 ordinary + shared + privileged + inactive.
     expect($numberOfQueries)->toBeLessThan(50)
-        ->and($page['meta']['total'])->toBe(50)
+        ->and($page['meta']['total'])->toBe(51)
         ->and($rows->has($hiddenUser->id))->toBeFalse()
+        ->and($rows->has($inactiveUser->id))->toBeTrue()
         ->and($rows[$ordinaryUsers->first()->id])->toMatchArray(['can_update' => true, 'can_impersonate' => true, 'is_instance_admin' => false])
         ->and($rows[$sharedUser->id])->toMatchArray(['can_update' => false, 'can_impersonate' => false])
         ->and($rows[$privilegedUser->id])->toMatchArray(['can_update' => false, 'can_impersonate' => false, 'is_instance_admin' => true]);
