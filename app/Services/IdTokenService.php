@@ -9,14 +9,11 @@ use App\Data\IdTokenRequestData;
 use App\Enums\AuthenticationMethodEnum;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\Date;
-use Lcobucci\JWT\Configuration;
 use Lcobucci\JWT\Encoding\ChainedFormatter;
-use Lcobucci\JWT\Signer\Key\InMemory;
-use Lcobucci\JWT\Signer\Rsa\Sha256;
 use LogicException;
 
 /**
- * Mint RS256-signed id_tokens (OIDC Core §2, §3.1.3.6).
+ * Mint signed id_tokens (OIDC Core §2, §3.1.3.6).
  *
  * The header carries the `kid` of the active signing key so clients pick the right JWK.
  * `aud` is the client id and `azp` repeats it; `nonce`, `auth_time` and `sid` come from
@@ -43,11 +40,7 @@ final class IdTokenService
     {
         $signingKey = $this->signingKeyService->activeKey();
 
-        $jwtConfiguration = Configuration::forAsymmetricSigner(
-            new Sha256,
-            InMemory::plainText($this->nonEmpty($signingKey->private_key)),
-            InMemory::plainText($this->nonEmpty($signingKey->public_key)),
-        );
+        $jwtConfiguration = $this->signingKeyService->signingConfiguration($signingKey);
 
         // Laravel's clock so tests can freezeTime(); wire still uses unix seconds via the formatter.
         $issuedAt = new DateTimeImmutable('@'.Date::now()->getTimestamp());

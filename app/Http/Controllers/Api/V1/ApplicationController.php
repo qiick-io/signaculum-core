@@ -11,6 +11,7 @@ use App\Data\ApplicationFilterData;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\ApplicationResource;
 use App\Models\Client;
+use App\Rules\BackchannelLogoutUriRule;
 use App\Rules\FrontchannelLogoutUriRule;
 use App\Rules\RedirectUriRule;
 use App\Services\ApplicationQueryService;
@@ -71,6 +72,8 @@ final class ApplicationController extends Controller
             'is_pushed_authorization_required' => ['sometimes', 'boolean'],
             'frontchannel_logout_uri' => ['sometimes', 'nullable', 'string', 'max:2048'],
             'is_frontchannel_logout_session_required' => ['sometimes', 'boolean'],
+            'backchannel_logout_uri' => ['bail', 'sometimes', 'nullable', 'string', 'max:2048', app(BackchannelLogoutUriRule::class)],
+            'is_backchannel_logout_session_required' => ['sometimes', 'boolean'],
         ]);
 
         // One construction for both doors (#186): the admin form requests build the

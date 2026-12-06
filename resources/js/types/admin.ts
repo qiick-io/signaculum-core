@@ -91,6 +91,8 @@ export type AdminApplicationRow = {
     is_pushed_authorization_required: boolean;
     frontchannel_logout_uri: string | null;
     is_frontchannel_logout_session_required: boolean;
+    backchannel_logout_uri: string | null;
+    is_backchannel_logout_session_required: boolean;
     discovery_url: string;
     configure_command: string;
     created_at: string | null;

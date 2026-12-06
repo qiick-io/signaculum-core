@@ -77,7 +77,7 @@ it('refuses a read key on the applications write endpoints, and changes nothing'
 });
 
 it('refuses a key scoped to another resource on the applications read endpoints', function (): void {
-    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::UsersWrite->value, ApiKeyScopeEnum::OrganizationsWrite->value]);
+    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::UsersWrite->value, ApiKeyScopeEnum::OrganisationsWrite->value]);
     $application = namedOidcClient('Wrong resource probe');
 
     $this->withToken($plain)->getJson('/api/v1/applications')

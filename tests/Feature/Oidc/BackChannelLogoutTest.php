@@ -50,13 +50,13 @@ test('the logout_token carries the required claims and typ', function () {
     $idToken = redeemCode($this->client, $code, $this->pkce['verifier'])->json('id_token');
     $sid = verifiedIdToken($idToken)->claims()->get('sid');
 
-    Http::fake([
+    $http = fakeWebhookNetwork(['client.example.test' => ['93.184.216.34']], [
         'client.example.test/*' => Http::response('ok', 200),
     ]);
 
     $this->post('/logout')->assertRedirect();
 
-    Http::assertSent(function ($request) use ($sid): bool {
+    $http->assertSent(function ($request) use ($sid): bool {
         if ($request->url() !== 'https://client.example.test/auth/oidc/backchannel-logout') {
             return false;
         }
@@ -146,14 +146,13 @@ test('a session-not-required client still receives sid in the logout token job',
 
 test('the same logout for one client and sid is queued once', function () {
     Queue::fake();
-    $uri = 'https://client.example.test/auth/oidc/backchannel-logout';
 
     foreach (['sid-1', 'sid-1', 'sid-2', null, null] as $oidcSessionId) {
-        SendBackChannelLogoutJob::dispatch($this->client->getKey(), $uri, $this->user->subject, $oidcSessionId);
+        SendBackChannelLogoutJob::dispatch($this->client->getKey(), $this->user->subject, $oidcSessionId);
     }
 
-    SendBackChannelLogoutJob::dispatch($this->client->getKey(), $uri, 'another-subject', null);
-    SendBackChannelLogoutJob::dispatch(createOidcClient()->getKey(), $uri, $this->user->subject, 'sid-1');
+    SendBackChannelLogoutJob::dispatch($this->client->getKey(), 'another-subject', null);
+    SendBackChannelLogoutJob::dispatch(createOidcClient()->getKey(), $this->user->subject, 'sid-1');
 
     Queue::assertPushed(SendBackChannelLogoutJob::class, 5);
 });

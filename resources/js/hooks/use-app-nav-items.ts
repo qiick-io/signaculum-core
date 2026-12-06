@@ -19,7 +19,7 @@ import { index as adminAgentsIndex } from '@/routes/admin/agents';
 import { index as adminApplicationsIndex } from '@/routes/admin/applications';
 import { index as adminGroupsIndex } from '@/routes/admin/groups';
 import { index as adminUsersIndex } from '@/routes/admin/users';
-import { index as organizationsIndex } from '@/routes/organizations';
+import { index as organisationsIndex } from '@/routes/organisations';
 import { edit as editProfile } from '@/routes/profile';
 
 /**
@@ -42,10 +42,10 @@ export function useAppNavItems(): {
                 icon: House,
             },
             {
-                title: t('nav.organizations'),
-                href: organizationsIndex(),
+                title: t('nav.organisations'),
+                href: organisationsIndex(),
                 icon: Building2,
-                activePrefix: '/organizations',
+                activePrefix: '/organisations',
             },
             {
                 title: t('nav.settings'),

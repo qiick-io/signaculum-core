@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 use App\Enums\AuthenticationMethodEnum;
-use App\Enums\OrganizationRoleEnum;
-use App\Models\Organization;
-use App\Models\OrganizationMembership;
+use App\Enums\OrganisationRoleEnum;
+use App\Models\Organisation;
+use App\Models\OrganisationMembership;
 use App\Models\User;
 use App\Services\SettingsRepositoryService;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -13,7 +13,7 @@ use Laravel\Fortify\Features;
 use Laravel\Passkeys\Passkey;
 
 /**
- * #169: an MFA requirement lives in stored data (`organizations.is_mfa_required`,
+ * #169: an MFA requirement lives in stored data (`organisations.is_mfa_required`,
  * the `two_factor_required` setting), so it never depends on which second-factor
  * features `config/fortify.php` enables. Turning TOTP off must not stop enforcement;
  * turning every method off must refuse explicitly instead of passing or looping.
@@ -28,14 +28,14 @@ function enableSecondFactorFeatures(bool $isTotpEnabled, bool $isPasskeysEnabled
     ]))]);
 }
 
-function memberOfMfaRequiredOrganization(User $member): User
+function memberOfMfaRequiredOrganisation(User $member): User
 {
-    $organization = Organization::factory()->create(['is_mfa_required' => true]);
+    $organisation = Organisation::factory()->create(['is_mfa_required' => true]);
 
-    OrganizationMembership::query()->create([
-        'organization_id' => $organization->getKey(),
+    OrganisationMembership::query()->create([
+        'organisation_id' => $organisation->getKey(),
         'user_id' => $member->getKey(),
-        'roles' => [OrganizationRoleEnum::Member->value],
+        'roles' => [OrganisationRoleEnum::Member->value],
     ]);
 
     return $member;
@@ -69,7 +69,7 @@ function recordSessionMethods(User $user, array $authenticationMethods): void
 describe('organisation MFA gate', function () {
     test('a member without a second factor is sent to enrol when TOTP is off but passkeys are on', function () {
         enableSecondFactorFeatures(isTotpEnabled: false, isPasskeysEnabled: true);
-        $member = memberOfMfaRequiredOrganization(User::factory()->create());
+        $member = memberOfMfaRequiredOrganisation(User::factory()->create());
 
         $this->actingAs($member);
         recordSessionMethods($member, [AuthenticationMethodEnum::Password]);
@@ -80,7 +80,7 @@ describe('organisation MFA gate', function () {
 
     test('a passkey session satisfies the requirement when TOTP is off', function () {
         enableSecondFactorFeatures(isTotpEnabled: false, isPasskeysEnabled: true);
-        $member = memberOfMfaRequiredOrganization(User::factory()->create());
+        $member = memberOfMfaRequiredOrganisation(User::factory()->create());
         registerPasskeyFor($member, 'passkey-totp-off', ['internal']);
 
         $this->actingAs($member);
@@ -94,7 +94,7 @@ describe('organisation MFA gate', function () {
 
     test('a passkey member with a password-only session is stepped up when TOTP is off', function () {
         enableSecondFactorFeatures(isTotpEnabled: false, isPasskeysEnabled: true);
-        $member = memberOfMfaRequiredOrganization(User::factory()->create());
+        $member = memberOfMfaRequiredOrganisation(User::factory()->create());
         registerPasskeyFor($member, 'passkey-pwd-session', ['usb']);
 
         $this->actingAs($member);
@@ -110,7 +110,7 @@ describe('organisation MFA gate', function () {
         // Fortify drops the TOTP challenge from login when the feature is off, so a
         // step-up would come back as `pwd` again: a redirect loop.
         enableSecondFactorFeatures(isTotpEnabled: false, isPasskeysEnabled: true);
-        $member = memberOfMfaRequiredOrganization(User::factory()->withTwoFactor()->create());
+        $member = memberOfMfaRequiredOrganisation(User::factory()->withTwoFactor()->create());
 
         $this->actingAs($member);
         recordSessionMethods($member, [AuthenticationMethodEnum::Password]);
@@ -124,7 +124,7 @@ describe('organisation MFA gate', function () {
     test('with no second-factor method enabled the request is refused with an explanation and no code', function (bool $hasEnrolledTotp, array $sessionMethods) {
         enableSecondFactorFeatures(isTotpEnabled: false, isPasskeysEnabled: false);
         $userFactory = $hasEnrolledTotp ? User::factory()->withTwoFactor() : User::factory();
-        $member = memberOfMfaRequiredOrganization($userFactory->create());
+        $member = memberOfMfaRequiredOrganisation($userFactory->create());
 
         $this->actingAs($member);
         recordSessionMethods($member, $sessionMethods);
@@ -146,7 +146,7 @@ describe('organisation MFA gate', function () {
     test('with no second-factor method enabled prompt=none returns access_denied to the client', function () {
         config(['oidc.issuer' => 'https://id.example.test']);
         enableSecondFactorFeatures(isTotpEnabled: false, isPasskeysEnabled: false);
-        $member = memberOfMfaRequiredOrganization(User::factory()->create());
+        $member = memberOfMfaRequiredOrganisation(User::factory()->create());
 
         $this->actingAs($member);
         recordSessionMethods($member, [AuthenticationMethodEnum::Password]);
@@ -215,20 +215,20 @@ describe('operator warning', function () {
         // reaches this page and sees the gap before a member is refused. (An instance-wide
         // requirement refuses every page at once, with its own explanation.)
         enableSecondFactorFeatures(isTotpEnabled: false, isPasskeysEnabled: false);
-        Organization::factory()->create(['name' => 'Secure Org', 'is_mfa_required' => true]);
-        Organization::factory()->create(['name' => 'Relaxed Org', 'is_mfa_required' => false]);
+        Organisation::factory()->create(['name' => 'Secure Org', 'is_mfa_required' => true]);
+        Organisation::factory()->create(['name' => 'Relaxed Org', 'is_mfa_required' => false]);
 
         $this->actingAs(instanceAdmin())
             ->withSession(['auth.password_confirmed_at' => time()])
             ->get(route('instance.security.edit'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('unavailableSecondFactor.mfaRequiredOrganizationNames', ['Secure Org']));
+                ->where('unavailableSecondFactor.mfaRequiredOrganisationNames', ['Secure Org']));
     });
 
     test('the warning is absent while a second-factor method is enabled', function () {
         enableSecondFactorFeatures(isTotpEnabled: false, isPasskeysEnabled: true);
-        Organization::factory()->create(['is_mfa_required' => true]);
+        Organisation::factory()->create(['is_mfa_required' => true]);
 
         $this->actingAs(instanceAdmin())
             ->withSession(['auth.password_confirmed_at' => time()])

@@ -60,7 +60,7 @@ return new class extends Migration
                 ->index()
                 ->constrained('principals')
                 ->restrictOnDelete();
-            $table->foreignUuid('organisation_id')->nullable()->index()->constrained('organizations')->restrictOnDelete();
+            $table->foreignUuid('organisation_id')->nullable()->index()->constrained('organisations')->restrictOnDelete();
             $table->foreignUuid('ceiling_principal_id')->nullable()->index()->constrained('principals')->restrictOnDelete();
             $table->unsignedInteger('ceiling_version')->default(1);
             $table->foreignId('created_by')->nullable()->index()->constrained('users')->nullOnDelete();

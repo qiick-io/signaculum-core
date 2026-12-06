@@ -6,35 +6,69 @@ namespace App\Actions;
 
 use App\Models\SigningKey;
 use App\Services\SigningKeyService;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Create a new id_token signing key and retire the previous active ones.
- *
- * The new key signs from now on. Retired keys stay in the JWKS for
- * `oidc.signing_key_overlap_hours`, so tokens signed just before the rotation still
- * verify; clients refetch the JWKS when they meet an unknown `kid`.
+ * Publish a successor for a full discovery/JWKS cache lifetime before it signs.
+ * Switch the active slot and discard the old private key in one transaction.
  */
 final class RotateSigningKeyAction
 {
+    private const int LOCK_SECONDS = 60;
+
+    private const int LOCK_WAIT_SECONDS = 10;
+
     public function __construct(
         private readonly SigningKeyService $signingKeyService,
     ) {}
 
-    public function execute(): SigningKey
+    public function execute(bool $shouldStage = true): SigningKey
     {
-        $keyMaterial = $this->signingKeyService->generateKeyMaterial();
+        return Cache::lock('oidc:signing-key-rotation:v1', self::LOCK_SECONDS)->block(
+            self::LOCK_WAIT_SECONDS,
+            fn (): SigningKey => DB::transaction(fn (): SigningKey => $this->rotate($shouldStage), attempts: 3),
+        );
+    }
 
-        return DB::transaction(function () use ($keyMaterial): SigningKey {
-            SigningKey::query()->active()->update(['retired_at' => Date::now()]);
+    private function rotate(bool $shouldStage): SigningKey
+    {
+        $activeKey = SigningKey::query()->active()->first();
+        $stagedKey = SigningKey::query()->staged()->first();
+        $now = Date::now('UTC');
 
-            return SigningKey::query()->create([
-                'kid' => $keyMaterial->kid,
-                'algorithm' => SigningKeyService::ALGORITHM,
-                'public_key' => $keyMaterial->publicKeyPem,
-                'private_key' => $keyMaterial->privateKeyPem,
-            ]);
-        });
+        if ($stagedKey?->activated_at?->lessThanOrEqualTo($now)) {
+            // Validate before replacing a usable key. The DB uniqueness constraint
+            // also protects the active slot if concurrent processes lose a cache lock.
+            $this->signingKeyService->signingConfiguration($stagedKey);
+            $activeKey?->update(['is_active' => null, 'retired_at' => $now, 'private_key' => null]);
+            $stagedKey->update(['is_active' => true]);
+
+            return $stagedKey;
+        }
+
+        if ($activeKey !== null) {
+            if (! $shouldStage) {
+                return $activeKey;
+            }
+
+            if ($stagedKey !== null) {
+                return $stagedKey;
+            }
+        }
+
+        $material = $this->signingKeyService->generateKeyMaterial();
+
+        return SigningKey::query()->create([
+            'kid' => $material->kid,
+            'algorithm' => $material->algorithm,
+            'public_key' => $material->publicKeyPem,
+            'private_key' => $material->privateKeyPem,
+            'is_active' => $activeKey === null ? true : null,
+            'activated_at' => $activeKey === null
+                ? $now
+                : $now->addSeconds(max(SigningKeyService::JWKS_CACHE_SECONDS, SigningKeyService::DISCOVERY_CACHE_SECONDS)),
+        ]);
     }
 }

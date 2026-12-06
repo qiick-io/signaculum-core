@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-use App\Actions\AddOrganizationMemberAction;
+use App\Actions\AddOrganisationMemberAction;
 use App\Actions\CreateApiKeyAction;
 use App\Data\ApiKeyData;
 use App\Enums\ApiKeyScopeEnum;
-use App\Enums\OrganizationRoleEnum;
+use App\Enums\OrganisationRoleEnum;
 use App\Models\ApiKey;
-use App\Models\Organization;
+use App\Models\Organisation;
 use App\Models\Principal;
 use App\Models\User;
 use Laravel\Passport\Client;
@@ -41,11 +41,11 @@ function issueRefreshableGrant(User $user, Client $client): array
 
 test('self-deletion revokes refresh tokens, api keys and deactivates membership principals', function (): void {
     $user = User::factory()->instanceAdmin()->create(['password' => 'password']);
-    $organization = Organization::factory()->create();
-    app(AddOrganizationMemberAction::class)->execute(
-        $organization,
+    $organisation = Organisation::factory()->create();
+    app(AddOrganisationMemberAction::class)->execute(
+        $organisation,
         $user,
-        [OrganizationRoleEnum::Member->value],
+        [OrganisationRoleEnum::Member->value],
     );
     $client = createOidcClient();
     $tokens = issueRefreshableGrant($user, $client);
@@ -57,7 +57,7 @@ test('self-deletion revokes refresh tokens, api keys and deactivates membership 
 
     $principal = Principal::query()
         ->where('user_id', $user->getKey())
-        ->where('organisation_id', $organization->getKey())
+        ->where('organisation_id', $organisation->getKey())
         ->firstOrFail();
 
     test()->actingAs($user)

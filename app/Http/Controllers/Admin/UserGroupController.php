@@ -12,7 +12,7 @@ use App\Http\Requests\Admin\UpdateUserGroupRequest;
 use App\Http\Requests\Concerns\ValidatesListPerPageTrait;
 use App\Http\Requests\Concerns\ValidatesSearchQueryTrait;
 use App\Http\Resources\UserGroupResource;
-use App\Models\OrganizationMembership;
+use App\Models\OrganisationMembership;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\UserGroup;
@@ -59,7 +59,7 @@ class UserGroupController extends Controller
         $actor = $request->user();
 
         if (! $perimeter->hasInstanceAccess($actor)) {
-            $query->whereIn('organisation_id', $perimeter->organisations($actor, 'manage')->select('organizations.id'));
+            $query->whereIn('organisation_id', $perimeter->organisations($actor, 'manage')->select('organisations.id'));
         }
 
         if (! $wantsJson) {
@@ -233,7 +233,7 @@ class UserGroupController extends Controller
      */
     private function verifyAssignments(?string $organisationId, array $userIds, array $roleIds): void
     {
-        if ($organisationId !== null && OrganizationMembership::query()->where('organization_id', $organisationId)
+        if ($organisationId !== null && OrganisationMembership::query()->where('organisation_id', $organisationId)
             ->whereIn('user_id', $userIds)->count() !== count(array_unique($userIds))) {
             throw ValidationException::withMessages(['user_ids' => __('Every group member must belong to this organisation.')]);
         }

@@ -7,7 +7,7 @@ namespace App\Http\Resources;
 use App\Models\Activity;
 use App\Models\ApiKey;
 use App\Models\Client;
-use App\Models\Organization;
+use App\Models\Organisation;
 use App\Models\Principal;
 use App\Models\User;
 use App\Models\UserGroup;
@@ -95,7 +95,7 @@ final class ActivityLogResource extends JsonResource
             Client::class,
             ApiKey::class,
             Principal::class,
-            Organization::class,
+            Organisation::class,
             UserGroup::class => trim((string) $subject->name),
             // url is the admin-facing identity; secret must never appear in the label.
             WebhookEndpoint::class => trim((string) $subject->url),

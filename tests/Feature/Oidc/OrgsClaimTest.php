@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use App\Enums\OrganizationRoleEnum;
-use App\Models\Organization;
-use App\Models\OrganizationMembership;
+use App\Enums\OrganisationRoleEnum;
+use App\Models\Organisation;
+use App\Models\OrganisationMembership;
 use App\Models\User;
 
 beforeEach(function () {
@@ -18,17 +18,17 @@ beforeEach(function () {
  *
  * @param  list<string>  $roles
  */
-function membershipIn(User $user, array $attributes, array $roles): Organization
+function membershipIn(User $user, array $attributes, array $roles): Organisation
 {
-    $organization = Organization::factory()->create($attributes);
+    $organisation = Organisation::factory()->create($attributes);
 
-    OrganizationMembership::query()->create([
-        'organization_id' => $organization->getKey(),
+    OrganisationMembership::query()->create([
+        'organisation_id' => $organisation->getKey(),
         'user_id' => $user->getKey(),
         'roles' => $roles,
     ]);
 
-    return $organization;
+    return $organisation;
 }
 
 test('discovery advertises the qiick.orgs scope and orgs claim', function () {
@@ -54,11 +54,11 @@ test('the consent screen lists the qiick.orgs scope when requested', function ()
 
 test('id_token and userinfo emit orgs when qiick.orgs is granted', function () {
     $acme = membershipIn($this->user, ['slug' => 'acme', 'name' => 'Acme'], [
-        OrganizationRoleEnum::Owner->value,
-        OrganizationRoleEnum::Billing->value,
+        OrganisationRoleEnum::Owner->value,
+        OrganisationRoleEnum::Billing->value,
     ]);
     membershipIn($this->user, ['slug' => 'beta', 'name' => 'Beta'], [
-        OrganizationRoleEnum::Member->value,
+        OrganisationRoleEnum::Member->value,
     ]);
 
     $this->actingAs($this->user);
@@ -74,14 +74,14 @@ test('id_token and userinfo emit orgs when qiick.orgs is granted', function () {
             'id' => $acme->getKey(),
             'slug' => 'acme',
             'roles' => [
-                OrganizationRoleEnum::Owner->value,
-                OrganizationRoleEnum::Billing->value,
+                OrganisationRoleEnum::Owner->value,
+                OrganisationRoleEnum::Billing->value,
             ],
         ],
         [
-            'id' => Organization::query()->where('slug', 'beta')->value('id'),
+            'id' => Organisation::query()->where('slug', 'beta')->value('id'),
             'slug' => 'beta',
-            'roles' => [OrganizationRoleEnum::Member->value],
+            'roles' => [OrganisationRoleEnum::Member->value],
         ],
     ];
 
@@ -110,7 +110,7 @@ test('orgs is an empty list when the user has no memberships', function () {
 });
 
 test('orgs is omitted without the qiick.orgs scope', function () {
-    membershipIn($this->user, ['slug' => 'hidden'], [OrganizationRoleEnum::Admin->value]);
+    membershipIn($this->user, ['slug' => 'hidden'], [OrganisationRoleEnum::Admin->value]);
 
     $this->actingAs($this->user);
     $code = approveAuthorization($this->client, $this->pkce['challenge'], [

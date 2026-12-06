@@ -35,6 +35,48 @@ function applicationFormPayload(array $overrides = []): array
     ];
 }
 
+test('the application form saves and clears the back-channel logout registration', function () {
+    fakeWebhookNetwork(['rp.example.test' => ['93.184.216.34']]);
+    $logoutUri = 'https://rp.example.test/backchannel-logout';
+
+    $this->actingAs(instanceAdminForApplications())->post(route('admin.applications.store'), applicationFormPayload([
+        'backchannel_logout_uri' => $logoutUri,
+        'is_backchannel_logout_session_required' => true,
+    ]))->assertRedirect(route('admin.applications.index'));
+
+    $application = Client::query()->where('name', 'Externa')->sole();
+    expect($application->backchannel_logout_uri)->toBe($logoutUri)
+        ->and($application->is_backchannel_logout_session_required)->toBeTrue();
+
+    $this->get(route('admin.applications.index'))->assertInertia(fn (Assert $page) => $page
+        ->where('applications.data.0.backchannel_logout_uri', $logoutUri)
+        ->where('applications.data.0.is_backchannel_logout_session_required', true));
+
+    $this->put(route('admin.applications.update', $application), applicationFormPayload())->assertRedirect();
+    expect($application->refresh()->backchannel_logout_uri)->toBe($logoutUri);
+
+    $this->put(route('admin.applications.update', $application), applicationFormPayload([
+        'backchannel_logout_uri' => null,
+        'is_backchannel_logout_session_required' => false,
+    ]))->assertRedirect();
+    expect($application->refresh()->backchannel_logout_uri)->toBeNull()
+        ->and($application->is_backchannel_logout_session_required)->toBeFalse();
+});
+
+test('the application form rejects disallowed back-channel logout destinations', function (string $uri) {
+    fakeWebhookNetwork(['internal.example.test' => ['127.0.0.1']]);
+
+    $this->actingAs(instanceAdminForApplications())->post(route('admin.applications.store'), applicationFormPayload([
+        'backchannel_logout_uri' => $uri,
+    ]))->assertSessionHasErrors('backchannel_logout_uri');
+
+    expect(Client::query()->where('name', 'Externa')->exists())->toBeFalse();
+})->with([
+    'http' => 'http://rp.example.test/logout',
+    'private DNS' => 'https://internal.example.test/logout',
+    'fragment' => 'https://rp.example.test/logout#fragment',
+]);
+
 test('a non admin cannot open the applications list or mutate applications', function () {
     $user = User::factory()->create();
     $client = createOidcClient();

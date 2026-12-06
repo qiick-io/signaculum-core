@@ -44,6 +44,8 @@ final class CreateApplicationAction
             'post_logout_redirect_uris' => $applicationData->postLogoutRedirectUris ?: null,
             'frontchannel_logout_uri' => $applicationData->frontchannelLogoutUri ?: null,
             'is_frontchannel_logout_session_required' => $applicationData->isFrontchannelLogoutSessionRequired ?? false,
+            'backchannel_logout_uri' => $applicationData->backchannelLogoutUri ?: null,
+            'is_backchannel_logout_session_required' => $applicationData->isBackchannelLogoutSessionRequired ?? false,
         ])->save();
 
         $client->plainSecret = $plainSecret;

@@ -50,6 +50,14 @@ final class UpdateApplicationAction
             $attributes['is_frontchannel_logout_session_required'] = $applicationData->isFrontchannelLogoutSessionRequired;
         }
 
+        if ($applicationData->backchannelLogoutUri !== null) {
+            $attributes['backchannel_logout_uri'] = $applicationData->backchannelLogoutUri ?: null;
+        }
+
+        if ($applicationData->isBackchannelLogoutSessionRequired !== null) {
+            $attributes['is_backchannel_logout_session_required'] = $applicationData->isBackchannelLogoutSessionRequired;
+        }
+
         if ($applicationData->isConfidential && ! $wasConfidential) {
             $attributes['secret'] = Str::random(40);
         }

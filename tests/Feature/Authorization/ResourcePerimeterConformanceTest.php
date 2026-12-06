@@ -3,14 +3,14 @@
 declare(strict_types=1);
 
 use App\Actions\CreateApiKeyAction;
-use App\Actions\UpdateOrganizationMemberRolesAction;
+use App\Actions\UpdateOrganisationMemberRolesAction;
 use App\Data\ApiKeyData;
 use App\Enums\ApiKeyScopeEnum;
-use App\Enums\OrganizationRoleEnum;
+use App\Enums\OrganisationRoleEnum;
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
 use App\Models\Activity;
-use App\Models\OrganizationMembership;
+use App\Models\OrganisationMembership;
 use App\Models\Principal;
 use App\Models\Role;
 use App\Models\User;
@@ -26,12 +26,12 @@ use Qiick\ApiKeys\Testing\CredentialCeilingConformanceService;
 
 it('keeps neighbouring administration, activity and export records unobservable', function (): void {
     $actor = permissionAdmin();
-    $ownOrganisation = createOrganizationWithOwner($actor);
+    $ownOrganisation = createOrganisationWithOwner($actor);
     $localUser = User::factory()->create(['first_name' => 'Fleet', 'email' => 'local@example.test']);
-    organisationMembershipFixture(['organization_id' => $ownOrganisation->id, 'user_id' => $localUser->id, 'roles' => ['member']]);
+    organisationMembershipFixture(['organisation_id' => $ownOrganisation->id, 'user_id' => $localUser->id, 'roles' => ['member']]);
 
     $foreignUser = User::factory()->create(['first_name' => 'Fleet', 'email' => 'foreign@example.test']);
-    $foreignOrganisation = createOrganizationWithOwner($foreignUser);
+    $foreignOrganisation = createOrganisationWithOwner($foreignUser);
     $visible = activity()->performedOn($ownOrganisation)->causedBy($localUser)->log('Fleet fixture');
     $hidden = activity()->performedOn($foreignOrganisation)->causedBy($foreignUser)->log('Fleet fixture');
     activity()->causedBy($foreignUser)->log('Fleet instance event');
@@ -42,7 +42,7 @@ it('keeps neighbouring administration, activity and export records unobservable'
         'admin.users.update',
         'admin.activity-logs.index',
         'admin.activity-logs.export',
-        'organizations.index',
+        'organisations.index',
         'profile.export',
     ];
     $adapters = [
@@ -84,8 +84,8 @@ it('keeps neighbouring administration, activity and export records unobservable'
                 'includesHidden' => in_array($hidden->id, array_column($rows, 'id'), true),
             ];
         },
-        'organizations.index' => fn (): array => [
-            'ids' => array_column($this->get(route('organizations.index'))->assertOk()->viewData('page')['props']['organizations'], 'id'),
+        'organisations.index' => fn (): array => [
+            'ids' => array_column($this->get(route('organisations.index'))->assertOk()->viewData('page')['props']['organisations'], 'id'),
         ],
         'profile.export' => fn (): array => [
             'ids' => array_column(json_decode($this->get(route('profile.export'))->assertOk()->streamedContent(), true, flags: JSON_THROW_ON_ERROR)['organisations'], 'id'),
@@ -107,7 +107,7 @@ it('keeps neighbouring administration, activity and export records unobservable'
             'includesVisible' => true,
             'includesHidden' => false,
         ],
-        'organizations.index' => ['ids' => [$ownOrganisation->id]],
+        'organisations.index' => ['ids' => [$ownOrganisation->id]],
         'profile.export' => ['ids' => [$ownOrganisation->id]],
     ], function () use ($foreignOrganisation, $foreignUser, $hidden): void {
         Activity::query()->whereKey($hidden->id)->update(['description' => 'No longer matches']);
@@ -120,10 +120,10 @@ it('keeps neighbouring administration, activity and export records unobservable'
 
 it('refuses global account changes when the target is also in an unmanaged organisation', function (): void {
     $actor = permissionAdmin();
-    $organisation = createOrganizationWithOwner($actor);
+    $organisation = createOrganisationWithOwner($actor);
     $target = User::factory()->create();
-    organisationMembershipFixture(['organization_id' => $organisation->id, 'user_id' => $target->id, 'roles' => ['member']]);
-    createOrganizationWithOwner($target);
+    organisationMembershipFixture(['organisation_id' => $organisation->id, 'user_id' => $target->id, 'roles' => ['member']]);
+    createOrganisationWithOwner($target);
 
     $this->actingAs($actor)->putJson(route('admin.users.activation.update', $target), ['is_active' => false])->assertForbidden();
 
@@ -133,8 +133,8 @@ it('refuses global account changes when the target is also in an unmanaged organ
 it('shows admin directory details only for organisations the actor manages', function (): void {
     $actor = permissionAdmin();
     $unmanagedUser = User::factory()->create();
-    $unmanagedOrganisation = createOrganizationWithOwner($unmanagedUser);
-    organisationMembershipFixture(['organization_id' => $unmanagedOrganisation->id, 'user_id' => $actor->id, 'roles' => ['member']]);
+    $unmanagedOrganisation = createOrganisationWithOwner($unmanagedUser);
+    organisationMembershipFixture(['organisation_id' => $unmanagedOrganisation->id, 'user_id' => $actor->id, 'roles' => ['member']]);
     $managedUser = User::factory()->create();
     sharedOrganisationFixture($actor, $managedUser);
 
@@ -152,9 +152,9 @@ it('shows admin directory details only for organisations the actor manages', fun
 
 it('hides the API directory when a key issuer retains only membership', function (): void {
     $issuer = permissionAdmin();
-    $organisation = createOrganizationWithOwner($issuer);
+    $organisation = createOrganisationWithOwner($issuer);
     $otherOwner = User::factory()->create();
-    organisationMembershipFixture(['organization_id' => $organisation->id, 'user_id' => $otherOwner->id, 'roles' => ['owner']]);
+    organisationMembershipFixture(['organisation_id' => $organisation->id, 'user_id' => $otherOwner->id, 'roles' => ['owner']]);
     $issued = app(CreateApiKeyAction::class)->execute($issuer, new ApiKeyData(
         'Directory key', ['users:read'], apiKeyExpiry(), organisationId: $organisation->id,
     ));
@@ -163,7 +163,7 @@ it('hides the API directory when a key issuer retains only membership', function
     $this->getJson(route('api.v1.users.index'), $headers)->assertOk()->assertJsonCount(2, 'data');
     $this->getJson($detailUrl, $headers)->assertOk()->assertJsonPath('data.id', $otherOwner->subject);
 
-    app(UpdateOrganizationMemberRolesAction::class)->execute($organisation, $issuer, [OrganizationRoleEnum::Member->value]);
+    app(UpdateOrganisationMemberRolesAction::class)->execute($organisation, $issuer, [OrganisationRoleEnum::Member->value]);
 
     $this->getJson(route('api.v1.users.index'), $headers)->assertOk()->assertJsonCount(0, 'data');
     $this->getJson($detailUrl, $headers)->assertNotFound();
@@ -193,10 +193,10 @@ it('keeps a delegated directory page of 50 users within a fixed query budget', f
     $privilegedUser = instanceAdmin();
     $inactiveUser = User::factory()->create(['is_active' => false]);
     sharedOrganisationFixture($actor, ...[...$ordinaryUsers, $sharedUser, $privilegedUser, $inactiveUser]);
-    $readableOrganisation = createOrganizationWithOwner($sharedUser);
-    organisationMembershipFixture(['organization_id' => $readableOrganisation->id, 'user_id' => $actor->id, 'roles' => ['member']]);
+    $readableOrganisation = createOrganisationWithOwner($sharedUser);
+    organisationMembershipFixture(['organisation_id' => $readableOrganisation->id, 'user_id' => $actor->id, 'roles' => ['member']]);
     $hiddenUser = User::factory()->create();
-    organisationMembershipFixture(['organization_id' => $readableOrganisation->id, 'user_id' => $hiddenUser->id, 'roles' => ['member']]);
+    organisationMembershipFixture(['organisation_id' => $readableOrganisation->id, 'user_id' => $hiddenUser->id, 'roles' => ['member']]);
 
     DB::enableQueryLog();
 
@@ -225,21 +225,21 @@ it('keeps a delegated directory page of 50 users within a fixed query budget', f
 
 it('refuses member adds when the API key issuer only has read access to the organisation', function (): void {
     $actor = permissionAdmin();
-    $organisation = createOrganizationWithOwner($actor);
+    $organisation = createOrganisationWithOwner($actor);
     $otherOwner = User::factory()->create();
-    organisationMembershipFixture(['organization_id' => $organisation->id, 'user_id' => $otherOwner->id, 'roles' => ['owner']]);
+    organisationMembershipFixture(['organisation_id' => $organisation->id, 'user_id' => $otherOwner->id, 'roles' => ['owner']]);
     $outsider = User::factory()->create();
     $issued = app(CreateApiKeyAction::class)->execute($actor, new ApiKeyData(
-        'Membership key', [ApiKeyScopeEnum::OrganizationsWrite->value], apiKeyExpiry(), organisationId: $organisation->id,
+        'Membership key', [ApiKeyScopeEnum::OrganisationsWrite->value], apiKeyExpiry(), organisationId: $organisation->id,
     ));
-    app(UpdateOrganizationMemberRolesAction::class)->execute($organisation, $actor, [OrganizationRoleEnum::Member->value]);
+    app(UpdateOrganisationMemberRolesAction::class)->execute($organisation, $actor, [OrganisationRoleEnum::Member->value]);
     $headers = ['Authorization' => 'Bearer '.$issued->plainTextToken, 'X-Organisation-Id' => $organisation->id];
-    $path = '/api/v1/organizations/'.$organisation->slug.'/memberships';
+    $path = '/api/v1/organizations/'.$organisation->id.'/memberships';
 
     $this->getJson($path, $headers)->assertOk();
     $this->postJson($path, ['user_id' => $outsider->subject, 'roles' => ['member']], $headers)->assertForbidden();
 
-    $this->assertDatabaseMissing('organization_user', ['organization_id' => $organisation->id, 'user_id' => $outsider->id]);
+    $this->assertDatabaseMissing('organisation_user', ['organisation_id' => $organisation->id, 'user_id' => $outsider->id]);
 });
 
 it('preserves directory row flags for group roles and direct permissions', function (): void {
@@ -265,27 +265,27 @@ it('preserves directory row flags for group roles and direct permissions', funct
 
 it('authorizes a membership grant only while its authoritative membership and role remain live', function (): void {
     $actor = User::factory()->create();
-    $organisation = createOrganizationWithOwner(User::factory()->create());
-    $membership = organisationMembershipFixture(['organization_id' => $organisation->id, 'user_id' => $actor->id, 'roles' => ['admin']]);
+    $organisation = createOrganisationWithOwner(User::factory()->create());
+    $membership = organisationMembershipFixture(['organisation_id' => $organisation->id, 'user_id' => $actor->id, 'roles' => ['admin']]);
 
     $perimeter = app(OrganisationPerimeterService::class);
     expect($perimeter->organisations($actor, 'manage')->whereKey($organisation->id)->exists())->toBeTrue();
 
-    OrganizationMembership::query()->whereKey($membership->id)->update(['roles' => json_encode(['billing'], JSON_THROW_ON_ERROR)]);
+    OrganisationMembership::query()->whereKey($membership->id)->update(['roles' => json_encode(['billing'], JSON_THROW_ON_ERROR)]);
     expect($perimeter->organisations($actor, 'manage')->whereKey($organisation->id)->exists())->toBeFalse();
 
-    app(UpdateOrganizationMemberRolesAction::class)->execute($organisation, $actor, [OrganizationRoleEnum::Billing->value]);
+    app(UpdateOrganisationMemberRolesAction::class)->execute($organisation, $actor, [OrganisationRoleEnum::Billing->value]);
     expect($perimeter->organisations($actor)->whereKey($organisation->id)->exists())->toBeTrue();
 
-    OrganizationMembership::query()->whereKey($membership->id)->delete();
+    OrganisationMembership::query()->whereKey($membership->id)->delete();
     expect($perimeter->organisations($actor)->whereKey($organisation->id)->exists())->toBeFalse();
 });
 
 it('passes the credential ceiling probe against the real Admin REST perimeter', function (): void {
     $owner = permissionAdmin();
-    $organisation = createOrganizationWithOwner($owner);
+    $organisation = createOrganisationWithOwner($owner);
     $otherOwner = permissionAdmin();
-    $otherOrganisation = createOrganizationWithOwner($otherOwner);
+    $otherOrganisation = createOrganisationWithOwner($otherOwner);
 
     $issuer = app(CreateApiKeyAction::class);
     $issued = $issuer->execute($owner, new ApiKeyData('Tenant key', ['users:read'], apiKeyExpiry(), organisationId: $organisation->id));
@@ -329,7 +329,7 @@ it('rechecks the issuer installation grant independently of the key ceiling', fu
 
 it('authenticates organisation keys after a worker resets its request scope', function (): void {
     $owner = permissionAdmin();
-    $organisation = createOrganizationWithOwner($owner);
+    $organisation = createOrganisationWithOwner($owner);
     $issued = app(CreateApiKeyAction::class)->execute($owner, new ApiKeyData(
         'Worker key', ['users:read'], apiKeyExpiry(), organisationId: $organisation->id,
     ));
@@ -344,9 +344,9 @@ it('authenticates organisation keys after a worker resets its request scope', fu
 
 it('allows the same group name across organisations and denies cross-organisation group assignments', function (): void {
     $actor = permissionAdmin();
-    $ownOrganisation = createOrganizationWithOwner($actor);
+    $ownOrganisation = createOrganisationWithOwner($actor);
     $foreignUser = User::factory()->create();
-    $foreignOrganisation = createOrganizationWithOwner($foreignUser);
+    $foreignOrganisation = createOrganisationWithOwner($foreignUser);
 
     UserGroup::factory()->create([
         'name' => 'Operators', 'organisation_id' => $foreignOrganisation->id, 'is_instance' => false,

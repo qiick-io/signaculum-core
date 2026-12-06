@@ -52,7 +52,7 @@ final class InstanceSecuritySettingsController extends Controller
         return Inertia::render('settings/authentication-security', [
             'instance' => $instance,
             'unavailableSecondFactor' => $this->secondFactorAvailabilityService->isAnyMethodEnabled() ? null : [
-                'mfaRequiredOrganizationNames' => $this->secondFactorAvailabilityService->unsatisfiableOrganizationNames(),
+                'mfaRequiredOrganisationNames' => $this->secondFactorAvailabilityService->unsatisfiableOrganisationNames(),
             ],
         ]);
     }

@@ -9,7 +9,7 @@ use App\Data\IssuedAgentData;
 use App\Enums\PrincipalTypeEnum;
 use App\Listeners\RevokeDeactivatedPrincipalClientsListener;
 use App\Models\Client;
-use App\Models\OrganizationMembership;
+use App\Models\OrganisationMembership;
 use App\Models\Principal;
 use App\Models\User;
 use App\Services\Access\OrganisationPerimeterService;
@@ -88,7 +88,7 @@ final class CreateAgentAction
             ->active()
             ->where('type', PrincipalTypeEnum::User->value)
             ->where('organisation_id', $organisationId)
-            ->whereIn('user_id', OrganizationMembership::query()->where('organization_id', $organisationId)->select('user_id'))
+            ->whereIn('user_id', OrganisationMembership::query()->where('organisation_id', $organisationId)->select('user_id'))
             ->whereHas('user', static fn (Builder $users) => $users->where('email', $email)->where('is_active', true))
             ->first();
 

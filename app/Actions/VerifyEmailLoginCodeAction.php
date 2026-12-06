@@ -22,7 +22,7 @@ use Illuminate\Validation\ValidationException;
  *
  * Side effects: marks the code consumed; records `otp`; Auth::login + session regenerate
  * when no second factor, otherwise `login.id` / `login.remember` for `two-factor.login`;
- * clears lockout counters on success. LDAP-sourced users are refused (#187).
+ * clears lockout counters on success. Unavailable accounts use the same public error.
  */
 final class VerifyEmailLoginCodeAction
 {
@@ -44,22 +44,10 @@ final class VerifyEmailLoginCodeAction
         $normalizedEmail = strtolower(trim($email));
         $user = User::query()->where('email', $normalizedEmail)->first();
 
-        if ($user === null || ! (bool) $user->is_active) {
-            throw ValidationException::withMessages([
-                'code' => __('The sign-in code is invalid or has expired.'),
-            ]);
-        }
+        if ($user === null || ! (bool) $user->is_active || $user->isLdapSourced() || $this->loginLockoutService->isLocked($user)) {
+            Hash::make($code);
 
-        if ($user->isLdapSourced()) {
-            throw ValidationException::withMessages([
-                'email' => __('This account\'s sign-in is managed by the directory. Contact your administrator.'),
-            ]);
-        }
-
-        if ($this->loginLockoutService->isLocked($user)) {
-            throw ValidationException::withMessages([
-                'email' => __('This account is temporarily locked. Try again later.'),
-            ]);
+            throw $this->invalidCode();
         }
 
         $emailLoginCode = EmailLoginCode::query()
@@ -69,15 +57,17 @@ final class VerifyEmailLoginCodeAction
             ->latest('id')
             ->first();
 
+        if ($emailLoginCode === null) {
+            Hash::make($code);
+        }
+
         if ($emailLoginCode === null || ! Hash::check($code, $emailLoginCode->code_hash)) {
             $this->loginLockoutService->recordFailure($user);
 
-            throw ValidationException::withMessages([
-                'code' => __('The sign-in code is invalid or has expired.'),
-            ]);
+            throw $this->invalidCode();
         }
 
-        $emailLoginCode->forceFill(['consumed_at' => Date::now()])->save();
+        $emailLoginCode->forceFill(['consumed_at' => Date::now(), 'delivery_secret' => null, 'delivery_encryption' => null])->save();
 
         $this->authenticationContextService->reset();
         $this->authenticationContextService->record(AuthenticationMethodEnum::OneTimePassword, $user->getKey());
@@ -96,5 +86,12 @@ final class VerifyEmailLoginCodeAction
         $request->session()->regenerate();
 
         return false;
+    }
+
+    private function invalidCode(): ValidationException
+    {
+        return ValidationException::withMessages([
+            'code' => __('The sign-in code is invalid or has expired.'),
+        ]);
     }
 }

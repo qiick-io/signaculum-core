@@ -35,6 +35,8 @@ final class ApplicationResource extends JsonResource
             'is_pushed_authorization_required' => $application->requiresPushedAuthorizationRequests(),
             'frontchannel_logout_uri' => $application->frontchannel_logout_uri,
             'is_frontchannel_logout_session_required' => (bool) $application->is_frontchannel_logout_session_required,
+            'backchannel_logout_uri' => $application->backchannel_logout_uri,
+            'is_backchannel_logout_session_required' => (bool) $application->is_backchannel_logout_session_required,
             'created_at' => $application->created_at?->toIso8601String(),
             'updated_at' => $application->updated_at?->toIso8601String(),
         ];

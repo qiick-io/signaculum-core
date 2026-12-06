@@ -6,7 +6,7 @@ namespace App\Http\Middleware;
 
 use App\Http\Responses\BearerTokenErrorResponse;
 use App\Models\ApiKey;
-use App\Models\Organization;
+use App\Models\Organisation;
 use App\Services\Access\OrganisationPerimeterService;
 use App\Services\ApiKeyAuthorizerService;
 use Closure;
@@ -75,11 +75,10 @@ final class AuthenticateApiKeyMiddleware
             return BearerTokenErrorResponse::invalidToken(__('API key owner may not use the API.'));
         }
 
-        $organisation = $request->route('organization');
-        $slug = $organisation instanceof Organization ? $organisation->slug : $organisation;
+        $organisation = $request->route('organisation');
+        $organisationId = $organisation instanceof Organisation ? $organisation->getKey() : $organisation;
 
-        if ($apiKey->organisation_id !== null && is_string($slug)
-            && ! Organization::query()->useWritePdo()->whereKey($apiKey->organisation_id)->where('slug', $slug)->exists()) {
+        if ($apiKey->organisation_id !== null && $organisationId !== null && $apiKey->organisation_id !== $organisationId) {
             return BearerTokenErrorResponse::invalidToken(__('API key owner may not use the API.'));
         }
 

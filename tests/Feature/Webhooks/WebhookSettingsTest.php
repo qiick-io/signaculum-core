@@ -93,7 +93,7 @@ it('refuses every webhook settings route to a user who is not an instance admin'
 
 it('does not let an organisation owner reach the instance webhook endpoints', function (): void {
     $owner = User::factory()->create();
-    createOrganizationWithOwner($owner, ['slug' => 'webhook-outsider']);
+    createOrganisationWithOwner($owner, ['slug' => 'webhook-outsider']);
     $webhook = existingWebhook();
 
     $this->actingAs($owner)->get(route('instance.webhooks.index'))->assertForbidden();

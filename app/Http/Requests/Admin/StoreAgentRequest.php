@@ -33,7 +33,7 @@ final class StoreAgentRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'type' => ['required', 'string', Rule::in(PrincipalTypeEnum::agentValues())],
-            'organisation_id' => ['required', 'uuid', Rule::exists('organizations', 'id')->whereNull('deleted_at')],
+            'organisation_id' => ['required', 'uuid', Rule::exists('organisations', 'id')->whereNull('deleted_at')],
             'owner_email' => ['nullable', 'string', 'email', 'max:255'],
         ];
     }

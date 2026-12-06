@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\PrincipalTypeEnum;
 use App\Http\Middleware\AuthenticateApiKeyMiddleware;
-use App\Models\OrganizationInvitation;
+use App\Models\OrganisationInvitation;
 use App\Models\Principal;
 use App\Models\User;
 use App\Models\UserGroup;
@@ -45,8 +45,8 @@ const SESSION_ROUTES_ANY_USER_MAY_USE = [
     'POST oauth/token/refresh' => 'Passport: refreshes the signed-in user\'s own transient token',
     'GET oauth/userinfo' => 'bearer access token of the user it describes (OIDC Core §5.3)',
     'POST oauth/userinfo' => 'bearer access token of the user it describes (OIDC Core §5.3)',
-    'GET organizations' => 'lists only the organisations the signed-in user belongs to',
-    'POST organizations' => 'any user may create an organisation and becomes its owner',
+    'GET organisations' => 'lists only the organisations the signed-in user belongs to',
+    'POST organisations' => 'any user may create an organisation and becomes its owner',
     'POST invitations/{token}' => 'the invitation token is the credential',
     'GET passkeys/confirm/options' => 'confirms the signed-in user\'s own identity',
     'POST passkeys/confirm' => 'confirms the signed-in user\'s own identity',
@@ -155,9 +155,9 @@ function isBehindApiKey(RoutingRoute $route): bool
 
 beforeEach(function (): void {
     $owner = User::factory()->create();
-    $organization = createOrganizationWithOwner($owner);
-    $invitation = OrganizationInvitation::query()->create([
-        'organization_id' => $organization->getKey(),
+    $organisation = createOrganisationWithOwner($owner);
+    $invitation = OrganisationInvitation::query()->create([
+        'organisation_id' => $organisation->getKey(),
         'email' => 'invitee@example.com',
         'roles' => ['member'],
         'token_hash' => str_repeat('a', 64),
@@ -171,19 +171,19 @@ beforeEach(function (): void {
     $apiKey = adminApiKey()['apiKey'];
     $webhook = existingWebhook();
     $target = User::factory()->create();
-    $agentPrincipalId = app(PrincipalDirectory::class)->createService(PrincipalTypeEnum::Agent->value, (string) $organization->getKey(), 'Fixture agent')->getKey();
+    $agentPrincipalId = app(PrincipalDirectory::class)->createService(PrincipalTypeEnum::Agent->value, (string) $organisation->getKey(), 'Fixture agent')->getKey();
     $agent = Principal::query()->findOrFail($agentPrincipalId);
 
     // Organisation routes take their member as `user`; every other route any user.
     $this->fixturesByParameter = [
-        'user' => fn (RoutingRoute $route): User => str_starts_with($route->uri(), 'organizations/') ? $owner : $target,
+        'user' => fn (RoutingRoute $route): User => str_starts_with($route->uri(), 'organisations/') ? $owner : $target,
         'userId' => fn (): int => $owner->getKey(),
         'application' => fn (): Model => $application,
         'group' => fn (RoutingRoute $route): Model => str_ends_with($route->uri(), '/restore') || str_ends_with($route->uri(), '/force')
             ? $this->trashedGroup
             : $this->group,
         'apiKey' => fn (): Model => $apiKey,
-        'organization' => fn (): Model => $organization,
+        'organisation' => fn (): Model => $organisation,
         'invitation' => fn (): Model => $invitation,
         'webhook' => fn (): Model => $webhook,
         'agent' => fn (): Model => $agent,
@@ -271,7 +271,7 @@ it('refuses a permission-gated route the same way whether its record exists or n
             ->contains(fn (string $parameterName): bool => ($this->fixturesByParameter[$parameterName] ?? null) !== null
                 && $this->fixturesByParameter[$parameterName]($route) instanceof Model);
 
-        if (! isBehindSession($route) || ! $hasBoundRecord || str_starts_with($route->uri(), 'organizations/')
+        if (! isBehindSession($route) || ! $hasBoundRecord || str_starts_with($route->uri(), 'organisations/')
             || array_key_exists(routeMethodKey($method, $route), SESSION_ROUTES_ANY_USER_MAY_USE)) {
             continue;
         }

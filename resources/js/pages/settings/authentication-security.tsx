@@ -37,7 +37,7 @@ type SecurityInstanceSettings = Pick<
 type Props = {
     instance: SecurityInstanceSettings;
     /** Set when no second-factor method is enabled, so no MFA requirement can be met (#169). */
-    unavailableSecondFactor: { mfaRequiredOrganizationNames: string[] } | null;
+    unavailableSecondFactor: { mfaRequiredOrganisationNames: string[] } | null;
 };
 
 function buildFormState(instance: SecurityInstanceSettings) {
@@ -107,12 +107,12 @@ export default function InstanceSecuritySettingsPage({
                                 )}
                             </p>
                             {unavailableSecondFactor
-                                .mfaRequiredOrganizationNames.length > 0 ? (
+                                .mfaRequiredOrganisationNames.length > 0 ? (
                                 <p>
                                     {t(
-                                        'settings.instance.secondFactorUnavailableOrganizations',
+                                        'settings.instance.secondFactorUnavailableOrganisations',
                                         {
-                                            names: unavailableSecondFactor.mfaRequiredOrganizationNames.join(
+                                            names: unavailableSecondFactor.mfaRequiredOrganisationNames.join(
                                                 ', ',
                                             ),
                                         },

@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\ApiKey;
-use App\Models\Organization;
-use App\Models\OrganizationInvitation;
-use App\Models\OrganizationMembership;
+use App\Models\Organisation;
+use App\Models\OrganisationInvitation;
+use App\Models\OrganisationMembership;
 use App\Models\Principal;
 use App\Models\UserGroup;
 use Illuminate\Database\Eloquent\Model;
@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Model;
  *
  * Prefer an explicit property, then the subject when it is an organisation or
  * belongs to one. Non-organisation actions stay null. Do not probe arbitrary
- * models for `organization_id`: under Model::shouldBeStrict() that throws.
+ * models for `organisation_id`: under Model::shouldBeStrict() that throws.
  */
 final class ActivityOrganisationResolverService
 {
@@ -41,7 +41,7 @@ final class ActivityOrganisationResolverService
             return null;
         }
 
-        if ($subject instanceof Organization) {
+        if ($subject instanceof Organisation) {
             return (string) $subject->getKey();
         }
 
@@ -49,10 +49,10 @@ final class ActivityOrganisationResolverService
             return $subject->organisation_id;
         }
 
-        if ($subject instanceof OrganizationMembership || $subject instanceof OrganizationInvitation) {
-            $organizationId = $subject->organization_id;
+        if ($subject instanceof OrganisationMembership || $subject instanceof OrganisationInvitation) {
+            $organisationId = $subject->organisation_id;
 
-            return $organizationId !== '' ? $organizationId : null;
+            return $organisationId !== '' ? $organisationId : null;
         }
 
         return null;

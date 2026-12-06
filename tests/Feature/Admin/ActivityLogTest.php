@@ -13,7 +13,7 @@ use App\Enums\WebhookEventEnum;
 use App\Http\Resources\ActivityLogResource;
 use App\Models\ApiKey;
 use App\Models\Client;
-use App\Models\Organization;
+use App\Models\Organisation;
 use App\Models\User;
 use App\Models\UserGroup;
 use App\Services\SettingsRepositoryService;
@@ -186,7 +186,7 @@ it('requires an explicit subject label arm for every activity-logged model', fun
         ->map(fn ($file): string => 'App\\Models\\'.$file->getFilenameWithoutExtension())
         ->filter(fn (string $class): bool => class_exists($class)
             && in_array(LogsApplicationActivityTrait::class, class_uses_recursive($class), true))
-        ->push(Organization::class)
+        ->push(Organisation::class)
         // qiick/laravel-outbound endpoints, logged by the webhook actions.
         ->push(WebhookEndpoint::class)
         ->unique()
@@ -202,7 +202,7 @@ it('requires an explicit subject label arm for every activity-logged model', fun
             User::class => User::factory()->make(['first_name' => 'Ada', 'last_name' => 'Lovelace']),
             Client::class => (new Client)->forceFill(['name' => 'Externa', 'id' => '00000000-0000-0000-0000-000000000001']),
             ApiKey::class => (new ApiKey)->forceFill(['name' => 'CI key', 'id' => 1]),
-            Organization::class => Organization::factory()->make(['name' => 'Acme', 'slug' => 'acme']),
+            Organisation::class => Organisation::factory()->make(['name' => 'Acme', 'slug' => 'acme']),
             WebhookEndpoint::class => (new WebhookEndpoint)->forceFill(['url' => 'https://hooks.example.com/label', 'id' => 1]),
             UserGroup::class => UserGroup::factory()->make(['name' => 'Operators']),
             default => throw new RuntimeException(

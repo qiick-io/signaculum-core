@@ -11,7 +11,8 @@ In the Applications drawer set:
 | **Name**                      | Shown on the consent screen.                                                                                                            |
 | **Redirect URIs**             | One per line. Exact match at runtime (no wildcards). `https` required except localhost. No fragments.                                   |
 | **Post-logout redirect URIs** | Exact match for RP-initiated logout (`post_logout_redirect_uri`).                                                                       |
-| **Back-channel logout URI**   | Absolute URL that accepts `POST` with `logout_token` (optional).                                                                        |
+| **Back-channel logout URI**   | Absolute HTTPS URL that accepts form-encoded `POST` with `logout_token` (optional). The server checks the destination and never follows redirects.
+| **Back-channel session** | Records that the client requires the `sid` claim in logout tokens. |                                                                        |
 | **Front-channel logout URI**  | Absolute https URL loaded in a hidden iframe on logout (optional; OIDC Front-Channel Logout 1.0). Exact value; no fragment.             |
 | **Front-channel session**     | When enabled, Signaculum appends `iss` and `sid` query parameters to the front-channel logout URI.                                      |
 | **Confidential / public**     | Confidential clients have a secret; public clients use PKCE only (`token_endpoint_auth_methods_supported` includes `none`).             |
@@ -25,9 +26,9 @@ The drawer also shows the discovery URL and a ready-to-run `oidc:configure` exam
 ## Protocol expectations
 
 - **Authorization code + PKCE S256** for interactive SSO (required for every client, including confidential, when `OIDC_REQUIRE_PKCE` is true).
-- **`nonce`** required on every `openid` authorize request when `OIDC_REQUIRE_NONCE` is true; echoed in the `id_token`.
+- **`nonce`** required on every `openid` authorize request when `OIDC_REQUIRE_NONCE` is true. Send at most 255 bytes. Signaculum echoes it in the `id_token`.
 - **`state`** is passed through; clients must validate it.
-- Scopes: `openid`, `profile`, `email`, `qiick.orgs` (organisations — see [Organisations](./organizations.md)).
+- Scopes: `openid`, `profile`, `email`, `qiick.orgs` (organisations — see [Organisations](./organisations.md)).
 - Logout: register post-logout, back-channel and optional front-channel URIs; Signaculum supports RP-initiated, back-channel and front-channel logout.
 
 ## Connect a Laravel app (`qiick/laravel-oidc`)

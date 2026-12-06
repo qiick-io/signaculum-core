@@ -20,9 +20,9 @@ function activityExportRows($test, string $format = 'json'): array
 
 it('exports only activity rows inside the organisation perimeter', function () {
     $actor = permissionAdmin();
-    $own = createOrganizationWithOwner($actor);
+    $own = createOrganisationWithOwner($actor);
     $foreignUser = User::factory()->create();
-    $foreign = createOrganizationWithOwner($foreignUser);
+    $foreign = createOrganisationWithOwner($foreignUser);
     $visible = activity()->performedOn($own)->causedBy($actor)->log('own');
     $hidden = activity()->performedOn($foreign)->causedBy($foreignUser)->log('foreign');
     $instance = activity()->causedBy($foreignUser)->log('instance-level');
@@ -37,9 +37,9 @@ it('exports only activity rows inside the organisation perimeter', function () {
 
 it('masks causer and subject ids the index already hides outside the perimeter', function () {
     $actor = permissionAdmin();
-    $own = createOrganizationWithOwner($actor);
+    $own = createOrganisationWithOwner($actor);
     $outsider = User::factory()->create(['email' => 'outsider@example.test']);
-    createOrganizationWithOwner($outsider);
+    createOrganisationWithOwner($outsider);
     $causerMasked = activity()->performedOn($own)->causedBy($outsider)->log('outsider touched own org');
     $subjectMasked = activity()
         ->performedOn($outsider)

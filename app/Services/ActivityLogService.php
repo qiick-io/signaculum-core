@@ -6,7 +6,7 @@ namespace App\Services;
 
 use App\Models\Activity;
 use App\Models\ApiKey;
-use App\Models\OrganizationMembership;
+use App\Models\OrganisationMembership;
 use App\Models\Principal;
 use App\Models\User;
 use App\Services\Access\OrganisationPerimeterService;
@@ -32,13 +32,13 @@ final class ActivityLogService
         if ($hasInstanceAccess) {
             $query->with(['causer', 'subject']);
         } else {
-            $organisations = $this->perimeter->organisations($actor, 'manage')->select('organizations.id');
+            $organisations = $this->perimeter->organisations($actor, 'manage')->select('organisations.id');
             $query->whereIn('organisation_id', $organisations);
 
             $limitRelations = static function (MorphTo $relation) use ($organisations): void {
                 $relation->constrain([
-                    User::class => static fn (Builder $users) => $users->whereIn('users.id', OrganizationMembership::query()
-                        ->whereIn('organization_id', $organisations)->select('user_id')),
+                    User::class => static fn (Builder $users) => $users->whereIn('users.id', OrganisationMembership::query()
+                        ->whereIn('organisation_id', $organisations)->select('user_id')),
                     Principal::class => static fn (Builder $principals) => $principals->whereIn('organisation_id', $organisations),
                     ApiKey::class => static fn (Builder $keys) => $keys->whereIn('organisation_id', $organisations),
                 ]);
@@ -53,7 +53,7 @@ final class ActivityLogService
             $keys = ApiKey::query()->whereIn('created_by', $filters['user_ids']);
 
             if (! $hasInstanceAccess) {
-                $keys->whereIn('organisation_id', $this->perimeter->organisations($actor, 'manage')->select('organizations.id'));
+                $keys->whereIn('organisation_id', $this->perimeter->organisations($actor, 'manage')->select('organisations.id'));
             }
 
             $apiKeyIds = $keys->pluck('public_id')->all();

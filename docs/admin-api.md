@@ -90,9 +90,9 @@ divergence from the app-ui baseline: the identity provider gates its own resourc
 
 - `GET/POST /api/v1/users`, `GET/PATCH /api/v1/users/{id}`
 - `POST /api/v1/users/{id}/deactivate`, `POST /api/v1/users/{id}/reset-two-factor`
-- `GET/POST /api/v1/organizations`, `GET /api/v1/organizations/{slug}`
-- `GET/POST /api/v1/organizations/{slug}/memberships`
-- `PATCH/DELETE /api/v1/organizations/{slug}/memberships/{user_subject}`
+- `GET/POST /api/v1/organizations`, `GET /api/v1/organizations/{organisation_id}`
+- `GET/POST /api/v1/organizations/{organisation_id}/memberships`
+- `PATCH/DELETE /api/v1/organizations/{organisation_id}/memberships/{user_subject}`
 - `GET/POST /api/v1/applications`, `GET /api/v1/applications/{id}`
 - `POST /api/v1/applications/{id}/rotate-secret`
 
@@ -115,7 +115,7 @@ one writes no entry, or an entry without these fields; a new write route fails i
 listed there.
 
 Create payloads are built into the same `*Data` object as the admin UI's form requests —
-`ApplicationData::fromValidated()`, `OrganizationData::fromValidated()` — and those refuse to build a
+`ApplicationData::fromValidated()`, `OrganisationData::fromValidated()` — and those refuse to build a
 payload whose property they do not carry, so a field added for the UI reaches the API or fails loudly.
 `tests/Feature/Api/AdminApiApplicationFieldParityTest.php` walks `ApplicationData`'s properties by
 reflection and asserts each one is accepted by the create validation and present in the API resource (#186).

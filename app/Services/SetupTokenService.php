@@ -20,6 +20,10 @@ final class SetupTokenService
 {
     private const int TOKEN_LENGTH = 48;
 
+    private const string HASH_ALGORITHM = 'sha256';
+
+    private const int SCHEMA_VERSION = 1;
+
     private const array STATE_SETTING = [
         'scope' => SettingsRepositoryService::SCOPE_INSTANCE,
         'scope_id' => '',
@@ -42,7 +46,9 @@ final class SetupTokenService
 
             $token = Str::random(self::TOKEN_LENGTH);
             $setting->update(['value' => [
-                'hash' => hash('sha256', $token),
+                'hash' => hash(self::HASH_ALGORITHM, $token),
+                'alg' => self::HASH_ALGORITHM,
+                'schema_version' => self::SCHEMA_VERSION,
                 'expires_at' => now()->addHour()->getTimestamp(),
             ]]);
 
@@ -78,8 +84,10 @@ final class SetupTokenService
     private function matches(mixed $state, #[SensitiveParameter] string $token): bool
     {
         return is_array($state) && is_string($state['hash'] ?? null)
+            && ($state['alg'] ?? null) === self::HASH_ALGORITHM
+            && ($state['schema_version'] ?? null) === self::SCHEMA_VERSION
             && is_int($state['expires_at'] ?? null) && $state['expires_at'] > now()->getTimestamp()
-            && hash_equals($state['hash'], hash('sha256', $token));
+            && hash_equals($state['hash'], hash(self::HASH_ALGORITHM, $token));
     }
 
     private function hasUsers(): bool

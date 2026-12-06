@@ -82,6 +82,16 @@ final class InstallCommand extends Command
             $env = $this->setEnv($env, 'APP_KEY', $preservedAppKey);
         }
 
+        foreach ([
+            'OIDC_TOKEN_ENCRYPTION_KEY' => 'oidc.token_encryption_key',
+            'PASSKEYS_USER_HANDLE_SECRET' => 'fortify.passkeys.user_handle_secret',
+        ] as $secretName => $configKey) {
+            $secret = $this->resolvePreservedSecret($envPath, $secretName, $configKey)
+                ?? bin2hex(random_bytes(32));
+            $env = $this->setEnv($env, $secretName, $secret);
+            config([$configKey => $secret]);
+        }
+
         File::put($envPath, $env);
         $this->components->info('Wrote .env');
 
@@ -257,6 +267,17 @@ final class InstallCommand extends Command
         File::put($envPath, $this->setEnv($env, 'APP_KEY', $key));
         config(['app.key' => $key]);
         $this->components->info('Application key set.');
+    }
+
+    private function resolvePreservedSecret(string $envPath, string $secretName, string $configKey): ?string
+    {
+        if (File::exists($envPath) && preg_match('/^'.preg_quote($secretName, '/').'=(.*)$/m', File::get($envPath), $matches) === 1) {
+            $secret = $this->unwrapEnvValue(trim($matches[1]));
+        } else {
+            $secret = config($configKey);
+        }
+
+        return is_string($secret) && strlen($secret) >= 32 ? $secret : null;
     }
 
     /**

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
-use App\Actions\AcceptOrganizationInvitationAction;
-use App\Models\OrganizationInvitation;
+use App\Actions\AcceptOrganisationInvitationAction;
+use App\Models\OrganisationInvitation;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,9 +21,9 @@ final class AcceptInvitationController extends Controller
 {
     public function show(Request $request, string $token): Response
     {
-        $invitation = OrganizationInvitation::query()
-            ->with('organization:id,name,slug')
-            ->where('token_hash', hash('sha256', $token))
+        $invitation = OrganisationInvitation::query()
+            ->with('organisation:id,name,slug')
+            ->forToken($token)
             ->first();
 
         if ($invitation === null || $invitation->accepted_at !== null) {
@@ -33,7 +33,7 @@ final class AcceptInvitationController extends Controller
         if ($invitation->expires_at->lte(Date::now())) {
             return Inertia::render('auth/accept-invitation', [
                 'status' => 'expired',
-                'organizationName' => $invitation->organization?->name,
+                'organisationName' => $invitation->organisation?->name,
                 'email' => $invitation->email,
                 'token' => $token,
             ]);
@@ -44,7 +44,7 @@ final class AcceptInvitationController extends Controller
 
             return Inertia::render('auth/accept-invitation', [
                 'status' => 'guest',
-                'organizationName' => $invitation->organization?->name,
+                'organisationName' => $invitation->organisation?->name,
                 'email' => $invitation->email,
                 'token' => $token,
             ]);
@@ -52,7 +52,7 @@ final class AcceptInvitationController extends Controller
 
         return Inertia::render('auth/accept-invitation', [
             'status' => 'ready',
-            'organizationName' => $invitation->organization?->name,
+            'organisationName' => $invitation->organisation?->name,
             'email' => $invitation->email,
             'token' => $token,
         ]);
@@ -61,7 +61,7 @@ final class AcceptInvitationController extends Controller
     public function store(
         Request $request,
         string $token,
-        AcceptOrganizationInvitationAction $acceptOrganizationInvitationAction,
+        AcceptOrganisationInvitationAction $acceptOrganisationInvitationAction,
     ): RedirectResponse {
         /** @var User|null $user */
         $user = $request->user();
@@ -73,13 +73,13 @@ final class AcceptInvitationController extends Controller
         }
 
         try {
-            $invitation = $acceptOrganizationInvitationAction->execute($token, $user);
+            $invitation = $acceptOrganisationInvitationAction->execute($token, $user);
         } catch (ValidationException $exception) {
             throw $exception;
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('You joined the organisation.')]);
 
-        return to_route('organizations.show', $invitation->organization);
+        return to_route('organisations.show', $invitation->organisation);
     }
 }

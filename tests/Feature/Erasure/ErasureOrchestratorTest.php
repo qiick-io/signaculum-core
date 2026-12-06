@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-use App\Actions\AddOrganizationMemberAction;
+use App\Actions\AddOrganisationMemberAction;
 use App\Actions\DeleteUserAction;
 use App\Actions\ReactivateUserAction;
 use App\Actions\UpdateUserAction;
 use App\Enums\ActivityEventEnum;
-use App\Enums\OrganizationRoleEnum;
+use App\Enums\OrganisationRoleEnum;
 use App\Enums\WebhookEventEnum;
 use App\Models\Activity;
 use App\Models\ApiKey;
 use App\Models\ErasureRequest;
-use App\Models\Organization;
-use App\Models\OrganizationMembership;
+use App\Models\Organisation;
+use App\Models\OrganisationMembership;
 use App\Models\User;
 use App\Services\ErasureOrchestratorService;
 use App\Services\WebhookDispatcherService;
@@ -249,7 +249,7 @@ it('keeps an account with an open case locked and frozen, and announces nothing 
 
     expect(fn () => app(ReactivateUserAction::class)->execute($user))->toThrow(ValidationException::class)
         ->and(fn () => app(UpdateUserAction::class)->execute($user, 'Back', null, 'back@example.test', null))->toThrow(ValidationException::class)
-        ->and(fn () => app(AddOrganizationMemberAction::class)->execute(Organization::factory()->create(), $user, [OrganizationRoleEnum::Member->value]))->toThrow(ValidationException::class)
+        ->and(fn () => app(AddOrganisationMemberAction::class)->execute(Organisation::factory()->create(), $user, [OrganisationRoleEnum::Member->value]))->toThrow(ValidationException::class)
         ->and($user->fresh()?->is_active)->toBeFalse()
         ->and($user->fresh()?->email)->toBe('erase-me@example.test')
         ->and(WebhookDelivery::query()->where('event_type', 'user.deleted')->count())->toBe(0);
@@ -264,15 +264,15 @@ it('keeps an account with an open case locked and frozen, and announces nothing 
 it('scrubs the person from audit rows someone else caused', function (): void {
     $inviter = User::factory()->create();
     $user = erasableUser();
-    $organization = Organization::factory()->create();
-    activity('organizations')->causedBy($inviter)->performedOn($organization)->event('organization_invitation_created')
+    $organisation = Organisation::factory()->create();
+    activity('organisations')->causedBy($inviter)->performedOn($organisation)->event('organisation_invitation_created')
         ->withProperties(['email' => 'Erase-Me@example.test', 'roles' => ['member']])->log('Invitation created');
-    activity('organizations')->causedBy($inviter)->performedOn($organization)->event('organization_invitation_created')
+    activity('organisations')->causedBy($inviter)->performedOn($organisation)->event('organisation_invitation_created')
         ->withProperties(['email' => 'erase_me@example.test'])->log('Invitation created');
 
     app(DeleteUserAction::class)->execute($user);
 
-    $rows = Activity::query()->where('event', 'organization_invitation_created')->orderBy('id')->get();
+    $rows = Activity::query()->where('event', 'organisation_invitation_created')->orderBy('id')->get();
 
     expect($rows[0]->properties['email'])->toBe('[erased]')
         // The request data belongs to whoever acted.
@@ -283,15 +283,15 @@ it('scrubs the person from audit rows someone else caused', function (): void {
 
 it('removes the memberships and survives a taken tombstone value', function (): void {
     $user = erasableUser();
-    $organization = Organization::factory()->create();
-    app(AddOrganizationMemberAction::class)->execute($organization, $user, [OrganizationRoleEnum::Owner->value]);
+    $organisation = Organisation::factory()->create();
+    app(AddOrganisationMemberAction::class)->execute($organisation, $user, [OrganisationRoleEnum::Owner->value]);
     User::factory()->create(['email' => 'deleted+'.$user->subject.'@example.invalid', 'username' => 'deleted_'.str_replace('-', '', $user->subject)]);
 
     expect(app(DeleteUserAction::class)->execute($user))->toBeTrue();
 
     $tombstone = User::withTrashed()->findOrFail($user->id);
 
-    expect(OrganizationMembership::query()->where('user_id', $user->id)->count())->toBe(0)
+    expect(OrganisationMembership::query()->where('user_id', $user->id)->count())->toBe(0)
         ->and($tombstone->email)->toStartWith('deleted+'.$user->subject.'.')
         ->and($tombstone->email)->toEndWith('@example.invalid')
         ->and($tombstone->username)->toStartWith('deleted_'.str_replace('-', '', $user->subject).'_');

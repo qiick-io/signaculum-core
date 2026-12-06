@@ -8,15 +8,12 @@ use App\Data\LogoutTokenRequestData;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\Date;
 use InvalidArgumentException;
-use Lcobucci\JWT\Configuration;
 use Lcobucci\JWT\Encoding\ChainedFormatter;
-use Lcobucci\JWT\Signer\Key\InMemory;
-use Lcobucci\JWT\Signer\Rsa\Sha256;
 use LogicException;
 use stdClass;
 
 /**
- * Mint RS256 `logout_token` JWTs (OIDC Back-Channel Logout 1.0 §2.4).
+ * Mint signed `logout_token` JWTs (OIDC Back-Channel Logout 1.0 §2.4).
  *
  * Header `typ` is `logout+jwt`. Claims include a unique `jti`, the logout `events`
  * member, `sid` and/or `sub`, and never a `nonce`.
@@ -39,11 +36,7 @@ final class LogoutTokenService
 
         $signingKey = $this->signingKeyService->activeKey();
 
-        $jwtConfiguration = Configuration::forAsymmetricSigner(
-            new Sha256,
-            InMemory::plainText($this->nonEmpty($signingKey->private_key)),
-            InMemory::plainText($this->nonEmpty($signingKey->public_key)),
-        );
+        $jwtConfiguration = $this->signingKeyService->signingConfiguration($signingKey);
 
         // Same Laravel clock as id_token issuance so freezeTime() covers logout_token iat/exp.
         $issuedAt = new DateTimeImmutable('@'.Date::now()->getTimestamp());

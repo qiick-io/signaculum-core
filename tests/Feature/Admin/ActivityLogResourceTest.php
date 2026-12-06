@@ -5,7 +5,7 @@ declare(strict_types=1);
 use App\Actions\EnsureInstanceServicePrincipalAction;
 use App\Http\Resources\ActivityLogResource;
 use App\Models\Activity;
-use App\Models\OrganizationInvitation;
+use App\Models\OrganisationInvitation;
 use App\Models\Principal;
 use App\Models\User;
 use App\Models\UserGroup;
@@ -101,5 +101,5 @@ it('labels a subject by its trimmed name or url, and by its id when that is empt
 });
 
 it('refuses to label a subject it has no arm for', function (): void {
-    subjectLabelOf(new OrganizationInvitation);
-})->throws(LogicException::class, 'No activity subject label for App\Models\OrganizationInvitation; add an arm in ActivityLogResource::subjectLabel().');
+    subjectLabelOf(new OrganisationInvitation);
+})->throws(LogicException::class, 'No activity subject label for App\Models\OrganisationInvitation; add an arm in ActivityLogResource::subjectLabel().');

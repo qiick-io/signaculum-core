@@ -1,56 +1,24 @@
 # Key rotation and backup
 
-Signaculum uses two key sets. Losing either breaks token issuance or verification for existing clients.
+Back up the database, the Passport key files and the deployment secrets together. Restore the same issuer URL and key material to preserve token verification and passkey handles.
 
-## What to back up
+## OIDC signing keys
 
-| Material          | Where                                                   | Notes                                                                                                                            |
-| ----------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| **APP_KEY**       | `.env`                                                  | Encrypts signing-key private material at rest and other Laravel encrypted casts. Losing it makes stored private keys unreadable. |
-| **Passport keys** | `storage/oauth-private.key`, `storage/oauth-public.key` | Access / refresh token cryptography (League OAuth2 / Passport). Created by `passport:keys` during `signaculum:install`.          |
-| **Database**      | Your DB volume / dump                                   | Includes `signing_keys` (id_token JWKS), `oauth_*`, users, organisations, activity log.                                          |
-| **`.env`**        | Secure secret store                                     | Issuer URL (`APP_URL` / `OIDC_ISSUER`), DB credentials, mail, etc. Never commit it.                                              |
+Signaculum signs ID and logout tokens with RS256 by default (3072-bit RSA). It also supports ES256 (P-256). Each key stores its algorithm and an RFC 7638 SHA-256 JWK thumbprint as its `kid`. Operators should confirm their relying parties support ES256 before switching. Access-token signing is managed by Passport. Relying parties treat access tokens as opaque and use introspection or userinfo.
 
-Do **not** commit private keys or `.env`. Signing keys are generated on the server and stay there.
+1. To switch algorithms, set `OIDC_SIGNING_ALGORITHM` to `RS256` or `ES256` and refresh the deployed configuration.
+2. Run `php artisan signaculum:rotate-signing-key`. The first key activates immediately. Subsequent keys appear in the JWKS and discovery one hour before they can sign. Only one successor is staged at a time.
+3. At the reported activation time, the next token issuance or manual rotation activates the staged key. The previous private key is cleared. Its public key stays in the JWKS for `OIDC_SIGNING_KEY_OVERLAP_HOURS` (24 by default), then remains in the database to verify older logout hints.
 
-Suggested backup cadence: database dump + copy of `storage/oauth-*.key` and a sealed copy of `.env` / `APP_KEY` after every install and before every upgrade.
+Keep the overlap longer than the ID-token lifetime, logout-token lifetime and clock skew. The JWKS caches for 300 seconds and discovery for one hour. Unknown or invalid key formats are excluded from the JWKS. The schema allows larger keys and algorithm identifiers, but future algorithms need JOSE and relying-party support.
 
-## id_token signing keys (JWKS)
+Regular signing-key rotation leaves refresh tokens usable. For compromise response, follow the [incident runbook](./runbooks/incident.md).
 
-- Algorithm **RS256**, RSA **3072-bit**, `kid` = RFC 7638 JWK thumbprint.
-- Public keys: `GET /.well-known/jwks.json` (`Cache-Control: public, max-age=300`).
-- Private key: column `signing_keys.private_key`, encrypted with `APP_KEY`.
+## Application and Passport material
 
-### Rotate
+- Set a new `APP_KEY` and move the previous value into `APP_PREVIOUS_KEYS`. Keep previous keys until every retained encrypted value and backup that needs them is accounted for. Run `php artisan settings:reencrypt` to re-encrypt package-managed secrets. Laravel still needs the old key for older encrypted columns and cookies.
+- `OIDC_TOKEN_ENCRYPTION_KEY` independently encrypts Passport authorization codes and refresh tokens. It is stable across `APP_KEY` rotation. Replacing it invalidates issued refresh tokens and outstanding codes.
+- `PASSKEYS_USER_HANDLE_SECRET` independently derives WebAuthn user handles. Keep it stable. Replacing it changes the handle used for new registrations.
+- Replace `storage/oauth-private.key` and `storage/oauth-public.key` with `php artisan passport:keys --force` when needed. Existing access tokens signed by the old key stop verifying.
 
-```bash
-php artisan signaculum:rotate-signing-key
-```
-
-The new key signs from that moment. The previous key is marked `retired_at` but **stays in the JWKS** for `OIDC_SIGNING_KEY_OVERLAP_HOURS` (default **24**), so id_tokens issued just before rotation still verify. Clients refetch JWKS when they meet an unknown `kid`.
-
-Run once at install (`signaculum:install` does this) and on a schedule afterwards (for example every 90 days). After a suspected compromise: rotate immediately, shorten sessions if needed, and treat Passport key replacement as a separate incident response step.
-
-### Overlap configuration
-
-```env
-OIDC_SIGNING_KEY_OVERLAP_HOURS=24
-```
-
-See `config/oidc.php`. Do not set the overlap shorter than your longest realistic id_token lifetime plus client clock skew.
-
-## Passport keys
-
-```bash
-php artisan passport:keys --force
-```
-
-Only when replacing compromised or lost Passport keys. Existing access and refresh tokens become invalid; users sign in again. Prefer restoring from backup over regenerating when keys were merely misplaced on a new host.
-
-## Restore checklist
-
-1. Restore the database.
-2. Restore `.env` with the **same** `APP_KEY`.
-3. Restore `storage/oauth-private.key` and `storage/oauth-public.key` (mode `600` / `644` as appropriate).
-4. `php artisan optimize:clear` and confirm `GET /health/ready` and JWKS.
-5. Do **not** run `signaculum:rotate-signing-key` unless you intend to retire the restored active key.
+See the [secrets inventory](./runbooks/secrets.md) and [backup and restore procedures](./runbooks/backup.md).

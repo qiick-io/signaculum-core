@@ -18,7 +18,7 @@ final class CreateFirstOwnerAction
     public function __construct(
         private readonly SetupTokenService $setupTokens,
         private readonly CreateUserAction $createUser,
-        private readonly CreateOrganizationAction $createOrganisation,
+        private readonly CreateOrganisationAction $createOrganisation,
         private readonly SuperAdminGuardService $superAdminGuard,
         private readonly ResourceRoleWriteContextService $roles,
     ) {}

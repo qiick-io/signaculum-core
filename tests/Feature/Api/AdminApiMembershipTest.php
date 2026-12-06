@@ -3,125 +3,125 @@
 declare(strict_types=1);
 
 use App\Enums\ApiKeyScopeEnum;
-use App\Enums\OrganizationRoleEnum;
-use App\Exceptions\LastOrganizationOwnerException;
-use App\Models\Organization;
-use App\Models\OrganizationMembership;
+use App\Enums\OrganisationRoleEnum;
+use App\Exceptions\LastOrganisationOwnerException;
+use App\Models\Organisation;
+use App\Models\OrganisationMembership;
 use App\Models\User;
 
 /**
- * Admin REST API `/api/v1/organizations/{organization}/memberships` (#180).
+ * Admin REST API `/api/v1/organizations/{organisation}/memberships` (#180).
  *
  * Membership is addressed by the member's `subject` (never the numeric id) and always under an
  * organisation, so the refusals that matter are the scope and a member who does not belong to
  * the organisation in the path.
  */
-function membershipApiOrganization(string $slug, ?User $owner = null): Organization
+function membershipApiOrganisation(string $slug, ?User $owner = null): Organisation
 {
-    return createOrganizationWithOwner($owner ?? User::factory()->create(), ['slug' => $slug]);
+    return createOrganisationWithOwner($owner ?? User::factory()->create(), ['slug' => $slug]);
 }
 
-function membershipRolesOf(Organization $organization, User $member): ?array
+function membershipRolesOf(Organisation $organisation, User $member): ?array
 {
-    return OrganizationMembership::query()
-        ->where('organization_id', $organization->getKey())
+    return OrganisationMembership::query()
+        ->where('organisation_id', $organisation->getKey())
         ->where('user_id', $member->getKey())
         ->first()?->roles;
 }
 
 it('refuses every memberships endpoint without a key, and changes no membership', function (): void {
     $owner = User::factory()->create();
-    $organization = membershipApiOrganization('no-key-memberships', $owner);
+    $organisation = membershipApiOrganisation('no-key-memberships', $owner);
     $outsider = User::factory()->create();
 
     foreach ([
-        fn () => $this->getJson('/api/v1/organizations/no-key-memberships/memberships'),
-        fn () => $this->postJson('/api/v1/organizations/no-key-memberships/memberships', [
+        fn () => $this->getJson('/api/v1/organizations/'.$organisation->id.'/memberships'),
+        fn () => $this->postJson('/api/v1/organizations/'.$organisation->id.'/memberships', [
             'user_id' => $outsider->subject,
-            'roles' => [OrganizationRoleEnum::Member->value],
+            'roles' => [OrganisationRoleEnum::Member->value],
         ]),
-        fn () => $this->patchJson('/api/v1/organizations/no-key-memberships/memberships/'.$owner->subject, [
-            'roles' => [OrganizationRoleEnum::Member->value],
+        fn () => $this->patchJson('/api/v1/organizations/'.$organisation->id.'/memberships/'.$owner->subject, [
+            'roles' => [OrganisationRoleEnum::Member->value],
         ]),
-        fn () => $this->deleteJson('/api/v1/organizations/no-key-memberships/memberships/'.$owner->subject),
+        fn () => $this->deleteJson('/api/v1/organizations/'.$organisation->id.'/memberships/'.$owner->subject),
     ] as $call) {
         $call()
             ->assertUnauthorized()
             ->assertExactJson(['message' => 'Missing API key.', 'error' => 'invalid_token']);
     }
 
-    expect(membershipRolesOf($organization, $outsider))->toBeNull()
-        ->and(membershipRolesOf($organization, $owner))->toBe([OrganizationRoleEnum::Owner->value]);
+    expect(membershipRolesOf($organisation, $outsider))->toBeNull()
+        ->and(membershipRolesOf($organisation, $owner))->toBe([OrganisationRoleEnum::Owner->value]);
 });
 
 it('refuses a read key on the memberships write endpoints, and changes no membership', function (): void {
-    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganizationsRead->value]);
+    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganisationsRead->value]);
     $owner = User::factory()->create();
-    $organization = membershipApiOrganization('read-key-memberships', $owner);
+    $organisation = membershipApiOrganisation('read-key-memberships', $owner);
     $outsider = User::factory()->create();
 
     $this->withToken($plain)
-        ->postJson('/api/v1/organizations/read-key-memberships/memberships', [
+        ->postJson('/api/v1/organizations/'.$organisation->id.'/memberships', [
             'user_id' => $outsider->subject,
-            'roles' => [OrganizationRoleEnum::Member->value],
+            'roles' => [OrganisationRoleEnum::Member->value],
         ])
         ->assertForbidden()
         ->assertHeader('WWW-Authenticate', 'Bearer error="insufficient_scope", scope="organizations:write"');
 
     $this->withToken($plain)
-        ->patchJson('/api/v1/organizations/read-key-memberships/memberships/'.$owner->subject, [
-            'roles' => [OrganizationRoleEnum::Member->value],
+        ->patchJson('/api/v1/organizations/'.$organisation->id.'/memberships/'.$owner->subject, [
+            'roles' => [OrganisationRoleEnum::Member->value],
         ])
         ->assertForbidden()
         ->assertJsonPath('scope', 'organizations:write');
 
     $this->withToken($plain)
-        ->deleteJson('/api/v1/organizations/read-key-memberships/memberships/'.$owner->subject)
+        ->deleteJson('/api/v1/organizations/'.$organisation->id.'/memberships/'.$owner->subject)
         ->assertForbidden()
         ->assertJsonPath('scope', 'organizations:write');
 
     // The read key may still list; nothing it was refused happened.
-    $this->withToken($plain)->getJson('/api/v1/organizations/read-key-memberships/memberships')->assertOk();
+    $this->withToken($plain)->getJson('/api/v1/organizations/'.$organisation->id.'/memberships')->assertOk();
 
-    expect(membershipRolesOf($organization, $outsider))->toBeNull()
-        ->and(membershipRolesOf($organization, $owner))->toBe([OrganizationRoleEnum::Owner->value]);
+    expect(membershipRolesOf($organisation, $outsider))->toBeNull()
+        ->and(membershipRolesOf($organisation, $owner))->toBe([OrganisationRoleEnum::Owner->value]);
 });
 
 it('refuses a key scoped to another resource on the memberships list', function (): void {
     ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::UsersWrite->value]);
-    membershipApiOrganization('wrong-scope-memberships');
+    $organisation = membershipApiOrganisation('wrong-scope-memberships');
 
-    $this->withToken($plain)->getJson('/api/v1/organizations/wrong-scope-memberships/memberships')
+    $this->withToken($plain)->getJson('/api/v1/organizations/'.$organisation->id.'/memberships')
         ->assertForbidden()
         ->assertJsonPath('scope', 'organizations:read');
 });
 
-it('answers 404 when the organization in the path does not exist', function (): void {
-    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganizationsWrite->value]);
+it('answers 404 when the organisation in the path does not exist', function (): void {
+    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganisationsWrite->value]);
     $someone = User::factory()->create();
 
     $this->withToken($plain)->getJson('/api/v1/organizations/ghost-org/memberships')->assertNotFound();
     $this->withToken($plain)->postJson('/api/v1/organizations/ghost-org/memberships', [
         'user_id' => $someone->subject,
-        'roles' => [OrganizationRoleEnum::Member->value],
+        'roles' => [OrganisationRoleEnum::Member->value],
     ])->assertNotFound();
     $this->withToken($plain)->patchJson('/api/v1/organizations/ghost-org/memberships/'.$someone->subject, [
-        'roles' => [OrganizationRoleEnum::Member->value],
+        'roles' => [OrganisationRoleEnum::Member->value],
     ])->assertNotFound();
     $this->withToken($plain)->deleteJson('/api/v1/organizations/ghost-org/memberships/'.$someone->subject)->assertNotFound();
 });
 
 it('refuses a malformed add-member payload field by field', function (array $payload, array $invalidFields): void {
-    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganizationsWrite->value]);
-    $organization = membershipApiOrganization('malformed-memberships');
-    $membershipsBefore = OrganizationMembership::query()->where('organization_id', $organization->getKey())->count();
+    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganisationsWrite->value]);
+    $organisation = membershipApiOrganisation('malformed-memberships');
+    $membershipsBefore = OrganisationMembership::query()->where('organisation_id', $organisation->getKey())->count();
 
     $this->withToken($plain)
-        ->postJson('/api/v1/organizations/malformed-memberships/memberships', $payload)
+        ->postJson('/api/v1/organizations/'.$organisation->id.'/memberships', $payload)
         ->assertUnprocessable()
         ->assertJsonValidationErrors($invalidFields);
 
-    expect(OrganizationMembership::query()->where('organization_id', $organization->getKey())->count())
+    expect(OrganisationMembership::query()->where('organisation_id', $organisation->getKey())->count())
         ->toBe($membershipsBefore);
 })->with([
     'nothing at all' => [[], ['user_id', 'roles']],
@@ -133,13 +133,13 @@ it('refuses a malformed add-member payload field by field', function (array $pay
 ]);
 
 it('refuses an unknown role on add and on update, and changes no roles', function (): void {
-    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganizationsWrite->value]);
+    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganisationsWrite->value]);
     $owner = User::factory()->create();
-    $organization = membershipApiOrganization('bad-roles-memberships', $owner);
+    $organisation = membershipApiOrganisation('bad-roles-memberships', $owner);
     $outsider = User::factory()->create();
 
     $this->withToken($plain)
-        ->postJson('/api/v1/organizations/bad-roles-memberships/memberships', [
+        ->postJson('/api/v1/organizations/'.$organisation->id.'/memberships', [
             'user_id' => $outsider->subject,
             'roles' => ['superuser'],
         ])
@@ -147,96 +147,96 @@ it('refuses an unknown role on add and on update, and changes no roles', functio
         ->assertJsonValidationErrors(['roles.0']);
 
     $this->withToken($plain)
-        ->patchJson('/api/v1/organizations/bad-roles-memberships/memberships/'.$owner->subject, [
-            'roles' => [OrganizationRoleEnum::Owner->value, 'instance-admin'],
+        ->patchJson('/api/v1/organizations/'.$organisation->id.'/memberships/'.$owner->subject, [
+            'roles' => [OrganisationRoleEnum::Owner->value, 'instance-admin'],
         ])
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['roles.1']);
 
-    expect(membershipRolesOf($organization, $outsider))->toBeNull()
-        ->and(membershipRolesOf($organization, $owner))->toBe([OrganizationRoleEnum::Owner->value]);
+    expect(membershipRolesOf($organisation, $outsider))->toBeNull()
+        ->and(membershipRolesOf($organisation, $owner))->toBe([OrganisationRoleEnum::Owner->value]);
 });
 
 it('refuses to add a user who is already a member', function (): void {
-    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganizationsWrite->value]);
+    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganisationsWrite->value]);
     $owner = User::factory()->create();
-    membershipApiOrganization('duplicate-memberships', $owner);
+    $organisation = membershipApiOrganisation('duplicate-memberships', $owner);
 
     $this->withToken($plain)
-        ->postJson('/api/v1/organizations/duplicate-memberships/memberships', [
+        ->postJson('/api/v1/organizations/'.$organisation->id.'/memberships', [
             'user_id' => $owner->subject,
-            'roles' => [OrganizationRoleEnum::Member->value],
+            'roles' => [OrganisationRoleEnum::Member->value],
         ])
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['user_id']);
 
-    expect(OrganizationMembership::query()
+    expect(OrganisationMembership::query()
         ->where('user_id', $owner->getKey())
         ->count())->toBe(1);
 });
 
 it('will not reach across organisations to a membership that is not in the path', function (): void {
-    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganizationsWrite->value]);
+    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganisationsWrite->value]);
     $otherOwner = User::factory()->create();
-    $otherOrganization = membershipApiOrganization('other-org-memberships', $otherOwner);
-    membershipApiOrganization('target-org-memberships');
+    $otherOrganisation = membershipApiOrganisation('other-org-memberships', $otherOwner);
+    $targetOrganisation = membershipApiOrganisation('target-org-memberships');
 
     // `other-org-memberships`' owner is addressed under a different organisation.
     $this->withToken($plain)
-        ->patchJson('/api/v1/organizations/target-org-memberships/memberships/'.$otherOwner->subject, [
-            'roles' => [OrganizationRoleEnum::Member->value],
+        ->patchJson('/api/v1/organizations/'.$targetOrganisation->id.'/memberships/'.$otherOwner->subject, [
+            'roles' => [OrganisationRoleEnum::Member->value],
         ])
         ->assertNotFound();
 
     $this->withToken($plain)
-        ->deleteJson('/api/v1/organizations/target-org-memberships/memberships/'.$otherOwner->subject)
+        ->deleteJson('/api/v1/organizations/'.$targetOrganisation->id.'/memberships/'.$otherOwner->subject)
         ->assertNotFound();
 
-    expect(membershipRolesOf($otherOrganization, $otherOwner))->toBe([OrganizationRoleEnum::Owner->value]);
+    expect(membershipRolesOf($otherOrganisation, $otherOwner))->toBe([OrganisationRoleEnum::Owner->value]);
 });
 
 it('answers 404 for a subject that belongs to no account', function (): void {
-    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganizationsWrite->value]);
-    membershipApiOrganization('unknown-subject-memberships');
+    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganisationsWrite->value]);
+    $organisation = membershipApiOrganisation('unknown-subject-memberships');
 
     $this->withToken($plain)
-        ->patchJson('/api/v1/organizations/unknown-subject-memberships/memberships/not-a-subject', [
-            'roles' => [OrganizationRoleEnum::Member->value],
+        ->patchJson('/api/v1/organizations/'.$organisation->id.'/memberships/not-a-subject', [
+            'roles' => [OrganisationRoleEnum::Member->value],
         ])
         ->assertNotFound();
 
     $this->withToken($plain)
-        ->deleteJson('/api/v1/organizations/unknown-subject-memberships/memberships/not-a-subject')
+        ->deleteJson('/api/v1/organizations/'.$organisation->id.'/memberships/not-a-subject')
         ->assertNotFound();
 });
 
 it('lists the memberships of one organisation and nobody else', function (): void {
-    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganizationsRead->value]);
+    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganisationsRead->value]);
     $owner = User::factory()->create(['email' => 'owner@example.test']);
-    $organization = membershipApiOrganization('listed-memberships', $owner);
+    $organisation = membershipApiOrganisation('listed-memberships', $owner);
     $member = User::factory()->create(['email' => 'member@example.test']);
-    OrganizationMembership::query()->create([
-        'organization_id' => $organization->getKey(),
+    OrganisationMembership::query()->create([
+        'organisation_id' => $organisation->getKey(),
         'user_id' => $member->getKey(),
-        'roles' => [OrganizationRoleEnum::Member->value, OrganizationRoleEnum::Billing->value],
+        'roles' => [OrganisationRoleEnum::Member->value, OrganisationRoleEnum::Billing->value],
     ]);
 
     // A member of another organisation must not appear in this list.
     $elsewhere = User::factory()->create(['email' => 'elsewhere@example.test']);
-    membershipApiOrganization('unlisted-memberships', $elsewhere);
+    membershipApiOrganisation('unlisted-memberships', $elsewhere);
 
     $response = $this->withToken($plain)
-        ->getJson('/api/v1/organizations/listed-memberships/memberships')
+        ->getJson('/api/v1/organizations/'.$organisation->id.'/memberships')
         ->assertOk()
         ->assertJsonCount(2, 'data')
         ->assertJsonPath('data.0.user_id', $owner->subject)
         ->assertJsonPath('data.0.email', 'owner@example.test')
-        ->assertJsonPath('data.0.roles', [OrganizationRoleEnum::Owner->value])
-        ->assertJsonPath('data.0.organization_id', $organization->getKey())
+        ->assertJsonPath('data.0.roles', [OrganisationRoleEnum::Owner->value])
+        ->assertJsonPath('data.0.organization_id', $organisation->getKey())
         ->assertJsonPath('data.1.email', 'member@example.test')
         ->assertJsonPath('data.1.roles', [
-            OrganizationRoleEnum::Member->value,
-            OrganizationRoleEnum::Billing->value,
+            OrganisationRoleEnum::Member->value,
+            OrganisationRoleEnum::Billing->value,
         ])
         ->assertJsonStructure(['data' => [['created_at', 'updated_at']]]);
 
@@ -244,116 +244,116 @@ it('lists the memberships of one organisation and nobody else', function (): voi
 });
 
 it('adds a member with the requested roles, de-duplicated', function (): void {
-    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganizationsWrite->value]);
-    $organization = membershipApiOrganization('add-memberships');
+    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganisationsWrite->value]);
+    $organisation = membershipApiOrganisation('add-memberships');
     $newMember = User::factory()->create(['email' => 'new@example.test']);
 
     $this->withToken($plain)
-        ->postJson('/api/v1/organizations/add-memberships/memberships', [
+        ->postJson('/api/v1/organizations/'.$organisation->id.'/memberships', [
             'user_id' => $newMember->subject,
             'roles' => [
-                OrganizationRoleEnum::Member->value,
-                OrganizationRoleEnum::Member->value,
-                OrganizationRoleEnum::Billing->value,
+                OrganisationRoleEnum::Member->value,
+                OrganisationRoleEnum::Member->value,
+                OrganisationRoleEnum::Billing->value,
             ],
         ])
         ->assertCreated()
         ->assertJsonPath('data.user_id', $newMember->subject)
         ->assertJsonPath('data.email', 'new@example.test')
         ->assertJsonPath('data.roles', [
-            OrganizationRoleEnum::Member->value,
-            OrganizationRoleEnum::Billing->value,
+            OrganisationRoleEnum::Member->value,
+            OrganisationRoleEnum::Billing->value,
         ]);
 
-    expect(membershipRolesOf($organization, $newMember))->toBe([
-        OrganizationRoleEnum::Member->value,
-        OrganizationRoleEnum::Billing->value,
+    expect(membershipRolesOf($organisation, $newMember))->toBe([
+        OrganisationRoleEnum::Member->value,
+        OrganisationRoleEnum::Billing->value,
     ]);
 });
 
 it('replaces a member roles rather than adding to them', function (): void {
-    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganizationsWrite->value]);
+    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganisationsWrite->value]);
     $owner = User::factory()->create();
-    $organization = membershipApiOrganization('update-memberships', $owner);
+    $organisation = membershipApiOrganisation('update-memberships', $owner);
     $member = User::factory()->create();
-    OrganizationMembership::query()->create([
-        'organization_id' => $organization->getKey(),
+    OrganisationMembership::query()->create([
+        'organisation_id' => $organisation->getKey(),
         'user_id' => $member->getKey(),
-        'roles' => [OrganizationRoleEnum::Member->value, OrganizationRoleEnum::Billing->value],
+        'roles' => [OrganisationRoleEnum::Member->value, OrganisationRoleEnum::Billing->value],
     ]);
 
     $this->withToken($plain)
-        ->patchJson('/api/v1/organizations/update-memberships/memberships/'.$member->subject, [
-            'roles' => [OrganizationRoleEnum::Admin->value],
+        ->patchJson('/api/v1/organizations/'.$organisation->id.'/memberships/'.$member->subject, [
+            'roles' => [OrganisationRoleEnum::Admin->value],
         ])
         ->assertOk()
-        ->assertJsonPath('data.roles', [OrganizationRoleEnum::Admin->value]);
+        ->assertJsonPath('data.roles', [OrganisationRoleEnum::Admin->value]);
 
-    expect(membershipRolesOf($organization, $member))->toBe([OrganizationRoleEnum::Admin->value]);
+    expect(membershipRolesOf($organisation, $member))->toBe([OrganisationRoleEnum::Admin->value]);
 });
 
 it('removes a member who is not the last owner', function (): void {
-    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganizationsWrite->value]);
+    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganisationsWrite->value]);
     $owner = User::factory()->create();
-    $organization = membershipApiOrganization('remove-memberships', $owner);
+    $organisation = membershipApiOrganisation('remove-memberships', $owner);
     $member = User::factory()->create();
-    OrganizationMembership::query()->create([
-        'organization_id' => $organization->getKey(),
+    OrganisationMembership::query()->create([
+        'organisation_id' => $organisation->getKey(),
         'user_id' => $member->getKey(),
-        'roles' => [OrganizationRoleEnum::Member->value],
+        'roles' => [OrganisationRoleEnum::Member->value],
     ]);
 
     $this->withToken($plain)
-        ->deleteJson('/api/v1/organizations/remove-memberships/memberships/'.$member->subject)
+        ->deleteJson('/api/v1/organizations/'.$organisation->id.'/memberships/'.$member->subject)
         ->assertNoContent();
 
-    expect(membershipRolesOf($organization, $member))->toBeNull()
-        ->and(membershipRolesOf($organization, $owner))->toBe([OrganizationRoleEnum::Owner->value]);
+    expect(membershipRolesOf($organisation, $member))->toBeNull()
+        ->and(membershipRolesOf($organisation, $owner))->toBe([OrganisationRoleEnum::Owner->value]);
 });
 
 /**
  * The organisation keeps its last owner. The web controller catches
- * {@see LastOrganizationOwnerException} and turns it into a validation error,
+ * {@see LastOrganisationOwnerException} and turns it into a validation error,
  * while the Admin API lets it escape as a 500 (reported with #180): what this test pins is the
  * refusal itself — the request does not succeed and the owner stays an owner. It passes
  * unchanged once the API returns the 422 it should.
  */
 it('keeps the last owner of an organisation on both update and delete', function (): void {
-    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganizationsWrite->value]);
+    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganisationsWrite->value]);
     $owner = User::factory()->create();
-    $organization = membershipApiOrganization('last-owner-memberships', $owner);
+    $organisation = membershipApiOrganisation('last-owner-memberships', $owner);
 
     $demotion = $this->withToken($plain)
-        ->patchJson('/api/v1/organizations/last-owner-memberships/memberships/'.$owner->subject, [
-            'roles' => [OrganizationRoleEnum::Member->value],
+        ->patchJson('/api/v1/organizations/'.$organisation->id.'/memberships/'.$owner->subject, [
+            'roles' => [OrganisationRoleEnum::Member->value],
         ]);
     $removal = $this->withToken($plain)
-        ->deleteJson('/api/v1/organizations/last-owner-memberships/memberships/'.$owner->subject);
+        ->deleteJson('/api/v1/organizations/'.$organisation->id.'/memberships/'.$owner->subject);
 
     expect($demotion->isSuccessful())->toBeFalse()
         ->and($removal->isSuccessful())->toBeFalse()
-        ->and(membershipRolesOf($organization, $owner))->toBe([OrganizationRoleEnum::Owner->value]);
+        ->and(membershipRolesOf($organisation, $owner))->toBe([OrganisationRoleEnum::Owner->value]);
 });
 
 it('lets the last owner be demoted once a second owner exists', function (): void {
-    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganizationsWrite->value]);
+    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganisationsWrite->value]);
     $owner = User::factory()->create();
-    $organization = membershipApiOrganization('second-owner-memberships', $owner);
+    $organisation = membershipApiOrganisation('second-owner-memberships', $owner);
     $successor = User::factory()->create();
 
     $this->withToken($plain)
-        ->postJson('/api/v1/organizations/second-owner-memberships/memberships', [
+        ->postJson('/api/v1/organizations/'.$organisation->id.'/memberships', [
             'user_id' => $successor->subject,
-            'roles' => [OrganizationRoleEnum::Owner->value],
+            'roles' => [OrganisationRoleEnum::Owner->value],
         ])
         ->assertCreated();
 
     $this->withToken($plain)
-        ->patchJson('/api/v1/organizations/second-owner-memberships/memberships/'.$owner->subject, [
-            'roles' => [OrganizationRoleEnum::Member->value],
+        ->patchJson('/api/v1/organizations/'.$organisation->id.'/memberships/'.$owner->subject, [
+            'roles' => [OrganisationRoleEnum::Member->value],
         ])
         ->assertOk();
 
-    expect(membershipRolesOf($organization, $owner))->toBe([OrganizationRoleEnum::Member->value])
-        ->and(membershipRolesOf($organization, $successor))->toBe([OrganizationRoleEnum::Owner->value]);
+    expect(membershipRolesOf($organisation, $owner))->toBe([OrganisationRoleEnum::Member->value])
+        ->and(membershipRolesOf($organisation, $successor))->toBe([OrganisationRoleEnum::Owner->value]);
 });

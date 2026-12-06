@@ -128,7 +128,7 @@ test('locked accounts get the generic send response and still cannot redeem a co
     $this->post(route('login.email-code.verify'), [
         'email' => 'locked@example.test',
         'code' => '111111',
-    ])->assertSessionHasErrors('email');
+    ])->assertSessionHasErrors('code');
 
     $this->assertGuest();
 });
@@ -141,6 +141,22 @@ test('unknown emails do not reveal whether the account exists', function () {
 
     Notification::assertNothingSent();
     expect(EmailLoginCode::query()->count())->toBe(0);
+});
+
+test('known and unknown email sends both perform the configured password hash', function () {
+    Notification::fake();
+    $user = User::factory()->create();
+    Hash::spy()->shouldReceive('make')->twice()
+        ->withArgs(fn (string $code): bool => ctype_digit($code) && strlen($code) === 6)
+        ->andReturn('test-digest');
+
+    foreach ([$user->email, 'unknown@example.test'] as $email) {
+        $this->post(route('login.email-code.store'), ['email' => $email])
+            ->assertRedirect(route('login.email-code.show', ['email' => $email]))
+            ->assertSessionDoesntHaveErrors();
+    }
+
+    expect(EmailLoginCode::query()->sole()->email)->toBe($user->email);
 });
 
 test('a user with two-factor enabled is challenged after a valid email code', function () {

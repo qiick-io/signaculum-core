@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Actions;
 
 use App\Enums\PrincipalTypeEnum;
-use App\Models\OrganizationMembership;
+use App\Models\OrganisationMembership;
 use App\Models\Principal;
 use App\Models\User;
 use App\Services\Access\ResourceEnrollmentService;
@@ -47,18 +47,18 @@ final class ReactivateUserAction
             Principal::query()
                 ->where('type', PrincipalTypeEnum::User->value)
                 ->where('user_id', $user->getKey())
-                ->whereIn('organisation_id', OrganizationMembership::query()
+                ->whereIn('organisation_id', OrganisationMembership::query()
                     ->where('user_id', $user->getKey())
-                    ->whereHas('organization')
-                    ->select('organization_id'))
+                    ->whereHas('organisation')
+                    ->select('organisation_id'))
                 ->whereNotNull('deactivated_at')
                 ->where('deactivation_reason', DeactivationReasonEnum::Admin->value)
                 ->update(['deactivated_at' => null, 'deactivation_reason' => null]);
 
-            OrganizationMembership::query()->where('user_id', $lockedUser->id)->whereHas('organization')
-                ->whereIn('organization_id', $lockedUser->principals()->where('type', PrincipalTypeEnum::User->value)
+            OrganisationMembership::query()->where('user_id', $lockedUser->id)->whereHas('organisation')
+                ->whereIn('organisation_id', $lockedUser->principals()->where('type', PrincipalTypeEnum::User->value)
                     ->whereNull('deactivated_at')->select('organisation_id'))
-                ->eachById(fn (OrganizationMembership $membership) => $this->enrollment->synchroniseMembership($membership, $lockedUser));
+                ->eachById(fn (OrganisationMembership $membership) => $this->enrollment->synchroniseMembership($membership, $lockedUser));
         });
 
         $user->refresh();

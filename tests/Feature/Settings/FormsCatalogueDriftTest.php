@@ -65,7 +65,7 @@ it('lists roles with their permissions on the settings roles page', function () 
 });
 
 it('shows the organisation name for organisation-scoped roles', function () {
-    $organisation = createOrganizationWithOwner($this->admin);
+    $organisation = createOrganisationWithOwner($this->admin);
     $role = Role::query()->create([
         'name' => 'org-scoped-reader',
         'guard_name' => 'web',

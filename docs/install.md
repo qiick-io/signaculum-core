@@ -59,10 +59,11 @@ Each link works once. Running the command again replaces the previous link. Setu
 
 ## Docker Compose quick start
 
-Store a stable `APP_KEY` in the Compose environment. For a fresh checkout with no `.env`, the first command generates one in a private file.
+Keep `APP_KEY`, `OIDC_TOKEN_ENCRYPTION_KEY` and `PASSKEYS_USER_HANDLE_SECRET` stable and independent. For a fresh checkout, this command generates all three in a private file.
 
 ```bash
-test -f .env || (umask 077; printf 'APP_KEY=base64:%s\n' "$(openssl rand -base64 32)" > .env)
+test -f .env || (umask 077; printf 'APP_KEY=base64:%s\nOIDC_TOKEN_ENCRYPTION_KEY=%s\nPASSKEYS_USER_HANDLE_SECRET=%s\n' \
+  "$(openssl rand -base64 32)" "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > .env)
 docker compose up --build
 # App: http://localhost:8080
 # Health: GET /health/live · GET /health/ready
@@ -100,7 +101,7 @@ Unauthenticated:
 1. Complete [First run](#first-run) to sign in as the instance owner.
 2. Review Settings → Authentication & security: password policy, optional email-code login, optional breached-password check — [Password policy](./password-policy.md). Public self-registration stays off; add users through invitations.
 3. Register an OIDC application — [OIDC clients](./clients.md).
-4. Create organisations and invite members — [Organisations](./organizations.md). Optional: require MFA enrolment per organisation.
+4. Create organisations and invite members — [Organisations](./organisations.md). Optional: require MFA enrolment per organisation.
 5. (Optional) Create Admin API keys under Settings → Account → API keys — [Admin REST API](./admin-api.md).
 6. (Optional) Register outbound webhooks under Settings → Webhooks — [Webhooks](./webhooks.md). Keep a queue worker running.
 7. Back up Passport and signing keys — [Key rotation and backup](./key-rotation-and-backup.md).

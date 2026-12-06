@@ -5,17 +5,22 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Enums\OidcScopeEnum;
+use App\Enums\SigningAlgorithmEnum;
 
 /**
  * The OpenID Provider metadata (OpenID Connect Discovery 1.0 §3).
  *
  * It advertises exactly the qiick profile: authorization code (+ refresh), optional
- * client_credentials for opted-in confidential clients, PKCE S256, RS256 id_tokens,
+ * client_credentials for opted-in confidential clients, PKCE S256, signed id_tokens,
  * query response mode. Clients (`qiick/laravel-oidc`) read every endpoint from here,
  * so a value that changes here is a wire-contract change.
  */
 final class DiscoveryDocumentService
 {
+    public function __construct(
+        private readonly SigningKeyService $signingKeyService,
+    ) {}
+
     /**
      * @return array<string, string|bool|list<string>>
      */
@@ -45,7 +50,12 @@ final class DiscoveryDocumentService
                 'urn:ietf:params:oauth:grant-type:device_code',
             ],
             'subject_types_supported' => ['public'],
-            'id_token_signing_alg_values_supported' => [SigningKeyService::ALGORITHM],
+            // OIDC Discovery §3 requires advertising RS256. Migrations between
+            // algorithms also advertise every published key, including staged keys.
+            'id_token_signing_alg_values_supported' => array_values(array_unique([
+                SigningAlgorithmEnum::RS256->value,
+                ...array_column($this->signingKeyService->publicKeySet()['keys'], 'alg'),
+            ])),
             'token_endpoint_auth_methods_supported' => ['client_secret_basic', 'client_secret_post', 'none'],
             'revocation_endpoint_auth_methods_supported' => ['client_secret_basic', 'client_secret_post', 'none'],
             'code_challenge_methods_supported' => ['S256'],

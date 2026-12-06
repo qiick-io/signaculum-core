@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 use App\Enums\AuthenticationMethodEnum;
-use App\Enums\OrganizationRoleEnum;
+use App\Enums\OrganisationRoleEnum;
 use App\Models\Client;
-use App\Models\Organization;
-use App\Models\OrganizationMembership;
+use App\Models\Organisation;
+use App\Models\OrganisationMembership;
 use App\Models\User;
 use App\Services\OidcSessionService;
 use Illuminate\Support\Facades\Date;
@@ -218,15 +218,15 @@ test('device user-code and device-code endpoints are rate limited by oidc-device
 test('a member without 2FA is sent to security before device authorization when the org requires MFA', function () {
     $owner = User::factory()->create();
     $member = User::factory()->create();
-    $organization = createOrganizationWithOwner($owner, [
+    $organisation = createOrganisationWithOwner($owner, [
         'slug' => 'device-mfa-org',
         'is_mfa_required' => true,
     ]);
 
-    OrganizationMembership::query()->create([
-        'organization_id' => $organization->getKey(),
+    OrganisationMembership::query()->create([
+        'organisation_id' => $organisation->getKey(),
         'user_id' => $member->getKey(),
-        'roles' => [OrganizationRoleEnum::Member->value],
+        'roles' => [OrganisationRoleEnum::Member->value],
     ]);
 
     $client = deviceAuthorizationClient();
@@ -243,18 +243,18 @@ test('a member without 2FA is sent to security before device authorization when 
  * A member of an organisation that does not require MFA yet, with the device consent
  * screen open. Returns the organisation so a test can switch the requirement on.
  *
- * @return array{organization: Organization, member: User, client: Client, device: array{device_code: string, user_code: string, interval: int}, auth_token: string}
+ * @return array{organisation: Organisation, member: User, client: Client, device: array{device_code: string, user_code: string, interval: int}, auth_token: string}
  */
 function memberWithOpenDeviceConsent(): array
 {
     $owner = User::factory()->create();
     $member = User::factory()->create();
-    $organization = createOrganizationWithOwner($owner, ['slug' => 'late-mfa-org']);
+    $organisation = createOrganisationWithOwner($owner, ['slug' => 'late-mfa-org']);
 
-    OrganizationMembership::query()->create([
-        'organization_id' => $organization->getKey(),
+    OrganisationMembership::query()->create([
+        'organisation_id' => $organisation->getKey(),
         'user_id' => $member->getKey(),
-        'roles' => [OrganizationRoleEnum::Member->value],
+        'roles' => [OrganisationRoleEnum::Member->value],
     ]);
 
     $client = deviceAuthorizationClient();
@@ -265,7 +265,7 @@ function memberWithOpenDeviceConsent(): array
         ->assertOk();
 
     return [
-        'organization' => $organization,
+        'organisation' => $organisation,
         'member' => $member,
         'client' => $client,
         'device' => $device,
@@ -274,10 +274,10 @@ function memberWithOpenDeviceConsent(): array
 }
 
 test('approving a device is refused when the organisation requires MFA at the moment of approval', function () {
-    ['organization' => $organization, 'client' => $client, 'device' => $device, 'auth_token' => $authToken] = memberWithOpenDeviceConsent();
+    ['organisation' => $organisation, 'client' => $client, 'device' => $device, 'auth_token' => $authToken] = memberWithOpenDeviceConsent();
 
     // The consent screen was opened before the requirement; approving is the consenting act.
-    $organization->update(['is_mfa_required' => true]);
+    $organisation->update(['is_mfa_required' => true]);
 
     $this->post(route('passport.device.authorizations.approve'), ['auth_token' => $authToken])
         ->assertRedirect(route('security.edit'));
@@ -294,12 +294,12 @@ test('approving a device is refused when the organisation requires MFA at the mo
 test('approving a device steps up an enrolled member whose session lacks a second factor once the org requires MFA', function () {
     $owner = User::factory()->create();
     $member = User::factory()->withTwoFactor()->create();
-    $organization = createOrganizationWithOwner($owner, ['slug' => 'late-device-step-up-org']);
+    $organisation = createOrganisationWithOwner($owner, ['slug' => 'late-device-step-up-org']);
 
-    OrganizationMembership::query()->create([
-        'organization_id' => $organization->getKey(),
+    OrganisationMembership::query()->create([
+        'organisation_id' => $organisation->getKey(),
         'user_id' => $member->getKey(),
-        'roles' => [OrganizationRoleEnum::Member->value],
+        'roles' => [OrganisationRoleEnum::Member->value],
     ]);
 
     $this->actingAs($member);
@@ -316,7 +316,7 @@ test('approving a device steps up an enrolled member whose session lacks a secon
 
     $authToken = (string) session('authToken');
 
-    $organization->update(['is_mfa_required' => true]);
+    $organisation->update(['is_mfa_required' => true]);
 
     // Enrolled but `amr` proves no second factor (#131): step up instead of enrolment.
     $this->post(route('passport.device.authorizations.approve'), ['auth_token' => $authToken])
@@ -333,9 +333,9 @@ test('approving a device steps up an enrolled member whose session lacks a secon
 });
 
 test('a member who must enroll MFA can still deny a device', function () {
-    ['organization' => $organization, 'client' => $client, 'device' => $device, 'auth_token' => $authToken] = memberWithOpenDeviceConsent();
+    ['organisation' => $organisation, 'client' => $client, 'device' => $device, 'auth_token' => $authToken] = memberWithOpenDeviceConsent();
 
-    $organization->update(['is_mfa_required' => true]);
+    $organisation->update(['is_mfa_required' => true]);
 
     $this->delete(route('passport.device.authorizations.deny'), ['auth_token' => $authToken])
         ->assertRedirect()
@@ -347,9 +347,9 @@ test('a member who must enroll MFA can still deny a device', function () {
 });
 
 test('the device code-entry page sends a member without MFA to security when the org requires it', function () {
-    ['organization' => $organization] = memberWithOpenDeviceConsent();
+    ['organisation' => $organisation] = memberWithOpenDeviceConsent();
 
-    $organization->update(['is_mfa_required' => true]);
+    $organisation->update(['is_mfa_required' => true]);
 
     $this->get(route('passport.device'))->assertRedirect(route('security.edit'));
 });

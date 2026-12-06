@@ -24,7 +24,7 @@ return new class extends Migration
         $connection = Schema::getConnection();
 
         // MySQL's migrate:fresh drops tables but keeps views unless --drop-views is set.
-        $connection->statement('DROP VIEW IF EXISTS organization_membership_access');
+        $connection->statement('DROP VIEW IF EXISTS organisation_membership_access');
         // The key is text on every engine: MariaDB's native uuid type refuses ''.
         $uuidAsText = static fn (string $column): string => match ($connection->getDriverName()) {
             'pgsql' => "{$column}::text",
@@ -41,7 +41,7 @@ return new class extends Migration
             $table->uuid('id')->primary();
             $table->string('type', 32);
             $table->foreignId('user_id')->nullable()->index()->constrained($usersTable)->restrictOnDelete();
-            $table->foreignUuid('organisation_id')->nullable()->index()->constrained('organizations')->restrictOnDelete();
+            $table->foreignUuid('organisation_id')->nullable()->index()->constrained('organisations')->restrictOnDelete();
             $table->uuid('owner_principal_id')->nullable()->index();
             $table->string('name');
             $table->foreignId('created_by')->nullable()->index()->constrained($usersTable)->nullOnDelete();
@@ -102,19 +102,19 @@ return new class extends Migration
         $owner = $containsRole('owner');
         $admin = $containsRole('admin');
 
-        DB::statement("CREATE VIEW organization_membership_access AS
-            SELECT membership.public_id, membership.organization_id AS organisation_id,
+        DB::statement("CREATE VIEW organisation_membership_access AS
+            SELECT membership.public_id, membership.organisation_id AS organisation_id,
                 membership.access_revision AS revision, principals.id AS principal_id,
                 CASE WHEN {$owner} THEN 3 WHEN {$admin} THEN 2 ELSE 1 END AS slot
-            FROM organization_user AS membership
-            JOIN principals ON principals.organisation_id = membership.organization_id
+            FROM organisation_user AS membership
+            JOIN principals ON principals.organisation_id = membership.organisation_id
                 AND principals.user_id = membership.user_id AND principals.type = 'user'
                 AND principals.source = 'membership' AND principals.external_id = {$membershipPublicId}");
     }
 
     public function down(): void
     {
-        DB::statement('DROP VIEW IF EXISTS organization_membership_access');
+        DB::statement('DROP VIEW IF EXISTS organisation_membership_access');
         Schema::table('oauth_clients', function (Blueprint $table): void {
             $table->dropForeign(['principal_id']);
         });

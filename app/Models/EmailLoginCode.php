@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
@@ -12,22 +13,27 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Date;
 
 /**
- * A one-time email sign-in code. Only the hash is stored; the plain code lives in the
- * queued notification until delivery. Expired and consumed rows are removed by
+ * A one-time email sign-in code. The delivery field is encrypted until mail
+ * sends. Expired and consumed rows are removed by
  * `model:prune` (scheduled daily).
  *
  * @property int $id
  * @property string $email
  * @property string $code_hash
+ * @property string|null $delivery_secret
+ * @property string|null $delivery_encryption
  * @property Carbon $expires_at
  * @property Carbon|null $consumed_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['email', 'code_hash', 'expires_at', 'consumed_at'])]
+#[Fillable(['email', 'code_hash', 'expires_at', 'consumed_at', 'delivery_secret', 'delivery_encryption'])]
+#[Hidden(['code_hash', 'delivery_secret'])]
 class EmailLoginCode extends Model
 {
     use MassPrunable;
+
+    public const string DELIVERY_ENCRYPTION = 'laravel-aes-256-cbc-v1';
 
     /**
      * Expired or already-consumed codes (no longer redeemable).
@@ -51,6 +57,7 @@ class EmailLoginCode extends Model
         return [
             'expires_at' => 'datetime',
             'consumed_at' => 'datetime',
+            'delivery_secret' => 'encrypted',
         ];
     }
 }

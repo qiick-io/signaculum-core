@@ -6,9 +6,9 @@ use App\Enums\ApiErrorCodeEnum;
 use App\Http\Middleware\AcceptFormBodyAccessTokenMiddleware;
 use App\Http\Middleware\AuthenticateApiKeyMiddleware;
 use App\Http\Middleware\BlockAdminWritesWhileImpersonatingMiddleware;
-use App\Http\Middleware\CaptureOrganizationBrandingMiddleware;
+use App\Http\Middleware\CaptureOrganisationBrandingMiddleware;
 use App\Http\Middleware\EnsureApiKeyScopeMiddleware;
-use App\Http\Middleware\EnsureOrganizationMfaIsSatisfiedMiddleware;
+use App\Http\Middleware\EnsureOrganisationMfaIsSatisfiedMiddleware;
 use App\Http\Middleware\EnsureUserIsActiveMiddleware;
 use App\Http\Middleware\ExpireImpersonationMiddleware;
 use App\Http\Middleware\HandleAppearance;
@@ -88,7 +88,7 @@ $application = Application::configure(basePath: dirname(__DIR__))
         $middleware->web(replace: [
             PreventRequestForgery::class => VerifyCsrfTokenMiddleware::class,
         ], append: [
-            CaptureOrganizationBrandingMiddleware::class,
+            CaptureOrganisationBrandingMiddleware::class,
             // Before EnsureUserIsActive so an expired target restores the actor first.
             ExpireImpersonationMiddleware::class,
             BlockAdminWritesWhileImpersonatingMiddleware::class,
@@ -98,7 +98,7 @@ $application = Application::configure(basePath: dirname(__DIR__))
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
             EnsureTwoFactorIsEnabledMiddleware::class,
-            EnsureOrganizationMfaIsSatisfiedMiddleware::class,
+            EnsureOrganisationMfaIsSatisfiedMiddleware::class,
             // Last so defense headers apply to the final HTML (app-ui security-headers.md).
             SetSecurityHeadersMiddleware::class,
         ]);

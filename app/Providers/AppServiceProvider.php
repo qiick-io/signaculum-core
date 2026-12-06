@@ -197,6 +197,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Eloquent and vendor writers use PHP's default zone for offset-free DATETIME
+        // values. Apply display time zones only when formatting for a person.
+        date_default_timezone_set('UTC');
+
         // Fail closed if the configured API key lifetime is outside the fleet range.
         app(ApiKeyLifetimeService::class)->maximumLifetimeDays();
 
@@ -332,19 +336,19 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // Reserved for organisation invitation POSTs (S5); registered now so routes can attach it.
-        RateLimiter::for('organization-invitations', function (Request $request) {
+        RateLimiter::for('organisation-invitations', function (Request $request) {
             $identifier = $request->user()?->getAuthIdentifier() ?? $request->ip();
 
-            return Limit::perMinute((int) config('oidc.rate_limits.organization_invitations_per_minute', 10))
+            return Limit::perMinute((int) config('oidc.rate_limits.organisation_invitations_per_minute', 10))
                 ->by((string) $identifier);
         });
 
-        // Any verified user may create organisations (OrganizationPolicy::create), so a cap per
+        // Any verified user may create organisations (OrganisationPolicy::create), so a cap per
         // user keeps one account from filling the table or squatting slugs in bulk.
-        RateLimiter::for('organization-creations', function (Request $request) {
+        RateLimiter::for('organisation-creations', function (Request $request) {
             $identifier = $request->user()?->getAuthIdentifier() ?? $request->ip();
 
-            return Limit::perHour((int) config('oidc.rate_limits.organization_creations_per_hour', 10))
+            return Limit::perHour((int) config('oidc.rate_limits.organisation_creations_per_hour', 10))
                 ->by((string) $identifier);
         });
 
@@ -600,6 +604,15 @@ class AppServiceProvider extends ServiceProvider
     protected function configureOpenIdConnect(): void
     {
         Passport::useClientModel(Client::class);
+        Passport::encryptTokensUsing(static function (): string {
+            $key = config('oidc.token_encryption_key');
+
+            if (! is_string($key) || strlen($key) < 32) {
+                throw new \RuntimeException('Configure an independent OIDC_TOKEN_ENCRYPTION_KEY before serving OAuth tokens.');
+            }
+
+            return $key;
+        });
         Gate::policy(Client::class, ApplicationPolicy::class);
 
         // Short-lived access tokens and sliding refresh (RFC 9700); env ISO 8601 durations (#163).

@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
-use App\Actions\AddOrganizationMemberAction;
+use App\Actions\AddOrganisationMemberAction;
 use App\Actions\CreateApplicationAction;
-use App\Actions\CreateOrganizationAction;
+use App\Actions\CreateOrganisationAction;
 use App\Actions\RegenerateApplicationSecretAction;
 use App\Actions\SetInstanceAdminAction;
-use App\Actions\UpdateOrganizationAction;
-use App\Actions\UpdateOrganizationBrandingAction;
+use App\Actions\UpdateOrganisationAction;
+use App\Actions\UpdateOrganisationBrandingAction;
 use App\Data\ApplicationData;
-use App\Data\OrganizationData;
-use App\Enums\OrganizationRoleEnum;
+use App\Data\OrganisationData;
+use App\Enums\OrganisationRoleEnum;
 use App\Models\User;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
@@ -34,10 +34,10 @@ use Illuminate\Support\Facades\Artisan;
 final class DemoSeeder extends Seeder
 {
     public function run(
-        CreateOrganizationAction $createOrganization,
-        UpdateOrganizationAction $updateOrganization,
-        UpdateOrganizationBrandingAction $updateOrganizationBranding,
-        AddOrganizationMemberAction $addOrganizationMember,
+        CreateOrganisationAction $createOrganisation,
+        UpdateOrganisationAction $updateOrganisation,
+        UpdateOrganisationBrandingAction $updateOrganisationBranding,
+        AddOrganisationMemberAction $addOrganisationMember,
         CreateApplicationAction $createApplication,
         RegenerateApplicationSecretAction $regenerateApplicationSecret,
     ): void {
@@ -63,22 +63,22 @@ final class DemoSeeder extends Seeder
         $this->recordSignIns($instanceAdministrator, $acmeAdministrator, $acmeMember, $globexOwner);
         event(new Failed('web', null, ['email' => 'priya.nair@acme.example']));
 
-        $acme = $createOrganization->execute(new OrganizationData('Acme Corp', 'acme'), $instanceAdministrator);
-        $updateOrganization->execute($acme, new OrganizationData('Acme Corp', 'acme', isMfaRequired: true), $instanceAdministrator);
-        $updateOrganizationBranding->execute(
+        $acme = $createOrganisation->execute(new OrganisationData('Acme Corp', 'acme'), $instanceAdministrator);
+        $updateOrganisation->execute($acme, new OrganisationData('Acme Corp', 'acme', isMfaRequired: true), $instanceAdministrator);
+        $updateOrganisationBranding->execute(
             $acme,
             ['brand_color' => '#C2410C', 'brand_color_dark' => '#FB923C'],
             ['logo' => $this->demoLogo('#C2410C'), 'logo_dark' => $this->demoLogo('#FB923C')],
             [],
         );
 
-        $addOrganizationMember->execute($acme, $acmeAdministrator, [OrganizationRoleEnum::Admin->value]);
-        $addOrganizationMember->execute($acme, $acmeMember, [OrganizationRoleEnum::Member->value]);
-        $addOrganizationMember->execute($acme, $acmeBillingContact, [OrganizationRoleEnum::Billing->value, OrganizationRoleEnum::Member->value]);
+        $addOrganisationMember->execute($acme, $acmeAdministrator, [OrganisationRoleEnum::Admin->value]);
+        $addOrganisationMember->execute($acme, $acmeMember, [OrganisationRoleEnum::Member->value]);
+        $addOrganisationMember->execute($acme, $acmeBillingContact, [OrganisationRoleEnum::Billing->value, OrganisationRoleEnum::Member->value]);
 
-        $globex = $createOrganization->execute(new OrganizationData('Globex', 'globex'), $globexOwner);
-        $addOrganizationMember->execute($globex, $globexMember, [OrganizationRoleEnum::Member->value]);
-        $addOrganizationMember->execute($globex, $acmeAdministrator, [OrganizationRoleEnum::Admin->value]);
+        $globex = $createOrganisation->execute(new OrganisationData('Globex', 'globex'), $globexOwner);
+        $addOrganisationMember->execute($globex, $globexMember, [OrganisationRoleEnum::Member->value]);
+        $addOrganisationMember->execute($globex, $acmeAdministrator, [OrganisationRoleEnum::Admin->value]);
 
         $externa = $createApplication->execute(new ApplicationData(
             name: 'Externa',

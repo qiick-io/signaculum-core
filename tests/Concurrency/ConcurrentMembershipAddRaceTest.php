@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-use App\Actions\AddOrganizationMemberAction;
-use App\Actions\CreateOrganizationAction;
-use App\Data\OrganizationData;
-use App\Enums\OrganizationRoleEnum;
-use App\Models\Organization;
-use App\Models\OrganizationMembership;
+use App\Actions\AddOrganisationMemberAction;
+use App\Actions\CreateOrganisationAction;
+use App\Data\OrganisationData;
+use App\Enums\OrganisationRoleEnum;
+use App\Models\Organisation;
+use App\Models\OrganisationMembership;
 use App\Models\Principal;
 use App\Models\User;
 use Illuminate\Database\Events\QueryExecuted;
@@ -37,16 +37,16 @@ afterEach(function () {
 
 test('two organisations adding the same user at once both succeed', function () {
     $member = User::factory()->create();
-    $firstOrganization = Organization::factory()->create();
-    $secondOrganization = Organization::factory()->create();
+    $firstOrganisation = Organisation::factory()->create();
+    $secondOrganisation = Organisation::factory()->create();
     $outcomeFile = tempnam(sys_get_temp_dir(), 'signaculum-membership-race-');
 
     $hasForked = false;
     $forkedProcessId = null;
 
     // Pause the first add once its membership row is inserted, and add the same user elsewhere.
-    DB::listen(function (QueryExecuted $query) use (&$hasForked, &$forkedProcessId, $secondOrganization, $member, $outcomeFile): void {
-        if ($hasForked || ! str_starts_with(strtolower($query->sql), 'insert') || ! str_contains($query->sql, 'organization_user')) {
+    DB::listen(function (QueryExecuted $query) use (&$hasForked, &$forkedProcessId, $secondOrganisation, $member, $outcomeFile): void {
+        if ($hasForked || ! str_starts_with(strtolower($query->sql), 'insert') || ! str_contains($query->sql, 'organisation_user')) {
             return;
         }
 
@@ -61,7 +61,7 @@ test('two organisations adding the same user at once both succeed', function () 
             DB::reconnect();
 
             try {
-                app(AddOrganizationMemberAction::class)->execute($secondOrganization, $member, [OrganizationRoleEnum::Member->value]);
+                app(AddOrganisationMemberAction::class)->execute($secondOrganisation, $member, [OrganisationRoleEnum::Member->value]);
                 file_put_contents($outcomeFile, 'added');
             } catch (Throwable $exception) {
                 file_put_contents($outcomeFile, 'error: '.$exception->getMessage());
@@ -77,7 +77,7 @@ test('two organisations adding the same user at once both succeed', function () 
     $parentOutcome = 'added';
 
     try {
-        app(AddOrganizationMemberAction::class)->execute($firstOrganization, $member, [OrganizationRoleEnum::Member->value]);
+        app(AddOrganisationMemberAction::class)->execute($firstOrganisation, $member, [OrganisationRoleEnum::Member->value]);
     } catch (Throwable $exception) {
         $parentOutcome = 'error: '.$exception->getMessage();
     }
@@ -89,20 +89,20 @@ test('two organisations adding the same user at once both succeed', function () 
     unlink($outcomeFile);
 
     expect([$parentOutcome, $childOutcome])->toBe(['added', 'added'])
-        ->and(OrganizationMembership::query()->where('user_id', $member->getKey())->count())->toBe(2)
+        ->and(OrganisationMembership::query()->where('user_id', $member->getKey())->count())->toBe(2)
         ->and(Principal::query()->where('user_id', $member->getKey())->whereNull('deactivated_at')->count())->toBe(2);
 });
 
 test('one user creating two organisations at once gets both', function () {
     $creator = User::factory()->create();
-    $outcomeFile = tempnam(sys_get_temp_dir(), 'signaculum-organization-race-');
+    $outcomeFile = tempnam(sys_get_temp_dir(), 'signaculum-organisation-race-');
 
     $hasForked = false;
     $forkedProcessId = null;
 
     // Pause the first creation once its owner membership is inserted, and create a second one.
     DB::listen(function (QueryExecuted $query) use (&$hasForked, &$forkedProcessId, $creator, $outcomeFile): void {
-        if ($hasForked || ! str_starts_with(strtolower($query->sql), 'insert') || ! str_contains($query->sql, 'organization_user')) {
+        if ($hasForked || ! str_starts_with(strtolower($query->sql), 'insert') || ! str_contains($query->sql, 'organisation_user')) {
             return;
         }
 
@@ -115,7 +115,7 @@ test('one user creating two organisations at once gets both', function () {
             DB::reconnect();
 
             try {
-                app(CreateOrganizationAction::class)->execute(new OrganizationData('Second Corp', 'second-corp'), $creator);
+                app(CreateOrganisationAction::class)->execute(new OrganisationData('Second Corp', 'second-corp'), $creator);
                 file_put_contents($outcomeFile, 'created');
             } catch (Throwable $exception) {
                 file_put_contents($outcomeFile, 'error: '.$exception->getMessage());
@@ -130,7 +130,7 @@ test('one user creating two organisations at once gets both', function () {
     $parentOutcome = 'created';
 
     try {
-        app(CreateOrganizationAction::class)->execute(new OrganizationData('First Corp', 'first-corp'), $creator);
+        app(CreateOrganisationAction::class)->execute(new OrganisationData('First Corp', 'first-corp'), $creator);
     } catch (Throwable $exception) {
         $parentOutcome = 'error: '.$exception->getMessage();
     }
@@ -142,5 +142,5 @@ test('one user creating two organisations at once gets both', function () {
     unlink($outcomeFile);
 
     expect([$parentOutcome, $childOutcome])->toBe(['created', 'created'])
-        ->and(OrganizationMembership::query()->where('user_id', $creator->getKey())->count())->toBe(2);
+        ->and(OrganisationMembership::query()->where('user_id', $creator->getKey())->count())->toBe(2);
 });

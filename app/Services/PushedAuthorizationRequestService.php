@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Data\PushedAuthorizationRequestData;
 use App\Enums\OidcScopeEnum;
+use App\Oidc\OidcAuthCodeGrant;
 use App\Models\Client;
 use App\Models\PushedAuthorizationRequest;
 use Illuminate\Http\Request;
@@ -327,6 +328,10 @@ final class PushedAuthorizationRequestService
 
         if ($isOpenIdRequest && ($nonce === null || $nonce === '') && (bool) config('oidc.require_nonce')) {
             throw OAuthServerException::invalidRequest('nonce', 'A `nonce` is required for OpenID Connect requests.');
+        }
+
+        if ($nonce !== null && strlen($nonce) > OidcAuthCodeGrant::MAX_NONCE_LENGTH) {
+            throw OAuthServerException::invalidRequest('nonce', 'The `nonce` must not exceed 255 bytes.');
         }
     }
 

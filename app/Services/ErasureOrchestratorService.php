@@ -409,10 +409,10 @@ final class ErasureOrchestratorService
             // another account's email.
             + DB::table('email_login_codes')->where('email', $email)->delete()
             + DB::table('password_reset_tokens')->where('email', $email)->delete()
-            + DB::table('organization_invitations')->where('email', $email)->delete()
+            + DB::table('organisation_invitations')->where('email', $email)->delete()
             // Rows that exist only for the person: the erased tombstone must not stay a member, an
             // owner the last-owner rule would count, of any organisation.
-            + DB::table('organization_user')->where('user_id', $userId)->delete()
+            + DB::table('organisation_user')->where('user_id', $userId)->delete()
             + DB::table('notifications')->where('notifiable_type', $morphClass)->where('notifiable_id', $userId)->delete();
 
         // Agents the person owned (#317) are suspended by markErased(), and the access step renames

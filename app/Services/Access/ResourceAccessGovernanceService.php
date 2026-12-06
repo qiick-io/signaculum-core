@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Access;
 
-use App\Models\OrganizationMembership;
+use App\Models\OrganisationMembership;
 use App\Models\User;
 use Closure;
 use DateTimeImmutable;
@@ -62,8 +62,8 @@ final class ResourceAccessGovernanceService implements ResourceGrantGovernanceCo
 
     public function assertPrincipalActivation(Authenticatable $user, ?string $organisationId, ?string $principalPublicId): void
     {
-        if (! $user instanceof User || $organisationId === null || ! OrganizationMembership::query()->useWritePdo()
-            ->where('organization_id', $organisationId)->where('user_id', $user->id)->exists()) {
+        if (! $user instanceof User || $organisationId === null || ! OrganisationMembership::query()->useWritePdo()
+            ->where('organisation_id', $organisationId)->where('user_id', $user->id)->exists()) {
             throw new AuthorizationException;
         }
     }
@@ -78,7 +78,7 @@ final class ResourceAccessGovernanceService implements ResourceGrantGovernanceCo
     public function assertGroupChange(UserGroup $group, string $operation, ?Authenticatable $member, array $roleIds, ?DateTimeImmutable $startsAt, ?DateTimeImmutable $expiresAt): void
     {
         if ($member !== null && (! $member instanceof User || ($group->organisation_id !== null
-            && ! OrganizationMembership::query()->useWritePdo()->where('organization_id', $group->organisation_id)
+            && ! OrganisationMembership::query()->useWritePdo()->where('organisation_id', $group->organisation_id)
                 ->where('user_id', $member->id)->exists()))) {
             throw new AuthorizationException;
         }
