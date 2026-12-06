@@ -41,6 +41,8 @@
         <env name="DB_DATABASE" value=":memory:"/>
         <env name="DB_URL" value=""/>
         <env name="MAIL_MAILER" value="array"/>
+        <env name="OIDC_TOKEN_ENCRYPTION_KEY" value="test-only-oauth-token-encryption-secret"/>
+        <env name="PASSKEYS_USER_HANDLE_SECRET" value="test-only-independent-passkey-handle-secret"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>

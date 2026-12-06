@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Enums;
 
 use App\Exceptions\InvalidIdTokenHintException;
-use App\Exceptions\LastOrganizationOwnerException;
+use App\Exceptions\LastOrganisationOwnerException;
 use App\Exceptions\SecondFactorUnavailableException;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
@@ -55,7 +55,7 @@ enum ApiErrorCodeEnum: string
         MethodNotAllowedHttpException::class => self::MethodNotAllowed,
         ThrottleRequestsException::class => self::TooManyRequests,
         InvalidIdTokenHintException::class => self::Unauthenticated,
-        LastOrganizationOwnerException::class => self::Forbidden,
+        LastOrganisationOwnerException::class => self::Forbidden,
         SecondFactorUnavailableException::class => self::Forbidden,
     ];
 
@@ -107,7 +107,7 @@ enum ApiErrorCodeEnum: string
     {
         return [
             InvalidIdTokenHintException::class => self::Unauthenticated,
-            LastOrganizationOwnerException::class => self::Forbidden,
+            LastOrganisationOwnerException::class => self::Forbidden,
             SecondFactorUnavailableException::class => self::Forbidden,
         ];
     }

@@ -2,9 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Actions\RotateSigningKeyAction;
+use App\Data\LogoutTokenRequestData;
 use App\Models\ClientSession;
 use App\Models\User;
+use App\Services\LogoutTokenService;
 use App\Services\OidcSessionService;
+use App\Services\SigningKeyService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Queue;
 
@@ -99,6 +103,35 @@ test('an expired id_token_hint is still accepted when the signature is valid', f
         'client_id' => $this->client->getKey(),
         'post_logout_redirect_uri' => TEST_POST_LOGOUT_URI,
     ]))->assertRedirect(TEST_POST_LOGOUT_URI);
+});
+
+test('an old logout hint still targets its sid after an algorithm change and JWKS expiry', function () {
+    $this->post('/login', ['email' => 'ada@example.test', 'password' => 'password'])->assertRedirect();
+    $issued = issueIdTokenForCurrentUser($this->client, $this->pkce);
+    $oldKeyId = verifiedIdToken($issued['id_token'])->headers()->get('kid');
+
+    config(['oidc.signing_algorithm' => 'ES256', 'oidc.signing_key_overlap_hours' => 24]);
+    $newKey = app(RotateSigningKeyAction::class)->execute();
+    $this->travel(SigningKeyService::DISCOVERY_CACHE_SECONDS)->seconds();
+    $newToken = issueIdTokenForCurrentUser($this->client, pkcePair());
+    expect(verifiedIdToken($newToken['id_token'])->headers()->get('alg'))->toBe('ES256');
+
+    $logoutToken = app(LogoutTokenService::class)->issue(new LogoutTokenRequestData(
+        $this->client->getKey(), $this->user->subject, $issued['sid'],
+    ));
+    expect(verifiedIdToken($logoutToken)->headers()->get('kid'))->toBe($newKey->kid);
+
+    $this->travel(25)->hours();
+    $keys = $this->get('/.well-known/jwks.json')->assertOk()->json('keys');
+    expect(array_column($keys, 'kid'))->not->toContain($oldKeyId);
+
+    $this->get('/oauth/end-session?'.http_build_query([
+        'id_token_hint' => $issued['id_token'],
+        'client_id' => $this->client->getKey(),
+        'post_logout_redirect_uri' => TEST_POST_LOGOUT_URI,
+    ]))->assertRedirect(TEST_POST_LOGOUT_URI);
+
+    expect(ClientSession::query()->where('oidc_session_id', $issued['sid'])->value('ended_at'))->not->toBeNull();
 });
 
 test('a guest with a valid id_token_hint does not end sessions or fan out', function () {

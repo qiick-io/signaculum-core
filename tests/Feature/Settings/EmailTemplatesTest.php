@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 use App\Enums\EmailTemplateTypeEnum;
-use App\Enums\OrganizationRoleEnum;
-use App\Models\Organization;
+use App\Enums\OrganisationRoleEnum;
+use App\Models\Organisation;
 use App\Models\User;
-use App\Notifications\OrganizationInvitationNotification;
+use App\Notifications\OrganisationInvitationNotification;
 use App\Services\EmailTemplateService;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -235,24 +235,24 @@ it('uses the custom invitation template', function () {
     ]);
 
     $owner = User::factory()->create();
-    $organization = Organization::factory()->create(['name' => 'Acme Org']);
+    $organisation = Organisation::factory()->create(['name' => 'Acme Org']);
 
     organisationMembershipFixture([
-        'organization_id' => $organization->getKey(),
+        'organisation_id' => $organisation->getKey(),
         'user_id' => $owner->getKey(),
-        'roles' => [OrganizationRoleEnum::Owner->value],
+        'roles' => [OrganisationRoleEnum::Owner->value],
     ]);
 
     $this->actingAs($owner)
-        ->post(route('organizations.invitations.store', $organization), [
+        ->post(route('organisations.invitations.store', $organisation), [
             'email' => 'invitee@example.com',
-            'roles' => [OrganizationRoleEnum::Member->value],
+            'roles' => [OrganisationRoleEnum::Member->value],
         ])
-        ->assertRedirect(route('organizations.invitations.index', $organization));
+        ->assertRedirect(route('organisations.invitations.index', $organisation));
 
     Notification::assertSentOnDemand(
-        OrganizationInvitationNotification::class,
-        function (OrganizationInvitationNotification $notification, array $channels, object $notifiable) {
+        OrganisationInvitationNotification::class,
+        function (OrganisationInvitationNotification $notification, array $channels, object $notifiable) {
             $mail = $notification->toMail($notifiable);
             $html = (string) $mail->render();
 

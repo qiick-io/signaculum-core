@@ -10,13 +10,13 @@ use App\Http\Controllers\CommandPaletteSearchController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Oidc\EndSessionController;
-use App\Http\Controllers\OrganizationBrandingController;
-use App\Http\Controllers\OrganizationController;
-use App\Http\Controllers\OrganizationInvitationController;
-use App\Http\Controllers\OrganizationMemberController;
-use App\Http\Controllers\OrganizationSettingsController;
+use App\Http\Controllers\OrganisationBrandingController;
+use App\Http\Controllers\OrganisationController;
+use App\Http\Controllers\OrganisationInvitationController;
+use App\Http\Controllers\OrganisationMemberController;
+use App\Http\Controllers\OrganisationSettingsController;
 use App\Http\Controllers\StopImpersonationController;
-use App\Services\OrganizationBrandingService;
+use App\Services\OrganisationBrandingService;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Support\Facades\Route;
 
@@ -49,9 +49,9 @@ Route::get('branding/{asset}', [BrandingController::class, 'show'])
     ->name('branding.show');
 
 // Per-organisation logos for login/consent when an org context is known (#67).
-Route::get('organizations/{organization}/branding/{asset}', [OrganizationBrandingController::class, 'show'])
-    ->whereIn('asset', array_keys(OrganizationBrandingService::BRANDING_ASSETS))
-    ->name('organizations.branding.show');
+Route::get('organisations/{organisation}/branding/{asset}', [OrganisationBrandingController::class, 'show'])
+    ->whereIn('asset', array_keys(OrganisationBrandingService::BRANDING_ASSETS))
+    ->name('organisations.branding.show');
 
 /*
  * RP-initiated logout (OIDC RP-Initiated Logout 1.0). Web middleware: needs the
@@ -65,10 +65,10 @@ Route::post('oauth/end-session/confirm', [EndSessionController::class, 'confirm'
     ->name('oidc.end-session.confirm');
 
 Route::get('invitations/{token}', [AcceptInvitationController::class, 'show'])
-    ->middleware('throttle:organization-invitations')
+    ->middleware('throttle:organisation-invitations')
     ->name('invitations.accept');
 Route::post('invitations/{token}', [AcceptInvitationController::class, 'store'])
-    ->middleware(['auth', 'verified', 'throttle:organization-invitations'])
+    ->middleware(['auth', 'verified', 'throttle:organisation-invitations'])
     ->name('invitations.accept.store');
 
 Route::middleware(['auth', 'verified'])->group(function () {
@@ -85,36 +85,36 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::delete('impersonation', StopImpersonationController::class)->name('impersonation.destroy');
 
-    Route::get('organizations', [OrganizationController::class, 'index'])->name('organizations.index');
-    Route::post('organizations', [OrganizationController::class, 'store'])
-        ->middleware('throttle:organization-creations')
-        ->name('organizations.store');
-    Route::get('organizations/{organization}', [OrganizationController::class, 'show'])->name('organizations.show');
-    Route::put('organizations/{organization}', [OrganizationController::class, 'update'])->name('organizations.update');
-    Route::delete('organizations/{organization}', [OrganizationController::class, 'destroy'])->name('organizations.destroy');
+    Route::get('organisations', [OrganisationController::class, 'index'])->name('organisations.index');
+    Route::post('organisations', [OrganisationController::class, 'store'])
+        ->middleware('throttle:organisation-creations')
+        ->name('organisations.store');
+    Route::get('organisations/{organisation}', [OrganisationController::class, 'show'])->name('organisations.show');
+    Route::put('organisations/{organisation}', [OrganisationController::class, 'update'])->name('organisations.update');
+    Route::delete('organisations/{organisation}', [OrganisationController::class, 'destroy'])->name('organisations.destroy');
 
-    Route::get('organizations/{organization}/invitations', [OrganizationInvitationController::class, 'index'])
-        ->name('organizations.invitations.index');
-    Route::post('organizations/{organization}/invitations', [OrganizationInvitationController::class, 'store'])
-        ->middleware('throttle:organization-invitations')
-        ->name('organizations.invitations.store');
-    Route::put('organizations/{organization}/invitations/{invitation}', [OrganizationInvitationController::class, 'update'])
-        ->middleware('throttle:organization-invitations')
-        ->name('organizations.invitations.update');
-    Route::delete('organizations/{organization}/invitations/{invitation}', [OrganizationInvitationController::class, 'destroy'])
-        ->name('organizations.invitations.destroy');
+    Route::get('organisations/{organisation}/invitations', [OrganisationInvitationController::class, 'index'])
+        ->name('organisations.invitations.index');
+    Route::post('organisations/{organisation}/invitations', [OrganisationInvitationController::class, 'store'])
+        ->middleware('throttle:organisation-invitations')
+        ->name('organisations.invitations.store');
+    Route::put('organisations/{organisation}/invitations/{invitation}', [OrganisationInvitationController::class, 'update'])
+        ->middleware('throttle:organisation-invitations')
+        ->name('organisations.invitations.update');
+    Route::delete('organisations/{organisation}/invitations/{invitation}', [OrganisationInvitationController::class, 'destroy'])
+        ->name('organisations.invitations.destroy');
 
-    Route::get('organizations/{organization}/settings', OrganizationSettingsController::class)
-        ->name('organizations.settings');
-    Route::put('organizations/{organization}/branding', [OrganizationBrandingController::class, 'update'])
-        ->name('organizations.branding.update');
+    Route::get('organisations/{organisation}/settings', OrganisationSettingsController::class)
+        ->name('organisations.settings');
+    Route::put('organisations/{organisation}/branding', [OrganisationBrandingController::class, 'update'])
+        ->name('organisations.branding.update');
 
-    Route::post('organizations/{organization}/members', [OrganizationMemberController::class, 'store'])
-        ->name('organizations.members.store');
-    Route::put('organizations/{organization}/members/{user}', [OrganizationMemberController::class, 'update'])
-        ->name('organizations.members.update');
-    Route::delete('organizations/{organization}/members/{user}', [OrganizationMemberController::class, 'destroy'])
-        ->name('organizations.members.destroy');
+    Route::post('organisations/{organisation}/members', [OrganisationMemberController::class, 'store'])
+        ->name('organisations.members.store');
+    Route::put('organisations/{organisation}/members/{user}', [OrganisationMemberController::class, 'update'])
+        ->name('organisations.members.update');
+    Route::delete('organisations/{organisation}/members/{user}', [OrganisationMemberController::class, 'destroy'])
+        ->name('organisations.members.destroy');
 });
 
 require __DIR__.'/admin.php';

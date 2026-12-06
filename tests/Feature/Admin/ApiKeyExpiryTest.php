@@ -232,6 +232,7 @@ it('checks and stores an expiry sent with an offset as the same instant, at rota
 })->with('expiry offsets');
 
 it('stores the instant checked when code passes an expiry with an offset', function (string $offset): void {
+    config(['app.timezone' => 'Pacific/Auckland']);
     $created = app(CreateApiKeyAction::class)->execute(
         $this->admin,
         new ApiKeyData('From code', [ApiKeyScopeEnum::UsersRead->value], expiresAt: CarbonImmutable::now()->addDays(365)->setTimezone($offset)),

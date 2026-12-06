@@ -189,7 +189,7 @@ final class AuthenticationContextService
      * still accepts it because enrolment treats a passkey as the second factor.
      * Email-code-only (`otp`) and password-only (`pwd`) do not satisfy.
      */
-    public function sessionSatisfiesOrganizationMfa(): bool
+    public function sessionSatisfiesOrganisationMfa(): bool
     {
         $authenticationMethods = $this->amrValues();
 

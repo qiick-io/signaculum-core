@@ -133,7 +133,7 @@ test('an admin API two-factor reset names the key service account as the causer 
 
     $activity = assertSecondFactorChangeRecorded($user, ActivityEventEnum::TwoFactorDisabled, causer: $apiKey->ownerPrincipal);
 
-    expect($activity->properties?->get('api_key_created_by'))->toBe($admin->getKey());
+    expect($activity->properties?->get('api_key_created_by'))->toBe($admin->subject);
 });
 
 test('the alert mail names the change and the account in the owner locale', function (string $locale, string $expectedChange) {

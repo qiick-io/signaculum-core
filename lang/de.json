@@ -12,6 +12,8 @@
     "Every API key needs an expiry date.": "Jeder API-Schlüssel braucht ein Ablaufdatum.",
     "An API key may last at most :days days.": "Ein API-Schlüssel darf höchstens :days Tage gültig sein.",
     "This slug is reserved. Choose another one.": "Dieser Slug ist reserviert. Wähle einen anderen.",
+    "The back-channel logout URI must be an absolute HTTPS URL without a fragment.": "Die Back-Channel-Logout-URI muss eine absolute HTTPS-URL ohne Fragment sein.",
+    "The back-channel logout URI must resolve to an allowed HTTPS destination on port 443.": "Die Back-Channel-Logout-URI muss auf ein zulässiges HTTPS-Ziel auf Port 443 auflösen.",
     "The super-admin role cannot be combined with other roles, and only a super-admin can grant it.": "Die Super-Admin-Rolle kann nicht mit anderen Rollen kombiniert werden, und nur ein Super-Admin kann sie vergeben.",
     "At least one super-admin must remain.": "Mindestens ein Super-Admin muss bleiben.",
     "The super-admin role cannot be combined with other roles.": "Die Super-Admin-Rolle kann nicht mit anderen Rollen kombiniert werden.",

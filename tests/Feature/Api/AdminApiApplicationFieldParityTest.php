@@ -84,6 +84,16 @@ function applicationDataFieldProbes(): array
             'send' => true,
             'expect' => true,
         ],
+        'backchannelLogoutUri' => [
+            'field' => 'backchannel_logout_uri',
+            'send' => 'https://enumerated.test/logout',
+            'expect' => 'https://enumerated.test/logout',
+        ],
+        'isBackchannelLogoutSessionRequired' => [
+            'field' => 'is_backchannel_logout_session_required',
+            'send' => true,
+            'expect' => true,
+        ],
     ];
 }
 
@@ -114,6 +124,7 @@ it('probes every property ApplicationData carries', function (): void {
 });
 
 it('accepts every ApplicationData field on create and reads every one back', function (): void {
+    fakeWebhookNetwork(['enumerated.test' => ['93.184.216.34']]);
     ['plain' => $plain] = adminApiKey([
         ApiKeyScopeEnum::ApplicationsWrite->value,
         ApiKeyScopeEnum::ApplicationsRead->value,

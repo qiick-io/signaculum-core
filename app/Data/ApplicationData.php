@@ -33,6 +33,8 @@ final readonly class ApplicationData
         'isPushedAuthorizationRequired',
         'frontchannelLogoutUri',
         'isFrontchannelLogoutSessionRequired',
+        'backchannelLogoutUri',
+        'isBackchannelLogoutSessionRequired',
     ];
 
     /**
@@ -59,6 +61,8 @@ final readonly class ApplicationData
         public bool $isPushedAuthorizationRequired = false,
         public ?string $frontchannelLogoutUri = null,
         public ?bool $isFrontchannelLogoutSessionRequired = null,
+        public ?string $backchannelLogoutUri = null,
+        public ?bool $isBackchannelLogoutSessionRequired = null,
     ) {}
 
     /**
@@ -99,6 +103,12 @@ final readonly class ApplicationData
                 : null,
             isFrontchannelLogoutSessionRequired: array_key_exists('is_frontchannel_logout_session_required', $validated)
                 ? self::parseBoolean($validated['is_frontchannel_logout_session_required'])
+                : null,
+            backchannelLogoutUri: array_key_exists('backchannel_logout_uri', $validated)
+                ? (string) $validated['backchannel_logout_uri']
+                : null,
+            isBackchannelLogoutSessionRequired: array_key_exists('is_backchannel_logout_session_required', $validated)
+                ? self::parseBoolean($validated['is_backchannel_logout_session_required'])
                 : null,
         );
     }

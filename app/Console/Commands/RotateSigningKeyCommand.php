@@ -14,14 +14,18 @@ use Illuminate\Console\Command;
  * (for example every 90 days); retired keys stay in the JWKS for the overlap window.
  */
 #[Signature('signaculum:rotate-signing-key')]
-#[Description('Create a new id_token signing key and retire the current one')]
+#[Description('Publish a new OIDC signing key before activating it')]
 final class RotateSigningKeyCommand extends Command
 {
     public function handle(RotateSigningKeyAction $rotateSigningKeyAction): int
     {
         $signingKey = $rotateSigningKeyAction->execute();
 
-        $this->components->info("New signing key [{$signingKey->kid}] is active.");
+        if ($signingKey->is_active) {
+            $this->components->info("Signing key [{$signingKey->kid}] is active.");
+        } else {
+            $this->components->info("Signing key [{$signingKey->kid}] is published and eligible for activation at {$signingKey->activated_at?->toIso8601String()}.");
+        }
 
         return self::SUCCESS;
     }

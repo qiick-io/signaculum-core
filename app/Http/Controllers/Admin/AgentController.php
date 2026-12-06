@@ -36,7 +36,7 @@ final class AgentController extends Controller
         // ponytail: paginate the scoped results if an installation manages hundreds of agents.
         $agents = Principal::query()
             ->whereIn('type', PrincipalTypeEnum::agentValues())
-            ->whereIn('organisation_id', (clone $organisations)->select('organizations.id'))
+            ->whereIn('organisation_id', (clone $organisations)->select('organisations.id'))
             ->with(['organisation', 'owner', 'oauthClient'])
             ->orderByDesc('created_at')
             ->get();

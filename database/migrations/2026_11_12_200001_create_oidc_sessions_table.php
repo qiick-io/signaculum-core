@@ -21,8 +21,9 @@ return new class extends Migration
             $table->foreignId('user_id')->index()->constrained()->cascadeOnDelete();
             $table->string('laravel_session_id')->unique();
             $table->string('oidc_session_id', 64)->unique();
-            $table->timestamp('ended_at')->nullable();
-            $table->timestamps();
+            $table->dateTime('ended_at')->nullable();
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
 
             $table->index('oidc_session_id');
         });

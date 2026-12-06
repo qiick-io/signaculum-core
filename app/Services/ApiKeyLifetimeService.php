@@ -72,15 +72,13 @@ final class ApiKeyLifetimeService implements LifetimePolicyContract
     }
 
     /**
-     * The expiry to store, in the application timezone: the `datetime` cast writes the wall-clock
-     * value without converting it, so an expiry sent with another offset would be stored, and
-     * later read, as a different instant from the one checked here.
+     * Normalize the expiry to UTC before the offset-free database cast writes it.
      *
      * @throws InvalidArgumentException when the expiry is not after `$issuedAt` or past the maximum lifetime
      */
     public function allowedExpiry(CarbonImmutable $expiresAt, CarbonImmutable $issuedAt): CarbonImmutable
     {
-        $expiresAt = $expiresAt->setTimezone(config()->string('app.timezone'));
+        $expiresAt = $expiresAt->utc();
 
         if (! $expiresAt->isAfter($issuedAt)) {
             throw new InvalidArgumentException('An API key must expire in the future.');

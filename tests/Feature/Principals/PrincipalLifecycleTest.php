@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-use App\Actions\AddOrganizationMemberAction;
-use App\Actions\CreateOrganizationAction;
+use App\Actions\AddOrganisationMemberAction;
+use App\Actions\CreateOrganisationAction;
 use App\Actions\DeactivateUserAction;
 use App\Actions\ReactivateUserAction;
-use App\Actions\RemoveOrganizationMemberAction;
-use App\Data\OrganizationData;
+use App\Actions\RemoveOrganisationMemberAction;
+use App\Data\OrganisationData;
 use App\Enums\ApiKeyScopeEnum;
-use App\Enums\OrganizationRoleEnum;
+use App\Enums\OrganisationRoleEnum;
 use App\Enums\PrincipalTypeEnum;
 use App\Models\ApiKey;
-use App\Models\Organization;
+use App\Models\Organisation;
 use App\Models\Principal;
 use App\Models\User;
 use Illuminate\Support\Facades\Schema;
@@ -48,30 +48,30 @@ test('joining an organisation creates a user principal for that organisation', f
     $owner = User::factory()->create();
     $member = User::factory()->create(['first_name' => 'Org', 'last_name' => 'Member']);
 
-    $organization = app(CreateOrganizationAction::class)->execute(
-        new OrganizationData('Acme', 'acme-'.Str::lower(Str::random(6))),
+    $organisation = app(CreateOrganisationAction::class)->execute(
+        new OrganisationData('Acme', 'acme-'.Str::lower(Str::random(6))),
         $owner,
     );
 
-    app(AddOrganizationMemberAction::class)->execute(
-        $organization,
+    app(AddOrganisationMemberAction::class)->execute(
+        $organisation,
         $member,
-        [OrganizationRoleEnum::Member->value],
+        [OrganisationRoleEnum::Member->value],
     );
 
     $ownerPrincipal = Principal::query()
         ->where('user_id', $owner->getKey())
-        ->where('organisation_id', $organization->getKey())
+        ->where('organisation_id', $organisation->getKey())
         ->first();
 
     $memberPrincipal = Principal::query()
         ->where('user_id', $member->getKey())
-        ->where('organisation_id', $organization->getKey())
+        ->where('organisation_id', $organisation->getKey())
         ->first();
 
     expect($ownerPrincipal)->not->toBeNull()
         ->and($ownerPrincipal?->type)->toBe(PrincipalTypeEnum::User->value)
-        ->and($ownerPrincipal?->organisation_id)->toBe($organization->getKey())
+        ->and($ownerPrincipal?->organisation_id)->toBe($organisation->getKey())
         ->and($memberPrincipal)->not->toBeNull()
         ->and($memberPrincipal?->deactivated_at)->toBeNull();
 });
@@ -80,23 +80,23 @@ test('leaving an organisation deactivates that membership principal', function (
     $owner = User::factory()->create();
     $member = User::factory()->create();
 
-    $organization = app(CreateOrganizationAction::class)->execute(
-        new OrganizationData('Leave Co', 'leave-'.Str::lower(Str::random(6))),
+    $organisation = app(CreateOrganisationAction::class)->execute(
+        new OrganisationData('Leave Co', 'leave-'.Str::lower(Str::random(6))),
         $owner,
     );
 
-    app(AddOrganizationMemberAction::class)->execute(
-        $organization,
+    app(AddOrganisationMemberAction::class)->execute(
+        $organisation,
         $member,
-        [OrganizationRoleEnum::Member->value],
+        [OrganisationRoleEnum::Member->value],
     );
 
     $principal = Principal::query()
         ->where('user_id', $member->getKey())
-        ->where('organisation_id', $organization->getKey())
+        ->where('organisation_id', $organisation->getKey())
         ->firstOrFail();
 
-    app(RemoveOrganizationMemberAction::class)->execute($organization, $member);
+    app(RemoveOrganisationMemberAction::class)->execute($organisation, $member);
 
     expect($principal->refresh()->deactivated_at)->not->toBeNull();
 });
@@ -105,33 +105,33 @@ test('rejoining an organisation reactivates the same membership principal', func
     $owner = User::factory()->create();
     $member = User::factory()->create();
 
-    $organization = app(CreateOrganizationAction::class)->execute(
-        new OrganizationData('Rejoin Co', 'rejoin-'.Str::lower(Str::random(6))),
+    $organisation = app(CreateOrganisationAction::class)->execute(
+        new OrganisationData('Rejoin Co', 'rejoin-'.Str::lower(Str::random(6))),
         $owner,
     );
 
-    app(AddOrganizationMemberAction::class)->execute(
-        $organization,
+    app(AddOrganisationMemberAction::class)->execute(
+        $organisation,
         $member,
-        [OrganizationRoleEnum::Member->value],
+        [OrganisationRoleEnum::Member->value],
     );
 
     $principal = Principal::query()
         ->where('user_id', $member->getKey())
-        ->where('organisation_id', $organization->getKey())
+        ->where('organisation_id', $organisation->getKey())
         ->firstOrFail();
 
-    app(RemoveOrganizationMemberAction::class)->execute($organization, $member);
+    app(RemoveOrganisationMemberAction::class)->execute($organisation, $member);
 
     expect($principal->refresh()->deactivated_at)->not->toBeNull();
 
-    app(AddOrganizationMemberAction::class)->execute(
-        $organization,
+    app(AddOrganisationMemberAction::class)->execute(
+        $organisation,
         $member,
-        [OrganizationRoleEnum::Member->value],
+        [OrganisationRoleEnum::Member->value],
     );
 
-    expect(Principal::query()->where('user_id', $member->getKey())->where('organisation_id', $organization->getKey())->count())->toBe(1)
+    expect(Principal::query()->where('user_id', $member->getKey())->where('organisation_id', $organisation->getKey())->count())->toBe(1)
         ->and($principal->refresh()->deactivated_at)->toBeNull();
 });
 
@@ -153,7 +153,7 @@ test('creating an api key writes owner_principal_id to the instance_service prin
 test('Admin API keys only hold instance scopes and never an organisation-scoped scope', function (): void {
     ['apiKey' => $apiKey] = adminApiKey([
         ApiKeyScopeEnum::UsersWrite->value,
-        ApiKeyScopeEnum::OrganizationsWrite->value,
+        ApiKeyScopeEnum::OrganisationsWrite->value,
         ApiKeyScopeEnum::ApplicationsWrite->value,
     ]);
 
@@ -165,24 +165,24 @@ test('Admin API keys only hold instance scopes and never an organisation-scoped 
     foreach ($storedScopes as $scope) {
         expect($allowedScopes)->toContain($scope)
             ->and($scope)->not->toContain('organisation:')
-            ->and($scope)->not->toContain('organization:');
+            ->and($scope)->not->toContain('organisation:');
     }
 });
 
 test('deactivating a user also sets membership principals.deactivated_at', function (): void {
     User::factory()->instanceAdmin()->create();
     $user = User::factory()->create();
-    $organization = Organization::factory()->create();
+    $organisation = Organisation::factory()->create();
 
-    app(AddOrganizationMemberAction::class)->execute(
-        $organization,
+    app(AddOrganisationMemberAction::class)->execute(
+        $organisation,
         $user,
-        [OrganizationRoleEnum::Member->value],
+        [OrganisationRoleEnum::Member->value],
     );
 
     $principal = Principal::query()
         ->where('user_id', $user->getKey())
-        ->where('organisation_id', $organization->getKey())
+        ->where('organisation_id', $organisation->getKey())
         ->firstOrFail();
 
     expect($principal->deactivated_at)->toBeNull();
@@ -196,17 +196,17 @@ test('deactivating a user also sets membership principals.deactivated_at', funct
 test('reactivating a user clears principals.deactivated_at only for current memberships', function (): void {
     User::factory()->instanceAdmin()->create();
     $user = User::factory()->create();
-    $organization = Organization::factory()->create();
+    $organisation = Organisation::factory()->create();
 
-    app(AddOrganizationMemberAction::class)->execute(
-        $organization,
+    app(AddOrganisationMemberAction::class)->execute(
+        $organisation,
         $user,
-        [OrganizationRoleEnum::Member->value],
+        [OrganisationRoleEnum::Member->value],
     );
 
     $principal = Principal::query()
         ->where('user_id', $user->getKey())
-        ->where('organisation_id', $organization->getKey())
+        ->where('organisation_id', $organisation->getKey())
         ->firstOrFail();
 
     app(DeactivateUserAction::class)->execute($user);
@@ -225,9 +225,9 @@ test('reactivating a user clears principals.deactivated_at only for current memb
 test('reactivating a user does not revive a principal deactivated for another reason', function (string $otherReason): void {
     User::factory()->instanceAdmin()->create();
     $user = User::factory()->create();
-    $organization = Organization::factory()->create();
-    app(AddOrganizationMemberAction::class)->execute($organization, $user, [OrganizationRoleEnum::Member->value]);
-    $principal = Principal::query()->where('user_id', $user->getKey())->where('organisation_id', $organization->getKey())->firstOrFail();
+    $organisation = Organisation::factory()->create();
+    app(AddOrganisationMemberAction::class)->execute($organisation, $user, [OrganisationRoleEnum::Member->value]);
+    $principal = Principal::query()->where('user_id', $user->getKey())->where('organisation_id', $organisation->getKey())->firstOrFail();
     Principal::query()->whereKey($principal->getKey())->update(['deactivated_at' => now(), 'deactivation_reason' => $otherReason]);
 
     app(DeactivateUserAction::class)->execute($user);
@@ -254,16 +254,16 @@ test('deactivating the instance service principal revokes the Admin API keys it 
 test('a deactivated user removed from an organisation gets an active principal back on reactivation and rejoining', function (string $order): void {
     User::factory()->instanceAdmin()->create();
     $member = User::factory()->create();
-    $organization = Organization::factory()->create();
-    app(AddOrganizationMemberAction::class)->execute($organization, $member, [OrganizationRoleEnum::Member->value]);
-    $principal = Principal::query()->where('user_id', $member->getKey())->where('organisation_id', $organization->getKey())->firstOrFail();
+    $organisation = Organisation::factory()->create();
+    app(AddOrganisationMemberAction::class)->execute($organisation, $member, [OrganisationRoleEnum::Member->value]);
+    $principal = Principal::query()->where('user_id', $member->getKey())->where('organisation_id', $organisation->getKey())->firstOrFail();
 
     app(DeactivateUserAction::class)->execute($member);
-    app(RemoveOrganizationMemberAction::class)->execute($organization, $member);
+    app(RemoveOrganisationMemberAction::class)->execute($organisation, $member);
 
     $steps = [
         'reactivate' => fn () => app(ReactivateUserAction::class)->execute($member->refresh()),
-        'rejoin' => fn () => app(AddOrganizationMemberAction::class)->execute($organization, $member->refresh(), [OrganizationRoleEnum::Member->value]),
+        'rejoin' => fn () => app(AddOrganisationMemberAction::class)->execute($organisation, $member->refresh(), [OrganisationRoleEnum::Member->value]),
     ];
     [$first, $second] = $order === 'reactivate first' ? ['reactivate', 'rejoin'] : ['rejoin', 'reactivate'];
 
@@ -281,12 +281,12 @@ test('a deactivated user removed from an organisation gets an active principal b
 test('reactivating a user never revives the principal of a membership removed meanwhile', function (): void {
     User::factory()->instanceAdmin()->create();
     $member = User::factory()->create();
-    $organization = Organization::factory()->create();
-    app(AddOrganizationMemberAction::class)->execute($organization, $member, [OrganizationRoleEnum::Member->value]);
-    $principal = Principal::query()->where('user_id', $member->getKey())->where('organisation_id', $organization->getKey())->firstOrFail();
+    $organisation = Organisation::factory()->create();
+    app(AddOrganisationMemberAction::class)->execute($organisation, $member, [OrganisationRoleEnum::Member->value]);
+    $principal = Principal::query()->where('user_id', $member->getKey())->where('organisation_id', $organisation->getKey())->firstOrFail();
 
     app(DeactivateUserAction::class)->execute($member);
-    app(RemoveOrganizationMemberAction::class)->execute($organization, $member);
+    app(RemoveOrganisationMemberAction::class)->execute($organisation, $member);
     app(ReactivateUserAction::class)->execute($member->refresh());
 
     expect($principal->refresh()->deactivated_at)->not->toBeNull()
@@ -299,14 +299,14 @@ test('a membership created from a stale copy of a since deactivated account gets
     User::factory()->instanceAdmin()->create();
     $member = User::factory()->create();
     $staleMember = User::query()->findOrFail($member->getKey());
-    $organization = Organization::factory()->create();
+    $organisation = Organisation::factory()->create();
 
     app(DeactivateUserAction::class)->execute($member);
 
     expect($staleMember->is_active)->toBeTrue();
 
-    app(AddOrganizationMemberAction::class)->execute($organization, $staleMember, [OrganizationRoleEnum::Member->value]);
-    $principal = Principal::query()->where('user_id', $member->getKey())->where('organisation_id', $organization->getKey())->firstOrFail();
+    app(AddOrganisationMemberAction::class)->execute($organisation, $staleMember, [OrganisationRoleEnum::Member->value]);
+    $principal = Principal::query()->where('user_id', $member->getKey())->where('organisation_id', $organisation->getKey())->firstOrFail();
 
     expect($principal->deactivated_at)->not->toBeNull()
         ->and($principal->deactivation_reason)->toBe(DeactivationReasonEnum::Admin);

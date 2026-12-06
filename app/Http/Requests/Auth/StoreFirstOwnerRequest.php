@@ -7,8 +7,8 @@ namespace App\Http\Requests\Auth;
 use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
 use App\Data\FirstOwnerData;
-use App\Data\OrganizationData;
-use App\Rules\ReservedOrganizationSlugRule;
+use App\Data\OrganisationData;
+use App\Rules\ReservedOrganisationSlugRule;
 use Illuminate\Validation\Rule;
 
 /** Applies Signaculum's password and organisation rules to a verified setup request. */
@@ -18,7 +18,7 @@ final class StoreFirstOwnerRequest extends ValidateSetupLinkRequest
 
     protected function prepareForValidation(): void
     {
-        $this->merge(['organisation_slug' => OrganizationData::slugOrDerived(null, $this->input('organisation_name'))]);
+        $this->merge(['organisation_slug' => OrganisationData::slugOrDerived(null, $this->input('organisation_name'))]);
     }
 
     /** @return array<string, mixed> */
@@ -27,7 +27,7 @@ final class StoreFirstOwnerRequest extends ValidateSetupLinkRequest
         return [
             'setup_token' => ['required', 'string', 'size:48'],
             'organisation_name' => ['required', 'string', 'max:255'],
-            'organisation_slug' => ['required', 'string', 'max:255', 'alpha_dash', Rule::unique('organizations', 'slug'), new ReservedOrganizationSlugRule],
+            'organisation_slug' => ['required', 'string', 'max:255', 'alpha_dash', Rule::unique('organisations', 'slug'), new ReservedOrganisationSlugRule],
             'first_name' => $this->nameRules(),
             'last_name' => ['nullable', 'string', 'max:255'],
             'email' => $this->emailRules(),
@@ -38,7 +38,7 @@ final class StoreFirstOwnerRequest extends ValidateSetupLinkRequest
     public function owner(): FirstOwnerData
     {
         return new FirstOwnerData(
-            organisation: new OrganizationData(
+            organisation: new OrganisationData(
                 name: $this->string('organisation_name')->toString(),
                 slug: $this->string('organisation_slug')->toString(),
             ),

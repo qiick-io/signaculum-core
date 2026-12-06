@@ -2,24 +2,29 @@
 
 declare(strict_types=1);
 
-use App\Actions\AddOrganizationMemberAction;
+use App\Actions\AddOrganisationMemberAction;
 use App\Actions\DeleteUserAction;
 use App\Actions\ReactivateUserAction;
 use App\Actions\UpdateUserAction;
 use App\Enums\ActivityEventEnum;
-use App\Enums\OrganizationRoleEnum;
+use App\Enums\OrganisationRoleEnum;
 use App\Enums\WebhookEventEnum;
-use App\Models\Activity;
 use App\Models\ApiKey;
 use App\Models\ErasureRequest;
-use App\Models\Organization;
-use App\Models\OrganizationMembership;
+use App\Models\Organisation;
+use App\Models\OrganisationMembership;
 use App\Models\User;
 use App\Services\ErasureOrchestratorService;
 use App\Services\WebhookDispatcherService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Laravel\Passport\Passport;
+use Qiick\Audit\AuditContext;
+use Qiick\Audit\Contracts\AuditAnonymiserContract;
+use Qiick\Audit\Data\ErasureSubjectData;
+use Qiick\Audit\Data\MorphReferenceData;
+use Qiick\Audit\Models\Activity;
 use Qiick\Outbound\Models\WebhookDelivery;
 
 /*
@@ -95,7 +100,8 @@ it('deletes the OAuth tokens and OIDC sessions and scrubs failed logins under th
     $client = Passport::client()->newQuery()->create(['name' => 'App', 'secret' => null, 'redirect_uris' => ['https://app.example.com/cb'], 'grant_types' => ['authorization_code'], 'revoked' => false]);
     DB::table('oauth_access_tokens')->insert(['id' => 'token-1', 'user_id' => $user->id, 'client_id' => $client->getKey(), 'scopes' => '[]', 'revoked' => false, 'created_at' => now(), 'updated_at' => now(), 'expires_at' => now()->addHour()]);
     DB::table('oauth_refresh_tokens')->insert(['id' => 'refresh-1', 'access_token_id' => 'token-1', 'revoked' => false, 'expires_at' => now()->addDay()]);
-    activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier' => 'Erase-Me@example.test', 'ip' => '203.0.113.5'])->log('Failed login attempt');
+    AuditContext::rememberHttpRequest(Request::create('/login', 'POST', server: ['REMOTE_ADDR' => '203.0.113.5']));
+    activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier' => 'Erase-Me@example.test'])->log('Failed login attempt');
     activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier' => 'someone@example.test'])->log('Failed login attempt');
 
     app(DeleteUserAction::class)->execute($user);
@@ -249,7 +255,7 @@ it('keeps an account with an open case locked and frozen, and announces nothing 
 
     expect(fn () => app(ReactivateUserAction::class)->execute($user))->toThrow(ValidationException::class)
         ->and(fn () => app(UpdateUserAction::class)->execute($user, 'Back', null, 'back@example.test', null))->toThrow(ValidationException::class)
-        ->and(fn () => app(AddOrganizationMemberAction::class)->execute(Organization::factory()->create(), $user, [OrganizationRoleEnum::Member->value]))->toThrow(ValidationException::class)
+        ->and(fn () => app(AddOrganisationMemberAction::class)->execute(Organisation::factory()->create(), $user, [OrganisationRoleEnum::Member->value]))->toThrow(ValidationException::class)
         ->and($user->fresh()?->is_active)->toBeFalse()
         ->and($user->fresh()?->email)->toBe('erase-me@example.test')
         ->and(WebhookDelivery::query()->where('event_type', 'user.deleted')->count())->toBe(0);
@@ -264,34 +270,56 @@ it('keeps an account with an open case locked and frozen, and announces nothing 
 it('scrubs the person from audit rows someone else caused', function (): void {
     $inviter = User::factory()->create();
     $user = erasableUser();
-    $organization = Organization::factory()->create();
-    activity('organizations')->causedBy($inviter)->performedOn($organization)->event('organization_invitation_created')
+    $organisation = Organisation::factory()->create();
+    AuditContext::rememberHttpRequest(Request::create('/invite', 'POST', server: ['REMOTE_ADDR' => '203.0.113.8']));
+    activity('organisations')->causedBy($inviter)->performedOn($organisation)->event('organisation_invitation_created')
         ->withProperties(['email' => 'Erase-Me@example.test', 'roles' => ['member']])->log('Invitation created');
-    activity('organizations')->causedBy($inviter)->performedOn($organization)->event('organization_invitation_created')
+    activity('organisations')->causedBy($inviter)->performedOn($organisation)->event('organisation_invitation_created')
         ->withProperties(['email' => 'erase_me@example.test'])->log('Invitation created');
 
     app(DeleteUserAction::class)->execute($user);
 
-    $rows = Activity::query()->where('event', 'organization_invitation_created')->orderBy('id')->get();
+    $rows = Activity::query()->where('event', 'organisation_invitation_created')->orderBy('id')->get();
 
     expect($rows[0]->properties['email'])->toBe('[erased]')
         // The request data belongs to whoever acted.
-        ->and($rows[0]->properties['ip'])->not->toBe('[erased]')
+        ->and($rows[0]->properties['ip'])->toBe('203.0.113.8')
         // `_` is a LIKE wildcard: a similar address of someone else stays.
         ->and($rows[1]->properties['email'])->toBe('erase_me@example.test');
 });
 
+it('scrubs anonymous login references without breaking the audit chain and respects legal holds', function (): void {
+    $user = User::factory()->createQuietly();
+    $subject = new ErasureSubjectData([MorphReferenceData::of($user)], '[erased]', [$user->email]);
+    $held = activity('auth')->causedByAnonymous()->event('failed')
+        ->withProperties(['identifier' => $user->email])->log('Held failed login');
+    $eligible = activity('auth')->causedByAnonymous()->event('failed')
+        ->withProperties(['identifier' => $user->email])->log('Failed login');
+    DB::table($held->getTable())->where('id', $held->id)->update(['retain_until' => now()->addDay()]);
+    $this->artisan('audit:seal')->assertSuccessful();
+
+    $anonymiser = app(AuditAnonymiserContract::class);
+
+    expect($anonymiser->anonymise($subject)->rows)->toBe(1)
+        ->and($held->refresh()->properties['identifier'])->toBe($user->email)
+        ->and($eligible->refresh()->properties['identifier'])->toBe('[erased]')
+        ->and($anonymiser->anonymise($subject)->rows)->toBe(0);
+
+    $this->artisan('audit:seal')->assertSuccessful();
+    $this->artisan('audit:verify')->assertSuccessful();
+});
+
 it('removes the memberships and survives a taken tombstone value', function (): void {
     $user = erasableUser();
-    $organization = Organization::factory()->create();
-    app(AddOrganizationMemberAction::class)->execute($organization, $user, [OrganizationRoleEnum::Owner->value]);
+    $organisation = Organisation::factory()->create();
+    app(AddOrganisationMemberAction::class)->execute($organisation, $user, [OrganisationRoleEnum::Owner->value]);
     User::factory()->create(['email' => 'deleted+'.$user->subject.'@example.invalid', 'username' => 'deleted_'.str_replace('-', '', $user->subject)]);
 
     expect(app(DeleteUserAction::class)->execute($user))->toBeTrue();
 
     $tombstone = User::withTrashed()->findOrFail($user->id);
 
-    expect(OrganizationMembership::query()->where('user_id', $user->id)->count())->toBe(0)
+    expect(OrganisationMembership::query()->where('user_id', $user->id)->count())->toBe(0)
         ->and($tombstone->email)->toStartWith('deleted+'.$user->subject.'.')
         ->and($tombstone->email)->toEndWith('@example.invalid')
         ->and($tombstone->username)->toStartWith('deleted_'.str_replace('-', '', $user->subject).'_');
@@ -308,8 +336,11 @@ it('fails a case whose close fails and closes it on resume, counting a committed
         'access' => ['status' => 'pending'],
     ], JSON_THROW_ON_ERROR)]);
     $flag = new ArrayObject(['down' => true]);
-    // The completion entry is the only activity row a run inserts.
-    failInsertsIntoWhile('activity_log', $flag);
+    DB::connection()->beforeExecuting(function (string $query, array $bindings) use ($flag): void {
+        if ($flag['down'] && str_contains($query, 'activity_log') && in_array(ActivityEventEnum::ErasureCompleted->value, $bindings, true)) {
+            throw new RuntimeException('completion entry unavailable');
+        }
+    });
 
     expect(app(ErasureOrchestratorService::class)->run($erasureRequest->fresh()))->toBeFalse()
         ->and($erasureRequest->fresh()?->last_error_code)->toBe('close_failed');

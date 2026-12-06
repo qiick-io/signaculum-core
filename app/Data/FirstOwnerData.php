@@ -10,7 +10,7 @@ use SensitiveParameter;
 final readonly class FirstOwnerData
 {
     public function __construct(
-        public OrganizationData $organisation,
+        public OrganisationData $organisation,
         public string $firstName,
         public ?string $lastName,
         public string $email,

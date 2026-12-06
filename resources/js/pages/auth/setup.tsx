@@ -115,7 +115,7 @@ function FirstOwnerForm({
                     <SetupField
                         name="organisation_name"
                         label={t('auth.setup.organisationName')}
-                        autoComplete="organization"
+                        autoComplete="organisation"
                         error={
                             errors.organisation_name ?? errors.organisation_slug
                         }

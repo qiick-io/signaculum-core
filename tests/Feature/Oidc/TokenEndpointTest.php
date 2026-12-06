@@ -2,12 +2,17 @@
 
 declare(strict_types=1);
 
+use App\Actions\RotateSigningKeyAction;
 use App\Models\SigningKey;
 use App\Models\User;
+use App\Services\SigningKeyService;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Encryption\Encrypter;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Laravel\Passport\Passport;
+use League\OAuth2\Server\AuthorizationServer;
 
 beforeEach(function () {
     config(['oidc.issuer' => 'https://id.example.test']);
@@ -199,6 +204,41 @@ test('a refreshed token response carries no id_token', function () {
     expect($response->json())->not->toHaveKey('id_token');
 });
 
+test('authorization codes and refresh tokens survive application and signing key rotation', function () {
+    $this->actingAs($this->user);
+    $code = approveAuthorization($this->client, $this->pkce['challenge'])['code'];
+    $initialTokens = redeemCode($this->client, $code, $this->pkce['verifier'])->assertOk();
+    $refreshToken = $initialTokens->json('refresh_token');
+    $handle = $this->user->getPasskeyUserHandle();
+
+    config(['oidc.signing_algorithm' => 'ES256']);
+    $successor = app(RotateSigningKeyAction::class)->execute();
+    $this->travel(SigningKeyService::DISCOVERY_CACHE_SECONDS - 5)->seconds();
+    $pendingPkce = pkcePair();
+    $pendingCode = approveAuthorization($this->client, $pendingPkce['challenge'])['code'];
+    $this->travel(5)->seconds();
+
+    $previousKey = config('app.key');
+    config([
+        'app.key' => 'base64:'.base64_encode(Encrypter::generateKey('AES-256-CBC')),
+        'app.previous_keys' => [$previousKey],
+    ]);
+    app()->forgetInstance('encrypter');
+    app()->forgetInstance(AuthorizationServer::class);
+    Crypt::clearResolvedInstance('encrypter');
+
+    expect($this->user->getPasskeyUserHandle())->toBe($handle);
+    $issued = redeemCode($this->client, $pendingCode, $pendingPkce['verifier'])->assertOk();
+    expect(verifiedIdToken($issued->json('id_token'))->headers()->get('kid'))->toBe($successor->kid);
+
+    $this->post('/oauth/token', [
+        'grant_type' => 'refresh_token',
+        'client_id' => $this->client->getKey(),
+        'client_secret' => $this->client->plainSecret,
+        'refresh_token' => $refreshToken,
+    ])->assertOk()->assertJsonMissingPath('id_token');
+});
+
 test('the nonce of one authorization is never reused for another client', function () {
     $otherClient = createOidcClient();
     $this->actingAs($this->user);
@@ -216,11 +256,14 @@ test('the id_token is signed with the newest key after a rotation', function () 
     $this->actingAs($this->user);
     $this->artisan('signaculum:rotate-signing-key');
     $this->artisan('signaculum:rotate-signing-key');
+    $pending = SigningKey::query()->staged()->sole();
+    $this->travel(SigningKeyService::DISCOVERY_CACHE_SECONDS)->seconds();
 
     $code = approveAuthorization($this->client, $this->pkce['challenge'])['code'];
     $idToken = verifiedIdToken(redeemCode($this->client, $code, $this->pkce['verifier'])->json('id_token'));
 
-    expect($idToken->headers()->get('kid'))->toBe(SigningKey::query()->active()->sole()->kid);
+    expect($idToken->headers()->get('kid'))->toBe($pending->kid)
+        ->and(SigningKey::query()->active()->sole()->is($pending))->toBeTrue();
 });
 
 // RFC 6749 §4.1.2 and RFC 9700 §4.5: a code redeemed twice has leaked, so the tokens it issued are revoked.

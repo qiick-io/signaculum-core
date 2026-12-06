@@ -23,11 +23,11 @@ use Qiick\Access\Principals\Principal as PackagePrincipal;
 class Principal extends PackagePrincipal
 {
     /**
-     * @return BelongsTo<Organization, $this>
+     * @return BelongsTo<Organisation, $this>
      */
     public function organisation(): BelongsTo
     {
-        return $this->belongsTo(Organization::class, 'organisation_id');
+        return $this->belongsTo(Organisation::class, 'organisation_id');
     }
 
     /**

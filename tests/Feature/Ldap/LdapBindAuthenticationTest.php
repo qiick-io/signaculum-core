@@ -360,7 +360,8 @@ test('an LDAP user cannot receive or redeem an email login code', function () {
     $user = ldapLinkedUser(['email' => 'ldap-otp@example.com']);
 
     $this->post(route('login.email-code.store'), ['email' => $user->email])
-        ->assertSessionHasErrors('email');
+        ->assertRedirect(route('login.email-code.show', ['email' => $user->email]))
+        ->assertSessionDoesntHaveErrors();
 
     Notification::assertNothingSent();
     expect(EmailLoginCode::query()->count())->toBe(0);
@@ -374,7 +375,7 @@ test('an LDAP user cannot receive or redeem an email login code', function () {
     $this->post(route('login.email-code.verify'), [
         'email' => $user->email,
         'code' => '123456',
-    ])->assertSessionHasErrors('email');
+    ])->assertSessionHasErrors('code');
 
     $this->assertGuest();
 });
@@ -405,7 +406,8 @@ test('a directory-disabled LDAP user still active locally cannot use email code 
     $passkey = ldapSavedPasskeyFor($user, 'pre-sync-disabled-key', ['usb']);
 
     $this->post(route('login.email-code.store'), ['email' => $user->email])
-        ->assertSessionHasErrors('email');
+        ->assertRedirect(route('login.email-code.show', ['email' => $user->email]))
+        ->assertSessionDoesntHaveErrors();
     Notification::assertNothingSent();
 
     fakePasskeyVerification($passkey);

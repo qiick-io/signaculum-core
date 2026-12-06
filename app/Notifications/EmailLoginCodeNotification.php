@@ -7,19 +7,16 @@ namespace App\Notifications;
 use App\Enums\EmailTemplateTypeEnum;
 use App\Services\EmailTemplateService;
 use App\Services\SettingsRepositoryService;
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 /**
- * Queued mail with the plain one-time sign-in code (never persisted except as a hash).
+ * In-memory mail built by the sign-in code delivery job.
  */
-final class EmailLoginCodeNotification extends Notification implements ShouldQueue
+final class EmailLoginCodeNotification extends Notification
 {
-    use Queueable;
-
     public function __construct(
+        #[\SensitiveParameter]
         public readonly string $plainCode,
         public readonly int $expireMinutes,
     ) {}

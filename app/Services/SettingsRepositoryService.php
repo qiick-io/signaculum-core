@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Enums\ThemePresetEnum;
-use App\Models\Setting;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rules\Password;
+use Qiick\Settings\Cache\SettingsGroupMemo;
+use Qiick\Settings\Contracts\SettingsContract;
+use Qiick\Settings\ScopeRef;
 
 /**
  * Instance settings stored in the `settings` table, merged over defaults, with typed getters
@@ -23,7 +23,7 @@ use Illuminate\Validation\Rules\Password;
  * scope=`instance`, scope_id=`''`, group=`app`. Public method signatures stay flat-keyed so
  * callers do not change.
  *
- * Registered as a singleton; values are read once per instance and reloaded after a write.
+ * The shared settings store owns validation, persistence and request-scoped reads.
  */
 final class SettingsRepositoryService
 {
@@ -55,8 +55,10 @@ final class SettingsRepositoryService
         'favicon' => 'public_favicon',
     ];
 
-    /** @var array<string, mixed>|null */
-    private ?array $values = null;
+    public function __construct(
+        private readonly SettingsContract $store,
+        private readonly SettingsGroupMemo $memo,
+    ) {}
 
     /**
      * Defaults for every key.
@@ -91,7 +93,7 @@ final class SettingsRepositoryService
             'two_factor_required' => false,
             // Passwordless email one-time code (#121). Off by default.
             'email_code_login_enabled' => false,
-            'activity_retention_days' => (int) config('activitylog.clean_after_days', 365),
+            'activity_retention_days' => (int) config('audit.retention_days', 365),
             // Nested overrides for verification / reset / invitation × en/it/de; empty = lang defaults.
             'email_templates' => [],
             // Off by default: webhook deliveries must not hit private/loopback hosts (SSRF).
@@ -120,10 +122,9 @@ final class SettingsRepositoryService
      */
     public function all(): array
     {
-        return $this->values ??= array_merge(
-            $this->defaults(),
-            $this->instanceAppQuery()->pluck('value', 'key')->all(),
-        );
+        // Instance settings have no inherited scopes. The package's edit snapshot
+        // loads the group once even inside a transaction and redacts secret values.
+        return array_intersect_key($this->store->forEdit(self::GROUP_APP), $this->defaults());
     }
 
     /**
@@ -132,7 +133,7 @@ final class SettingsRepositoryService
      */
     public function forgetReadValues(): void
     {
-        $this->values = null;
+        $this->memo->forget(ScopeRef::instance(), self::GROUP_APP);
     }
 
     /**
@@ -153,34 +154,7 @@ final class SettingsRepositoryService
      */
     public function save(array $values): void
     {
-        DB::transaction(function () use ($values): void {
-            foreach ($values as $key => $value) {
-                Setting::query()->updateOrCreate(
-                    [
-                        'scope' => self::SCOPE_INSTANCE,
-                        'scope_id' => '',
-                        'group' => self::GROUP_APP,
-                        'key' => $key,
-                    ],
-                    ['value' => $value],
-                );
-            }
-        });
-
-        $this->values = null;
-    }
-
-    /**
-     * Instance-scoped rows in the shared `app` group.
-     *
-     * @return Builder<Setting>
-     */
-    private function instanceAppQuery(): Builder
-    {
-        return Setting::query()
-            ->where('scope', self::SCOPE_INSTANCE)
-            ->where('scope_id', '')
-            ->where('group', self::GROUP_APP);
+        $this->store->set($values);
     }
 
     /**
@@ -199,10 +173,15 @@ final class SettingsRepositoryService
      */
     public function brandingUrls(): array
     {
-        $url = function (string $asset): ?string {
-            $path = $this->string(self::BRANDING_ASSETS[$asset]);
+        $settings = $this->all();
+        $url = static function (string $asset) use ($settings): ?string {
+            $path = $settings[self::BRANDING_ASSETS[$asset]];
 
-            return $path === null ? null : route('branding.show', ['asset' => $asset, 'v' => pathinfo($path, PATHINFO_FILENAME)]);
+            if (! is_string($path) || trim($path) === '') {
+                return null;
+            }
+
+            return route('branding.show', ['asset' => $asset, 'v' => pathinfo(trim($path), PATHINFO_FILENAME)]);
         };
 
         return ['logoUrl' => $url('logo'), 'logoDarkUrl' => $url('logo-dark'), 'faviconUrl' => $url('favicon')];
@@ -237,25 +216,24 @@ final class SettingsRepositoryService
 
     public function themePreset(): string
     {
-        $preset = $this->all()['theme_preset'];
-
-        return ThemePresetEnum::tryFromNullable(is_string($preset) ? $preset : null)->value;
+        return $this->themeSettings()['theme_preset'];
     }
 
     /**
-     * Custom brand colour (`#RRGGBB`) that overrides the preset primary, or null.
+     * Read the preset and colours from one package snapshot, including inside a transaction.
+     *
+     * @return array{theme_preset: string, project_color: ?string, project_color_dark: ?string}
      */
-    public function projectColor(): ?string
+    public function themeSettings(): array
     {
-        return $this->hexColor('project_color');
-    }
+        $settings = $this->all();
+        $preset = $settings['theme_preset'];
 
-    /**
-     * Custom dark-mode brand colour, or null (the light one is used then).
-     */
-    public function projectColorDark(): ?string
-    {
-        return $this->hexColor('project_color_dark');
+        return [
+            'theme_preset' => ThemePresetEnum::tryFromNullable(is_string($preset) ? $preset : null)->value,
+            'project_color' => $this->hexColor($settings['project_color']),
+            'project_color_dark' => $this->hexColor($settings['project_color_dark']),
+        ];
     }
 
     /**
@@ -435,7 +413,7 @@ final class SettingsRepositoryService
      */
     public function activityRetentionDays(): int
     {
-        return $this->integer('activity_retention_days', 1, 3650);
+        return $this->integer('activity_retention_days', (int) config('audit.retention_days', 365), 3650);
     }
 
     /**
@@ -453,11 +431,11 @@ final class SettingsRepositoryService
         return in_array($locale, $this->availableLanguages(), true) ? $locale : 'en';
     }
 
-    private function hexColor(string $key): ?string
+    private function hexColor(mixed $value): ?string
     {
-        $value = $this->string($key);
+        $color = is_string($value) ? trim($value) : '';
 
-        return $value !== null && preg_match('/^#[0-9A-Fa-f]{6}$/', $value) === 1 ? $value : null;
+        return preg_match('/^#[0-9A-Fa-f]{6}$/', $color) === 1 ? $color : null;
     }
 
     private function string(string $key): ?string

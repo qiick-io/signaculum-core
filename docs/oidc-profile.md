@@ -35,7 +35,7 @@ Returned by `DiscoveryDocumentService` (cached one hour at the HTTP layer):
 - `response_modes_supported`: `query`
 - `grant_types_supported`: `authorization_code`, `refresh_token`, `client_credentials`, `urn:ietf:params:oauth:grant-type:device_code`
 - `subject_types_supported`: `public`
-- `id_token_signing_alg_values_supported`: `RS256`
+- `id_token_signing_alg_values_supported`: `RS256` plus the algorithms of published keys, including staged keys
 - `token_endpoint_auth_methods_supported`: `client_secret_basic`, `client_secret_post`, `none`
 - `revocation_endpoint_auth_methods_supported`: same as the token endpoint
 - `code_challenge_methods_supported`: `S256`
@@ -68,7 +68,7 @@ Every redirect back to the client's `redirect_uri` — success (`code`) and erro
 
 - Interactive SSO uses the authorization code flow. Device authorization (RFC 8628) is available for opted-in clients (`/oauth/device`, `/oauth/device/code`).
 - **PKCE S256 required for every client** (confidential included) when `OIDC_REQUIRE_PKCE` is true (default). `plain` is refused. Missing challenge → `invalid_request` redirect with `state`.
-- **`nonce` required** on every `openid` authorization request when `OIDC_REQUIRE_NONCE` is true (default). Echoed in the `id_token`. Missing nonce → `invalid_request` redirect with `state`.
+- **`nonce` required** on every `openid` authorization request when `OIDC_REQUIRE_NONCE` is true (default). Echoed in the `id_token`. Missing or over 255 bytes → `invalid_request` redirect with `state`. PAR returns the same error before storing the request.
 - Both flags may be relaxed only for the OpenID Foundation conformance suite, never in production. CI job, local steps and results: [`docs/conformance/openid.md`](conformance/openid.md) and [`conformance/README.md`](../conformance/README.md); workflow `.github/workflows/oidc-conformance.yml` (own commit).
 
 ## Client credentials (machine clients)
@@ -155,7 +155,7 @@ A remember-me **recaller** login (session restored from the cookie, `Auth::viaRe
 
 #### Organisation MFA requirement
 
-An organisation owner/admin may set **Members must use two-factor authentication** (`organizations.is_mfa_required`). Before `/oauth/authorize` or an RFC 8628 device approval can complete, a member of such an organisation must:
+An organisation owner/admin may set **Members must use two-factor authentication** (`organisations.is_mfa_required`). Before `/oauth/authorize` or an RFC 8628 device approval can complete, a member of such an organisation must:
 
 1. **Enrol** TOTP or a passkey (otherwise redirect to Settings → Security, intended URL preserved).
 2. **Prove a second factor in this session's `amr`** (RFC 8176): `mfa`, or a passkey method (`hwk` / `swk`). Email-code-only (`otp`) or password-only (`pwd`) sessions are stepped up like `max_age` / `prompt=login` (local re-auth, same `sid`, no back-channel fan-out; login toast explains that a second factor is required), then resume authorization.
@@ -211,7 +211,7 @@ Every access and refresh token issued from an authorization code or a device cod
 Authorization code exchange (Passport + `IdTokenResponse`):
 
 - Always: `token_type`, `expires_in` (seconds from `OIDC_ACCESS_TOKEN_TTL`, default 3600), `access_token`, `refresh_token` (when issued)
-- `id_token` when the grant included `openid` (JWT, `alg=RS256`, `typ=JWT`, `kid` of the active signing key)
+- `id_token` when the grant included `openid` (JWT, `typ=JWT`, `alg` and `kid` of the active signing key)
 - Refresh-token grants do **not** mint a new `id_token`; they return a new refresh token (rotation) and the same access-token `expires_in`
 - Redeeming a code records a `client_sessions` row for `(user, client, sid)` used later by back-channel logout
 
@@ -248,7 +248,7 @@ Client credentials exchange:
 On `oauth_clients` (beside Passport's columns):
 
 - `post_logout_redirect_uris` (JSON array, default `[]`): exact-match only; each one an absolute https URL (http only for localhost / 127.0.0.1), no fragment, no user name or password, no wildcard. Set in Admin → Applications (one per line) or `post_logout_redirect_uris` on `POST /api/v1/applications`. An update that leaves the field out keeps the registered list; only an explicit empty list clears it
-- `backchannel_logout_uri` (nullable string)
+- `backchannel_logout_uri` (nullable string): absolute HTTPS endpoint without credentials or a fragment. The outbound URL guard checks it at registration and again at delivery. Private destinations require an operator opt-in. Delivery pins the resolved address and never follows redirects.
 - `is_backchannel_logout_session_required` (boolean, default `true`): when true, the `logout_token` always carries `sid`
 - `frontchannel_logout_uri` (nullable string): absolute https URL (http only for localhost); exact value; no fragment, no user name or password. An update that leaves it (or the flag below) out keeps the stored value; only an explicit empty value clears it
 - `is_frontchannel_logout_session_required` (boolean, default `false`): when true, the iframe URL includes `iss` and `sid` (Front-Channel Logout 1.0 §2–§3)
@@ -257,7 +257,7 @@ On `oauth_clients` (beside Passport's columns):
 
 `GET|POST /oauth/end-session`:
 
-- `id_token_hint`: signature + `iss` + `aud` validated against published signing keys; **expiry is ignored**
+- `id_token_hint`: signature + `iss` + `aud` validated against the stored public key for the token's `kid`, including retired keys outside the JWKS window. **Expiry is ignored**
 - `client_id`: optional when the hint has a single audience; required to validate `post_logout_redirect_uri`
 - `post_logout_redirect_uri`: must match a registered URI exactly; otherwise HTTP 400 (no open redirect)
 - `state`: echoed on the post-logout redirect when present
@@ -275,7 +275,7 @@ Queued `SendBackChannelLogoutJob` (retries/backoff) POSTs `application/x-www-for
 
 `logout_token` (OIDC Back-Channel Logout 1.0 §2.4):
 
-- Header: `alg=RS256`, `typ=logout+jwt`, `kid`
+- Header: `typ=logout+jwt`, `alg` and `kid` of the active signing key
 - Claims: `iss`, `aud` = client_id, `iat`, `exp` (`OIDC_LOGOUT_TOKEN_TTL`, default 120s), unique `jti`, `events` = `{"http://schemas.openid.net/event/backchannel-logout": {}}`, `sid` and/or `sub`, **never** `nonce`
 - Triggers: Signaculum logout, end-session, sign out of other browsers, single-browser sign-out (that `sid` only), remove access for a client, account deactivation (console, Admin API, LDAP sync)
 - One failing client never blocks the others (separate jobs); each job retries with backoff (`OIDC_BACKCHANNEL_LOGOUT_TRIES`, default 3)
@@ -285,9 +285,9 @@ Queued `SendBackChannelLogoutJob` (retries/backoff) POSTs `application/x-www-for
 
 ## Signing keys / JWKS
 
-- RS256, RSA 3072-bit keys, `kid` = RFC 7638 JWK thumbprint
-- Private key encrypted at rest (`signing_keys` table)
-- Rotation: `php artisan signaculum:rotate-signing-key`; retired keys stay in JWKS for `OIDC_SIGNING_KEY_OVERLAP_HOURS` (default 24)
+- RS256 (3072-bit RSA, default) and ES256 (P-256). The stored algorithm selects the signer and public JWK. The `kid` is an RFC 7638 JWK thumbprint.
+- Rotation publishes the successor for one hour before activation. Retired keys stay in the JWKS for `OIDC_SIGNING_KEY_OVERLAP_HOURS` (default 24), then remain stored for logout hint validation. Activation clears the previous private key. See [Key rotation and backup](./key-rotation-and-backup.md).
+- Treat access tokens as opaque. Use token introspection or the userinfo endpoint. Passport access-token signing and WebAuthn algorithms are managed upstream.
 
 ## Errors
 

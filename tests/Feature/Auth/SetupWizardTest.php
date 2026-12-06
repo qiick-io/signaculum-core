@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 use App\Actions\CreateFirstOwnerAction;
 use App\Data\FirstOwnerData;
-use App\Data\OrganizationData;
-use App\Enums\OrganizationRoleEnum;
-use App\Models\Organization;
-use App\Models\Setting;
+use App\Data\OrganisationData;
+use App\Enums\OrganisationRoleEnum;
+use App\Models\Organisation;
 use App\Models\User;
 use App\Services\SetupTokenService;
 use Illuminate\Http\Middleware\TrustProxies;
@@ -18,6 +17,8 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Testing\AssertableInertia;
+use Qiick\Settings\Contracts\SettingsContract;
+use Qiick\Settings\Models\Setting;
 
 beforeEach(function (): void {
     Password::defaults(fn (): Password => Password::min(12)->mixedCase()->numbers());
@@ -32,8 +33,14 @@ it('prints a fragment-only link and renders setup without disclosing the token',
     expect($matched)->toBe(1);
     $token = $link[1];
 
-    $state = Setting::query()->where('group', 'setup')->sole()->value;
-    expect($state['hash'])->toBe(hash('sha256', $token));
+    $row = Setting::query()->where('group', 'setup')->sole();
+    $state = json_decode(app(SettingsContract::class)
+        ->secret('first_owner')->reveal(), true, flags: JSON_THROW_ON_ERROR);
+    expect($row->value)->not->toContain($token)
+        ->and($row->encryption)->toStartWith('v2:')
+        ->and($state['hash'])->toBe(hash('sha256', $token))
+        ->and($state['alg'])->toBe('sha256')
+        ->and($state['schema_version'])->toBe(1);
 
     $this->get(route('setup.show'))
         ->assertOk()
@@ -60,7 +67,7 @@ it('rejects unusable setup tokens at both verification and submission', function
     $this->postJson(route('setup.validate'), $payload)->assertForbidden();
     $this->postJson(route('setup.store'), $payload)->assertForbidden();
     $this->assertDatabaseCount('users', 0);
-    $this->assertDatabaseCount('organizations', 0);
+    $this->assertDatabaseCount('organisations', 0);
 })->with(['expired', 'replaced', 'wrong', 'missing']);
 
 it('rejects token checks and claims without CSRF protection', function (): void {
@@ -153,7 +160,7 @@ it('creates and signs in the first owner then permanently consumes the link', fu
     $this->post(route('setup.store'), $payload)->assertRedirect(route('dashboard'));
 
     $owner = User::query()->sole();
-    $organisation = Organization::query()->sole();
+    $organisation = Organisation::query()->sole();
     $this->assertAuthenticatedAs($owner);
     expect($owner->email)->toBe('owner@example.test')
         ->and($owner->email_verified_at)->not->toBeNull()
@@ -161,8 +168,8 @@ it('creates and signs in the first owner then permanently consumes the link', fu
         ->and($owner->isSuperAdmin())->toBeTrue()
         ->and($organisation->slug)->toBe('first-studio')
         ->and($owner->principals()->sole()->organisation_id)->toBe($organisation->id)
-        ->and($owner->organisationMemberships()->sole()->roles)->toBe([OrganizationRoleEnum::Owner->value])
-        ->and(Setting::query()->where('group', 'setup')->sole()->value)->toBeTrue();
+        ->and($owner->organisationMemberships()->sole()->roles)->toBe([OrganisationRoleEnum::Owner->value])
+        ->and(app(SetupTokenService::class)->isClosed())->toBeTrue();
 
     $this->assertDatabaseCount('api_keys', 0);
     $this->postJson(route('setup.validate'), ['setup_token' => $token])->assertForbidden();
@@ -175,8 +182,8 @@ it('rolls back the first owner and preserves the link when provisioning fails', 
     syncPermissions();
     $tokens = app(SetupTokenService::class);
     $token = $tokens->issue();
-    $owner = new FirstOwnerData(new OrganizationData('First Studio', 'first-studio'), 'Ada', null, 'ada@example.test', 'A-random-Password42!');
-    Event::listen('eloquent.creating: '.Organization::class, function (): never {
+    $owner = new FirstOwnerData(new OrganisationData('First Studio', 'first-studio'), 'Ada', null, 'ada@example.test', 'A-random-Password42!');
+    Event::listen('eloquent.creating: '.Organisation::class, function (): never {
         throw new RuntimeException('Organisation creation failed');
     });
 
@@ -184,7 +191,7 @@ it('rolls back the first owner and preserves the link when provisioning fails', 
         ->toThrow(RuntimeException::class, 'Organisation creation failed');
 
     $this->assertDatabaseCount('users', 0);
-    $this->assertDatabaseCount('organizations', 0);
+    $this->assertDatabaseCount('organisations', 0);
     expect($tokens->isValid($token))->toBeTrue();
 });
 
@@ -206,8 +213,8 @@ it('excludes a second connection while a claim is provisioning the owner', funct
         $tokens = app(SetupTokenService::class);
         $token = $tokens->issue();
         $action = app(CreateFirstOwnerAction::class);
-        $firstOwner = new FirstOwnerData(new OrganizationData('First Studio', 'first-studio'), 'Ada', null, 'ada@example.test', 'A-random-Password42!');
-        $secondOwner = new FirstOwnerData(new OrganizationData('Second Studio', 'second-studio'), 'Chris', null, 'chris@example.test', 'A-random-Password43!');
+        $firstOwner = new FirstOwnerData(new OrganisationData('First Studio', 'first-studio'), 'Ada', null, 'ada@example.test', 'A-random-Password42!');
+        $secondOwner = new FirstOwnerData(new OrganisationData('Second Studio', 'second-studio'), 'Chris', null, 'chris@example.test', 'A-random-Password43!');
 
         Event::listen('eloquent.creating: '.User::class, function () use ($tokens, $action, $secondOwner, $token): void {
             DB::setDefaultConnection('setup_second');
@@ -224,7 +231,7 @@ it('excludes a second connection while a claim is provisioning the owner', funct
         DB::setDefaultConnection('setup_second');
         expect($action->execute($secondOwner, $token))->toBeNull()
             ->and(User::query()->sole()->email)->toBe('ada@example.test')
-            ->and(Organization::query()->sole()->slug)->toBe('first-studio');
+            ->and(Organisation::query()->sole()->slug)->toBe('first-studio');
     } finally {
         DB::setDefaultConnection($originalConnection);
         DB::purge('setup_first');

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Events;
 
 use App\Actions\DeleteUserAction;
-use App\Models\User;
 use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
 
@@ -19,10 +18,10 @@ final readonly class ApiKeyCreatorDeletedEvent implements ShouldDispatchAfterCom
     use Dispatchable;
 
     /**
-     * @param  list<int>  $revokedApiKeyIds
+     * @param  list<string>  $revokedApiKeyPublicIds
      */
     public function __construct(
-        public User $creator,
-        public array $revokedApiKeyIds,
+        public string $creatorSubject,
+        public array $revokedApiKeyPublicIds,
     ) {}
 }

@@ -7,7 +7,6 @@ namespace App\Services;
 use App\Enums\ActivityEventEnum;
 use App\Enums\PrincipalTypeEnum;
 use App\Enums\WebhookEventEnum;
-use App\Models\Activity;
 use App\Models\ApiKey;
 use App\Models\ErasureRequest;
 use App\Models\Principal;
@@ -22,9 +21,12 @@ use LogicException;
 use Qiick\Access\Erasure\AccessEraser;
 use Qiick\Access\Principals\PrincipalDirectory;
 use Qiick\ApiKeys\Erasure\ApiKeysEraser;
+use Qiick\Audit\Erasure\AuditEraser;
+use Qiick\Audit\Models\Activity;
 use Qiick\Outbound\Erasure\OutboundEraser;
 use Qiick\Outbound\Models\WebhookDelivery;
 use Qiick\Outbound\Models\WebhookEndpoint;
+use Qiick\Settings\Erasure\SettingsEraser;
 use Throwable;
 
 /**
@@ -40,22 +42,16 @@ use Throwable;
  * 1. api-keys: ApiKeysEraser, `anonymise` (owned keys revoked and inert, attribution scrubbed);
  * 2. outbound: OutboundEraser, `delete` (pending deliveries about the person cancelled, bodies
  *    cleared, found by `subject_public_id`);
- * 3. product: passkeys, OAuth tokens, codes and OIDC sessions, email login codes, reset tokens,
- *    invitations to their email and notifications deleted; the person's values replaced by
- *    `[erased]` in the activity log (their own model events, the request data of rows they
- *    caused, failed logins under their email or username);
- * 4. access: AccessEraser, `anonymise` (principals tombstoned, group memberships and role grants
- *    deleted), then the user row becomes an anonymised, soft-deleted tombstone;
- * 5. close: the `user.deleted` webhook (subject only), one `erasure_completed` activity entry
- *    (case id and counts), then `completed` with the snapshot and the user link dropped, in one
- *    transaction.
+ * 3. product: passkeys, tokens, codes, sessions, invitations and notifications are deleted;
+ * 4. settings: SettingsEraser clears the user and last-writer references;
+ * 5. access: AccessEraser tombstones principals and removes grants, then the user is tombstoned;
+ * 6. audit: AuditEraser anonymises the person while preserving the audit chain and legal holds.
+ * The close transaction records the erasure and queues the subject-only deletion event.
  *
  * Deviation from the standard's step 5, as in Excubia: the user row is kept as an anonymised
  * soft-deleted tombstone instead of a forceDelete, because API keys (`owner_id`, RESTRICT) and
  * audit rows reference it and the trail must stay intact; its email and username become unique
  * tombstones built from the subject, so both can be registered again on every engine.
- * Organisation memberships stay as links to the tombstone. No oidc, http-basics, settings or
- * audit package is installed, so those steps of the standard do not exist here.
  *
  * A failed step marks the case `failed` with a code and no message; `signaculum:resume-erasures`
  * retries it. A snapshot that no longer decrypts is `snapshot_unreadable` and is never retried.
@@ -66,24 +62,20 @@ final class ErasureOrchestratorService
 {
     public const string MODE = ApiKeysEraser::ANONYMISE;
 
-    public const array STEPS = ['api-keys', 'outbound', 'product', 'access'];
+    public const array STEPS = ['api-keys', 'outbound', 'product', 'settings', 'access', 'audit'];
 
     /** How long one executor holds a case; a crashed executor's case is taken over after it. */
     public const int LEASE_MINUTES = 15;
 
     private const string ERASED_TEXT = '[erased]';
 
-    /** Attribute names whose values are personal wherever the user's own model events hold them. */
-    private const array PERSONAL_ATTRIBUTES = ['first_name', 'last_name', 'name', 'email', 'username', 'last_login_ip', 'ldap_dn', 'ldap_guid'];
-
-    /** The request data every activity records (AppServiceProvider): the person's own when they caused it. */
-    private const array REQUEST_ATTRIBUTES = ['ip', 'user_agent', 'identifier'];
-
     public function __construct(
         private readonly PrincipalDirectory $principalDirectory,
         private readonly ApiKeysEraser $apiKeysEraser,
         private readonly OutboundEraser $outboundEraser,
         private readonly AccessEraser $accessEraser,
+        private readonly SettingsEraser $settingsEraser,
+        private readonly AuditEraser $auditEraser,
         private readonly WebhookDispatcherService $webhookDispatcher,
     ) {}
 
@@ -121,7 +113,7 @@ final class ErasureOrchestratorService
                 'publicIds' => [...$principals->modelKeys(), ...array_keys($apiKeyIdsByPublicId)],
                 // Only values specific enough to search free text everywhere: a lone first name
                 // would match other people's text ("Ann" in "Annual"). The user's own activity
-                // rows lose their name columns by key (PERSONAL_ATTRIBUTES) instead.
+                // rows lose their name columns by key by the audit anonymiser instead.
                 'identifiers' => array_values(array_unique(array_filter(
                     [$user->email, $user->username, $user->name, $user->last_login_ip],
                     static fn (mixed $identifier): bool => is_string($identifier) && mb_strlen(trim($identifier)) >= 3,
@@ -379,21 +371,17 @@ final class ErasureOrchestratorService
         return match ($step) {
             'api-keys' => $this->apiKeysEraser->erase($userId, $userPublicId, ApiKeysEraser::ANONYMISE, $publicIds, $identifiers)->changed(),
             'outbound' => $this->outboundEraser->erase($userId, $userPublicId, OutboundEraser::DELETE, $publicIds)->changed(),
-            'product' => $this->eraseProductData($userId, $subject['email'], $identifiers),
+            'product' => $this->eraseProductData($userId, $subject['email']),
+            'settings' => $this->settingsEraser->erase($userId, $userPublicId, SettingsEraser::ANONYMISE, $publicIds, $identifiers)->changed(),
             'access' => $this->accessEraser->erase($userId, $userPublicId, AccessEraser::ANONYMISE, $publicIds, $identifiers)->changed()
                 + $this->tombstoneUser($userId, $userPublicId),
+            'audit' => $this->auditEraser->erase($userId, $userPublicId, AuditEraser::ANONYMISE, $publicIds, [$subject['email'], ...$identifiers])->changed(),
             default => throw new LogicException('Unknown erasure step.'),
         };
     }
 
-    /**
-     * What exists only for the person goes; activity rows stay, with the person's values replaced
-     * in their payloads: their own model events, the request data of rows they caused, and failed
-     * logins under their email or username.
-     *
-     * @param  list<string>  $identifiers
-     */
-    private function eraseProductData(string $userId, string $email, array $identifiers): int
+    /** Delete the product's dedicated rows before tombstoning the account. */
+    private function eraseProductData(string $userId, string $email): int
     {
         $morphClass = (new User)->getMorphClass();
         $accessTokenIds = Passport::token()->newQuery()->where('user_id', $userId)->pluck('id');
@@ -409,10 +397,10 @@ final class ErasureOrchestratorService
             // another account's email.
             + DB::table('email_login_codes')->where('email', $email)->delete()
             + DB::table('password_reset_tokens')->where('email', $email)->delete()
-            + DB::table('organization_invitations')->where('email', $email)->delete()
+            + DB::table('organisation_invitations')->where('email', $email)->delete()
             // Rows that exist only for the person: the erased tombstone must not stay a member, an
             // owner the last-owner rule would count, of any organisation.
-            + DB::table('organization_user')->where('user_id', $userId)->delete()
+            + DB::table('organisation_user')->where('user_id', $userId)->delete()
             + DB::table('notifications')->where('notifiable_type', $morphClass)->where('notifiable_id', $userId)->delete();
 
         // Agents the person owned (#317) are suspended by markErased(), and the access step renames
@@ -426,120 +414,7 @@ final class ErasureOrchestratorService
             ->where('name', '!=', self::ERASED_TEXT)
             ->update(['name' => self::ERASED_TEXT]);
 
-        $activities = Activity::query()->where(fn ($query) => $query
-            ->where(fn ($subjectQuery) => $subjectQuery->where('subject_type', $morphClass)->where('subject_id', $userId))
-            ->orWhere(fn ($causerQuery) => $causerQuery->where('causer_type', $morphClass)->where('causer_id', $userId)));
-
-        foreach ($activities->cursor() as $activity) {
-            // Only the user's own model events hold their attributes; a row they caused about an
-            // application keeps the application's `name`.
-            $isAboutUser = $activity->subject_type === $morphClass && (string) $activity->subject_id === $userId;
-            $isCausedByUser = $activity->causer_type === $morphClass && (string) $activity->causer_id === $userId;
-            $changed += $this->scrubActivity($activity, $identifiers, $isAboutUser, $isCausedByUser);
-        }
-
-        // Failed logins are anonymous rows: the typed email or username is their only link.
-        $loginIdentifiers = array_map(mb_strtolower(...), [$email, ...$identifiers]);
-
-        foreach (Activity::query()->where('event', 'failed')->whereNull('causer_id')->cursor() as $failedLogin) {
-            $typedIdentifier = $failedLogin->properties?->get('identifier');
-
-            if (is_string($typedIdentifier) && in_array(mb_strtolower($typedIdentifier), $loginIdentifiers, true)) {
-                $changed += $this->scrubActivity($failedLogin, [$email, ...$identifiers], false, true);
-            }
-        }
-
-        return $changed + $this->scrubActivityNamingPerson([$email, ...$identifiers]);
-    }
-
-    /**
-     * Rows someone else caused can still name the person (an invitation logs the invitee's email
-     * on the organisation, attributed to the inviter): every row whose payload holds an
-     * identifier, found by its text as stored (plain or JSON-escaped), has it replaced. Request
-     * data of those rows stays: it belongs to whoever acted.
-     *
-     * @param  list<string>  $identifiers
-     */
-    private function scrubActivityNamingPerson(array $identifiers): int
-    {
-        $identifiers = array_values(array_unique($identifiers));
-        $changed = 0;
-        $searchTexts = [];
-
-        foreach ($identifiers as $identifier) {
-            $searchTexts[] = $identifier;
-            $searchTexts[] = substr(json_encode($identifier, JSON_THROW_ON_ERROR), 1, -1);
-        }
-
-        // JSON columns compare as text: PostgreSQL has no LIKE on json, MySQL wants a cast.
-        $textType = DB::connection()->getDriverName() === 'mysql' || DB::connection()->getDriverName() === 'mariadb' ? 'CHAR' : 'TEXT';
-        $rows = Activity::query()->where(function ($query) use ($searchTexts, $textType): void {
-            foreach (array_unique($searchTexts) as $searchText) {
-                // `!` escapes the wildcards on every engine (SQLite has no default escape).
-                $pattern = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $searchText).'%';
-
-                foreach (['properties', 'attribute_changes'] as $column) {
-                    $query->orWhereRaw("LOWER(CAST({$column} AS {$textType})) LIKE ? ESCAPE '!'", [mb_strtolower($pattern)]);
-                }
-            }
-        });
-
-        foreach ($rows->cursor() as $activity) {
-            $changed += $this->scrubActivity($activity, $identifiers, false, false);
-        }
-
         return $changed;
-    }
-
-    /**
-     * Writes the scrubbed payloads with the query builder (no model event, no new activity).
-     *
-     * @param  list<string>  $identifiers
-     * @return int 1 when the row changed
-     */
-    private function scrubActivity(Activity $activity, array $identifiers, bool $isAboutUser, bool $isCausedByUser): int
-    {
-        $properties = $activity->properties?->toArray() ?? [];
-        $attributeChanges = $activity->attribute_changes?->toArray() ?? [];
-        $scrubbedProperties = $this->scrub($properties, $identifiers, $isAboutUser, $isCausedByUser);
-        $scrubbedAttributeChanges = $this->scrub($attributeChanges, $identifiers, $isAboutUser, false);
-
-        if ($scrubbedProperties === $properties && $scrubbedAttributeChanges === $attributeChanges) {
-            return 0;
-        }
-
-        DB::table($activity->getTable())->where('id', $activity->id)->update([
-            'properties' => json_encode($scrubbedProperties, JSON_THROW_ON_ERROR),
-            'attribute_changes' => $activity->attribute_changes === null ? null : json_encode($scrubbedAttributeChanges, JSON_THROW_ON_ERROR),
-        ]);
-
-        return 1;
-    }
-
-    /**
-     * Every identifier in a string becomes `[erased]`, at any depth, and so does every value of a
-     * personal attribute of the user's own model events (an old name the snapshot no longer
-     * knows) and the request data of a row they caused.
-     *
-     * @param  array<array-key, mixed>  $payload
-     * @param  list<string>  $identifiers
-     * @return array<array-key, mixed>
-     */
-    private function scrub(array $payload, array $identifiers, bool $isAboutUser, bool $isCausedByUser): array
-    {
-        foreach ($payload as $key => $value) {
-            if (is_array($value)) {
-                $payload[$key] = $this->scrub($value, $identifiers, $isAboutUser, false);
-            } elseif ($isCausedByUser && in_array($key, self::REQUEST_ATTRIBUTES, true) && $value !== null && $value !== self::ERASED_TEXT) {
-                $payload[$key] = self::ERASED_TEXT;
-            } elseif ($isAboutUser && in_array($key, self::PERSONAL_ATTRIBUTES, true) && $value !== null && $value !== self::ERASED_TEXT) {
-                $payload[$key] = self::ERASED_TEXT;
-            } elseif (is_string($value) && $identifiers !== [] && Str::contains($value, $identifiers, ignoreCase: true)) {
-                $payload[$key] = str_ireplace($identifiers, self::ERASED_TEXT, $value);
-            }
-        }
-
-        return $payload;
     }
 
     /**
@@ -616,19 +491,20 @@ final class ErasureOrchestratorService
                 $this->webhookDispatcher->dispatch(WebhookEventEnum::UserDeleted, ['id' => $userPublicId]);
             }
 
-            DB::table((new Activity)->getTable())->insert([
+            $auditEntry = new Activity;
+            $auditEntry->forceFill([
                 'log_name' => 'default',
                 'event' => ActivityEventEnum::ErasureCompleted->value,
                 'description' => 'User erased',
-                'properties' => json_encode([
+                'properties' => [
                     'erasure_request_id' => $stored->id,
                     'changed' => array_map(static fn (array $step): int => $step['changed'] ?? 0, $stored->steps),
                     // GDPR Art. 19: the endpoints to tell; they also receive `user.deleted` when subscribed.
                     'webhook_recipient_endpoint_ids' => $stored->steps['outbound']['recipients'] ?? [],
-                ], JSON_THROW_ON_ERROR),
-                'created_at' => now(),
-                'updated_at' => now(),
+                ],
             ]);
+            $auditEntry->setAttribute('schema_version', Activity::currentSchemaVersion());
+            $auditEntry->save();
 
             $stored->forceFill([
                 'status' => ErasureRequest::STATUS_COMPLETED,

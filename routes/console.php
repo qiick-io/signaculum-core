@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Jobs\SyncLdapUsersJob;
 use App\Models\EmailLoginCode;
+use App\Models\OrganisationInvitation;
 use App\Models\PushedAuthorizationRequest;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Foundation\Inspiring;
@@ -21,11 +22,18 @@ Artisan::command('inspire', function () {
 Schedule::call(fn () => Artisan::call('activitylog:clean', [
     '--days' => app(SettingsRepositoryService::class)->activityRetentionDays(),
     '--force' => true,
-]))->name('activitylog:clean')->daily();
+]))->name('activitylog:clean')->dailyAt('03:00')->timezone('UTC')->withoutOverlapping()->onOneServer();
 
 Schedule::command('model:prune', [
     '--model' => [EmailLoginCode::class, PushedAuthorizationRequest::class],
 ])->daily();
+
+// Keep expired invitations available to resend, but forget any undelivered token.
+Schedule::call(fn () => OrganisationInvitation::query()
+    ->where('expires_at', '<=', now())
+    ->whereNotNull('delivery_encryption')
+    ->update(['delivery_secret' => null, 'delivery_encryption' => null]))
+    ->name('organisations:forget-expired-invitation-delivery')->daily()->withoutOverlapping()->onOneServer();
 
 // OAuth tokens and codes (PurgeOAuthTokensCommand): revoked and expired families go once the
 // retention (`--hours`, 168 by default) has passed and no token of the family is usable.

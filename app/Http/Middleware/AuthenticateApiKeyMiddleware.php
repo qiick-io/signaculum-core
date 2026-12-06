@@ -6,7 +6,7 @@ namespace App\Http\Middleware;
 
 use App\Http\Responses\BearerTokenErrorResponse;
 use App\Models\ApiKey;
-use App\Models\Organization;
+use App\Models\Organisation;
 use App\Services\Access\OrganisationPerimeterService;
 use App\Services\ApiKeyAuthorizerService;
 use Closure;
@@ -20,6 +20,8 @@ use Qiick\ApiKeys\ApiKeyAuthenticator;
 use Qiick\ApiKeys\Exceptions\ApiKeyRejectionException;
 use Qiick\ApiKeys\Http\BearerTokenExtractor;
 use Qiick\ApiKeys\Http\KeyContextFactory;
+use Qiick\Audit\AuditContext;
+use Qiick\Audit\Data\AuditActorData;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -75,11 +77,10 @@ final class AuthenticateApiKeyMiddleware
             return BearerTokenErrorResponse::invalidToken(__('API key owner may not use the API.'));
         }
 
-        $organisation = $request->route('organization');
-        $slug = $organisation instanceof Organization ? $organisation->slug : $organisation;
+        $organisation = $request->route('organisation');
+        $organisationId = $organisation instanceof Organisation ? $organisation->getKey() : $organisation;
 
-        if ($apiKey->organisation_id !== null && is_string($slug)
-            && ! Organization::query()->useWritePdo()->whereKey($apiKey->organisation_id)->where('slug', $slug)->exists()) {
+        if ($apiKey->organisation_id !== null && $organisationId !== null && $apiKey->organisation_id !== $organisationId) {
             return BearerTokenErrorResponse::invalidToken(__('API key owner may not use the API.'));
         }
 
@@ -90,9 +91,30 @@ final class AuthenticateApiKeyMiddleware
         // carried by the jobs this request queues.
         AccessContext::enter(new ActorContextData(ActorKindEnum::ApiKey, $actingAdmin, $apiKey->public_id));
 
+        $apiKey->loadMissing(['ownerPrincipal', 'creator']);
+        $ownerPrincipal = $apiKey->ownerPrincipal;
+
+        if ($ownerPrincipal === null) {
+            return BearerTokenErrorResponse::invalidToken(__('API key owner may not use the API.'));
+        }
+
+        AuditContext::bindCredential(new AuditActorData(
+            causer: $ownerPrincipal,
+            actorKind: ActorKindEnum::ApiKey->value,
+            apiKeyId: $apiKey->public_id,
+            apiKeyPrefix: $apiKey->key_prefix,
+            apiKeyCreatedBy: $apiKey->creator?->subject,
+            actorPrincipalPublicId: (string) $ownerPrincipal->getKey(),
+            ownerPrincipalPublicId: (string) $ownerPrincipal->getKey(),
+        ));
+
         // The global locale middleware ran before key auth; apply the actor's locale here.
         SetLocaleMiddleware::applyPrincipalLocale($request, is_string($actingAdmin->locale) ? $actingAdmin->locale : null);
 
-        return $this->perimeter->withAdminCredential($apiKey, fn () => $next($request));
+        try {
+            return $this->perimeter->withAdminCredential($apiKey, fn () => $next($request));
+        } finally {
+            AuditContext::clear();
+        }
     }
 }

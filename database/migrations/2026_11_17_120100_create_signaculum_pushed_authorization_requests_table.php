@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\MySqlConnection;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -17,14 +19,23 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('signaculum_pushed_authorization_requests', function (Blueprint $table): void {
+        $connection = DB::connection();
+        $collation = $connection instanceof MySqlConnection
+            ? ($connection->isMaria() ? 'utf8mb4_nopad_bin' : 'utf8mb4_0900_bin')
+            : null;
+
+        Schema::create('signaculum_pushed_authorization_requests', function (Blueprint $table) use ($collation): void {
             $table->uuid('id')->primary();
-            $table->string('request_uri')->unique();
+            $requestUri = $table->string('request_uri')->unique();
+            if ($collation !== null) {
+                $requestUri->collation($collation);
+            }
             $table->uuid('client_id')->index();
             $table->json('parameters');
-            $table->timestamp('expires_at');
-            $table->timestamp('used_at')->nullable();
-            $table->timestamps();
+            $table->dateTime('expires_at');
+            $table->dateTime('used_at')->nullable();
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
         });
     }
 

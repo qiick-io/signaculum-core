@@ -122,10 +122,10 @@ final class ApiKeyRepositoryService implements ApiKeyRepositoryContract
     }
 
     /**
-     * The format the `datetime` casts store, in the application timezone (UTC).
+     * The format the offset-free UTC `datetime` columns store.
      */
     private static function stored(\DateTimeImmutable $moment): string
     {
-        return $moment->setTimezone(new \DateTimeZone(config()->string('app.timezone')))->format('Y-m-d H:i:s');
+        return $moment->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
     }
 }

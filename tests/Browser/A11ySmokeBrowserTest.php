@@ -132,20 +132,20 @@ it('has no critical or serious axe issues on the dashboard and names overflowing
 it('has no critical or serious axe issues on organisations and returns focus after a destructive dialog', function () {
     $admin = instanceAdmin();
     $this->actingAs($admin);
-    $organisation = createOrganizationWithOwner($admin, [
+    $organisation = createOrganisationWithOwner($admin, [
         'name' => 'A11y Org',
         'slug' => 'a11y-org',
     ]);
 
     foreach (['light', 'dark'] as $mode) {
-        $page = visitA11y('/organizations/'.$organisation->slug.'/settings', $mode)
+        $page = visitA11y('/organisations/'.$organisation->id.'/settings', $mode)
             ->assertPresent('#main-content')
             ->assertNoAccessibilityIssues(1);
 
         assertAxeCheckedColorContrast($page)->assertNoJavaScriptErrors();
     }
 
-    $page = visitA11y('/organizations/'.$organisation->slug.'/settings', 'light')
+    $page = visitA11y('/organisations/'.$organisation->id.'/settings', 'light')
         ->assertPresent('#main-content')
         ->assertPresent('[data-test="organisation-delete"]');
 

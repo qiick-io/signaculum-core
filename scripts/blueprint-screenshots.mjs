@@ -12,7 +12,7 @@ mkdirSync(outDir, { recursive: true });
 const screens = [
     { name: 'dashboard', path: '/dashboard' },
     { name: 'users', path: '/admin/users' },
-    { name: 'organizations', path: '/organizations' },
+    { name: 'organisations', path: '/organisations' },
     { name: 'settings-general', path: '/settings/general' },
 ];
 

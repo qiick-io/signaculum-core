@@ -1,6 +1,7 @@
 import { router, useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ApplicationLogoutFields } from './application-logout-fields';
 import { ConfirmDestructiveDialog } from '@/components/confirm-destructive-dialog';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -42,6 +43,8 @@ const EMPTY_APPLICATION_FORM = {
     is_pushed_authorization_required: false,
     frontchannel_logout_uri: '',
     is_frontchannel_logout_session_required: false,
+    backchannel_logout_uri: '',
+    is_backchannel_logout_session_required: false,
 };
 
 export type ApplicationFormDrawerProps = {
@@ -95,6 +98,9 @@ export function ApplicationFormDrawer({
                     editing.frontchannel_logout_uri ?? '',
                 is_frontchannel_logout_session_required:
                     editing.is_frontchannel_logout_session_required,
+                backchannel_logout_uri: editing.backchannel_logout_uri ?? '',
+                is_backchannel_logout_session_required:
+                    editing.is_backchannel_logout_session_required,
             };
             form.setData(payload);
             form.setDefaults({ ...payload });
@@ -492,80 +498,27 @@ export function ApplicationFormDrawer({
                             }
                         />
 
-                        <Field
-                            data-invalid={
-                                !!form.errors.frontchannel_logout_uri ||
-                                undefined
-                            }
-                        >
-                            <FieldLabel htmlFor="application-frontchannel-logout-uri">
-                                {t(
-                                    'admin.applications.form.frontchannelLogoutUri',
-                                )}
-                            </FieldLabel>
-                            <Input
-                                id="application-frontchannel-logout-uri"
-                                name="frontchannel_logout_uri"
-                                value={form.data.frontchannel_logout_uri}
-                                maxLength={STRING_LIMITS.URL}
-                                disabled={readOnly || form.processing}
-                                aria-invalid={
-                                    !!form.errors.frontchannel_logout_uri ||
-                                    undefined
-                                }
-                                onChange={(event) =>
-                                    form.setData(
-                                        'frontchannel_logout_uri',
-                                        event.target.value,
-                                    )
-                                }
-                            />
-                            <FieldDescription>
-                                {t(
-                                    'admin.applications.form.frontchannelLogoutUriHint',
-                                )}
-                            </FieldDescription>
-                            <FieldError>
-                                {form.errors.frontchannel_logout_uri}
-                            </FieldError>
-                        </Field>
+                        <ApplicationLogoutFields
+                            channel="frontchannel"
+                            uri={form.data.frontchannel_logout_uri}
+                            isSessionRequired={form.data.is_frontchannel_logout_session_required}
+                            disabled={readOnly || form.processing}
+                            uriError={form.errors.frontchannel_logout_uri}
+                            sessionRequiredError={form.errors.is_frontchannel_logout_session_required}
+                            onUriChange={(value) => form.setData('frontchannel_logout_uri', value)}
+                            onSessionRequiredChange={(value) => form.setData('is_frontchannel_logout_session_required', value)}
+                        />
 
-                        <Field>
-                            <div className="flex items-start gap-3">
-                                <Checkbox
-                                    id="application-frontchannel-session-required"
-                                    checked={
-                                        form.data
-                                            .is_frontchannel_logout_session_required
-                                    }
-                                    disabled={readOnly || form.processing}
-                                    onCheckedChange={(checked) =>
-                                        form.setData(
-                                            'is_frontchannel_logout_session_required',
-                                            checked === true,
-                                        )
-                                    }
-                                />
-                                <div className="grid gap-1.5 leading-none">
-                                    <FieldLabel htmlFor="application-frontchannel-session-required">
-                                        {t(
-                                            'admin.applications.form.frontchannelLogoutSessionRequired',
-                                        )}
-                                    </FieldLabel>
-                                    <FieldDescription>
-                                        {t(
-                                            'admin.applications.form.frontchannelLogoutSessionRequiredHint',
-                                        )}
-                                    </FieldDescription>
-                                </div>
-                            </div>
-                            <FieldError>
-                                {
-                                    form.errors
-                                        .is_frontchannel_logout_session_required
-                                }
-                            </FieldError>
-                        </Field>
+                        <ApplicationLogoutFields
+                            channel="backchannel"
+                            uri={form.data.backchannel_logout_uri}
+                            isSessionRequired={form.data.is_backchannel_logout_session_required}
+                            disabled={readOnly || form.processing}
+                            uriError={form.errors.backchannel_logout_uri}
+                            sessionRequiredError={form.errors.is_backchannel_logout_session_required}
+                            onUriChange={(value) => form.setData('backchannel_logout_uri', value)}
+                            onSessionRequiredChange={(value) => form.setData('is_backchannel_logout_session_required', value)}
+                        />
 
                         {editing && !readOnly ? (
                             <div className="flex flex-wrap gap-2 pt-2">

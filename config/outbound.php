@@ -45,8 +45,8 @@ return [
          */
         // Signaculum: open, and never from the environment. The instance setting "allow private
         // webhook URLs" (Settings → Webhooks) decides below it: every save passes it to the
-        // guard and every endpoint carries it in `allow_private_hosts` (false refuses), and
-        // webhooks are the only outbound calls the guard checks.
+        // guard and every endpoint carries it in `allow_private_hosts` (false refuses).
+        // Back-channel logout sends use their own stricter policy.
         'allow_private_hosts' => true,
 
         /*

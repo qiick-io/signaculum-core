@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Actions\RotateSigningKeyAction;
 use App\Models\SigningKey;
+use App\Services\SigningKeyService;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 
@@ -54,16 +56,109 @@ test('a rotated key stays published during the overlap and then disappears', fun
     $oldKey = app(RotateSigningKeyAction::class)->execute();
     $newKey = app(RotateSigningKeyAction::class)->execute();
 
-    expect($oldKey->refresh()->retired_at)->not->toBeNull()
-        ->and(SigningKey::query()->active()->sole()->is($newKey))->toBeTrue();
+    expect($oldKey->refresh()->retired_at)->toBeNull()
+        ->and(SigningKey::query()->active()->sole()->is($oldKey))->toBeTrue();
 
     $publishedKids = fn (): array => collect($this->get('/.well-known/jwks.json')->json('keys'))->pluck('kid')->all();
 
     expect($publishedKids())->toBe([$newKey->kid, $oldKey->kid]);
 
+    $this->travel(SigningKeyService::DISCOVERY_CACHE_SECONDS)->seconds();
+    expect(app(SigningKeyService::class)->activeKey()->is($newKey))->toBeTrue()
+        ->and($oldKey->refresh()->retired_at)->not->toBeNull()
+        ->and($oldKey->private_key)->toBeNull()
+        ->and($publishedKids())->toBe([$newKey->kid, $oldKey->kid]);
+
     Date::setTestNow(Date::now()->addHours(25));
 
     expect($publishedKids())->toBe([$newKey->kid]);
+});
+
+test('JWKS publishes ES256 components and isolates unsupported algorithms and mismatched keys', function () {
+    $original = app(SigningKeyService::class)->activeKey();
+    config(['oidc.signing_algorithm' => 'ES256']);
+    $staged = app(RotateSigningKeyAction::class)->execute();
+
+    foreach (['PS256', 'ES256'] as $algorithm) {
+        SigningKey::query()->create([
+            'kid' => 'unknown-or-mismatched-'.$algorithm,
+            'algorithm' => $algorithm,
+            'public_key' => $original->public_key,
+        ]);
+    }
+
+    $response = $this->get('/.well-known/jwks.json')->assertOk()->assertJsonCount(2, 'keys')
+        ->assertJsonPath('keys.0.kid', $staged->kid)
+        ->assertJsonPath('keys.0.alg', 'ES256')
+        ->assertJsonPath('keys.0.kty', 'EC')
+        ->assertJsonPath('keys.0.crv', 'P-256');
+
+    expect($response->json('keys.0.x'))->toHaveLength(43)
+        ->and($response->json('keys.0.y'))->toHaveLength(43);
+
+    $this->get('/.well-known/openid-configuration')
+        ->assertJsonPath('id_token_signing_alg_values_supported', ['RS256', 'ES256']);
+});
+
+test('the database refuses a second active signing key', function () {
+    $key = app(SigningKeyService::class)->activeKey();
+
+    expect(fn () => SigningKey::query()->create([
+        'kid' => 'second-active-key',
+        'algorithm' => $key->algorithm,
+        'public_key' => $key->public_key,
+        'is_active' => true,
+    ]))->toThrow(UniqueConstraintViolationException::class);
+});
+
+test('rotation reuses the staged successor and keeps signing with the active key until promotion', function (): void {
+    $keys = app(SigningKeyService::class);
+    $rotation = app(RotateSigningKeyAction::class);
+    $active = $keys->activeKey();
+    $staged = $rotation->execute();
+
+    expect($rotation->execute()->is($staged))->toBeTrue()
+        ->and($rotation->execute(shouldStage: false)->is($active))->toBeTrue()
+        ->and(SigningKey::query()->count())->toBe(2);
+});
+
+test('an unsupported rotation algorithm leaves the existing JWKS and signer intact', function (): void {
+    $active = app(SigningKeyService::class)->activeKey();
+    config(['oidc.signing_algorithm' => 'unsupported']);
+
+    expect(fn () => app(RotateSigningKeyAction::class)->execute())
+        ->toThrow(RuntimeException::class, 'Unsupported OIDC signing algorithm.')
+        ->and(SigningKey::query()->sole()->is($active))->toBeTrue();
+
+    $this->get('/.well-known/jwks.json')->assertOk()->assertJsonCount(1, 'keys')->assertJsonPath('keys.0.kid', $active->kid);
+});
+
+test('signing rejects invalid storage without retiring the current key', function (array $invalidFields, string $message): void {
+    $keys = app(SigningKeyService::class);
+    $active = $keys->activeKey();
+    $staged = app(RotateSigningKeyAction::class)->execute();
+    $staged->forceFill($invalidFields)->save();
+    $this->travel(SigningKeyService::DISCOVERY_CACHE_SECONDS)->seconds();
+
+    expect($keys->activeKey()->is($active))->toBeTrue()
+        ->and(fn () => app(RotateSigningKeyAction::class)->execute())->toThrow(RuntimeException::class, $message)
+        ->and(SigningKey::query()->active()->sole()->is($active))->toBeTrue()
+        ->and($active->refresh()->private_key)->not->toBeNull()
+        ->and($active->retired_at)->toBeNull();
+})->with([
+    'unknown schema' => [['schema_version' => 999], 'The active signing key has an unsupported format.'],
+    'missing private key' => [['private_key' => null], 'The active signing key is missing key material.'],
+]);
+
+test('signing key IDs are case exact in storage', function () {
+    $key = app(SigningKeyService::class)->activeKey();
+
+    foreach (['Key-case', 'key-case'] as $kid) {
+        SigningKey::query()->create(['kid' => $kid, 'algorithm' => $key->algorithm, 'public_key' => $key->public_key]);
+    }
+
+    expect(SigningKey::query()->where('kid', 'Key-case')->sole()->kid)->toBe('Key-case')
+        ->and(SigningKey::query()->where('kid', 'key-case')->sole()->kid)->toBe('key-case');
 });
 
 test('the rotate command creates a new active key', function () {

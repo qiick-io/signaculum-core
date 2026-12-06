@@ -184,7 +184,7 @@ it('rejects invalid input at the trust boundary', function (array $payload, stri
 it('stores one scope per resource and the optional restrictions', function (): void {
     $this->actingAs(apiKeyIssuingAdmin())->post(route('admin.api-keys.store'), [
         'name' => 'Restricted',
-        'scopes' => [ApiKeyScopeEnum::UsersRead->value, ApiKeyScopeEnum::UsersWrite->value, ApiKeyScopeEnum::OrganizationsRead->value],
+        'scopes' => [ApiKeyScopeEnum::UsersRead->value, ApiKeyScopeEnum::UsersWrite->value, ApiKeyScopeEnum::OrganisationsRead->value],
         'expires_at' => now()->addMonth()->toDateTimeString(),
         'ip_allowlist' => "10.0.0.0/8,\n2001:db8::/32",
         'rate_limit_per_minute' => 30,
@@ -192,7 +192,7 @@ it('stores one scope per resource and the optional restrictions', function (): v
 
     $apiKey = ApiKey::query()->sole();
 
-    expect($apiKey->scopes)->toBe([ApiKeyScopeEnum::UsersWrite->value, ApiKeyScopeEnum::OrganizationsRead->value])
+    expect($apiKey->scopes)->toBe([ApiKeyScopeEnum::UsersWrite->value, ApiKeyScopeEnum::OrganisationsRead->value])
         ->and($apiKey->ip_allowlist)->toBe(['10.0.0.0/8', '2001:db8::/32'])
         ->and($apiKey->rate_limit_per_minute)->toBe(30)
         ->and($apiKey->expires_at->isFuture())->toBeTrue();

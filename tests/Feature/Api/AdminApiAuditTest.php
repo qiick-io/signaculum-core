@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use App\Actions\AddOrganizationMemberAction;
+use App\Actions\AddOrganisationMemberAction;
 use App\Enums\ApiKeyScopeEnum;
-use App\Enums\OrganizationRoleEnum;
+use App\Enums\OrganisationRoleEnum;
 use App\Http\Middleware\AuthenticateApiKeyMiddleware;
 use App\Models\ApiKey;
 use App\Models\Principal;
@@ -39,12 +39,12 @@ use Spatie\Activitylog\Models\Activity;
 function adminApiWriteCalls(string $plainTextToken): array
 {
     $withKey = static fn () => test()->withToken($plainTextToken);
-    $organizationWithMember = static function (): array {
-        $organization = createOrganizationWithOwner(User::factory()->create(), ['slug' => 'audited-org-'.Str::lower(Str::random(8))]);
+    $organisationWithMember = static function (): array {
+        $organisation = createOrganisationWithOwner(User::factory()->create(), ['slug' => 'audited-org-'.Str::lower(Str::random(8))]);
         $member = User::factory()->create();
-        app(AddOrganizationMemberAction::class)->execute($organization, $member, [OrganizationRoleEnum::Member->value]);
+        app(AddOrganisationMemberAction::class)->execute($organisation, $member, [OrganisationRoleEnum::Member->value]);
 
-        return [$organization, $member];
+        return [$organisation, $member];
     };
 
     return [
@@ -71,31 +71,31 @@ function adminApiWriteCalls(string $plainTextToken): array
 
             return static fn () => $withKey()->postJson(route('api.v1.users.reset-two-factor', $user->subject));
         },
-        'api.v1.organizations.store' => static fn () => static fn () => $withKey()->postJson(route('api.v1.organizations.store'), [
+        'api.v1.organisations.store' => static fn () => static fn () => $withKey()->postJson(route('api.v1.organisations.store'), [
             'name' => 'Audited organisation',
         ]),
-        'api.v1.organizations.memberships.store' => static function () use ($withKey): Closure {
-            $organization = createOrganizationWithOwner(User::factory()->create(), ['slug' => 'audited-org-'.Str::lower(Str::random(8))]);
+        'api.v1.organisations.memberships.store' => static function () use ($withKey): Closure {
+            $organisation = createOrganisationWithOwner(User::factory()->create(), ['slug' => 'audited-org-'.Str::lower(Str::random(8))]);
             $newMember = User::factory()->create();
 
             return static fn () => $withKey()->postJson(
-                route('api.v1.organizations.memberships.store', $organization),
-                ['user_id' => $newMember->subject, 'roles' => [OrganizationRoleEnum::Member->value]],
+                route('api.v1.organisations.memberships.store', $organisation),
+                ['user_id' => $newMember->subject, 'roles' => [OrganisationRoleEnum::Member->value]],
             );
         },
-        'api.v1.organizations.memberships.update' => static function () use ($withKey, $organizationWithMember): Closure {
-            [$organization, $member] = $organizationWithMember();
+        'api.v1.organisations.memberships.update' => static function () use ($withKey, $organisationWithMember): Closure {
+            [$organisation, $member] = $organisationWithMember();
 
             return static fn () => $withKey()->patchJson(
-                route('api.v1.organizations.memberships.update', [$organization, $member->subject]),
-                ['roles' => [OrganizationRoleEnum::Admin->value]],
+                route('api.v1.organisations.memberships.update', [$organisation, $member->subject]),
+                ['roles' => [OrganisationRoleEnum::Admin->value]],
             );
         },
-        'api.v1.organizations.memberships.destroy' => static function () use ($withKey, $organizationWithMember): Closure {
-            [$organization, $member] = $organizationWithMember();
+        'api.v1.organisations.memberships.destroy' => static function () use ($withKey, $organisationWithMember): Closure {
+            [$organisation, $member] = $organisationWithMember();
 
             return static fn () => $withKey()->deleteJson(
-                route('api.v1.organizations.memberships.destroy', [$organization, $member->subject]),
+                route('api.v1.organisations.memberships.destroy', [$organisation, $member->subject]),
             );
         },
         'api.v1.applications.store' => static fn () => static fn () => $withKey()->postJson(route('api.v1.applications.store'), [
@@ -149,7 +149,7 @@ function adminApiAuditKey(): array
 {
     return adminApiKey([
         ApiKeyScopeEnum::UsersWrite->value,
-        ApiKeyScopeEnum::OrganizationsWrite->value,
+        ApiKeyScopeEnum::OrganisationsWrite->value,
         ApiKeyScopeEnum::ApplicationsWrite->value,
     ]);
 }
@@ -189,7 +189,7 @@ it('records the service account, the key and its creator for every entry every A
                 ->and((string) $entry->causer_id)->toBe((string) $servicePrincipal->getKey(), $context)
                 ->and($entry->properties?->get('api_key_id'))->toBe($issued['apiKey']->public_id, $context)
                 ->and($entry->properties?->get('api_key_prefix'))->toBe($issued['apiKey']->key_prefix, $context)
-                ->and($entry->properties?->get('api_key_created_by'))->toBe($issued['admin']->getKey(), $context);
+                ->and($entry->properties?->get('api_key_created_by'))->toBe($issued['admin']->subject, $context);
         }
     }
 });
@@ -211,7 +211,7 @@ it('keeps the signed-in admin as the causer outside the Admin API', function ():
 
 it('shows the service account as the causer in the activity log', function (): void {
     ['admin' => $admin, 'plain' => $plainTextToken, 'apiKey' => $apiKey] = adminApiAuditKey();
-    adminApiWriteCalls($plainTextToken)['api.v1.organizations.store']()()->assertCreated();
+    adminApiWriteCalls($plainTextToken)['api.v1.organisations.store']()()->assertCreated();
 
     $this->actingAs($admin)
         ->get(route('admin.activity-logs.index'))
@@ -228,8 +228,8 @@ it('shows the service account as the causer in the activity log', function (): v
 it('lists the Admin API actions of a key when the activity log is filtered by its creator', function (): void {
     ['admin' => $creator, 'plain' => $plainTextToken] = adminApiAuditKey();
     $otherAdmin = User::factory()->instanceAdmin()->create();
-    adminApiWriteCalls($plainTextToken)['api.v1.organizations.store']()()->assertCreated();
-    $apiEntryIds = Activity::query()->where('causer_type', (new Principal)->getMorphClass())->pluck('id')->all();
+    adminApiWriteCalls($plainTextToken)['api.v1.organisations.store']()()->assertCreated();
+    $apiEntryIds = Activity::query()->where('causer_type', (new Principal)->getMorphClass())->pluck('public_id')->all();
 
     $filteredEntryIds = static fn (User $filterUser): array => collect(
         test()->actingAs($creator)->get(route('admin.activity-logs.index', ['user_ids' => [$filterUser->id]]))

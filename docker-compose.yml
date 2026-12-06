@@ -14,6 +14,8 @@ services:
         environment:
             APP_ENV: local
             APP_KEY: ${APP_KEY:?Set APP_KEY in the Compose environment}
+            OIDC_TOKEN_ENCRYPTION_KEY: ${OIDC_TOKEN_ENCRYPTION_KEY:?Set OIDC_TOKEN_ENCRYPTION_KEY in the Compose environment}
+            PASSKEYS_USER_HANDLE_SECRET: ${PASSKEYS_USER_HANDLE_SECRET:?Set PASSKEYS_USER_HANDLE_SECRET in the Compose environment}
             APP_DEBUG: 'true'
             APP_URL: http://localhost:8080
             DB_CONNECTION: sqlite

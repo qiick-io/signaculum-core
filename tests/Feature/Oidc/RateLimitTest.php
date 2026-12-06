@@ -67,8 +67,8 @@ test('password reset email is rate limited by password-reset', function () {
     ])->assertStatus(429);
 });
 
-test('the organization-invitations limiter is registered for future invite routes', function () {
-    $limiter = RateLimiter::limiter('organization-invitations');
+test('the organisation-invitations limiter is registered for future invite routes', function () {
+    $limiter = RateLimiter::limiter('organisation-invitations');
 
     expect($limiter)->toBeCallable();
 

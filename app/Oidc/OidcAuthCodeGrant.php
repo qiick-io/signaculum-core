@@ -51,6 +51,8 @@ use Throwable;
  */
 final class OidcAuthCodeGrant extends AuthCodeGrant
 {
+    public const int MAX_NONCE_LENGTH = 255;
+
     /**
      * The code of the current token request; the grant handles one request at a time,
      * and respondToAccessTokenRequest() resets it.
@@ -94,6 +96,10 @@ final class OidcAuthCodeGrant extends AuthCodeGrant
 
         if ($isOpenIdRequest && $nonce === null && (bool) config('oidc.require_nonce')) {
             throw $this->redirectedInvalidRequest($authorizationRequest, 'A `nonce` is required for OpenID Connect requests.');
+        }
+
+        if ($nonce !== null && strlen($nonce) > self::MAX_NONCE_LENGTH) {
+            throw $this->redirectedInvalidRequest($authorizationRequest, 'The `nonce` must not exceed 255 bytes.');
         }
 
         $this->pendingAuthorizationService->remember(

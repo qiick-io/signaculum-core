@@ -27,6 +27,9 @@ services:
             - 'host.docker.internal:host-gateway'
 
     nginx:
+        # Back-channel delivery from host PHP uses the standard TLS port.
+        ports:
+            - '127.0.0.1:443:8443'
         extra_hosts:
             - 'host.docker.internal:host-gateway'
 

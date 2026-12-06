@@ -12,21 +12,28 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
 /**
- * An RSA key pair that signs id_tokens (published in the JWKS by its `kid`).
+ * A signing key with its public material retained after retirement.
  *
  * @property int $id
  * @property string $kid
  * @property string $algorithm
  * @property string $public_key
- * @property string $private_key
+ * @property string|null $private_key
+ * @property int $schema_version
+ * @property bool|null $is_active
+ * @property Carbon|null $activated_at
  * @property Carbon|null $retired_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['kid', 'algorithm', 'public_key', 'private_key', 'retired_at'])]
+#[Fillable(['kid', 'algorithm', 'public_key', 'private_key', 'is_active', 'activated_at', 'retired_at'])]
 #[Hidden(['private_key'])]
 class SigningKey extends Model
 {
+    public const int SCHEMA_VERSION = 1;
+
+    protected $attributes = ['schema_version' => self::SCHEMA_VERSION];
+
     /**
      * @return array<string, string>
      */
@@ -34,6 +41,9 @@ class SigningKey extends Model
     {
         return [
             'private_key' => 'encrypted',
+            'schema_version' => 'integer',
+            'is_active' => 'boolean',
+            'activated_at' => 'datetime',
             'retired_at' => 'datetime',
         ];
     }
@@ -45,7 +55,13 @@ class SigningKey extends Model
      */
     public function scopeActive(Builder $query): void
     {
-        $query->whereNull('retired_at');
+        $query->where('is_active', true);
+    }
+
+    /** @param Builder<SigningKey> $query */
+    public function scopeStaged(Builder $query): void
+    {
+        $query->whereNull('is_active')->whereNull('retired_at')->whereNotNull('activated_at');
     }
 
     /**

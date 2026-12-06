@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Services\Access;
 
 use App\Models\ApiKey;
-use App\Models\Organization;
-use App\Models\OrganizationMembership;
+use App\Models\Organisation;
+use App\Models\OrganisationMembership;
 use App\Models\Principal;
 use App\Models\User;
 use Closure;
@@ -44,7 +44,7 @@ final class OrganisationPerimeterService implements PerimeterActorResolverContra
     /** @var array<int, bool> Web grant verdicts for the actors checked in this request. */
     private array $webInstallationAccess = [];
 
-    /** @var array<int, Builder<Organization>> Live query templates for the web directory. */
+    /** @var array<int, Builder<Organisation>> Live query templates for the web directory. */
     private array $directoryOrganisationsByActorId = [];
 
     public function __construct(private readonly EffectivePermissionResolver $permissions) {}
@@ -52,14 +52,14 @@ final class OrganisationPerimeterService implements PerimeterActorResolverContra
     public static function registry(): ResourceRegistryService
     {
         return new ResourceRegistryService([
-            new ResourceTypeData(self::RESOURCE, 'organizations', 'id', 'id', ['read', 'manage', 'delete'], bundles: [
+            new ResourceTypeData(self::RESOURCE, 'organisations', 'id', 'id', ['read', 'manage', 'delete'], bundles: [
                 'member@1' => ['read'],
                 'admin@1' => ['read', 'manage'],
                 'owner@1' => ['read', 'manage', 'delete'],
             ]),
             new ResourceTypeData(self::INSTALLATION, 'resource_grant_registry', 'id', null, ['administer', 'api']),
         ], sources: [
-            self::MEMBERSHIP_SOURCE => new ResourceSourceData('organization_membership_access', principalColumn: 'principal_id'),
+            self::MEMBERSHIP_SOURCE => new ResourceSourceData('organisation_membership_access', principalColumn: 'principal_id'),
             self::BOOTSTRAP_SOURCE => new ResourceSourceData,
         ], audiences: [self::PLATFORM_AUDIENCE]);
     }
@@ -157,10 +157,10 @@ final class OrganisationPerimeterService implements PerimeterActorResolverContra
         );
     }
 
-    /** @return Builder<Organization> */
+    /** @return Builder<Organisation> */
     public function organisations(User $actor, string $action = 'read', bool $shouldIncludeInstance = true): Builder
     {
-        $organisations = Organization::query()->useWritePdo();
+        $organisations = Organisation::query()->useWritePdo();
 
         if ($shouldIncludeInstance && $this->hasInstanceAccess($actor)) {
             return $organisations;
@@ -179,13 +179,13 @@ final class OrganisationPerimeterService implements PerimeterActorResolverContra
                 return $organisations->whereRaw('1 = 0');
             }
 
-            return $organisations->whereIn('organizations.id', $this->authorisedRecords($credentialActor, $boundary, $action));
+            return $organisations->whereIn('organisations.id', $this->authorisedRecords($credentialActor, $boundary, $action));
         }
 
         // Each candidate boundary has its own live grant witness. The ORs stay inside one
         // predicate, so caller search and pagination cannot widen the authorized relation.
         $principals = $actor->principals()->useWritePdo()->where('type', 'user')->whereNotNull('organisation_id')
-            ->whereIn('organisation_id', OrganizationMembership::query()->where('user_id', $actor->id)->select('organization_id'))
+            ->whereIn('organisation_id', OrganisationMembership::query()->where('user_id', $actor->id)->select('organisation_id'))
             ->get(['id', 'organisation_id']);
 
         return $organisations->where(function (Builder $allowed) use ($principals, $action): void {
@@ -198,7 +198,7 @@ final class OrganisationPerimeterService implements PerimeterActorResolverContra
                     continue;
                 }
 
-                $allowed->orWhereIn('organizations.id', $this->authorisedRecords(
+                $allowed->orWhereIn('organisations.id', $this->authorisedRecords(
                     new PerimeterActorData($principal->id, $boundary, 'web'), $boundary, $action,
                 ));
             }
@@ -214,7 +214,7 @@ final class OrganisationPerimeterService implements PerimeterActorResolverContra
             return $users;
         }
 
-        return $this->usersInOrganisations($users, $this->organisations($actor, $action)->select('organizations.id'));
+        return $this->usersInOrganisations($users, $this->organisations($actor, $action)->select('organisations.id'));
     }
 
     /** @return Builder<User> */
@@ -232,26 +232,26 @@ final class OrganisationPerimeterService implements PerimeterActorResolverContra
 
         return $users->withExists([
             'organisationMemberships as directory_has_unmanaged_membership' => fn (Builder $memberships) => $memberships
-                ->whereNotIn('organization_id', $this->directoryOrganisations($actor)),
+                ->whereNotIn('organisation_id', $this->directoryOrganisations($actor)),
         ]);
     }
 
-    /** @return Builder<Organization> */
+    /** @return Builder<Organisation> */
     private function directoryOrganisations(User $actor): Builder
     {
         return clone ($this->directoryOrganisationsByActorId[$actor->id] ??= $this->organisations($actor, 'manage', shouldIncludeInstance: false)
-            ->select('organizations.id'));
+            ->select('organisations.id'));
     }
 
     /**
      * @param  Builder<User>  $users
-     * @param  Builder<Organization>  $organisations
+     * @param  Builder<Organisation>  $organisations
      * @return Builder<User>
      */
     private function usersInOrganisations(Builder $users, Builder $organisations): Builder
     {
-        return $users->whereIn('users.id', OrganizationMembership::query()
-            ->whereIn('organization_id', $organisations)
+        return $users->whereIn('users.id', OrganisationMembership::query()
+            ->whereIn('organisation_id', $organisations)
             ->select('user_id'));
     }
 
@@ -261,13 +261,13 @@ final class OrganisationPerimeterService implements PerimeterActorResolverContra
             return true;
         }
 
-        $targetMemberships = OrganizationMembership::query()->where('user_id', $target->id)->selectRaw('1');
-        $managedOrganisations = $this->organisations($actor, 'manage')->select('organizations.id');
+        $targetMemberships = OrganisationMembership::query()->where('user_id', $target->id)->selectRaw('1');
+        $managedOrganisations = $this->organisations($actor, 'manage')->select('organisations.id');
 
         // Password, profile, activation and sessions belong to the whole account.
         return User::query()->useWritePdo()->whereKey($target->id)
-            ->whereExists((clone $targetMemberships)->whereIn('organization_id', $managedOrganisations))
-            ->whereNotExists($targetMemberships->whereNotIn('organization_id', $managedOrganisations))
+            ->whereExists((clone $targetMemberships)->whereIn('organisation_id', $managedOrganisations))
+            ->whereNotExists($targetMemberships->whereNotIn('organisation_id', $managedOrganisations))
             ->exists();
     }
 
