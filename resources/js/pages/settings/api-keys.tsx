@@ -1,7 +1,8 @@
 import type { InertiaFormProps } from '@inertiajs/react';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { KeyRound } from 'lucide-react';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import type { MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DataTable } from '@/components/admin/data-table';
 import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
@@ -21,6 +22,7 @@ import { PageLayout } from '@/components/layout/page-layout';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { FormFooterActions } from '@/components/form-footer-actions';
+import { UnsavedChangesGuard } from '@/components/unsaved-changes-guard';
 import {
     Drawer,
     DrawerBody,
@@ -179,17 +181,39 @@ export default function ApiKeysIndex({
           }))
         : undefined;
 
-    const handleCreateOpenChange = (isOpen: boolean) => {
-        if (form.processing) {
+    const returnFocusRef = useRef<HTMLElement | null>(null);
+    const secretReturnFocusRef = useRef<HTMLElement | null>(null);
+    const headerCreateRef = useRef<HTMLButtonElement>(null);
+
+    const seedCreateForm = (): void => {
+        const seeded = {
+            name: '',
+            scopes: [] as string[],
+            organisation_id:
+                !hasInstanceAccess && organisations.length === 1
+                    ? organisations[0].id
+                    : '',
+            expires_at: defaultExpiryDate,
+            ip_allowlist: '',
+            rate_limit_per_minute: '',
+        };
+        form.setDefaults(seeded);
+        form.setData(seeded);
+        form.clearErrors();
+    };
+
+    const openCreate = (event: MouseEvent<HTMLButtonElement>): void => {
+        if (form.processing || !canCreateKey) {
             return;
         }
 
-        if (isOpen) {
-            form.resetAndClearErrors();
-            form.setData('expires_at', defaultExpiryDate);
-        }
+        returnFocusRef.current = event.currentTarget;
+        seedCreateForm();
+        setIsCreateOpen(true);
+    };
 
-        setIsCreateOpen(isOpen);
+    const closeCreate = (): void => {
+        setIsCreateOpen(false);
     };
 
     const handleCreate = () => {
@@ -205,7 +229,11 @@ export default function ApiKeysIndex({
 
         form.post(store.url(), {
             preserveScroll: true,
-            onSuccess: () => setIsCreateOpen(false),
+            onSuccess: () => {
+                secretReturnFocusRef.current = returnFocusRef.current;
+                returnFocusRef.current = null;
+                setIsCreateOpen(false);
+            },
         });
     };
 
@@ -255,9 +283,10 @@ export default function ApiKeysIndex({
     );
     const createAction = canManageKeys && (
         <Button
+            ref={headerCreateRef}
             disabled={!canCreateKey}
             data-test="api-key-create-open"
-            onClick={() => handleCreateOpenChange(true)}
+            onClick={openCreate}
         >
             <KeyRound />
             {t('admin.apiKeys.createTitle')}
@@ -342,12 +371,21 @@ export default function ApiKeysIndex({
                               }).format(new Date(graceExpiry))
                             : undefined
                     }
-                    onAcknowledge={() =>
+                    onAcknowledge={() => {
                         router.flash({
                             plain_text_api_key: null,
                             issued_api_key: null,
-                        })
-                    }
+                        });
+
+                        const opener = secretReturnFocusRef.current;
+                        secretReturnFocusRef.current = null;
+                        window.setTimeout(() =>
+                            (opener?.isConnected
+                                ? opener
+                                : headerCreateRef.current
+                            )?.focus(),
+                        );
+                    }}
                 />
                 <ApiKeyRevokeDialog
                     keyName={keyToRevoke?.name ?? null}
@@ -361,23 +399,43 @@ export default function ApiKeysIndex({
                 />
             </AppLayout>
 
-            <Drawer
-                direction="right"
-                open={isCreateOpen}
-                onOpenChange={handleCreateOpenChange}
+            <UnsavedChangesGuard
+                isDirty={form.isDirty}
+                onDiscard={() => form.reset()}
             >
-                <CreateApiKeyDialogContent
-                    form={form}
-                    organisations={organisations}
-                    hasInstanceAccess={hasInstanceAccess}
-                    earliestExpiryDate={earliestExpiryDate}
-                    latestExpiryDate={latestExpiryDate}
-                    availableScopes={availableScopes}
-                    hasIssuedSecret={Boolean(flash?.plain_text_api_key)}
-                    onCancel={() => handleCreateOpenChange(false)}
-                    onSubmit={handleCreate}
-                />
-            </Drawer>
+                {(confirmLeave) => (
+                    <Drawer
+                        direction="right"
+                        open={isCreateOpen}
+                        onOpenChange={(isOpen) => {
+                            if (isOpen) {
+                                seedCreateForm();
+                                setIsCreateOpen(true);
+
+                                return;
+                            }
+
+                            if (form.processing) {
+                                return;
+                            }
+
+                            confirmLeave(closeCreate);
+                        }}
+                    >
+                        <CreateApiKeyDialogContent
+                            form={form}
+                            organisations={organisations}
+                            hasInstanceAccess={hasInstanceAccess}
+                            earliestExpiryDate={earliestExpiryDate}
+                            latestExpiryDate={latestExpiryDate}
+                            availableScopes={availableScopes}
+                            hasIssuedSecret={Boolean(flash?.plain_text_api_key)}
+                            onCancel={() => confirmLeave(closeCreate)}
+                            onSubmit={handleCreate}
+                        />
+                    </Drawer>
+                )}
+            </UnsavedChangesGuard>
         </>
     );
 }
