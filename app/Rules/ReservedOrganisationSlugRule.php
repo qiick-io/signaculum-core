@@ -15,9 +15,8 @@ use Illuminate\Support\Str;
 /**
  * Refuses organisation slugs that clash with the app's own paths or with system names.
  *
- * A slug is a public identifier: it travels in the `orgs` claim to every relying party, picks
- * the sign-in branding (`?organisation=`, `login_hint`) and may become a path or subdomain on
- * the client side. Reserved (maintainer decision, 2026-11-23, #255):
+ * A slug travels in the `orgs` claim and may become a path or subdomain on the
+ * client side. Reserved (maintainer decision, 2026-11-23, #255):
  *
  * - the first path segment of every route, read from the route table, so a new route reserves
  *   its segment without anyone updating a list;
@@ -90,7 +89,7 @@ final class ReservedOrganisationSlugRule implements ValidationRule
             // System and support names (decision of 2026-11-23).
             'www', 'mail', 'root', 'administrator', 'support', 'help', 'status', 'security',
             // Doors the app answers or plans to answer outside the route table on some installs.
-            'mcp', 'saml', 'scim', 'ldap', 'oidc', 'auth', 'horizon', 'telescope', 'pulse', 'reverb',
+            'mcp', 'saml', 'scim', 'ldap', 'oidc', 'auth', 'horizon', 'telescope', 'pulse', 'reverb', 'build',
             // Common client-side names for an identity provider and its apps.
             'app', 'sso', 'signaculum', 'qiick',
         ];

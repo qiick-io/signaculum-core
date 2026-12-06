@@ -96,7 +96,9 @@ final class SendBackChannelLogoutJob implements ShouldBeUnique, ShouldQueueAfter
             $response = $http->send(
                 'POST',
                 $uri,
-                static fn (OutboundRequest $request) => $request->asForm(['logout_token' => $logoutToken]),
+                static function (OutboundRequest $request) use ($logoutToken): void {
+                    $request->asForm(['logout_token' => $logoutToken]);
+                },
                 new HttpRequestOptions(
                     timeoutSeconds: $timeout,
                     connectTimeoutSeconds: $timeout,
