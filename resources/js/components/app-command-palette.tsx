@@ -55,7 +55,7 @@ function navHrefToString(href: NavItem['href']): string {
         return href.url;
     }
 
-    return String(href);
+    return '';
 }
 
 function toPaletteEntries(items: MainNavItem[]) {
