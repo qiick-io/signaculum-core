@@ -141,6 +141,9 @@ jobs:
             echo 'OIDC_ISSUER=https://signaculum-proxy:8443'
             echo 'OIDC_REQUIRE_PKCE=false'
             echo 'OIDC_REQUIRE_NONCE=false'
+            echo 'OIDC_BACKCHANNEL_LOGOUT_ALLOW_PRIVATE_HOSTS=true'
+            echo "OIDC_TOKEN_ENCRYPTION_KEY=$(openssl rand -hex 32)"
+            echo "PASSKEYS_USER_HANDLE_SECRET=$(openssl rand -hex 32)"
             echo 'TRUSTED_PROXIES=*'
             echo 'DB_CONNECTION=sqlite'
             echo 'DB_DATABASE='"$(pwd)/database/database.sqlite"
