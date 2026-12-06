@@ -21,7 +21,8 @@ it('orders the settings navigation and opens the account API keys console', func
     ])->and($navigation->getByRole('link', ['name' => 'Profile', 'exact' => true])->getAttribute('aria-current'))->toBe('page');
     $page->assertSee('Manage your account and settings.');
 
-    $browserPage->getByLabel('Personal theme', true)->selectOption('dark');
+    $browserPage->getByLabel('Personal theme', true)->click();
+    $browserPage->getByRole('option', ['name' => 'Dark', 'exact' => true])->click();
     $page->assertScript('() => document.documentElement.classList.contains("dark")', true);
     $navigation->getByRole('link', ['name' => 'Appearance', 'exact' => true])->click();
     $page->assertPathIs(route('appearance.edit', absolute: false))->assertNoJavaScriptErrors();
@@ -52,9 +53,10 @@ it('issues a key with localized expiry, shows its secret once and confirms revoc
 
     $dialog = $browserPage->getByRole('dialog');
     $dialog->locator('#api-key-create-form-name')->fill('Browser integration');
-    expect($dialog->locator('select[name="organisation_id"]')->count())->toBe(1);
-    $permissions = $dialog->locator('fieldset select')->first();
-    $permissions->selectOption('write');
+    expect($dialog->locator('input[name="organisation_id"]')->count())->toBe(1);
+    $permissions = $dialog->locator('fieldset button[data-slot="select-trigger"]').first();
+    $permissions->click();
+    $browserPage->getByRole('option', ['name' => 'Write', 'exact' => true])->click();
 
     $calendar = $dialog->locator('button[aria-haspopup="dialog"]');
     $calendar->press('Enter');
