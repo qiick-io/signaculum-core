@@ -24,7 +24,10 @@
     "ignoreDependencies": ["@inertiajs/core", "concurrently"],
     "ignoreBinaries": ["oxlint"],
     "ignoreIssues": {
-        "resources/js/components/api-keys/api-key-list-row.tsx": ["exports", "types"],
+        "resources/js/components/api-keys/api-key-list-row.tsx": [
+            "exports",
+            "types"
+        ],
         "resources/js/lib/api-key-scopes.ts": ["exports"],
         "resources/js/lib/filter-bar.ts": ["exports", "types"],
         "resources/js/lib/format.ts": ["exports"],
