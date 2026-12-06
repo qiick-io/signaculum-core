@@ -20,15 +20,16 @@ import { ApiKeySecretDialog } from '@/components/api-keys/api-key-secret-dialog'
 import { PageLayout } from '@/components/layout/page-layout';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { FormFooterActions } from '@/components/form-footer-actions';
 import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-    DialogTrigger,
-} from '@/components/ui/dialog';
+    Drawer,
+    DrawerBody,
+    DrawerContent,
+    DrawerDescription,
+    DrawerFooter,
+    DrawerHeader,
+    DrawerTitle,
+} from '@/components/ui/drawer';
 import { PermissionEnum } from '@/enums/permission-enum';
 import { useCan } from '@/hooks/use-can';
 import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search';
@@ -253,12 +254,13 @@ export default function ApiKeysIndex({
         (column) => canManageKeys || column.id !== 'actions',
     );
     const createAction = canManageKeys && (
-        <DialogTrigger asChild>
-            <Button disabled={!canCreateKey}>
-                <KeyRound />
-                {t('admin.apiKeys.createTitle')}
-            </Button>
-        </DialogTrigger>
+        <Button
+            disabled={!canCreateKey}
+            onClick={() => handleCreateOpenChange(true)}
+        >
+            <KeyRound />
+            {t('admin.apiKeys.createTitle')}
+        </Button>
     );
     const issuedKey = flash?.issued_api_key;
     const graceExpiry = issuedKey?.previous_secret_valid_until;
@@ -315,7 +317,7 @@ export default function ApiKeysIndex({
     );
 
     return (
-        <Dialog open={isCreateOpen} onOpenChange={handleCreateOpenChange}>
+        <>
             <AppLayout
                 breadcrumbs={[{ title, href: settingsApiKeys.url() }]}
                 headerActions={createAction}
@@ -323,18 +325,6 @@ export default function ApiKeysIndex({
                 <Head title={title} />
                 <h1 className="sr-only">{title}</h1>
                 <SettingsLayout wide>{keyList}</SettingsLayout>
-
-                <CreateApiKeyDialogContent
-                    form={form}
-                    organisations={organisations}
-                    hasInstanceAccess={hasInstanceAccess}
-                    earliestExpiryDate={earliestExpiryDate}
-                    latestExpiryDate={latestExpiryDate}
-                    availableScopes={availableScopes}
-                    hasIssuedSecret={Boolean(flash?.plain_text_api_key)}
-                    onCancel={() => handleCreateOpenChange(false)}
-                    onSubmit={handleCreate}
-                />
 
                 <ApiKeySecretDialog
                     secret={
@@ -370,7 +360,25 @@ export default function ApiKeysIndex({
                     onConfirm={handleRevoke}
                 />
             </AppLayout>
-        </Dialog>
+
+            <Drawer
+                direction="right"
+                open={isCreateOpen}
+                onOpenChange={handleCreateOpenChange}
+            >
+                <CreateApiKeyDialogContent
+                    form={form}
+                    organisations={organisations}
+                    hasInstanceAccess={hasInstanceAccess}
+                    earliestExpiryDate={earliestExpiryDate}
+                    latestExpiryDate={latestExpiryDate}
+                    availableScopes={availableScopes}
+                    hasIssuedSecret={Boolean(flash?.plain_text_api_key)}
+                    onCancel={() => handleCreateOpenChange(false)}
+                    onSubmit={handleCreate}
+                />
+            </Drawer>
+        </>
     );
 }
 
@@ -403,8 +411,9 @@ function CreateApiKeyDialogContent({
     const createFocus = useReturnFocus();
 
     return (
-        <DialogContent
-            className="sm:max-w-2xl"
+        <DrawerContent
+            className="sm:max-w-lg"
+            data-test="api-key-create-dialog"
             onOpenAutoFocus={createFocus.onOpenAutoFocus}
             onCloseAutoFocus={(event) => {
                 if (hasIssuedSecret) {
@@ -414,18 +423,18 @@ function CreateApiKeyDialogContent({
                 }
             }}
         >
-            <DialogHeader>
-                <DialogTitle>{t('admin.apiKeys.createTitle')}</DialogTitle>
-                <DialogDescription>
+            <DrawerHeader>
+                <DrawerTitle>{t('admin.apiKeys.createTitle')}</DrawerTitle>
+                <DrawerDescription>
                     {t('admin.apiKeys.expiresAtHint', {
                         date: new Intl.DateTimeFormat(i18n.language, {
                             dateStyle: 'medium',
                             timeZone: 'UTC',
                         }).format(new Date(latestExpiryDate)),
                     })}
-                </DialogDescription>
-            </DialogHeader>
-            <div className="max-h-[60vh] overflow-y-auto p-1">
+                </DrawerDescription>
+            </DrawerHeader>
+            <DrawerBody>
                 <ApiKeyForm
                     id={CREATE_FORM_ID}
                     values={form.data}
@@ -461,23 +470,18 @@ function CreateApiKeyDialogContent({
                         error={form.errors.organisation_id}
                     />
                 </ApiKeyForm>
-            </div>
-            <DialogFooter>
-                <Button
-                    variant="outline"
-                    onClick={onCancel}
-                    disabled={form.processing}
-                >
-                    {t('common.cancel')}
-                </Button>
-                <Button
-                    type="submit"
-                    form={CREATE_FORM_ID}
-                    disabled={form.processing}
-                >
-                    {t('admin.apiKeys.createTitle')}
-                </Button>
-            </DialogFooter>
-        </DialogContent>
+            </DrawerBody>
+            <DrawerFooter>
+                <FormFooterActions
+                    primaryLabel={t('admin.apiKeys.createTitle')}
+                    primaryType="submit"
+                    primaryForm={CREATE_FORM_ID}
+                    isProcessing={form.processing}
+                    onCancel={onCancel}
+                    data-test="api-key-create"
+                    primaryDataTest="api-key-create-submit"
+                />
+            </DrawerFooter>
+        </DrawerContent>
     );
 }
