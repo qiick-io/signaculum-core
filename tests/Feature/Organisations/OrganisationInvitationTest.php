@@ -3,12 +3,14 @@
 declare(strict_types=1);
 
 use App\Enums\OrganisationRoleEnum;
+use App\Jobs\DeliverOrganisationInvitationJob;
 use App\Models\Organisation;
 use App\Models\OrganisationInvitation;
 use App\Models\OrganisationMembership;
 use App\Models\User;
 use App\Notifications\OrganisationInvitationNotification;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 
 function invitationOrganisationOwnedBy(User $owner, array $attributes = []): Organisation
 {
@@ -22,6 +24,30 @@ function invitationOrganisationOwnedBy(User $owner, array $attributes = []): Org
 
     return $organisation;
 }
+
+test('invitation jobs contain only the row id and clear the delivery token after sending', function () {
+    Queue::fake();
+    Notification::fake();
+    $owner = User::factory()->create();
+    $organisation = invitationOrganisationOwnedBy($owner);
+
+    $this->actingAs($owner)->post(route('organisations.invitations.store', $organisation), [
+        'email' => 'invitee@example.test',
+        'roles' => [OrganisationRoleEnum::Member->value],
+    ])->assertRedirect();
+
+    $invitation = OrganisationInvitation::query()->sole();
+    $job = Queue::pushed(DeliverOrganisationInvitationJob::class)->sole();
+    expect($job->invitationId)->toBe($invitation->id)
+        ->and(serialize($job))->not->toContain($invitation->delivery_secret)
+        ->and($invitation->getRawOriginal('delivery_secret'))->not->toBe($invitation->delivery_secret)
+        ->and($invitation->token_hash)->toBe(hash('sha256', $invitation->delivery_secret));
+
+    $job->handle();
+
+    Notification::assertSentOnDemand(OrganisationInvitationNotification::class);
+    expect($invitation->refresh()->delivery_secret)->toBeNull();
+});
 
 test('an owner invites a member by email and stores a hashed token', function () {
     Notification::fake();

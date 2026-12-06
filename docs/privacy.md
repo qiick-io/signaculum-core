@@ -34,6 +34,8 @@ For the cookies, browser-storage keys and third-party origins the browser contac
 | Webhook endpoints                      | `user.*` and `organization.membership_changed` events (subject, and for some events email and name)                  | the operator, under Settings → Webhooks |
 | LDAP / AD directory                    | nothing is sent; the directory is read (bind with the operator's account)                                            | the operator, when LDAP is enabled      |
 
+Sign-in codes and invitation links are queued by row ID. Signaculum keeps the delivery value encrypted in its database and clears it after delivery or use. Daily cleanup clears expired delivery values. The digest verifies the credential.
+
 ## Records of processing
 
 The product's part of the operator's record of processing (GDPR Art. 30). The operator adds their name, contact, data protection officer and the transfers their own hosting makes.
@@ -57,7 +59,7 @@ What Signaculum does out of the box (Art. 25):
 ## Export and erasure
 
 - **Export:** Settings → Profile → export (`GET /settings/profile/export`, throttled) returns one JSON document with the person's account, organisations, sessions and grants. Secrets (password and token hashes, keys) are left out.
-- **Erasure:** Settings → Profile → delete account. The resumable erasure (`ErasureOrchestratorService`, conformance C17) writes an `erasure_requests` case, locks the person out, then runs the API keys, outbound, product and access erasers; `signaculum:resume-erasures` (hourly) finishes a case a failure interrupted. What is kept afterwards and why:
+- **Erasure:** Settings → Profile → delete account. The resumable erasure (`ErasureOrchestratorService`, conformance C17) writes an `erasure_requests` case, locks the person out, then runs the API keys, outbound, product, settings, access and audit erasers; `signaculum:resume-erasures` (hourly) finishes a case a failure interrupted. What is kept afterwards and why:
     - the user row, as a soft-deleted tombstone with every personal column replaced: API keys and audit rows reference it, and the audit trail must stay intact;
     - activity log rows, with the person's values replaced by `[erased]`: security audit;
     - their API keys, revoked and anonymised: audit links.

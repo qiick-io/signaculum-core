@@ -360,7 +360,7 @@ function verifiedIdToken(string $idToken): UnencryptedToken
 
     $signer = match ($signingKey->algorithm) {
         'RS256' => new Sha256,
-        'ES256' => new \Lcobucci\JWT\Signer\Ecdsa\Sha256,
+        'ES256' => new Lcobucci\JWT\Signer\Ecdsa\Sha256,
         default => throw new RuntimeException('Unexpected signing algorithm.'),
     };
 

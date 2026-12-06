@@ -76,7 +76,7 @@ function assertDemotedOnceFor(User $user, InstanceAdminDemotionReasonEnum $reaso
     Event::assertDispatchedTimes(InstanceAdminDemotedEvent::class, 1);
     Event::assertDispatched(
         InstanceAdminDemotedEvent::class,
-        static fn (InstanceAdminDemotedEvent $event): bool => $event->user->is($user) && $event->reason === $reason,
+        static fn (InstanceAdminDemotedEvent $event): bool => $event->userSubject === $user->subject && $event->reason === $reason,
     );
 }
 
@@ -329,8 +329,8 @@ describe('the other instance admins are told about the keys', function (): void 
         Event::assertDispatchedTimes(ApiKeyCreatorDeletedEvent::class, 1);
         Event::assertDispatched(
             ApiKeyCreatorDeletedEvent::class,
-            fn (ApiKeyCreatorDeletedEvent $event): bool => $event->creator->is($this->creator)
-                && $event->revokedApiKeyIds === [$activeKey->getKey()],
+            fn (ApiKeyCreatorDeletedEvent $event): bool => $event->creatorSubject === $this->creator->subject
+                && $event->revokedApiKeyPublicIds === [$activeKey->public_id],
         );
     });
 

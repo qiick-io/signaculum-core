@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use App\Models\ClientSession;
-use App\Models\User;
 use App\Actions\RotateSigningKeyAction;
 use App\Data\LogoutTokenRequestData;
+use App\Models\ClientSession;
+use App\Models\User;
 use App\Services\LogoutTokenService;
 use App\Services\OidcSessionService;
 use App\Services\SigningKeyService;

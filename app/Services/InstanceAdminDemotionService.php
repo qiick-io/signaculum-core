@@ -68,7 +68,7 @@ final class InstanceAdminDemotionService
 
         foreach ($adminsBefore as $admin) {
             if (! in_array($admin->getKey(), $remainingAdminIds, true)) {
-                InstanceAdminDemotedEvent::dispatch($admin, $reason, $startedAt);
+                InstanceAdminDemotedEvent::dispatch($admin->subject, $reason, $startedAt);
             }
         }
 

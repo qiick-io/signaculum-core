@@ -36,7 +36,8 @@ return new class extends Migration
             $table->string('last_error_code', 64)->nullable();
             $table->dateTime('requested_at');
             $table->dateTime('completed_at')->nullable();
-            $table->dateTime('created_at')->nullable();            $table->dateTime('updated_at')->nullable();
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
         });
     }
 

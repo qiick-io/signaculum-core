@@ -111,6 +111,17 @@ test('the database refuses a second active signing key', function () {
     ]))->toThrow(UniqueConstraintViolationException::class);
 });
 
+test('signing key IDs are case exact in storage', function () {
+    $key = app(SigningKeyService::class)->activeKey();
+
+    foreach (['Key-case', 'key-case'] as $kid) {
+        SigningKey::query()->create(['kid' => $kid, 'algorithm' => $key->algorithm, 'public_key' => $key->public_key]);
+    }
+
+    expect(SigningKey::query()->where('kid', 'Key-case')->sole()->kid)->toBe('Key-case')
+        ->and(SigningKey::query()->where('kid', 'key-case')->sole()->kid)->toBe('key-case');
+});
+
 test('the rotate command creates a new active key', function () {
     $this->artisan('signaculum:rotate-signing-key')->assertSuccessful();
     $this->artisan('signaculum:rotate-signing-key')->assertSuccessful();

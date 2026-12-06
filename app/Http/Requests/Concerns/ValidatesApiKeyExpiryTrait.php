@@ -39,7 +39,6 @@ trait ValidatesApiKeyExpiryTrait
 
     protected function validatedExpiresAt(): CarbonImmutable
     {
-        // The instant that was validated, in the application timezone (see ApiKeyLifetimeService::allowedExpiry()).
-        return CarbonImmutable::parse($this->string('expires_at')->toString())->setTimezone(config()->string('app.timezone'));
+        return CarbonImmutable::parse($this->string('expires_at')->toString(), 'UTC')->utc();
     }
 }

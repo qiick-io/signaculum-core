@@ -6,9 +6,9 @@ namespace App\Services;
 
 use App\Data\PushedAuthorizationRequestData;
 use App\Enums\OidcScopeEnum;
-use App\Oidc\OidcAuthCodeGrant;
 use App\Models\Client;
 use App\Models\PushedAuthorizationRequest;
+use App\Oidc\OidcAuthCodeGrant;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;

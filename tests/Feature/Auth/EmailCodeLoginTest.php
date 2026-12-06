@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\AuthenticationMethodEnum;
+use App\Jobs\DeliverSignInCodeJob;
 use App\Models\EmailLoginCode;
 use App\Models\User;
 use App\Notifications\EmailLoginCodeNotification;
@@ -11,6 +12,7 @@ use App\Services\SettingsRepositoryService;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
 use PragmaRX\Google2FA\Google2FA;
@@ -157,6 +159,25 @@ test('known and unknown email sends both perform the configured password hash', 
     }
 
     expect(EmailLoginCode::query()->sole()->email)->toBe($user->email);
+});
+
+test('sign-in code jobs contain only the row id and clear the encrypted code after delivery', function () {
+    Queue::fake();
+    Notification::fake();
+    $user = User::factory()->create();
+
+    $this->post(route('login.email-code.store'), ['email' => $user->email])->assertRedirect();
+
+    $code = EmailLoginCode::query()->sole();
+    $job = Queue::pushed(DeliverSignInCodeJob::class)->sole();
+    expect($job->codeId)->toBe($code->id)
+        ->and(serialize($job))->not->toContain($user->email)
+        ->and($code->getRawOriginal('delivery_secret'))->not->toBe($code->delivery_secret);
+
+    app()->call([$job, 'handle']);
+
+    Notification::assertSentTo($user, EmailLoginCodeNotification::class);
+    expect($code->refresh()->delivery_secret)->toBeNull();
 });
 
 test('a user with two-factor enabled is challenged after a valid email code', function () {

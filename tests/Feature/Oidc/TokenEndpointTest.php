@@ -2,12 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Actions\RotateSigningKeyAction;
 use App\Models\SigningKey;
 use App\Models\User;
-use App\Actions\RotateSigningKeyAction;
 use App\Services\SigningKeyService;
-use Illuminate\Encryption\Encrypter;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Encryption\Encrypter;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Laravel\Passport\Passport;
@@ -224,7 +225,7 @@ test('authorization codes and refresh tokens survive application and signing key
     ]);
     app()->forgetInstance('encrypter');
     app()->forgetInstance(AuthorizationServer::class);
-    \Illuminate\Support\Facades\Crypt::clearResolvedInstance('encrypter');
+    Crypt::clearResolvedInstance('encrypter');
 
     expect($this->user->getPasskeyUserHandle())->toBe($handle);
     $issued = redeemCode($this->client, $pendingCode, $pendingPkce['verifier'])->assertOk();
@@ -256,7 +257,7 @@ test('the id_token is signed with the newest key after a rotation', function () 
     $this->artisan('signaculum:rotate-signing-key');
     $this->artisan('signaculum:rotate-signing-key');
     $pending = SigningKey::query()->staged()->sole();
-    $this->travel(\App\Services\SigningKeyService::DISCOVERY_CACHE_SECONDS)->seconds();
+    $this->travel(SigningKeyService::DISCOVERY_CACHE_SECONDS)->seconds();
 
     $code = approveAuthorization($this->client, $this->pkce['challenge'])['code'];
     $idToken = verifiedIdToken(redeemCode($this->client, $code, $this->pkce['verifier'])->json('id_token'));

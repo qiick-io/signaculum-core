@@ -27,7 +27,8 @@ return new class extends Migration
             $table->foreignId('invited_by_user_id')->index()->constrained('users')->cascadeOnDelete();
             $table->dateTime('expires_at');
             $table->dateTime('accepted_at')->nullable();
-            $table->dateTime('created_at')->nullable();            $table->dateTime('updated_at')->nullable();
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
 
             $table->index(['organisation_id', 'email']);
         });

@@ -55,8 +55,7 @@ rotation and expiry notices are the fleet's, and Signaculum adds its owner rule 
    creation or rotation; the limit itself is allowed. A request without an expiry or past the
    limit is refused with `422` (the console form shows the error); the actions refuse it too.
    The console proposes an expiry 90 days ahead, or the configured maximum if it is lower.
-   A maximum outside 1–365 days stops the application at boot. An expiry sent with a timezone offset is converted to the application
-   timezone before it is checked and stored, and `api_keys.expires_at` is `NOT NULL`.
+   A maximum outside 1–365 days stops the application at boot. Signaculum converts submitted expiry offsets to UTC before checking and storing them. `api_keys.expires_at` is `NOT NULL`.
 10. **When the issuer loses instance access**, demotion and deactivation cause their installation
     keys to return `401 invalid_token` on the next request. The unexpired, unrevoked key records
     stay available for review. The other active super-admins get one mail per affected key with

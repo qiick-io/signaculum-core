@@ -21,7 +21,8 @@ return new class extends Migration
             $table->dateTime('consumed_at')->nullable();
             $table->text('delivery_secret')->nullable();
             $table->string('delivery_encryption', 64)->nullable();
-            $table->dateTime('created_at')->nullable();            $table->dateTime('updated_at')->nullable();
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
         });
     }
 

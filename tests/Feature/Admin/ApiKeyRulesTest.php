@@ -229,8 +229,8 @@ describe('deleting the creator', function (): void {
             ->and($revocation->subject?->is($apiKey))->toBeTrue()
             ->and((string) $revocation->causer_id)->toBe((string) $this->admin->getKey())
             // MySQL stores JSON object keys in its own order, so compare them sorted.
-            ->and($revocation->properties?->only(['name', 'scopes', 'reason'])->sortKeys()->all())->toBe([
-                'name' => 'Rule key',
+            ->and($revocation->properties?->only(['key_name', 'scopes', 'reason'])->sortKeys()->all())->toBe([
+                'key_name' => 'Rule key',
                 'reason' => 'user_deleted',
                 'scopes' => [ApiKeyScopeEnum::UsersWrite->value],
             ]);
@@ -246,7 +246,7 @@ describe('deleting the creator', function (): void {
 
         Event::assertDispatched(
             ApiKeyCreatorDeletedEvent::class,
-            static fn (ApiKeyCreatorDeletedEvent $event): bool => $event->revokedApiKeyIds === [$workingKey->getKey()],
+            static fn (ApiKeyCreatorDeletedEvent $event): bool => $event->revokedApiKeyPublicIds === [$workingKey->public_id],
         );
     });
 });

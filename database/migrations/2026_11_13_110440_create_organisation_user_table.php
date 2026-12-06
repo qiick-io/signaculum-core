@@ -20,7 +20,8 @@ return new class extends Migration
             $table->foreignUuid('organisation_id')->constrained('organisations')->cascadeOnDelete();
             $table->foreignId('user_id')->index()->constrained('users')->cascadeOnDelete();
             $table->json('roles');
-            $table->dateTime('created_at')->nullable();            $table->dateTime('updated_at')->nullable();
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
 
             $table->unique(['organisation_id', 'user_id']);
         });

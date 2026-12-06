@@ -60,7 +60,7 @@ final class DeleteUserAction
         // One transaction under the user lock: the deactivation, the key revocation and the case
         // commit together, so no crash leaves a locked-out person without a case to resume.
         // The deactivation's after-commit work (back-channel logout jobs) follows that commit.
-        [$revokedApiKeyIds, $erasureRequest] = DB::transaction(function () use ($user): array {
+        [$revokedApiKeyPublicIds, $erasureRequest] = DB::transaction(function () use ($user): array {
             User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
             $this->deactivateUserAction->execute($user);
 
@@ -80,22 +80,22 @@ final class DeleteUserAction
                     ->causedBy($user)
                     ->performedOn($apiKey)
                     ->event('revoked')
-                    ->withProperties(['name' => $apiKey->name, 'scopes' => $apiKey->scopes, 'reason' => 'user_deleted'])
+                    ->withProperties(['key_name' => $apiKey->name, 'scopes' => $apiKey->scopes, 'reason' => 'user_deleted'])
                     ->log('API key revoked on account deletion');
             }
 
             return [
                 array_values($apiKeys
                     ->reject(static fn (ApiKey $apiKey): bool => $apiKey->isExpired())
-                    ->map(static fn (ApiKey $apiKey): int => $apiKey->id)
+                    ->map(static fn (ApiKey $apiKey): string => $apiKey->public_id)
                     ->all()),
                 $this->erasureOrchestrator->begin($user),
             ];
         });
 
         // Before the erasers run: the listener names the creator to the other admins.
-        if ($revokedApiKeyIds !== []) {
-            ApiKeyCreatorDeletedEvent::dispatch($user, $revokedApiKeyIds);
+        if ($revokedApiKeyPublicIds !== []) {
+            ApiKeyCreatorDeletedEvent::dispatch($user->subject, $revokedApiKeyPublicIds);
         }
 
         return $this->erasureOrchestrator->run($erasureRequest) && $erasureRequest->status === ErasureRequest::STATUS_COMPLETED;

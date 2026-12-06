@@ -52,6 +52,20 @@ test('PAR rows live in signaculum_pushed_authorization_requests not the oauth_ n
         ->and((new PushedAuthorizationRequest)->getTable())->toBe('signaculum_pushed_authorization_requests');
 });
 
+test('PAR request URIs are case exact in storage', function () {
+    foreach (['urn:ietf:params:oauth:request_uri:UPPER', 'urn:ietf:params:oauth:request_uri:upper'] as $uri) {
+        PushedAuthorizationRequest::query()->create([
+            'request_uri' => $uri,
+            'client_id' => $this->client->getKey(),
+            'parameters' => [],
+            'expires_at' => now()->addMinute(),
+        ]);
+    }
+
+    expect(PushedAuthorizationRequest::query()->where('request_uri', 'urn:ietf:params:oauth:request_uri:UPPER')->sole()->request_uri)
+        ->toBe('urn:ietf:params:oauth:request_uri:UPPER');
+});
+
 test('model:prune deletes spent and expired PAR rows and keeps live ones', function (): void {
     $liveRequestUri = $this->post('/oauth/par', parPayload())->json('request_uri');
     $expiredRequestUri = $this->post('/oauth/par', parPayload(['state' => 'state-expired']))->json('request_uri');

@@ -28,6 +28,9 @@ services:
             OIDC_ISSUER: https://signaculum-proxy:8443
             OIDC_REQUIRE_PKCE: 'false'
             OIDC_REQUIRE_NONCE: 'false'
+            OIDC_BACKCHANNEL_LOGOUT_ALLOW_PRIVATE_HOSTS: 'true'
+            OIDC_TOKEN_ENCRYPTION_KEY: 'test-only-local-conformance-token-secret'
+            PASSKEYS_USER_HANDLE_SECRET: 'test-only-local-conformance-passkey-secret'
             TRUSTED_PROXIES: '*'
             DB_CONNECTION: sqlite
             DB_DATABASE: /app/database/database.sqlite
