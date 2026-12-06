@@ -56,6 +56,9 @@ final class ActivityLogController extends Controller
 
     /**
      * Stream filtered activity logs as CSV or JSON (same filters and perimeter as index).
+     *
+     * Side effects: writes an `activity_exported` audit row after the stream finishes
+     * (who, filters, format, exported row count).
      */
     public function export(ActivityLogRequest $request, ActivityLogService $activityLogs): StreamedResponse
     {
@@ -78,10 +81,24 @@ final class ActivityLogController extends Controller
         $stamp = now('UTC')->format('Y-m-d-His');
         $filename = "activity-logs-{$stamp}.{$format}";
 
+        $logExport = function (int $rowCount) use ($actor, $format, $filters): void {
+            activity()
+                ->causedBy($actor)
+                ->event(ActivityEventEnum::ActivityExported->value)
+                ->withProperties([
+                    'format' => $format,
+                    'filters' => $filters,
+                    'row_count' => $rowCount,
+                ])
+                ->useLog('default')
+                ->log('Activity log exported');
+        };
+
         if ($format === 'json') {
-            return response()->streamDownload(function () use ($activities): void {
+            return response()->streamDownload(function () use ($activities, $logExport): void {
                 echo '[';
                 $isFirst = true;
+                $rowCount = 0;
 
                 foreach ($activities as $activity) {
                     /** @var Activity $activity */
@@ -90,16 +107,18 @@ final class ActivityLogController extends Controller
                     }
 
                     $isFirst = false;
+                    $rowCount++;
                     echo json_encode($this->exportRow($activity), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
                 }
 
                 echo ']';
+                $logExport($rowCount);
             }, $filename, [
                 'Content-Type' => 'application/json; charset=UTF-8',
             ]);
         }
 
-        return response()->streamDownload(function () use ($activities): void {
+        return response()->streamDownload(function () use ($activities, $logExport): void {
             $output = fopen('php://output', 'w');
 
             if ($output === false) {
@@ -121,24 +140,28 @@ final class ActivityLogController extends Controller
                 'properties',
             ]);
 
+            $rowCount = 0;
+
             foreach ($activities as $activity) {
                 /** @var Activity $activity */
                 $row = $this->exportRow($activity);
+                $rowCount++;
                 fputcsv($output, [
-                    $row['id'],
-                    $row['created_at'],
-                    $row['log_name'],
-                    $row['event'],
-                    $row['description'],
-                    $row['causer_id'],
-                    $row['causer_email'],
-                    $row['subject_type'],
-                    $row['subject_id'],
-                    $row['properties'],
+                    $this->csvSafeCell($row['id']),
+                    $this->csvSafeCell($row['created_at']),
+                    $this->csvSafeCell($row['log_name']),
+                    $this->csvSafeCell($row['event']),
+                    $this->csvSafeCell($row['description']),
+                    $this->csvSafeCell($row['causer_id']),
+                    $this->csvSafeCell($row['causer_email']),
+                    $this->csvSafeCell($row['subject_type']),
+                    $this->csvSafeCell($row['subject_id']),
+                    $this->csvSafeCell($row['properties']),
                 ]);
             }
 
             fclose($output);
+            $logExport($rowCount);
         }, $filename, [
             'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
@@ -178,5 +201,24 @@ final class ActivityLogController extends Controller
             'subject_id' => $subject?->getKey(),
             'properties' => json_encode($activity->properties?->toArray() ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}',
         ];
+    }
+
+    /**
+     * Neutralise Excel / LibreOffice CSV formula injection (=, +, -, @, tab, CR).
+     */
+    private function csvSafeCell(mixed $value): string
+    {
+        $string = match (true) {
+            $value === null => '',
+            is_string($value) => $value,
+            is_scalar($value) => (string) $value,
+            default => '',
+        };
+
+        if ($string !== '' && preg_match('/^[=+\-@\t\r]/', $string) === 1) {
+            return "'{$string}";
+        }
+
+        return $string;
     }
 }

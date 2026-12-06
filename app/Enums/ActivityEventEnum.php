@@ -52,6 +52,7 @@ enum ActivityEventEnum: string
     case LdapSyncCompleted = 'ldap_sync_completed';
     case LdapSyncConflict = 'ldap_sync_conflict';
     case ErasureCompleted = 'erasure_completed';
+    case ActivityExported = 'activity_exported';
 
     /**
      * @return list<string>

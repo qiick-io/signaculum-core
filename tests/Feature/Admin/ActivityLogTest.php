@@ -383,6 +383,8 @@ test('an instance admin can export activity logs as json and csv', function () {
             'properties',
         ]);
 
+    expect(Activity::query()->where('event', 'activity_exported')->where('causer_id', (string) $admin->id)->exists())->toBeTrue();
+
     $csvResponse = $this->actingAs($admin)
         ->get(route('admin.activity-logs.export', ['format' => 'csv']));
     $csvResponse->assertOk()->assertHeader('content-type', 'text/csv; charset=UTF-8');
