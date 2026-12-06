@@ -71,7 +71,13 @@ For `1.0.0-beta.1` (first tagged release):
 
 ## Pre-RC database reset
 
-The pre-RC build changes the original organisation, signing and settings schema and adopts the shared audit and settings migrations. Start with an empty database using the cutover procedure below. Preserve the old database and configuration as a backup. Keep `APP_KEY` and the Passport keys, and set independent `OIDC_TOKEN_ENCRYPTION_KEY` and `PASSKEYS_USER_HANDLE_SECRET` values before serving the new instance. Re-register applications, webhooks and administrators after initializing the new database.
+The pre-RC build edits migrations that shipped in `v1.0.0-beta.1` and replaces the product activity log and settings migrations with the fleet packages' versions. Existing beta databases require a reset. Use the cutover procedure below with the pre-RC code and an empty database. Preserve the old database and configuration as a backup. Users, audit history, settings and other records from the old database stay in that backup and must be recreated where needed.
+
+Keep `APP_KEY` and the Passport keys. Set independent `OIDC_TOKEN_ENCRYPTION_KEY` and `PASSKEYS_USER_HANDLE_SECRET` values with at least 32 bytes each. Run `php artisan signaculum:check` before serving traffic. Re-register applications, webhooks and administrators after initializing the new database.
+
+### Breaking Admin API change for beta clients
+
+Update organisation detail and membership requests from `/api/v1/organizations/{slug}` to `/api/v1/organizations/{organisation_id}`. Get the immutable UUID from the `id` returned by `GET /api/v1/organizations` or `POST /api/v1/organizations`. Use that UUID for the organisation path parameter and keep the existing `/memberships` and `/{user_subject}` suffixes. A slug in the organisation path returns 404.
 
 ## Beta database cutover (`1.0.0-beta.2`)
 
@@ -105,7 +111,7 @@ The pre-RC build changes the original organisation, signing and settings schema 
 
 ## After upgrade
 
-- Confirm `GET /health/ready` returns 200.
+- Run `php artisan signaculum:check` and confirm `GET /health/ready` returns 200.
 - Confirm a queue worker is running if you use mail or webhooks.
 - Spot-check discovery (`/.well-known/openid-configuration`) and a test login from a registered client.
 - If you rotated signing keys as part of maintenance, leave the overlap window in place — [Key rotation and backup](./key-rotation-and-backup.md).
