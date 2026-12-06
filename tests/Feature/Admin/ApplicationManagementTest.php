@@ -35,9 +35,8 @@ function applicationFormPayload(array $overrides = []): array
     ];
 }
 
-test('the application form saves and clears the back-channel logout registration', function () {
+test('the application form saves and clears the back-channel logout registration', function (string $logoutUri) {
     fakeWebhookNetwork(['rp.example.test' => ['93.184.216.34']]);
-    $logoutUri = 'https://rp.example.test/backchannel-logout';
 
     $this->actingAs(instanceAdminForApplications())->post(route('admin.applications.store'), applicationFormPayload([
         'backchannel_logout_uri' => $logoutUri,
@@ -61,10 +60,13 @@ test('the application form saves and clears the back-channel logout registration
     ]))->assertRedirect();
     expect($application->refresh()->backchannel_logout_uri)->toBeNull()
         ->and($application->is_backchannel_logout_session_required)->toBeFalse();
-});
+})->with([
+    'default HTTPS port' => 'https://rp.example.test/backchannel-logout',
+    'explicit HTTPS port' => 'https://rp.example.test:443/backchannel-logout',
+]);
 
 test('the application form rejects disallowed back-channel logout destinations', function (string $uri) {
-    fakeWebhookNetwork(['internal.example.test' => ['127.0.0.1']]);
+    fakeWebhookNetwork(['internal.example.test' => ['127.0.0.1'], 'rp.example.test' => ['93.184.216.34']]);
 
     $this->actingAs(instanceAdminForApplications())->post(route('admin.applications.store'), applicationFormPayload([
         'backchannel_logout_uri' => $uri,
@@ -75,6 +77,7 @@ test('the application form rejects disallowed back-channel logout destinations',
     'http' => 'http://rp.example.test/logout',
     'private DNS' => 'https://internal.example.test/logout',
     'fragment' => 'https://rp.example.test/logout#fragment',
+    'nonstandard HTTPS port' => 'https://rp.example.test:22/logout',
 ]);
 
 test('a non admin cannot open the applications list or mutate applications', function () {

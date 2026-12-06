@@ -6,6 +6,7 @@ namespace App\Rules;
 
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
+use Qiick\Outbound\Ssrf\PortPolicyContract;
 use Qiick\Outbound\Ssrf\RemoteUrlGuard;
 use Qiick\Outbound\Ssrf\UnsafeUrlException;
 use Qiick\Outbound\Ssrf\UrlGuardOptions;
@@ -26,7 +27,7 @@ final readonly class BackchannelLogoutUriRule implements ValidationRule
         try {
             $this->guard->authorize($value, self::urlOptions());
         } catch (UnsafeUrlException) {
-            $fail(__('The back-channel logout URI must resolve to an allowed HTTPS destination.'));
+            $fail(__('The back-channel logout URI must resolve to an allowed HTTPS destination on port 443.'));
         }
     }
 
@@ -35,6 +36,15 @@ final readonly class BackchannelLogoutUriRule implements ValidationRule
         return new UrlGuardOptions(
             httpsOnly: true,
             allowPrivateHosts: (bool) config('oidc.backchannel_logout_allow_private_hosts'),
+            portPolicy: new class implements PortPolicyContract
+            {
+                private const int HTTPS_PORT = 443;
+
+                public function allows(int $port, string $scheme): bool
+                {
+                    return $port === self::HTTPS_PORT;
+                }
+            },
         );
     }
 }

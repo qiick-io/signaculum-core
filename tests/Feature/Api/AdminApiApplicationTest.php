@@ -390,6 +390,19 @@ it('refuses a front-channel logout URI the admin form would also refuse', functi
     'carries a user name' => ['https://front-channel.test@evil.test/logout'],
 ]);
 
+it('restricts back-channel logout registration to the standard HTTPS port', function (): void {
+    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::ApplicationsWrite->value]);
+    fakeWebhookNetwork(['rp.example.test' => ['93.184.216.34']]);
+
+    $this->withToken($plain)->postJson('/api/v1/applications', applicationApiPayload([
+        'backchannel_logout_uri' => 'https://rp.example.test:8443/logout',
+    ]))->assertUnprocessable()->assertJsonValidationErrors(['backchannel_logout_uri']);
+
+    $this->withToken($plain)->postJson('/api/v1/applications', applicationApiPayload([
+        'backchannel_logout_uri' => 'https://rp.example.test:443/logout',
+    ]))->assertCreated()->assertJsonPath('data.backchannel_logout_uri', 'https://rp.example.test:443/logout');
+});
+
 /*
  * Device authorization (#110) was the third field to exist on one door only: present
  * twice in StoreApplicationRequest and twice in the web ApplicationResource, absent

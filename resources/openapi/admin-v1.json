@@ -67,7 +67,7 @@
                         "type": ["string", "null"],
                         "format": "uri",
                         "maxLength": 2048,
-                        "description": "Absolute HTTPS endpoint for back-channel logout. Null disables delivery."
+                        "description": "Absolute HTTPS endpoint for back-channel logout on port 443. Omit the port or specify :443. Null disables delivery."
                     },
                     "is_backchannel_logout_session_required": {
                         "type": "boolean",
@@ -130,7 +130,7 @@
                         "type": ["string", "null"],
                         "format": "uri",
                         "maxLength": 2048,
-                        "description": "Absolute HTTPS endpoint for back-channel logout. Null disables delivery."
+                        "description": "Absolute HTTPS endpoint for back-channel logout on port 443. Omit the port or specify :443. Null disables delivery."
                     },
                     "is_backchannel_logout_session_required": {
                         "type": "boolean",

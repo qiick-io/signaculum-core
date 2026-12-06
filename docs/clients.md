@@ -19,6 +19,8 @@ In the Applications drawer set:
 | **First-party**               | Skips the consent screen for this instance's own apps.                                                                                             |
 | **Allow client credentials**  | Opt-in for confidential clients only: machine tokens without a user (`grant_type=client_credentials`). No `id_token`, no refresh token.            |
 
+For back-channel logout use HTTPS on port 443. You can omit the port or write `:443` explicitly.
+
 On create, Signaculum shows the **client id** and **client secret** once. Store the secret offline; regenerate from the UI if it is lost (confirm dialog). Delete requires typed confirmation.
 
 The drawer also shows the discovery URL and a ready-to-run `oidc:configure` example for [`qiick/laravel-oidc`](https://github.com/qiick-io/laravel-oidc).

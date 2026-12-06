@@ -76,6 +76,16 @@ test('back-channel delivery revalidates DNS and refuses a private resolution bef
     $http->assertNothingSent();
 });
 
+test('back-channel delivery refuses a previously stored nonstandard HTTPS port', function () {
+    $this->client->forceFill(['backchannel_logout_uri' => 'https://client.example.test:8443/backchannel'])->save();
+    $http = fakeWebhookNetwork(['client.example.test' => ['93.184.216.34']], ['*' => Http::response()]);
+    $job = new SendBackChannelLogoutJob($this->client->getKey(), $this->user->subject, 'sid-nonstandard-port');
+
+    $job->handle(app(LogoutTokenService::class), app(PinnedHttpClient::class));
+
+    $http->assertNothingSent();
+});
+
 test('back-channel delivery never follows a redirect', function () {
     $http = fakeWebhookNetwork(['client.example.test' => ['93.184.216.34']], [
         '*' => Http::response('', 307, ['Location' => 'https://client.example.test/other']),

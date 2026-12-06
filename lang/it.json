@@ -13,7 +13,7 @@
     "An API key may last at most :days days.": "Una chiave API può durare al massimo :days giorni.",
     "This slug is reserved. Choose another one.": "Questo slug è riservato. Scegline un altro.",
     "The back-channel logout URI must be an absolute HTTPS URL without a fragment.": "L’URI di logout back-channel deve essere un URL HTTPS assoluto senza frammento.",
-    "The back-channel logout URI must resolve to an allowed HTTPS destination.": "L’URI di logout back-channel deve risolversi in una destinazione HTTPS consentita.",
+    "The back-channel logout URI must resolve to an allowed HTTPS destination on port 443.": "L’URI di logout back-channel deve risolversi in una destinazione HTTPS consentita sulla porta 443.",
     "The super-admin role cannot be combined with other roles, and only a super-admin can grant it.": "Il ruolo super-admin non può essere combinato con altri ruoli e solo un super-admin può assegnarlo.",
     "At least one super-admin must remain.": "Deve restare almeno un super-admin.",
     "The super-admin role cannot be combined with other roles.": "Il ruolo super-admin non può essere combinato con altri ruoli.",
