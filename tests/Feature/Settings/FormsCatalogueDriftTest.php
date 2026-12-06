@@ -192,6 +192,7 @@ it('keeps every discrete security field when saving authentication settings', fu
     ];
 
     $this->actingAs($this->admin)
+        ->withSession(['auth.password_confirmed_at' => time()])
         ->put(route('instance.security.update'), $payload)
         ->assertRedirect(route('instance.security.edit'));
 

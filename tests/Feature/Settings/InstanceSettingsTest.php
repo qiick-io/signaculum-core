@@ -125,6 +125,7 @@ it('validates the general settings', function () {
 
 it('saves the authentication and security settings and the app uses them', function () {
     $this->actingAs(instanceAdmin())
+        ->withSession(['auth.password_confirmed_at' => time()])
         ->put(route('instance.security.update'), securitySettingsPayload())
         ->assertRedirect(route('instance.security.edit'))
         ->assertInertiaFlash('toast.type', 'success');
@@ -145,6 +146,7 @@ it('saves the authentication and security settings and the app uses them', funct
 
 it('validates the authentication and security settings', function () {
     $this->actingAs(instanceAdmin())
+        ->withSession(['auth.password_confirmed_at' => time()])
         ->put(route('instance.security.update'), securitySettingsPayload([
             'password_min_length' => 2,
             'password_require_mixed_case' => 'maybe',
@@ -175,6 +177,7 @@ it('uses the saved login attempts for the login rate limit', function () {
 
 it('sends users without 2FA to their security page when 2FA is required', function () {
     $this->actingAs(instanceAdmin())
+        ->withSession(['auth.password_confirmed_at' => time()])
         ->put(route('instance.security.update'), securitySettingsPayload(['two_factor_required' => '1']))
         ->assertRedirect(route('instance.security.edit'));
 

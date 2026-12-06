@@ -86,7 +86,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::redirect('settings/instance/localization', '/settings/localization');
 
         Route::get('settings/authentication-security', [InstanceSecuritySettingsController::class, 'edit'])->name('instance.security.edit');
-        Route::put('settings/authentication-security', [InstanceSecuritySettingsController::class, 'update'])->name('instance.security.update');
+        Route::put('settings/authentication-security', [InstanceSecuritySettingsController::class, 'update'])
+            ->middleware(RequirePassword::class)
+            ->name('instance.security.update');
         Route::redirect('settings/instance/security', '/settings/authentication-security');
 
         Route::get('settings/mail', [InstanceEmailTemplatesController::class, 'edit'])->name('settings.mail.edit');

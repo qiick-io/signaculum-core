@@ -260,6 +260,7 @@ test('an instance admin can enable email code login from security settings', fun
     $admin = User::factory()->instanceAdmin()->create();
 
     $this->actingAs($admin)
+        ->withSession(['auth.password_confirmed_at' => time()])
         ->put(route('instance.security.update'), securitySettingsPayload([
             'email_code_login_enabled' => '1',
         ]))

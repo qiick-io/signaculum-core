@@ -19,6 +19,13 @@ function passwordPolicyAdmin(): User
     return User::factory()->instanceAdmin()->create();
 }
 
+/** Confirmed password session required by RequirePassword on the security PUT. */
+function asPasswordConfirmedAdmin(): mixed
+{
+    return test()->actingAs(passwordPolicyAdmin())
+        ->withSession(['auth.password_confirmed_at' => time()]);
+}
+
 function granularSecurityPayload(array $overrides = []): array
 {
     return [
@@ -84,7 +91,7 @@ it('derives no password_policy alias when discrete flags do not match a fleet en
 });
 
 it('accepts the fleet password_policy alias and expands it into discrete flags', function () {
-    $this->actingAs(passwordPolicyAdmin())
+    asPasswordConfirmedAdmin()
         ->put(route('instance.security.update'), [
             'password_policy' => 'strong',
             'login_max_attempts' => 5,
@@ -106,7 +113,7 @@ it('accepts the fleet password_policy alias and expands it into discrete flags',
 });
 
 it('keeps discrete password flags when both the alias and flags are sent', function () {
-    $this->actingAs(passwordPolicyAdmin())
+    asPasswordConfirmedAdmin()
         ->put(route('instance.security.update'), granularSecurityPayload([
             'password_policy' => 'strong',
             'password_min_length' => 10,
@@ -123,7 +130,7 @@ it('keeps discrete password flags when both the alias and flags are sent', funct
 });
 
 it('saves the granular password policy and enforces it on Password::default', function () {
-    $this->actingAs(passwordPolicyAdmin())
+    asPasswordConfirmedAdmin()
         ->put(route('instance.security.update'), granularSecurityPayload())
         ->assertRedirect(route('instance.security.edit'));
 
@@ -232,7 +239,7 @@ it('applies the instance password policy when a user changes their password', fu
 });
 
 it('validates the granular password policy fields', function () {
-    $this->actingAs(passwordPolicyAdmin())
+    asPasswordConfirmedAdmin()
         ->put(route('instance.security.update'), granularSecurityPayload([
             'password_min_length' => 3,
             'password_require_mixed_case' => 'maybe',
@@ -243,4 +250,12 @@ it('validates the granular password policy fields', function () {
             'password_require_mixed_case',
             'password_reject_compromised',
         ]);
+});
+
+it('requires a recent password confirmation before saving authentication security settings', function () {
+    $this->actingAs(passwordPolicyAdmin())
+        ->put(route('instance.security.update'), granularSecurityPayload())
+        ->assertRedirect(route('password.confirm'));
+
+    expect(app(SettingsRepositoryService::class)->passwordMinLength())->toBe(8);
 });
