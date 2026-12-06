@@ -12,6 +12,8 @@
     "Every API key needs an expiry date.": "Every API key needs an expiry date.",
     "An API key may last at most :days days.": "An API key may last at most :days days.",
     "This slug is reserved. Choose another one.": "This slug is reserved. Choose another one.",
+    "The back-channel logout URI must be an absolute HTTPS URL without a fragment.": "The back-channel logout URI must be an absolute HTTPS URL without a fragment.",
+    "The back-channel logout URI must resolve to an allowed HTTPS destination.": "The back-channel logout URI must resolve to an allowed HTTPS destination.",
     "The super-admin role cannot be combined with other roles, and only a super-admin can grant it.": "The super-admin role cannot be combined with other roles, and only a super-admin can grant it.",
     "At least one super-admin must remain.": "At least one super-admin must remain.",
     "The super-admin role cannot be combined with other roles.": "The super-admin role cannot be combined with other roles.",
