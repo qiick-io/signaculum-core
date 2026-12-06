@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Combobox validation wiring; agent create form resets abandoned type/organisation choices; organisation field keeps required semantics (#381). Pin app-ui #414 Combobox and drop the temporary dropdown-menu override.
+
 ### Changed
 
 - Forms: replace native selects with Select / Combobox (F50): profile locale and theme use Select, time zone uses searchable Combobox with the current zone first; API key scopes and roles use Select; organisation pickers use Combobox; menus use a trailing check mark (#381).
