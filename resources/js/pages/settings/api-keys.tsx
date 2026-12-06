@@ -256,6 +256,7 @@ export default function ApiKeysIndex({
     const createAction = canManageKeys && (
         <Button
             disabled={!canCreateKey}
+            data-test="api-key-create-open"
             onClick={() => handleCreateOpenChange(true)}
         >
             <KeyRound />
