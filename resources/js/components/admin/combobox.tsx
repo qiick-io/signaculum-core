@@ -68,20 +68,20 @@ export function Combobox({
     shouldFilter = true,
 }: ComboboxProps) {
     const { t } = useTranslation();
-    const [open, setOpen] = useState(false);
+    const [isOpen, setIsOpen] = useState(false);
     const selectedOption = options.find((option) => option.value === value);
     const triggerLabel =
         selectedOption?.label ?? placeholder ?? t('picker.placeholder');
 
     return (
-        <Popover open={open} onOpenChange={setOpen}>
+        <Popover open={isOpen} onOpenChange={setIsOpen}>
             <PopoverTrigger asChild>
                 <Button
                     type="button"
                     id={id}
                     variant="outline"
                     role="combobox"
-                    aria-expanded={open}
+                    aria-expanded={isOpen}
                     aria-label={
                         ariaLabel ?? placeholder ?? t('picker.placeholder')
                     }
