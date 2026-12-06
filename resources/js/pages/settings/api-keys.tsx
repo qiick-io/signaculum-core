@@ -295,7 +295,6 @@ export default function ApiKeysIndex({
                     icon={KeyRound}
                     title={t('admin.apiKeys.empty')}
                     description={t('admin.apiKeys.emptyDescription')}
-                    action={createAction}
                 />
             ) : apiKeys.total === 0 ? (
                 <FilterBarNoResults onClearAll={clearListFilters} />
