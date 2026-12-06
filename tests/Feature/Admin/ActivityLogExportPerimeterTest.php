@@ -40,17 +40,63 @@ it('masks causer and subject ids the index already hides outside the perimeter',
     $own = createOrganizationWithOwner($actor);
     $outsider = User::factory()->create(['email' => 'outsider@example.test']);
     createOrganizationWithOwner($outsider);
-    $row = activity()->performedOn($own)->causedBy($outsider)->log('outsider touched own org');
+    $causerMasked = activity()->performedOn($own)->causedBy($outsider)->log('outsider touched own org');
+    $subjectMasked = activity()
+        ->performedOn($outsider)
+        ->causedBy($actor)
+        ->withProperties(['organisation_id' => $own->id])
+        ->log('outsider as subject on own org');
 
     $this->actingAs($actor);
 
-    $indexRow = collect($this->get(route('admin.activity-logs.index'))->assertOk()->viewData('page')['props']['activityLogs']['data'])
-        ->firstWhere('id', $row->id);
-    $exportRow = collect(activityExportRows($this))->firstWhere('id', $row->id);
+    $indexRows = collect($this->get(route('admin.activity-logs.index'))->assertOk()->viewData('page')['props']['activityLogs']['data']);
+    $exportRows = collect(activityExportRows($this));
 
-    expect($indexRow['causer'])->toBeNull()
-        ->and($exportRow['causer_email'])->toBeNull()
-        ->and($exportRow['causer_id'])->toBeNull();
+    $indexCauserRow = $indexRows->firstWhere('id', $causerMasked->id);
+    $exportCauserRow = $exportRows->firstWhere('id', $causerMasked->id);
+    $indexSubjectRow = $indexRows->firstWhere('id', $subjectMasked->id);
+    $exportSubjectRow = $exportRows->firstWhere('id', $subjectMasked->id);
+
+    expect($indexCauserRow['causer'])->toBeNull()
+        ->and($exportCauserRow['causer_email'])->toBeNull()
+        ->and($exportCauserRow['causer_id'])->toBeNull()
+        ->and($indexSubjectRow['subject'])->toBeNull()
+        ->and($exportSubjectRow['subject_id'])->toBeNull()
+        ->and($exportSubjectRow['subject_type'])->toBeNull();
+});
+
+it('prefixes CSV cells that look like spreadsheet formulas', function () {
+    $admin = User::factory()->instanceAdmin()->create();
+    activity()->causedBy($admin)->log('=HYPERLINK("http://evil.test")');
+
+    $csv = $this->actingAs($admin)
+        ->get(route('admin.activity-logs.export', ['format' => 'csv']))
+        ->assertOk()
+        ->streamedContent();
+
+    expect($csv)->toContain("\"'=HYPERLINK(\"\"http://evil.test\"\")\"")
+        ->and($csv)->not->toContain(',=HYPERLINK');
+});
+
+it('records who exported the activity log with filters and row count', function () {
+    $admin = User::factory()->instanceAdmin()->create();
+    activity()->causedBy($admin)->event('login')->log('export-audit-source');
+
+    $this->actingAs($admin)
+        ->get(route('admin.activity-logs.export', ['format' => 'json', 'event' => 'login']))
+        ->assertOk()
+        ->streamedContent();
+
+    $exportAudit = Activity::query()
+        ->where('event', ActivityEventEnum::ActivityExported->value)
+        ->latest('id')
+        ->first();
+
+    expect($exportAudit)->not->toBeNull()
+        ->and($exportAudit->causer_id)->toBe((string) $admin->id)
+        ->and($exportAudit->properties['format'])->toBe('json')
+        ->and($exportAudit->properties['row_count'])->toBeGreaterThan(0)
+        ->and($exportAudit->properties['filters']['event'])->toBe('login');
 });
 
 it('keeps the newest activity rows when the export hits the row cap', function () {

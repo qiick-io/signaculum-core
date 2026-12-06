@@ -885,7 +885,8 @@
             "organization_member_backchannel_logout_dispatched": "Back-Channel-Logout der Mitglieder ausgelöst",
             "ldap_sync_completed": "LDAP-Synchronisierung abgeschlossen",
             "ldap_sync_conflict": "LDAP-Synchronisierungskonflikt",
-            "erasure_completed": "Benutzer gelöscht"
+            "erasure_completed": "Benutzer gelöscht",
+            "activity_exported": "Aktivitätsprotokoll exportiert"
         },
         "logs": {
             "access": "Zugriff",
