@@ -1,9 +1,9 @@
-import { Link, usePage } from "@inertiajs/react";
-import { useTranslation } from "react-i18next";
-import AppLogo from "@/components/app-logo";
-import { AppNavUser } from "@/components/app-user-menu";
-import { NavMain } from "@/components/nav-main";
-import { NotificationsBell } from "@/components/notifications/notifications-bell";
+import { Link, usePage } from '@inertiajs/react';
+import { useTranslation } from 'react-i18next';
+import AppLogo from '@/components/app-logo';
+import { AppNavUser } from '@/components/app-user-menu';
+import { NavMain } from '@/components/nav-main';
+import { NotificationsBell } from '@/components/notifications/notifications-bell';
 import {
     Sidebar,
     SidebarContent,
@@ -12,10 +12,10 @@ import {
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
-} from "@/components/ui/sidebar";
-import { useAppNavItems } from "@/hooks/use-app-nav-items";
-import { notificationsSource } from "@/lib/notifications";
-import { dashboard } from "@/routes";
+} from '@/components/ui/sidebar';
+import { useAppNavItems } from '@/hooks/use-app-nav-items';
+import { notificationsSource } from '@/lib/notifications';
+import { dashboard } from '@/routes';
 
 /**
  * Primary application sidebar (app-ui `shell.md`): logo, the Platform group, an
@@ -26,7 +26,9 @@ export function AppSidebar() {
     const { notifications } = usePage().props;
     const { platformNavItems, adminNavItems } = useAppNavItems();
     const unreadCount =
-        typeof notifications?.unread_count === "number" ? notifications.unread_count : 0;
+        typeof notifications?.unread_count === 'number'
+            ? notifications.unread_count
+            : 0;
 
     return (
         <Sidebar collapsible="icon" variant="inset">
@@ -34,7 +36,10 @@ export function AppSidebar() {
               Real <nav> (not role=navigation on a div) so desktop chrome and the
               mobile Sheet both expose a labelled navigation landmark.
             */}
-            <nav aria-label={t("a11y.mainNav")} className="flex h-full w-full flex-col">
+            <nav
+                aria-label={t('a11y.mainNav')}
+                className="flex h-full w-full flex-col"
+            >
                 <SidebarHeader className="pr-14 md:pr-2">
                     <SidebarMenu>
                         <SidebarMenuItem>
@@ -49,11 +54,14 @@ export function AppSidebar() {
 
                 <SidebarContent>
                     <NavMain items={platformNavItems} />
-                    <NavMain items={adminNavItems} label={t("nav.admin")} />
+                    <NavMain items={adminNavItems} label={t('nav.admin')} />
                 </SidebarContent>
 
                 <SidebarFooter>
-                    <NotificationsBell source={notificationsSource} unreadCount={unreadCount} />
+                    <NotificationsBell
+                        source={notificationsSource}
+                        unreadCount={unreadCount}
+                    />
                     <AppNavUser />
                 </SidebarFooter>
             </nav>

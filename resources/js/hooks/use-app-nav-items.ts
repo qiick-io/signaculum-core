@@ -7,20 +7,20 @@ import {
     Settings,
     Users,
     UsersRound,
-} from "lucide-react";
-import { useMemo } from "react";
-import { useTranslation } from "react-i18next";
-import type { MainNavItem } from "@/components/nav-main";
-import { PermissionEnum } from "@/enums/permission-enum";
-import { useCan } from "@/hooks/use-can";
-import { dashboard } from "@/routes";
-import { index as adminActivityLogsIndex } from "@/routes/admin/activity-logs";
-import { index as adminAgentsIndex } from "@/routes/admin/agents";
-import { index as adminApplicationsIndex } from "@/routes/admin/applications";
-import { index as adminGroupsIndex } from "@/routes/admin/groups";
-import { index as adminUsersIndex } from "@/routes/admin/users";
-import { index as organizationsIndex } from "@/routes/organizations";
-import { edit as editProfile } from "@/routes/profile";
+} from 'lucide-react';
+import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { MainNavItem } from '@/components/nav-main';
+import { PermissionEnum } from '@/enums/permission-enum';
+import { useCan } from '@/hooks/use-can';
+import { dashboard } from '@/routes';
+import { index as adminActivityLogsIndex } from '@/routes/admin/activity-logs';
+import { index as adminAgentsIndex } from '@/routes/admin/agents';
+import { index as adminApplicationsIndex } from '@/routes/admin/applications';
+import { index as adminGroupsIndex } from '@/routes/admin/groups';
+import { index as adminUsersIndex } from '@/routes/admin/users';
+import { index as organizationsIndex } from '@/routes/organizations';
+import { edit as editProfile } from '@/routes/profile';
 
 /**
  * The same Platform and Admin menu entries the sidebar renders (app-ui command-palette
@@ -37,21 +37,21 @@ export function useAppNavItems(): {
     return useMemo(() => {
         const platformNavItems: MainNavItem[] = [
             {
-                title: t("nav.dashboard"),
+                title: t('nav.dashboard'),
                 href: dashboard(),
                 icon: House,
             },
             {
-                title: t("nav.organizations"),
+                title: t('nav.organizations'),
                 href: organizationsIndex(),
                 icon: Building2,
-                activePrefix: "/organizations",
+                activePrefix: '/organizations',
             },
             {
-                title: t("nav.settings"),
+                title: t('nav.settings'),
                 href: editProfile(),
                 icon: Settings,
-                activePrefix: "/settings",
+                activePrefix: '/settings',
             },
         ];
 
@@ -59,50 +59,50 @@ export function useAppNavItems(): {
             ...(can(PermissionEnum.CanShowUsers)
                 ? [
                       {
-                          title: t("nav.users"),
+                          title: t('nav.users'),
                           href: adminUsersIndex(),
                           icon: Users,
-                          activePrefix: "/admin/users",
+                          activePrefix: '/admin/users',
                       } satisfies MainNavItem,
                   ]
                 : []),
             ...(can(PermissionEnum.CanShowGroups)
                 ? [
                       {
-                          title: t("nav.groups"),
+                          title: t('nav.groups'),
                           href: adminGroupsIndex(),
                           icon: UsersRound,
-                          activePrefix: "/admin/groups",
+                          activePrefix: '/admin/groups',
                       } satisfies MainNavItem,
                   ]
                 : []),
             ...(can(PermissionEnum.CanShowApplications)
                 ? [
                       {
-                          title: t("nav.applications"),
+                          title: t('nav.applications'),
                           href: adminApplicationsIndex(),
                           icon: AppWindow,
-                          activePrefix: "/admin/applications",
+                          activePrefix: '/admin/applications',
                       } satisfies MainNavItem,
                   ]
                 : []),
             ...(can(PermissionEnum.CanShowActivityLogs)
                 ? [
                       {
-                          title: t("nav.activityLog"),
+                          title: t('nav.activityLog'),
                           href: adminActivityLogsIndex(),
                           icon: ScrollText,
-                          activePrefix: "/admin/activity-logs",
+                          activePrefix: '/admin/activity-logs',
                       } satisfies MainNavItem,
                   ]
                 : []),
             ...(can(PermissionEnum.CanShowAgents)
                 ? [
                       {
-                          title: t("nav.agents"),
+                          title: t('nav.agents'),
                           href: adminAgentsIndex(),
                           icon: Bot,
-                          activePrefix: "/admin/agents",
+                          activePrefix: '/admin/agents',
                       } satisfies MainNavItem,
                   ]
                 : []),
