@@ -34,7 +34,11 @@ final class UserQueryService
     /** @return LengthAwarePaginator<int, UserDirectoryEntryData> */
     public function paginateDirectory(UserFilterData $filters, User $actor): LengthAwarePaginator
     {
-        $query = $this->perimeter->webDirectoryUsers($actor)->with(['groups:id', 'permissions:id']);
+        $query = $this->perimeter->webDirectoryUsers($actor)->with([
+            'groups:id,name',
+            'roles:id,name',
+            'permissions:id',
+        ]);
         $user = $query->getModel();
         $morphKey = config()->string('permission.column_names.model_morph_key');
 

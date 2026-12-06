@@ -12,18 +12,15 @@ import {
     CommandPaletteTrigger,
     type CommandPaletteGroup,
 } from '@/components/command-palette';
-import { PermissionEnum } from '@/enums/permission-enum';
-import { useCan } from '@/hooks/use-can';
+import type { MainNavItem } from '@/components/nav-main';
+import { useAppNavItems } from '@/hooks/use-app-nav-items';
 import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
+import {
+    clearCommandPaletteRecents,
+    commandPaletteRecentStorageKey,
+} from '@/lib/command-palette-recents';
 import { navigationCommandPaletteItems } from '@/lib/command-palette-search';
-import { dashboard } from '@/routes';
-import { index as adminActivityLogsIndex } from '@/routes/admin/activity-logs';
-import { index as adminAgentsIndex } from '@/routes/admin/agents';
-import { index as adminApplicationsIndex } from '@/routes/admin/applications';
-import { index as adminGroupsIndex } from '@/routes/admin/groups';
-import { index as adminUsersIndex } from '@/routes/admin/users';
-import { index as organizationsIndex } from '@/routes/organizations';
-import { edit as editProfile } from '@/routes/profile';
+import type { NavItem } from '@/types';
 
 type SearchResponse = {
     groups: Array<{
@@ -44,9 +41,35 @@ type CommandPaletteUiContextValue = {
 const CommandPaletteUiContext =
     createContext<CommandPaletteUiContextValue | null>(null);
 
+function navHrefToString(href: NavItem['href']): string {
+    if (typeof href === 'string') {
+        return href;
+    }
+
+    if (
+        href !== null &&
+        typeof href === 'object' &&
+        'url' in href &&
+        typeof href.url === 'string'
+    ) {
+        return href.url;
+    }
+
+    return '';
+}
+
+function toPaletteEntries(items: MainNavItem[]) {
+    return items.map((item) => ({
+        title: item.title,
+        href: navHrefToString(item.href),
+        icon: item.icon ?? undefined,
+    }));
+}
+
 /**
  * Holds palette open state for the authenticated shell so the header trigger
- * and the dialog share one controller.
+ * and the dialog share one controller. Page groups come from the same menus
+ * as the sidebar (`useAppNavItems`).
  */
 export function AppCommandPaletteProvider({
     children,
@@ -55,72 +78,18 @@ export function AppCommandPaletteProvider({
 }) {
     const { t } = useTranslation();
     const { auth } = usePage().props;
-    const { can } = useCan();
     const cleanup = useMobileNavigation();
+    const { platformNavItems, adminNavItems } = useAppNavItems();
     const [isOpen, setIsOpen] = useState(false);
     const userPublicId =
         typeof auth.user?.subject === 'string'
             ? auth.user.subject
             : String(auth.user?.id ?? 'anonymous');
+    const recentStorageKey = commandPaletteRecentStorageKey(userPublicId);
 
     const groups = useMemo<CommandPaletteGroup[]>(() => {
-        const platform = [
-            {
-                title: t('nav.dashboard'),
-                href: dashboard.url(),
-            },
-            {
-                title: t('nav.organizations'),
-                href: organizationsIndex.url(),
-            },
-            {
-                title: t('nav.settings'),
-                href: editProfile.url(),
-            },
-        ];
-
-        const admin = [
-            ...(can(PermissionEnum.CanShowUsers)
-                ? [
-                      {
-                          title: t('nav.users'),
-                          href: adminUsersIndex.url(),
-                      },
-                  ]
-                : []),
-            ...(can(PermissionEnum.CanShowGroups)
-                ? [
-                      {
-                          title: t('nav.groups'),
-                          href: adminGroupsIndex.url(),
-                      },
-                  ]
-                : []),
-            ...(can(PermissionEnum.CanShowApplications)
-                ? [
-                      {
-                          title: t('nav.applications'),
-                          href: adminApplicationsIndex.url(),
-                      },
-                  ]
-                : []),
-            ...(can(PermissionEnum.CanShowActivityLogs)
-                ? [
-                      {
-                          title: t('nav.activityLog'),
-                          href: adminActivityLogsIndex.url(),
-                      },
-                  ]
-                : []),
-            ...(can(PermissionEnum.CanShowAgents)
-                ? [
-                      {
-                          title: t('nav.agents'),
-                          href: adminAgentsIndex.url(),
-                      },
-                  ]
-                : []),
-        ];
+        // Drop other users' recents when this account opens the palette.
+        clearCommandPaletteRecents(recentStorageKey);
 
         return [
             {
@@ -129,20 +98,20 @@ export function AppCommandPaletteProvider({
                 items: navigationCommandPaletteItems([
                     {
                         title: t('nav.platform'),
-                        items: platform,
+                        items: toPaletteEntries(platformNavItems),
                     },
-                    ...(admin.length > 0
+                    ...(adminNavItems.length > 0
                         ? [
                               {
                                   title: t('nav.admin'),
-                                  items: admin,
+                                  items: toPaletteEntries(adminNavItems),
                               },
                           ]
                         : []),
                 ]),
             },
         ];
-    }, [can, t]);
+    }, [adminNavItems, platformNavItems, recentStorageKey, t]);
 
     const search = async (
         query: string,
@@ -195,7 +164,7 @@ export function AppCommandPaletteProvider({
                 onOpenChange={setIsOpen}
                 groups={groups}
                 search={search}
-                recentStorageKey={`signaculum.palette.recent.${userPublicId}`}
+                recentStorageKey={recentStorageKey}
                 onNavigate={(href) => {
                     cleanup();
                     router.visit(href);

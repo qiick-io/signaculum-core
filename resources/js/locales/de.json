@@ -57,7 +57,8 @@
         "continue": "Weiter",
         "close": "Schließen",
         "confirm": "Bestätigen",
-        "edit": "Bearbeiten"
+        "edit": "Bearbeiten",
+        "export": "Exportieren"
     },
     "confirmDestructive": {
         "typeToConfirm": "Tippe „{{name}}“ zur Bestätigung"
@@ -629,6 +630,8 @@
                 "updated": "Aktualisiert",
                 "name": "Name",
                 "email": "E-Mail",
+                "roles": "Rollen",
+                "groups": "Gruppen",
                 "status": "Status",
                 "actions": "Aktionen"
             },
@@ -906,9 +909,35 @@
             "agents": "Agenten",
             "ldap": "LDAP"
         },
-        "ipAddress": "IP"
+        "ipAddress": "IP",
+        "exportHint": "Bis zu {{limit}} Zeilen mit den aktuellen Filtern",
+        "exportJson": "JSON herunterladen",
+        "exportCsv": "CSV herunterladen"
     },
     "errors": {
+        "dashboard": "Zurück zum Dashboard",
+        "signIn": "Anmelden",
+        "requestId": "Referenz: {{id}}",
+        "403": {
+            "head": "Nicht erlaubt",
+            "title": "Keine Berechtigung",
+            "description": "Für diese Seite ist eine andere Rolle oder Berechtigung nötig. Bitten Sie einen Instanz-Admin um Zugang."
+        },
+        "404": {
+            "head": "Nicht gefunden",
+            "title": "Seite nicht gefunden",
+            "description": "Diese Adresse gehört zu keiner Seite. Prüfen Sie die URL oder gehen Sie zurück."
+        },
+        "500": {
+            "head": "Etwas ist schiefgelaufen",
+            "title": "Etwas ist schiefgelaufen",
+            "description": "Es ist ein unerwarteter Fehler aufgetreten. Versuchen Sie es gleich erneut."
+        },
+        "503": {
+            "head": "Nicht verfügbar",
+            "title": "Vorübergehend nicht verfügbar",
+            "description": "Signaculum ist kurz nicht erreichbar. Bitte versuchen Sie es bald erneut."
+        },
         "forbidden": {
             "head": "Nicht erlaubt",
             "title": "Keine Berechtigung",
@@ -1234,5 +1263,17 @@
         "filters": "Filter",
         "activeFilters_one": "{{count}} aktiver Filter",
         "activeFilters_other": "{{count}} aktive Filter"
+    },
+    "notifications": {
+        "title": "Benachrichtigungen",
+        "description": "Was passiert ist, während Sie weg waren.",
+        "loading": "Wird geladen…",
+        "empty": "Noch keine Benachrichtigungen.",
+        "loadFailed": "Benachrichtigungen konnten nicht geladen werden.",
+        "updateFailed": "Benachrichtigungen konnten nicht aktualisiert werden.",
+        "untitled": "Benachrichtigung",
+        "markAllRead": "Alle als gelesen markieren",
+        "markRead": "Als gelesen markieren",
+        "markUnread": "Als ungelesen markieren"
     }
 }

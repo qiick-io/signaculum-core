@@ -1,19 +1,9 @@
-import { Link } from '@inertiajs/react';
-import {
-    AppWindow,
-    Bot,
-    Building2,
-    House,
-    ScrollText,
-    Settings,
-    Users,
-    UsersRound,
-} from 'lucide-react';
+import { Link, usePage } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
 import AppLogo from '@/components/app-logo';
 import { AppNavUser } from '@/components/app-user-menu';
 import { NavMain } from '@/components/nav-main';
-import type { MainNavItem } from '@/components/nav-main';
+import { NotificationsBell } from '@/components/notifications/notifications-bell';
 import {
     Sidebar,
     SidebarContent,
@@ -23,97 +13,23 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
-import { PermissionEnum } from '@/enums/permission-enum';
-import { useCan } from '@/hooks/use-can';
+import { useAppNavItems } from '@/hooks/use-app-nav-items';
+import { notificationsSource } from '@/lib/notifications';
 import { dashboard } from '@/routes';
-import { index as adminActivityLogsIndex } from '@/routes/admin/activity-logs';
-import { index as adminAgentsIndex } from '@/routes/admin/agents';
-import { index as adminApplicationsIndex } from '@/routes/admin/applications';
-import { index as adminUsersIndex } from '@/routes/admin/users';
-import { index as adminGroupsIndex } from '@/routes/admin/groups';
-import { index as organizationsIndex } from '@/routes/organizations';
-import { edit as editProfile } from '@/routes/profile';
 
 /**
  * Primary application sidebar (app-ui `shell.md`): logo, the Platform group, an
- * Admin group gated by effective permissions, then the user menu.
+ * Admin group gated by effective permissions, then notifications and the user menu.
  */
 export function AppSidebar() {
     const { t } = useTranslation();
-    const { can } = useCan();
+    const { notifications } = usePage().props;
+    const { platformNavItems, adminNavItems } = useAppNavItems();
+    const unreadCount =
+        typeof notifications?.unread_count === 'number'
+            ? notifications.unread_count
+            : 0;
 
-    const platformNavItems: MainNavItem[] = [
-        {
-            title: t('nav.dashboard'),
-            href: dashboard(),
-            icon: House,
-        },
-        {
-            title: t('nav.organizations'),
-            href: organizationsIndex(),
-            icon: Building2,
-            activePrefix: '/organizations',
-        },
-        {
-            title: t('nav.settings'),
-            href: editProfile(),
-            icon: Settings,
-            activePrefix: '/settings',
-        },
-    ];
-
-    const adminNavItems: MainNavItem[] = [
-        ...(can(PermissionEnum.CanShowUsers)
-            ? [
-                  {
-                      title: t('nav.users'),
-                      href: adminUsersIndex(),
-                      icon: Users,
-                      activePrefix: '/admin/users',
-                  } satisfies MainNavItem,
-              ]
-            : []),
-        ...(can(PermissionEnum.CanShowGroups)
-            ? [
-                  {
-                      title: t('nav.groups'),
-                      href: adminGroupsIndex(),
-                      icon: UsersRound,
-                      activePrefix: '/admin/groups',
-                  } satisfies MainNavItem,
-              ]
-            : []),
-        ...(can(PermissionEnum.CanShowApplications)
-            ? [
-                  {
-                      title: t('nav.applications'),
-                      href: adminApplicationsIndex(),
-                      icon: AppWindow,
-                      activePrefix: '/admin/applications',
-                  } satisfies MainNavItem,
-              ]
-            : []),
-        ...(can(PermissionEnum.CanShowActivityLogs)
-            ? [
-                  {
-                      title: t('nav.activityLog'),
-                      href: adminActivityLogsIndex(),
-                      icon: ScrollText,
-                      activePrefix: '/admin/activity-logs',
-                  } satisfies MainNavItem,
-              ]
-            : []),
-        ...(can(PermissionEnum.CanShowAgents)
-            ? [
-                  {
-                      title: t('nav.agents'),
-                      href: adminAgentsIndex(),
-                      icon: Bot,
-                      activePrefix: '/admin/agents',
-                  } satisfies MainNavItem,
-              ]
-            : []),
-    ];
     return (
         <Sidebar collapsible="icon" variant="inset">
             {/*
@@ -142,6 +58,10 @@ export function AppSidebar() {
                 </SidebarContent>
 
                 <SidebarFooter>
+                    <NotificationsBell
+                        source={notificationsSource}
+                        unreadCount={unreadCount}
+                    />
                     <AppNavUser />
                 </SidebarFooter>
             </nav>

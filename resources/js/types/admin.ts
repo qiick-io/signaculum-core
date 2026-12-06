@@ -27,6 +27,8 @@ export type AdminUserRow = {
     updated_at: string | null;
     can_update: boolean;
     can_impersonate: boolean;
+    roles: { id: number; name: string }[];
+    groups: { id: number; name: string }[];
 };
 
 /** One row of `App\Http\Resources\ActivityLogResource`. */

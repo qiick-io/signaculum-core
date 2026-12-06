@@ -8,6 +8,7 @@ use App\Http\Controllers\Auth\SetupController;
 use App\Http\Controllers\BrandingController;
 use App\Http\Controllers\CommandPaletteSearchController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Oidc\EndSessionController;
 use App\Http\Controllers\OrganizationBrandingController;
 use App\Http\Controllers\OrganizationController;
@@ -74,6 +75,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('search', CommandPaletteSearchController::class)
         ->middleware('throttle:60,1')
         ->name('search');
+
+    Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::get('notifications/unread-count', [NotificationController::class, 'unreadCount'])->name('notifications.unread-count');
+    Route::post('notifications/read', [NotificationController::class, 'markRead'])->name('notifications.read');
+    Route::post('notifications/unread', [NotificationController::class, 'markUnread'])->name('notifications.unread');
 
     Route::get('dashboard', DashboardController::class)->name('dashboard');
 

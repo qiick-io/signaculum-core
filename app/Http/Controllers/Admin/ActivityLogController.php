@@ -15,6 +15,7 @@ use App\Services\ActivityLogService;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Activity log browser with user, action, log and date filters, for instance admins
@@ -22,6 +23,11 @@ use Inertia\Response;
  */
 final class ActivityLogController extends Controller
 {
+    /**
+     * ponytail: sync stream cap — queue/zip export if product needs more than 10k rows.
+     */
+    private const EXPORT_ROW_LIMIT = 10_000;
+
     public function index(ActivityLogRequest $request, ActivityLogService $activityLogs, OrganisationPerimeterService $perimeter): Response
     {
         Gate::authorize('viewAny', Activity::class);
@@ -44,6 +50,133 @@ final class ActivityLogController extends Controller
             'events' => ActivityEventEnum::values(),
             'logNames' => ActivityLogRequest::LOG_NAMES,
             'filters' => $filters,
+            'exportRowLimit' => self::EXPORT_ROW_LIMIT,
         ]);
+    }
+
+    /**
+     * Stream filtered activity logs as CSV or JSON (same filters and perimeter as index).
+     */
+    public function export(ActivityLogRequest $request, ActivityLogService $activityLogs): StreamedResponse
+    {
+        Gate::authorize('viewAny', Activity::class);
+
+        /** @var User $actor */
+        $actor = $request->user();
+        $format = strtolower($request->string('format')->toString());
+
+        if (! in_array($format, ['csv', 'json'], true)) {
+            $format = 'csv';
+        }
+
+        $filters = $request->activityFilters();
+        // lazyByIdDesc (not cursor): MorphTo causer/subject eager loads must stay hydrated under Model::shouldBeStrict,
+        // and descending order keeps the newest rows when the 10k cap truncates the result.
+        $activities = $activityLogs->filteredQuery($actor, $filters)
+            ->limit(self::EXPORT_ROW_LIMIT)
+            ->lazyByIdDesc(200);
+        $stamp = now('UTC')->format('Y-m-d-His');
+        $filename = "activity-logs-{$stamp}.{$format}";
+
+        if ($format === 'json') {
+            return response()->streamDownload(function () use ($activities): void {
+                echo '[';
+                $isFirst = true;
+
+                foreach ($activities as $activity) {
+                    /** @var Activity $activity */
+                    if (! $isFirst) {
+                        echo ',';
+                    }
+
+                    $isFirst = false;
+                    echo json_encode($this->exportRow($activity), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                }
+
+                echo ']';
+            }, $filename, [
+                'Content-Type' => 'application/json; charset=UTF-8',
+            ]);
+        }
+
+        return response()->streamDownload(function () use ($activities): void {
+            $output = fopen('php://output', 'w');
+
+            if ($output === false) {
+                return;
+            }
+
+            // UTF-8 BOM for Excel
+            fwrite($output, "\xEF\xBB\xBF");
+            fputcsv($output, [
+                'id',
+                'created_at',
+                'log_name',
+                'event',
+                'description',
+                'causer_id',
+                'causer_email',
+                'subject_type',
+                'subject_id',
+                'properties',
+            ]);
+
+            foreach ($activities as $activity) {
+                /** @var Activity $activity */
+                $row = $this->exportRow($activity);
+                fputcsv($output, [
+                    $row['id'],
+                    $row['created_at'],
+                    $row['log_name'],
+                    $row['event'],
+                    $row['description'],
+                    $row['causer_id'],
+                    $row['causer_email'],
+                    $row['subject_type'],
+                    $row['subject_id'],
+                    $row['properties'],
+                ]);
+            }
+
+            fclose($output);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    /**
+     * @return array{
+     *     id: int|string,
+     *     created_at: string|null,
+     *     log_name: string|null,
+     *     event: string|null,
+     *     description: string|null,
+     *     causer_id: int|string|null,
+     *     causer_email: string|null,
+     *     subject_type: string|null,
+     *     subject_id: int|string|null,
+     *     properties: string
+     * }
+     */
+    private function exportRow(Activity $activity): array
+    {
+        // Ids come from the loaded relations so organisation-perimeter MorphTo constraints
+        // hide the same outsiders the index already shows as null.
+        $causer = $activity->causer;
+        $subject = $activity->subject;
+        $email = $causer instanceof User ? $causer->email : null;
+
+        return [
+            'id' => $activity->id,
+            'created_at' => $activity->created_at?->toIso8601String(),
+            'log_name' => $activity->log_name,
+            'event' => $activity->event,
+            'description' => $activity->description,
+            'causer_id' => $causer?->getKey(),
+            'causer_email' => $email,
+            'subject_type' => $subject !== null ? $activity->subject_type : null,
+            'subject_id' => $subject?->getKey(),
+            'properties' => json_encode($activity->properties?->toArray() ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}',
+        ];
     }
 }

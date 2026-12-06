@@ -1,5 +1,6 @@
 import type { ColumnDef } from '@tanstack/react-table';
 import { Head } from '@inertiajs/react';
+import { Download } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -10,6 +11,14 @@ import { FilterBar } from '@/components/admin/filter-bar';
 import { TruncatedText } from '@/components/admin/truncated-text';
 import { PageLayout } from '@/components/layout/page-layout';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search';
 import { useFilterBarVisit } from '@/hooks/use-filter-bar-visit';
 import AppLayout from '@/layouts/app-layout';
@@ -22,7 +31,10 @@ import type { FilterDefinition, FilterValues } from '@/lib/filter-bar';
 import { formatDateTime } from '@/lib/format';
 import { normalizePaginated } from '@/lib/pagination';
 import type { LaravelPaginated } from '@/lib/pagination';
-import { index as activityLogsIndex } from '@/routes/admin/activity-logs';
+import {
+    exportMethod as activityLogsExport,
+    index as activityLogsIndex,
+} from '@/routes/admin/activity-logs';
 import type {
     AdminActivityLogRow,
     AdminUserRef,
@@ -63,6 +75,7 @@ export default function AdminActivityLogsIndex({
     events = [],
     logNames = ['default', 'auth', 'settings', 'ldap'],
     filters = {},
+    exportRowLimit = 10000,
 }: {
     activityLogs:
         | LaravelPaginated<AdminActivityLogRow>
@@ -71,6 +84,7 @@ export default function AdminActivityLogsIndex({
     events?: string[];
     logNames?: string[];
     filters?: Filters;
+    exportRowLimit?: number;
 }) {
     const { t } = useTranslation();
     const activityLogs = normalizePaginated(activityLogsProp);
@@ -269,8 +283,59 @@ export default function AdminActivityLogsIndex({
         },
     ];
 
+    const exportHref = useCallback(
+        (format: 'csv' | 'json') =>
+            activityLogsExport.url({
+                query: {
+                    format,
+                    search: search || undefined,
+                    user_ids:
+                        Array.isArray(filters.user_ids) &&
+                        filters.user_ids.length > 0
+                            ? filters.user_ids.join(',')
+                            : filters.user_id
+                              ? String(filters.user_id)
+                              : undefined,
+                    event: filters.event || undefined,
+                    log_name: filters.log_name || undefined,
+                    date_from: filters.date_from || undefined,
+                    date_to: filters.date_to || undefined,
+                },
+            }),
+        [filters, search],
+    );
+
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
+        <AppLayout
+            breadcrumbs={breadcrumbs}
+            headerActions={
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button type="button" variant="outline" size="sm">
+                            <Download className="size-3.5" />
+                            {t('common.export')}
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuLabel>
+                            {t('activityLog.exportHint', {
+                                limit: exportRowLimit,
+                            })}
+                        </DropdownMenuLabel>
+                        <DropdownMenuItem asChild>
+                            <a href={exportHref('json')}>
+                                {t('activityLog.exportJson')}
+                            </a>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem asChild>
+                            <a href={exportHref('csv')}>
+                                {t('activityLog.exportCsv')}
+                            </a>
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            }
+        >
             <Head title={t('activityLog.title')} />
 
             <PageLayout

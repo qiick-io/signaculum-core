@@ -32,7 +32,7 @@ final class SecondFactorChangedNotification extends Notification implements Shou
      */
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        return ['mail', 'database'];
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -52,5 +52,26 @@ final class SecondFactorChangedNotification extends Notification implements Shou
             ->line(__('second_factors.changes.'.$this->secondFactorChange->value, [], $locale))
             ->line(__('second_factors.changed.advice', [], $locale))
             ->action(__('second_factors.changed.action', [], $locale), route('security.edit'));
+    }
+
+    /**
+     * Shape for the in-app notification centre (`defaultNotificationItem`).
+     *
+     * @return array{title: string, body: string, url: string}
+     */
+    public function toArray(object $notifiable): array
+    {
+        $locale = is_string(data_get($notifiable, 'locale'))
+            ? (string) data_get($notifiable, 'locale')
+            : (string) config('app.locale', 'en');
+
+        return [
+            'title' => __('second_factors.changed.subject', [
+                'app' => app(SettingsRepositoryService::class)->appName(),
+                'email' => (string) data_get($notifiable, 'email', ''),
+            ], $locale),
+            'body' => __('second_factors.changes.'.$this->secondFactorChange->value, [], $locale),
+            'url' => route('security.edit'),
+        ];
     }
 }

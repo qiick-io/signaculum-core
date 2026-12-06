@@ -5,6 +5,7 @@ import { useAccessibilityPreferences } from '@/hooks/use-accessibility-preferenc
 import { useAppearance } from '@/hooks/use-appearance';
 import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
 import i18n from '@/lib/i18n';
+import { clearCommandPaletteRecents } from '@/lib/command-palette-recents';
 import { defaultReportBugHref } from '@/lib/product-info';
 import { logout } from '@/routes';
 import { update as updateLocale } from '@/routes/locale';
@@ -56,8 +57,12 @@ function AppUserMenuContent({ user }: { user: User }) {
                 instanceSettings.reportBugUrl?.trim() || defaultReportBugHref
             }
             onNavigate={cleanup}
-            // Drop the Inertia page cache so the next user never sees this one's pages.
-            onLogout={() => router.flushAll()}
+            onLogout={() => {
+                // Drop Inertia cache and every palette recent key so the next
+                // account on this browser never sees this user's pages or ⌘K history.
+                clearCommandPaletteRecents();
+                router.flushAll();
+            }}
             locale={{
                 current: locale,
                 options: availableLocales,

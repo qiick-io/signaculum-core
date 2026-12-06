@@ -1,7 +1,7 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import { FileQuestion, Lock, ServerCrash, Wrench } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { ErrorPage as RegistryErrorPage } from '@/components/error-page';
 import { PageLayout } from '@/components/layout/page-layout';
 import { Button } from '@/components/ui/button';
 import {
@@ -21,32 +21,28 @@ type ErrorPageProps = {
     homeUrl: string;
     /** A known 403 cause the user may know about (`RenderHttpErrorResponse`). */
     reason?: 'secondFactorUnavailable' | null;
-};
-
-type ErrorCopy = {
-    icon: LucideIcon;
-    key:
-        | 'forbidden'
-        | 'notFound'
-        | 'serverError'
-        | 'serviceUnavailable'
-        | 'secondFactorUnavailable';
+    requestId?: string;
 };
 
 /**
- * Shared 403 / 404 / 500 / 503 page (app-ui `error-pages.md`).
- * App shell when signed in; auth layout when not.
+ * Shared 403 / 404 / 500 / 503 page (app-ui `error-pages.md`): registry
+ * `ErrorPage` body inside the app shell when signed in, auth layout when not.
+ * Signaculum's `reason` copy for unavailable 2FA is an IdP-only (b) extension
+ * that does not alter the registry component.
  */
-export default function ErrorPage({ status, homeUrl, reason }: ErrorPageProps) {
+export default function ErrorPage({
+    status,
+    homeUrl,
+    reason,
+    requestId,
+}: ErrorPageProps) {
     const { t } = useTranslation();
     const page = usePage();
     const isSignedIn = Boolean(
         (page.props.auth as { user?: unknown } | undefined)?.user,
     );
 
-    const copy = reason ? { icon: Lock, key: reason } : copyForStatus(status);
-    const Icon = copy.icon;
-    const translationRoot = `errors.${copy.key}`;
+    const translationRoot = reason ? `errors.${reason}` : `errors.${status}`;
 
     const breadcrumbs: BreadcrumbItem[] = [
         {
@@ -59,47 +55,47 @@ export default function ErrorPage({ status, homeUrl, reason }: ErrorPageProps) {
         <>
             <Head title={t(`${translationRoot}.head`)} />
             <PageLayout>
-                <Empty data-test={`error-${status}`}>
-                    <EmptyHeader>
-                        <p className="text-sm font-medium text-muted-foreground">
-                            {status}
-                        </p>
-                        <EmptyMedia
-                            variant="icon"
-                            className="bg-primary/10 text-primary"
-                        >
-                            <Icon />
-                        </EmptyMedia>
-                        <EmptyTitle>
-                            <h1>{t(`${translationRoot}.title`)}</h1>
-                        </EmptyTitle>
-                        <EmptyDescription>
-                            {t(`${translationRoot}.description`)}
-                        </EmptyDescription>
-                    </EmptyHeader>
-                    <EmptyContent>
-                        <div className="flex flex-wrap justify-center gap-2">
-                            <Button asChild variant="default">
-                                <Link href={homeUrl}>
-                                    {t(
-                                        isSignedIn
-                                            ? `${translationRoot}.goHome`
-                                            : `${translationRoot}.signIn`,
-                                    )}
-                                </Link>
-                            </Button>
-                            {isSignedIn ? (
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    onClick={() => window.history.back()}
+                <div data-test={`error-${status}`}>
+                    {reason ? (
+                        <Empty>
+                            <EmptyHeader>
+                                <p className="text-sm font-medium text-muted-foreground">
+                                    {status}
+                                </p>
+                                <EmptyMedia
+                                    variant="icon"
+                                    className="bg-primary/10 text-primary"
                                 >
-                                    {t('common.back')}
+                                    <Lock />
+                                </EmptyMedia>
+                                <EmptyTitle>
+                                    <h1>{t(`${translationRoot}.title`)}</h1>
+                                </EmptyTitle>
+                                <EmptyDescription>
+                                    {t(`${translationRoot}.description`)}
+                                </EmptyDescription>
+                            </EmptyHeader>
+                            <EmptyContent>
+                                <Button asChild>
+                                    <Link href={homeUrl}>
+                                        {t(
+                                            isSignedIn
+                                                ? 'errors.dashboard'
+                                                : 'errors.signIn',
+                                        )}
+                                    </Link>
                                 </Button>
-                            ) : null}
-                        </div>
-                    </EmptyContent>
-                </Empty>
+                            </EmptyContent>
+                        </Empty>
+                    ) : (
+                        <RegistryErrorPage
+                            status={status}
+                            recoveryHref={homeUrl}
+                            isSignedIn={isSignedIn}
+                            requestId={requestId}
+                        />
+                    )}
+                </div>
             </PageLayout>
         </>
     );
@@ -116,17 +112,4 @@ export default function ErrorPage({ status, homeUrl, reason }: ErrorPageProps) {
             {body}
         </AuthLayout>
     );
-}
-
-function copyForStatus(status: ErrorPageProps['status']): ErrorCopy {
-    switch (status) {
-        case 403:
-            return { icon: Lock, key: 'forbidden' };
-        case 500:
-            return { icon: ServerCrash, key: 'serverError' };
-        case 503:
-            return { icon: Wrench, key: 'serviceUnavailable' };
-        default:
-            return { icon: FileQuestion, key: 'notFound' };
-    }
 }

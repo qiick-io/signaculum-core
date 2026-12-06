@@ -46,8 +46,10 @@
         "resources/js/lib/api-key-scopes.ts": ["exports"],
         "resources/js/lib/filter-bar.ts": ["exports", "types"],
         "resources/js/lib/format.ts": ["exports"],
+        "resources/js/lib/notification-sound.ts": ["exports"],
         "resources/js/lib/shortcut-keys.ts": ["exports", "types"],
         "resources/js/components/keyboard-shortcuts.tsx": ["exports"],
+        "resources/js/components/sidebar-unread-badge.tsx": ["exports"],
         "resources/js/components/admin/filter-bar-fields.tsx": ["types"],
         "resources/js/components/admin/filter-bar.tsx": ["types"]
     }
