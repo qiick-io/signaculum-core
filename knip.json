@@ -1,56 +1,70 @@
 {
     "$schema": "https://unpkg.com/knip@6/schema.json",
-    "entry": ["resources/js/pages/**/*.tsx"],
-    "project": ["resources/js/**/*.{ts,tsx}"],
+    "entry": [
+        "resources/js/pages/**/*.tsx"
+    ],
+    "project": [
+        "resources/js/**/*.{ts,tsx}"
+    ],
     "ignore": [
-        "resources/js/components/admin/actions-overflow.tsx",
         "resources/js/components/admin/data-table-faceted-filter.tsx",
         "resources/js/components/admin/data-table.tsx",
         "resources/js/components/admin/page-load-state.tsx",
-        "resources/js/components/error-page.tsx",
         "resources/js/components/layout/page-header.tsx",
         "resources/js/components/layout/page-layout.tsx",
-        "resources/js/components/settings-form-actions.tsx",
         "resources/js/components/stat-card.tsx",
         "resources/js/components/ui/**",
         "resources/js/components/user-menu-content.tsx",
-        "resources/js/hooks/use-mobile.tsx",
-        "resources/js/hooks/use-scroll-region.ts",
-        "resources/js/lib/avatar-tone.ts",
         "resources/js/lib/clipboard.ts",
         "resources/js/lib/list-per-page.ts",
         "resources/js/lib/live-announcer.ts",
-        "resources/js/lib/scroll-cue.ts",
         "resources/js/lib/theme-css.ts",
         "resources/js/lib/theme-presets.ts",
         "resources/js/lib/toast.ts",
-        "resources/js/lib/utils.ts",
         "resources/js/types/appearance.ts",
         "resources/js/types/auth.ts",
         "resources/js/enums/permission-enum.ts"
     ],
     "ignoreDependencies": [
         "@inertiajs/core",
-        "cmdk",
-        "concurrently",
-        "eslint-plugin-i18next",
-        "radix-ui",
-        "vaul"
+        "concurrently"
     ],
-    "ignoreBinaries": ["oxlint"],
+    "ignoreBinaries": [
+        "oxlint"
+    ],
     "ignoreIssues": {
         "resources/js/components/api-keys/api-key-list-row.tsx": [
             "exports",
             "types"
         ],
-        "resources/js/lib/api-key-scopes.ts": ["exports"],
-        "resources/js/lib/filter-bar.ts": ["exports", "types"],
-        "resources/js/lib/format.ts": ["exports"],
-        "resources/js/lib/notification-sound.ts": ["exports"],
-        "resources/js/lib/shortcut-keys.ts": ["exports", "types"],
-        "resources/js/components/keyboard-shortcuts.tsx": ["exports"],
-        "resources/js/components/sidebar-unread-badge.tsx": ["exports"],
-        "resources/js/components/admin/filter-bar-fields.tsx": ["types"],
-        "resources/js/components/admin/filter-bar.tsx": ["types"]
+        "resources/js/lib/api-key-scopes.ts": [
+            "exports"
+        ],
+        "resources/js/lib/filter-bar.ts": [
+            "exports",
+            "types"
+        ],
+        "resources/js/lib/format.ts": [
+            "exports"
+        ],
+        "resources/js/lib/notification-sound.ts": [
+            "exports"
+        ],
+        "resources/js/lib/shortcut-keys.ts": [
+            "exports",
+            "types"
+        ],
+        "resources/js/components/keyboard-shortcuts.tsx": [
+            "exports"
+        ],
+        "resources/js/components/sidebar-unread-badge.tsx": [
+            "exports"
+        ],
+        "resources/js/components/admin/filter-bar-fields.tsx": [
+            "types"
+        ],
+        "resources/js/components/admin/filter-bar.tsx": [
+            "types"
+        ]
     }
 }
