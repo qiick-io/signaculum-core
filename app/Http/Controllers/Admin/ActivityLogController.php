@@ -70,16 +70,19 @@ final class ActivityLogController extends Controller
         }
 
         $filters = $request->activityFilters();
-        $query = $activityLogs->filteredQuery($actor, $filters)->limit(self::EXPORT_ROW_LIMIT);
+        // lazyById (not cursor): MorphTo causer/subject eager loads must stay hydrated under Model::shouldBeStrict.
+        $activities = $activityLogs->filteredQuery($actor, $filters)
+            ->limit(self::EXPORT_ROW_LIMIT)
+            ->lazyById(200);
         $stamp = now('UTC')->format('Y-m-d-His');
         $filename = "activity-logs-{$stamp}.{$format}";
 
         if ($format === 'json') {
-            return response()->streamDownload(function () use ($query): void {
+            return response()->streamDownload(function () use ($activities): void {
                 echo '[';
                 $isFirst = true;
 
-                foreach ($query->cursor() as $activity) {
+                foreach ($activities as $activity) {
                     /** @var Activity $activity */
                     if (! $isFirst) {
                         echo ',';
@@ -95,7 +98,7 @@ final class ActivityLogController extends Controller
             ]);
         }
 
-        return response()->streamDownload(function () use ($query): void {
+        return response()->streamDownload(function () use ($activities): void {
             $output = fopen('php://output', 'w');
 
             if ($output === false) {
@@ -117,7 +120,7 @@ final class ActivityLogController extends Controller
                 'properties',
             ]);
 
-            foreach ($query->cursor() as $activity) {
+            foreach ($activities as $activity) {
                 /** @var Activity $activity */
                 $row = $this->exportRow($activity);
                 fputcsv($output, [

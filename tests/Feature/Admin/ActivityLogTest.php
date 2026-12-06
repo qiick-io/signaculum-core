@@ -362,13 +362,36 @@ it('cleans the activity log with the retention setting', function () {
 });
 
 test('an instance admin can export activity logs as json and csv', function () {
-    $this->actingAs(activityAdmin())
-        ->get(route('admin.activity-logs.export', ['format' => 'json']))
-        ->assertOk()
-        ->assertHeader('content-type', 'application/json; charset=UTF-8');
+    $admin = activityAdmin();
+    activity()->causedBy($admin)->event('login')->log('export-coverage');
 
-    $this->actingAs(activityAdmin())
-        ->get(route('admin.activity-logs.export', ['format' => 'csv']))
+    $jsonResponse = $this->actingAs($admin)
+        ->get(route('admin.activity-logs.export', ['format' => 'json']));
+    $jsonResponse->assertOk()->assertHeader('content-type', 'application/json; charset=UTF-8');
+    $jsonRows = json_decode($jsonResponse->streamedContent(), true, flags: JSON_THROW_ON_ERROR);
+    expect($jsonRows)->toBeArray()->not->toBeEmpty()
+        ->and($jsonRows[0])->toHaveKeys([
+            'id',
+            'created_at',
+            'log_name',
+            'event',
+            'description',
+            'causer_id',
+            'causer_email',
+            'subject_type',
+            'subject_id',
+            'properties',
+        ]);
+
+    $csvResponse = $this->actingAs($admin)
+        ->get(route('admin.activity-logs.export', ['format' => 'csv']));
+    $csvResponse->assertOk()->assertHeader('content-type', 'text/csv; charset=UTF-8');
+    $csvBody = $csvResponse->streamedContent();
+    expect($csvBody)->toContain('causer_email')
+        ->and($csvBody)->toContain($admin->email);
+
+    $this->actingAs($admin)
+        ->get(route('admin.activity-logs.export', ['format' => 'xml']))
         ->assertOk()
         ->assertHeader('content-type', 'text/csv; charset=UTF-8');
 });
