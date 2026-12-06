@@ -11,7 +11,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Forms: replace native selects with Select / Combobox (F50): profile locale and theme use Select, time zone uses searchable Combobox with the current zone first; API key scopes and roles use Select; organisation pickers use Combobox; menus use a trailing check mark (#381).
 
-
 ### Changed
 
 - **Breaking for beta Admin API clients** (#377). Use the immutable organisation UUID in `/api/v1/organizations/{organisation_id}` and its membership endpoints. The API returns 404 for a slug in that path. The path segment `organizations` and the `orgs` claim keep their existing spelling.

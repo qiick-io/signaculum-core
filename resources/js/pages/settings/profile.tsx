@@ -51,9 +51,7 @@ export default function Profile({
     const { t } = useTranslation();
     const { auth, availableLocales, locale: pageLocale } = usePage().props;
     const user = auth.user;
-    const [locale, setLocale] = useState(
-        user?.locale ?? pageLocale ?? 'en',
-    );
+    const [locale, setLocale] = useState(user?.locale ?? pageLocale ?? 'en');
     const [timezone, setTimezone] = useState(user?.timezone ?? 'UTC');
     const timezoneOptions = useMemo(
         () => timezoneComboboxOptions(timezones, timezone),
@@ -220,7 +218,11 @@ export default function Profile({
                                                 {t('settings.profile.locale')}
                                             </FieldLabel>
 
-                                            <input type="hidden" name="locale" value={locale} />
+                                            <input
+                                                type="hidden"
+                                                name="locale"
+                                                value={locale}
+                                            />
                                             <Select
                                                 value={locale}
                                                 onValueChange={setLocale}
@@ -271,7 +273,11 @@ export default function Profile({
                                                 {t('settings.profile.timezone')}
                                             </FieldLabel>
 
-                                            <input type="hidden" name="timezone" value={timezone} />
+                                            <input
+                                                type="hidden"
+                                                name="timezone"
+                                                value={timezone}
+                                            />
                                             <Combobox
                                                 id="timezone"
                                                 options={timezoneOptions}

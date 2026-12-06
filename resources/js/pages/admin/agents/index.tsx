@@ -300,15 +300,30 @@ export default function AdminAgentsIndex({
                                                 {t('admin.agents.type')}
                                             </FieldLabel>
                                             <>
-                                                <input type="hidden" name="type" value={agentType} />
-                                                <Select value={agentType} onValueChange={setAgentType}>
-                                                    <SelectTrigger id="agent-type" className="w-full">
+                                                <input
+                                                    type="hidden"
+                                                    name="type"
+                                                    value={agentType}
+                                                />
+                                                <Select
+                                                    value={agentType}
+                                                    onValueChange={setAgentType}
+                                                >
+                                                    <SelectTrigger
+                                                        id="agent-type"
+                                                        className="w-full"
+                                                    >
                                                         <SelectValue />
                                                     </SelectTrigger>
                                                     <SelectContent>
                                                         {types.map((type) => (
-                                                            <SelectItem key={type} value={type}>
-                                                                {t(`admin.agents.types.${type}`)}
+                                                            <SelectItem
+                                                                key={type}
+                                                                value={type}
+                                                            >
+                                                                {t(
+                                                                    `admin.agents.types.${type}`,
+                                                                )}
                                                             </SelectItem>
                                                         ))}
                                                     </SelectContent>
@@ -323,13 +338,23 @@ export default function AdminAgentsIndex({
                                                 {t('admin.agents.organisation')}
                                             </FieldLabel>
                                             <>
-                                                <input type="hidden" name="organisation_id" value={agentOrganisationId} />
+                                                <input
+                                                    type="hidden"
+                                                    name="organisation_id"
+                                                    value={agentOrganisationId}
+                                                />
                                                 <Combobox
                                                     id="agent-organisation"
-                                                    options={organisationOptions}
+                                                    options={
+                                                        organisationOptions
+                                                    }
                                                     value={agentOrganisationId}
-                                                    onValueChange={setAgentOrganisationId}
-                                                    aria-label={t('admin.agents.organisation')}
+                                                    onValueChange={
+                                                        setAgentOrganisationId
+                                                    }
+                                                    aria-label={t(
+                                                        'admin.agents.organisation',
+                                                    )}
                                                     className="w-full"
                                                 />
                                             </>
