@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Traits;
 
-use App\Models\Setting;
+use Qiick\Settings\Models\Setting;
 
 /**
  * Shared authorization for the instance settings form requests (SettingPolicy: instance admins).

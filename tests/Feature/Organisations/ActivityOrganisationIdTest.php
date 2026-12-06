@@ -3,12 +3,12 @@
 declare(strict_types=1);
 
 use App\Enums\OrganisationRoleEnum;
-use App\Models\Activity;
 use App\Models\Organisation;
 use App\Models\OrganisationInvitation;
 use App\Models\User;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schema;
+use Qiick\Audit\Models\Activity;
 
 /**
  * Fleet core schema: activity rows that happen inside an organisation carry

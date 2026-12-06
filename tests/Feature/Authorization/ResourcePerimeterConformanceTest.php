@@ -9,7 +9,6 @@ use App\Enums\ApiKeyScopeEnum;
 use App\Enums\OrganisationRoleEnum;
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
-use App\Models\Activity;
 use App\Models\OrganisationMembership;
 use App\Models\Principal;
 use App\Models\Role;
@@ -23,6 +22,7 @@ use Qiick\Access\Resources\ResourceRegistryService;
 use Qiick\Access\Resources\WriteResourceGrantAction;
 use Qiick\Access\Testing\PerimeterConformanceService;
 use Qiick\ApiKeys\Testing\CredentialCeilingConformanceService;
+use Qiick\Audit\Models\Activity;
 
 it('keeps neighbouring administration, activity and export records unobservable', function (): void {
     $actor = permissionAdmin();

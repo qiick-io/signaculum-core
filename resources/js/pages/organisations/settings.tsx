@@ -103,7 +103,10 @@ export default function OrganisationSettings({
                 {t('organisations.settings.head', { name: organisation.name })}
             </h1>
 
-            <OrganisationViewTabs organisationId={organisation.id} view={view} />
+            <OrganisationViewTabs
+                organisationId={organisation.id}
+                view={view}
+            />
 
             <PageLayout scrollContent>
                 <div className="space-y-10">

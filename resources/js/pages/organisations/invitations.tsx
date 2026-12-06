@@ -149,8 +149,7 @@ export default function OrganisationInvitations({
                                       router.put(
                                           OrganisationInvitationController.update.url(
                                               {
-                                                  organisation:
-                                                      organisation.id,
+                                                  organisation: organisation.id,
                                                   invitation: invitation.id,
                                               },
                                           ),
@@ -171,8 +170,7 @@ export default function OrganisationInvitations({
                                       router.delete(
                                           OrganisationInvitationController.destroy.url(
                                               {
-                                                  organisation:
-                                                      organisation.id,
+                                                  organisation: organisation.id,
                                                   invitation: invitation.id,
                                               },
                                           ),
@@ -205,7 +203,10 @@ export default function OrganisationInvitations({
                 })}
             </h1>
 
-            <OrganisationViewTabs organisationId={organisation.id} view={view} />
+            <OrganisationViewTabs
+                organisationId={organisation.id}
+                view={view}
+            />
 
             <PageLayout scrollContent>
                 <div className="space-y-6">

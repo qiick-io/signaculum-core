@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
-use App\Models\Activity;
 use App\Models\ApiKey;
 use App\Models\Client;
 use App\Models\Organisation;
@@ -15,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use LogicException;
+use Qiick\Audit\Models\Activity;
 use Qiick\Outbound\Models\WebhookEndpoint;
 
 /**
@@ -26,7 +26,7 @@ final class ActivityLogResource extends JsonResource
 {
     /**
      * @return array{
-     *     id: int,
+     *     id: string,
      *     event: string|null,
      *     description: string,
      *     log_name: string|null,
@@ -44,7 +44,7 @@ final class ActivityLogResource extends JsonResource
         $properties = $activity->properties?->toArray() ?? [];
 
         return [
-            'id' => $activity->id,
+            'id' => $activity->public_id,
             'event' => $activity->event,
             'description' => $activity->description,
             'log_name' => $activity->log_name,

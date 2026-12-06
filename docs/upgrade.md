@@ -69,6 +69,10 @@ For `1.0.0-beta.1` (first tagged release):
 - Email-code login and outbound webhooks need a **queue worker**. Mail (verification, reset, invitations, email codes) and webhook delivery are queued.
 - Admin REST API keys are created under Settings → Account → API keys after upgrade; there is no seed key.
 
+## Pre-RC database reset
+
+The pre-RC build changes the original organisation, signing and settings schema and adopts the shared audit and settings migrations. Start with an empty database using the cutover procedure below. Preserve the old database and configuration as a backup. Keep `APP_KEY` and the Passport keys, and set independent `OIDC_TOKEN_ENCRYPTION_KEY` and `PASSKEYS_USER_HANDLE_SECRET` values before serving the new instance. Re-register applications, webhooks and administrators after initializing the new database.
+
 ## Beta database cutover (`1.0.0-beta.2`)
 
 `1.0.0-beta.2` replaces several tables with those of the fleet packages (`qiick/laravel-access`: groups and `principals`; `qiick/laravel-api-keys`: `api_keys`) by editing their `create_` migrations, as allowed before the first stable release. A beta.1 database cannot be migrated forward: `signaculum:upgrade` or `RUN_MIGRATIONS=true` would run the new `create_` migrations against tables that already exist and stop. Production refuses `migrate:fresh`, so the cutover recreates the database instead. Nothing in it is carried over.

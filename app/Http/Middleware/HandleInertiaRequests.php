@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use App\Enums\PermissionEnum;
-use App\Models\Activity;
 use App\Models\Client;
-use App\Models\Setting;
 use App\Models\User;
 use App\Services\ImpersonationService;
 use App\Services\OrganisationBrandingService;
@@ -16,6 +14,8 @@ use App\Services\UserNotificationsService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 use Qiick\Access\EffectivePermissionResolver;
+use Qiick\Audit\Models\Activity;
+use Qiick\Settings\Models\Setting;
 
 /**
  * Shares Inertia props every page needs (auth user, branding, locale, flash)

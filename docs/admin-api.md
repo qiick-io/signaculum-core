@@ -108,7 +108,7 @@ Every activity entry an Admin API request writes is attributable to the key that
   issuing membership principal.
 - `properties.api_key_id`: the key's public UUID, and `properties.api_key_prefix`: its public
   prefix (`sig_<env>_<id>`, as the console lists it);
-- `properties.api_key_created_by`: the id of the admin who created the key.
+- `properties.api_key_created_by`: the public subject UUID of the admin who created the key.
 
 `tests/Feature/Api/AdminApiAuditTest.php` calls every write route of the Admin API and fails when
 one writes no entry, or an entry without these fields; a new write route fails it until it is

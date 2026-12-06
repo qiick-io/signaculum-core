@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-use App\Models\Activity;
 use App\Models\Client;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Passport\ClientRepository;
+use Qiick\Audit\Models\Activity;
 
 /**
  * Admin applications list and create/edit drawer (#25). Secret regenerate/delete are #26.

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Models\Activity;
 use App\Models\ApiKey;
 use App\Models\OrganisationMembership;
 use App\Models\Principal;
@@ -12,6 +11,7 @@ use App\Models\User;
 use App\Services\Access\OrganisationPerimeterService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Qiick\Audit\Models\Activity;
 
 /**
  * Builds the filtered, newest-first activity log query of the activity log page.

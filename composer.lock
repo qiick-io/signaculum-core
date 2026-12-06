@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "9b40f2a9d63e9ae1739d8eecd2b608cd",
+    "content-hash": "b3835b93d1203fcee132c737559b164b",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -5096,6 +5096,83 @@
             "published-time": "2026-12-05T14:53:53+00:00"
         },
         {
+            "name": "qiick/laravel-audit",
+            "version": "dev-develop",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/qiick-io/laravel-audit.git",
+                "reference": "7157ccae70db7558df8f874329b7e615e50eceb2"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/qiick-io/laravel-audit/zipball/7157ccae70db7558df8f874329b7e615e50eceb2",
+                "reference": "7157ccae70db7558df8f874329b7e615e50eceb2",
+                "shasum": ""
+            },
+            "require": {
+                "illuminate/console": "^12.0 || ^13.0",
+                "illuminate/contracts": "^12.0 || ^13.0",
+                "illuminate/database": "^12.0 || ^13.0",
+                "illuminate/http": "^12.0 || ^13.0",
+                "illuminate/support": "^12.0 || ^13.0",
+                "php": "^8.4",
+                "spatie/laravel-activitylog": "^5.1.3"
+            },
+            "require-dev": {
+                "larastan/larastan": "^3.3",
+                "laravel/pint": "^1.30",
+                "nunomaduro/collision": "^8.5",
+                "orchestra/testbench": "^10.0 || ^11.0",
+                "pestphp/pest": "^4.0",
+                "pestphp/pest-plugin-mutate": "^4.0",
+                "phpstan/phpstan": "^2.1"
+            },
+            "suggest": {
+                "qiick/laravel-access": "Fills actor_kind from its ActorResolverContract.",
+                "qiick/laravel-settings": "Its writes are recorded in the settings log through SettingsChangeRecorderContract."
+            },
+            "default-branch": true,
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Qiick\\Audit\\Laravel\\AuditServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Qiick\\Audit\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Qiick",
+                    "homepage": "https://qiick.io"
+                }
+            ],
+            "description": "Shared audit log for qiick Laravel products: the activity_log table, a secret-safe logging trait, server-side attribution, GDPR anonymisation and two-floor retention.",
+            "homepage": "https://github.com/qiick-io/laravel-audit",
+            "keywords": [
+                "Audit",
+                "activity-log",
+                "gdpr",
+                "laravel",
+                "qiick",
+                "security"
+            ],
+            "support": {
+                "issues": "https://github.com/qiick-io/laravel-audit/issues",
+                "source": "https://github.com/qiick-io/laravel-audit"
+            },
+            "time": "2026-12-06T14:01:31+00:00",
+            "published-time": "2026-12-06T14:01:36+00:00"
+        },
+        {
             "name": "qiick/laravel-outbound",
             "version": "dev-develop",
             "source": {
@@ -5180,6 +5257,76 @@
             },
             "time": "2026-12-05T14:54:32+00:00",
             "published-time": "2026-12-05T14:54:37+00:00"
+        },
+        {
+            "name": "qiick/laravel-settings",
+            "version": "dev-develop",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/qiick-io/laravel-settings.git",
+                "reference": "fa9060d6ed12dfc93f7a609ac6404692cbbab888"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/qiick-io/laravel-settings/zipball/fa9060d6ed12dfc93f7a609ac6404692cbbab888",
+                "reference": "fa9060d6ed12dfc93f7a609ac6404692cbbab888",
+                "shasum": ""
+            },
+            "require": {
+                "illuminate/console": "^12.0 || ^13.0",
+                "illuminate/contracts": "^12.0 || ^13.0",
+                "illuminate/database": "^12.0 || ^13.0",
+                "illuminate/encryption": "^12.0 || ^13.0",
+                "illuminate/support": "^12.0 || ^13.0",
+                "php": "^8.4"
+            },
+            "require-dev": {
+                "larastan/larastan": "^3.3",
+                "laravel/pint": "^1.30",
+                "nunomaduro/collision": "^8.5",
+                "orchestra/testbench": "^10.0 || ^11.0",
+                "pestphp/pest": "^4.0",
+                "pestphp/pest-plugin-mutate": "^4.0",
+                "phpstan/phpstan": "^2.1"
+            },
+            "default-branch": true,
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Qiick\\Settings\\Laravel\\SettingsServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Qiick\\Settings\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Qiick",
+                    "homepage": "https://qiick.io"
+                }
+            ],
+            "description": "Scoped, typed settings and encrypted secrets for qiick Laravel products.",
+            "homepage": "https://github.com/qiick-io/laravel-settings",
+            "keywords": [
+                "Settings",
+                "laravel",
+                "qiick",
+                "secrets"
+            ],
+            "support": {
+                "issues": "https://github.com/qiick-io/laravel-settings/issues",
+                "source": "https://github.com/qiick-io/laravel-settings"
+            },
+            "time": "2026-12-06T12:40:38+00:00",
+            "published-time": "2026-12-06T12:40:43+00:00"
         },
         {
             "name": "ramsey/collection",
@@ -14569,17 +14716,31 @@
             "alias_normalized": "0.3.0.0-beta5"
         },
         {
+            "package": "qiick/laravel-audit",
+            "version": "dev-develop",
+            "alias": "0.1.0-beta.2",
+            "alias_normalized": "0.1.0.0-beta2"
+        },
+        {
             "package": "qiick/laravel-outbound",
             "version": "dev-develop",
             "alias": "0.2.0-beta.5",
             "alias_normalized": "0.2.0.0-beta5"
+        },
+        {
+            "package": "qiick/laravel-settings",
+            "version": "dev-develop",
+            "alias": "0.1.0-beta.2",
+            "alias_normalized": "0.1.0.0-beta2"
         }
     ],
     "minimum-stability": "stable",
     "stability-flags": {
         "qiick/laravel-access": 20,
         "qiick/laravel-api-keys": 20,
-        "qiick/laravel-outbound": 20
+        "qiick/laravel-audit": 20,
+        "qiick/laravel-outbound": 20,
+        "qiick/laravel-settings": 20
     },
     "prefer-stable": true,
     "prefer-lowest": false,

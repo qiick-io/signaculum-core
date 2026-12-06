@@ -180,8 +180,7 @@ export default function OrganisationShow({
                                       router.put(
                                           OrganisationMemberController.update.url(
                                               {
-                                                  organisation:
-                                                      organisation.id,
+                                                  organisation: organisation.id,
                                                   user: member.user_id,
                                               },
                                           ),
@@ -206,8 +205,7 @@ export default function OrganisationShow({
                                       router.delete(
                                           OrganisationMemberController.destroy.url(
                                               {
-                                                  organisation:
-                                                      organisation.id,
+                                                  organisation: organisation.id,
                                                   user: member.user_id,
                                               },
                                           ),
@@ -232,7 +230,10 @@ export default function OrganisationShow({
 
             <h1 className="sr-only">{organisation.name}</h1>
 
-            <OrganisationViewTabs organisationId={organisation.id} view={view} />
+            <OrganisationViewTabs
+                organisationId={organisation.id}
+                view={view}
+            />
 
             <PageLayout scrollContent>
                 <div className="space-y-6">

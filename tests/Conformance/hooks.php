@@ -6,7 +6,7 @@ use App\Actions\CreateApiKeyAction;
 use App\Actions\AddOrganisationMemberAction;
 use App\Actions\DeleteUserAction;
 use App\Enums\OrganisationRoleEnum;
-use App\Models\Activity;
+use Qiick\Audit\Models\Activity;
 use App\Models\ErasureRequest;
 use App\Models\Organisation;
 use App\Models\Principal;
@@ -610,9 +610,12 @@ return [
             syncIntervalMinutes: 60,
         ));
 
-        $rawBind = app(LdapSettingsService::class)->raw()['bind_password'] ?? null;
+        $bindPassword = DB::table('settings')->where('key', LdapSettingsService::BIND_PASSWORD_KEY)->first();
 
-        if (! is_string($rawBind) || $rawBind === '' || Crypt::decryptString($rawBind) !== 'ldap-bind-secret') {
+        if ($bindPassword === null || ! is_string($bindPassword->encryption)
+            || ! str_starts_with($bindPassword->encryption, 'v2:')
+            || str_contains((string) $bindPassword->value, 'ldap-bind-secret')
+            || app(LdapSettingsService::class)->decryptedBindPassword() !== 'ldap-bind-secret') {
             throw new RuntimeException('LDAP bind password must be encrypted at rest.');
         }
 

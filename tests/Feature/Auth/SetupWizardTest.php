@@ -7,7 +7,6 @@ use App\Data\FirstOwnerData;
 use App\Data\OrganisationData;
 use App\Enums\OrganisationRoleEnum;
 use App\Models\Organisation;
-use App\Models\Setting;
 use App\Models\User;
 use App\Services\SetupTokenService;
 use Illuminate\Http\Middleware\TrustProxies;
@@ -18,6 +17,8 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Testing\AssertableInertia;
+use Qiick\Settings\Contracts\SettingsContract;
+use Qiick\Settings\Models\Setting;
 
 beforeEach(function (): void {
     Password::defaults(fn (): Password => Password::min(12)->mixedCase()->numbers());
@@ -32,8 +33,14 @@ it('prints a fragment-only link and renders setup without disclosing the token',
     expect($matched)->toBe(1);
     $token = $link[1];
 
-    $state = Setting::query()->where('group', 'setup')->sole()->value;
-    expect($state['hash'])->toBe(hash('sha256', $token));
+    $row = Setting::query()->where('group', 'setup')->sole();
+    $state = json_decode(app(SettingsContract::class)
+        ->secret('first_owner')->reveal(), true, flags: JSON_THROW_ON_ERROR);
+    expect($row->value)->not->toContain($token)
+        ->and($row->encryption)->toStartWith('v2:')
+        ->and($state['hash'])->toBe(hash('sha256', $token))
+        ->and($state['alg'])->toBe('sha256')
+        ->and($state['schema_version'])->toBe(1);
 
     $this->get(route('setup.show'))
         ->assertOk()
@@ -162,7 +169,7 @@ it('creates and signs in the first owner then permanently consumes the link', fu
         ->and($organisation->slug)->toBe('first-studio')
         ->and($owner->principals()->sole()->organisation_id)->toBe($organisation->id)
         ->and($owner->organisationMemberships()->sole()->roles)->toBe([OrganisationRoleEnum::Owner->value])
-        ->and(Setting::query()->where('group', 'setup')->sole()->value)->toBeTrue();
+        ->and(app(SetupTokenService::class)->isClosed())->toBeTrue();
 
     $this->assertDatabaseCount('api_keys', 0);
     $this->postJson(route('setup.validate'), ['setup_token' => $token])->assertForbidden();

@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Actions\CreateWebhookAction;
 use App\Data\WebhookData;
 use App\Enums\WebhookEventEnum;
-use App\Models\Setting;
 use App\Models\User;
 use App\Policies\SettingPolicy;
 use App\Services\SettingsRepositoryService;
@@ -20,6 +19,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Qiick\Outbound\Events\WebhookEndpointDisabledEvent;
 use Qiick\Outbound\Models\WebhookEndpoint;
 use Qiick\Outbound\Models\WebhookEndpointSecret;
+use Qiick\Settings\Models\Setting;
 
 /**
  * Settings → Webhooks (#180): who may see and change an outbound endpoint, what the update
@@ -440,7 +440,7 @@ it('validates and flags a new endpoint with the private-urls setting as stored u
 
     expect($settings->areWebhookPrivateUrlsAllowed())->toBeTrue();
 
-    Setting::query()->where('key', 'webhooks_allow_private_urls')->sole()->update(['value' => false]);
+    DB::table('settings')->where('key', 'webhooks_allow_private_urls')->update(['value' => json_encode(false)]);
     $create = fn () => app(CreateWebhookAction::class)->execute(new WebhookData('https://hooks.example.com/new', [WebhookEventEnum::UserCreated->value], true));
 
     if (! $isCreated) {

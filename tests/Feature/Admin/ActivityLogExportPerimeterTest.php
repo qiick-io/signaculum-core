@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 use App\Enums\ActivityEventEnum;
-use App\Models\Activity;
 use App\Models\User;
 use App\Notifications\SecondFactorChangedNotification;
 use Illuminate\Support\Facades\DB;
+use Qiick\Audit\Models\Activity;
 
 /**
  * Review probes for activity export perimeter, newest-first truncation, and notification isolation.
@@ -30,9 +30,9 @@ it('exports only activity rows inside the organisation perimeter', function () {
     $this->actingAs($actor);
     $ids = array_column(activityExportRows($this), 'id');
 
-    expect($ids)->toContain($visible->id)
-        ->not->toContain($hidden->id)
-        ->not->toContain($instance->id);
+    expect($ids)->toContain($visible->public_id)
+        ->not->toContain($hidden->public_id)
+        ->not->toContain($instance->public_id);
 });
 
 it('masks causer and subject ids the index already hides outside the perimeter', function () {
@@ -52,10 +52,10 @@ it('masks causer and subject ids the index already hides outside the perimeter',
     $indexRows = collect($this->get(route('admin.activity-logs.index'))->assertOk()->viewData('page')['props']['activityLogs']['data']);
     $exportRows = collect(activityExportRows($this));
 
-    $indexCauserRow = $indexRows->firstWhere('id', $causerMasked->id);
-    $exportCauserRow = $exportRows->firstWhere('id', $causerMasked->id);
-    $indexSubjectRow = $indexRows->firstWhere('id', $subjectMasked->id);
-    $exportSubjectRow = $exportRows->firstWhere('id', $subjectMasked->id);
+    $indexCauserRow = $indexRows->firstWhere('id', $causerMasked->public_id);
+    $exportCauserRow = $exportRows->firstWhere('id', $causerMasked->public_id);
+    $indexSubjectRow = $indexRows->firstWhere('id', $subjectMasked->public_id);
+    $exportSubjectRow = $exportRows->firstWhere('id', $subjectMasked->public_id);
 
     expect($indexCauserRow['causer'])->toBeNull()
         ->and($exportCauserRow['causer_email'])->toBeNull()
@@ -102,20 +102,22 @@ it('records who exported the activity log with filters and row count', function 
 it('keeps the newest activity rows when the export hits the row cap', function () {
     $admin = User::factory()->instanceAdmin()->create();
     $now = now()->toDateTimeString();
-    $rows = array_fill(0, 10_005, ['log_name' => 'default', 'description' => 'bulk', 'created_at' => $now, 'updated_at' => $now]);
+    $rows = [];
+    for ($index = 0; $index < 10_005; $index++) {
+        $rows[] = ['public_id' => (string) str()->uuid(), 'log_name' => 'default', 'description' => 'bulk', 'created_at' => $now, 'updated_at' => $now];
+    }
 
     foreach (array_chunk($rows, 500) as $chunk) {
         DB::table('activity_log')->insert($chunk);
     }
 
-    $newestId = (int) Activity::query()->max('id');
+    $newestIds = Activity::query()->latest('id')->limit(2)->pluck('public_id')->all();
 
     $this->actingAs($admin);
     $ids = array_column(activityExportRows($this), 'id');
 
     expect($ids)->toHaveCount(10_000)
-        ->and($ids[0])->toBeGreaterThan($ids[1])
-        ->and($ids)->toContain($newestId);
+        ->and(array_slice($ids, 0, 2))->toBe($newestIds);
 });
 
 it('refuses to read or change another user\'s notifications', function () {

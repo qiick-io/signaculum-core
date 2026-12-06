@@ -24,7 +24,7 @@ final class UpdateInstanceSettingsRequest extends FormRequest
             'app_name' => ['nullable', 'string', 'max:100'],
             'description' => ['nullable', 'string', 'max:1000'],
             'report_bug_url' => ['nullable', 'url:http,https', 'max:2048'],
-            'activity_retention_days' => ['required', 'integer', 'min:1', 'max:3650'],
+            'activity_retention_days' => ['required', 'integer', 'min:'.(int) config('audit.retention_days'), 'max:3650'],
         ];
     }
 

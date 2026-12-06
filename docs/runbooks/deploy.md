@@ -32,9 +32,9 @@ Commands in order, and what success looks like after each one (fleet convention 
 
     If Artisan cannot boot on a stale cache before the upgrade runs, delete `bootstrap/cache/config.php` with `php scripts/clear-config-cache.php` and retry. `APP_CONFIG_CACHE` pointing at a different path is only a temporary bypass: clear or rebuild the real cache path before normal service.
 
-5. Check `GET /health/ready` (`200`), confirm `php artisan api-keys:check` is still clean, and sign in as an administrator.
+5. Check `GET /health/ready` (`200`), run `php artisan api-keys:check`, `php artisan audit:check` and `php artisan settings:check`, and sign in as an administrator.
 
-For a first deployment, configure `APP_KEY`, `APP_URL` and the database through the host environment before running the steps above. Generate any missing Passport keys with `php artisan passport:keys` and the initial signing key with `php artisan signaculum:rotate-signing-key`. Once the app is reachable, run `php artisan signaculum:setup-link` in the runtime environment and complete [First run](../install.md#first-run).
+For a first deployment, configure `APP_KEY`, `OIDC_TOKEN_ENCRYPTION_KEY`, `PASSKEYS_USER_HANDLE_SECRET`, `APP_URL` and the database through the host environment. Generate any missing Passport keys with `php artisan passport:keys` and the initial signing key with `php artisan signaculum:rotate-signing-key`. Once the app is reachable, run `php artisan signaculum:setup-link` in the runtime environment and complete [First run](../install.md#first-run).
 
 For a self-hosted reverse proxy, set `TRUSTED_PROXIES` to the comma-separated IP addresses or CIDRs of the trusted hops that supply `X-Forwarded-For`. Use `*` only if a trusted proxy sanitizes the forwarding headers and is the sole path to the origin. Leave the setting empty on Laravel Cloud to use Laravel's managed proxy detection. Include Cloudflare's published ranges when it is part of the self-hosted chain. [Cloudflare IP ranges](https://www.cloudflare.com/ips/)
 

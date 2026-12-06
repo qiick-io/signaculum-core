@@ -9,7 +9,6 @@ use App\Actions\UpdateUserAction;
 use App\Enums\ActivityEventEnum;
 use App\Enums\OrganisationRoleEnum;
 use App\Enums\WebhookEventEnum;
-use App\Models\Activity;
 use App\Models\ApiKey;
 use App\Models\ErasureRequest;
 use App\Models\Organisation;
@@ -17,9 +16,12 @@ use App\Models\OrganisationMembership;
 use App\Models\User;
 use App\Services\ErasureOrchestratorService;
 use App\Services\WebhookDispatcherService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Laravel\Passport\Passport;
+use Qiick\Audit\AuditContext;
+use Qiick\Audit\Models\Activity;
 use Qiick\Outbound\Models\WebhookDelivery;
 
 /*
@@ -95,7 +97,8 @@ it('deletes the OAuth tokens and OIDC sessions and scrubs failed logins under th
     $client = Passport::client()->newQuery()->create(['name' => 'App', 'secret' => null, 'redirect_uris' => ['https://app.example.com/cb'], 'grant_types' => ['authorization_code'], 'revoked' => false]);
     DB::table('oauth_access_tokens')->insert(['id' => 'token-1', 'user_id' => $user->id, 'client_id' => $client->getKey(), 'scopes' => '[]', 'revoked' => false, 'created_at' => now(), 'updated_at' => now(), 'expires_at' => now()->addHour()]);
     DB::table('oauth_refresh_tokens')->insert(['id' => 'refresh-1', 'access_token_id' => 'token-1', 'revoked' => false, 'expires_at' => now()->addDay()]);
-    activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier' => 'Erase-Me@example.test', 'ip' => '203.0.113.5'])->log('Failed login attempt');
+    AuditContext::rememberHttpRequest(Request::create('/login', 'POST', server: ['REMOTE_ADDR' => '203.0.113.5']));
+    activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier' => 'Erase-Me@example.test'])->log('Failed login attempt');
     activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier' => 'someone@example.test'])->log('Failed login attempt');
 
     app(DeleteUserAction::class)->execute($user);
@@ -265,6 +268,7 @@ it('scrubs the person from audit rows someone else caused', function (): void {
     $inviter = User::factory()->create();
     $user = erasableUser();
     $organisation = Organisation::factory()->create();
+    AuditContext::rememberHttpRequest(Request::create('/invite', 'POST', server: ['REMOTE_ADDR' => '203.0.113.8']));
     activity('organisations')->causedBy($inviter)->performedOn($organisation)->event('organisation_invitation_created')
         ->withProperties(['email' => 'Erase-Me@example.test', 'roles' => ['member']])->log('Invitation created');
     activity('organisations')->causedBy($inviter)->performedOn($organisation)->event('organisation_invitation_created')
@@ -276,7 +280,7 @@ it('scrubs the person from audit rows someone else caused', function (): void {
 
     expect($rows[0]->properties['email'])->toBe('[erased]')
         // The request data belongs to whoever acted.
-        ->and($rows[0]->properties['ip'])->not->toBe('[erased]')
+        ->and($rows[0]->properties['ip'])->toBe('203.0.113.8')
         // `_` is a LIKE wildcard: a similar address of someone else stays.
         ->and($rows[1]->properties['email'])->toBe('erase_me@example.test');
 });
@@ -308,8 +312,11 @@ it('fails a case whose close fails and closes it on resume, counting a committed
         'access' => ['status' => 'pending'],
     ], JSON_THROW_ON_ERROR)]);
     $flag = new ArrayObject(['down' => true]);
-    // The completion entry is the only activity row a run inserts.
-    failInsertsIntoWhile('activity_log', $flag);
+    DB::connection()->beforeExecuting(function (string $query, array $bindings) use ($flag): void {
+        if ($flag['down'] && str_contains($query, 'activity_log') && in_array(ActivityEventEnum::ErasureCompleted->value, $bindings, true)) {
+            throw new RuntimeException('completion entry unavailable');
+        }
+    });
 
     expect(app(ErasureOrchestratorService::class)->run($erasureRequest->fresh()))->toBeFalse()
         ->and($erasureRequest->fresh()?->last_error_code)->toBe('close_failed');

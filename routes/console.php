@@ -21,7 +21,7 @@ Artisan::command('inspire', function () {
 Schedule::call(fn () => Artisan::call('activitylog:clean', [
     '--days' => app(SettingsRepositoryService::class)->activityRetentionDays(),
     '--force' => true,
-]))->name('activitylog:clean')->daily();
+]))->name('activitylog:clean')->dailyAt('03:00')->timezone('UTC')->withoutOverlapping()->onOneServer();
 
 Schedule::command('model:prune', [
     '--model' => [EmailLoginCode::class, PushedAuthorizationRequest::class],

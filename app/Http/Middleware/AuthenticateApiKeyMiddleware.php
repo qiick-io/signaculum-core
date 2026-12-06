@@ -20,6 +20,8 @@ use Qiick\ApiKeys\ApiKeyAuthenticator;
 use Qiick\ApiKeys\Exceptions\ApiKeyRejectionException;
 use Qiick\ApiKeys\Http\BearerTokenExtractor;
 use Qiick\ApiKeys\Http\KeyContextFactory;
+use Qiick\Audit\AuditContext;
+use Qiick\Audit\Data\AuditActorData;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -89,9 +91,30 @@ final class AuthenticateApiKeyMiddleware
         // carried by the jobs this request queues.
         AccessContext::enter(new ActorContextData(ActorKindEnum::ApiKey, $actingAdmin, $apiKey->public_id));
 
+        $apiKey->loadMissing(['ownerPrincipal', 'creator']);
+        $ownerPrincipal = $apiKey->ownerPrincipal;
+
+        if ($ownerPrincipal === null) {
+            return BearerTokenErrorResponse::invalidToken(__('API key owner may not use the API.'));
+        }
+
+        AuditContext::bindCredential(new AuditActorData(
+            causer: $ownerPrincipal,
+            actorKind: ActorKindEnum::ApiKey->value,
+            apiKeyId: $apiKey->public_id,
+            apiKeyPrefix: $apiKey->key_prefix,
+            apiKeyCreatedBy: $apiKey->creator?->subject,
+            actorPrincipalPublicId: (string) $ownerPrincipal->getKey(),
+            ownerPrincipalPublicId: (string) $ownerPrincipal->getKey(),
+        ));
+
         // The global locale middleware ran before key auth; apply the actor's locale here.
         SetLocaleMiddleware::applyPrincipalLocale($request, is_string($actingAdmin->locale) ? $actingAdmin->locale : null);
 
-        return $this->perimeter->withAdminCredential($apiKey, fn () => $next($request));
+        try {
+            return $this->perimeter->withAdminCredential($apiKey, fn () => $next($request));
+        } finally {
+            AuditContext::clear();
+        }
     }
 }

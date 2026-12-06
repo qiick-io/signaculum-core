@@ -264,7 +264,7 @@ it('logs instance settings updates with keys only', function () {
         'app_name' => 'Logged HQ',
         'description' => 'Audit me',
         'report_bug_url' => '',
-        'activity_retention_days' => 90,
+        'activity_retention_days' => 400,
     ])->assertRedirect(route('instance.edit'));
 
     $activity = latestActivity('settings_updated');
@@ -343,12 +343,14 @@ it('ignores an unknown action filter', function () {
 
 it('cleans the activity log with the retention setting', function () {
     Date::setTestNow('2026-11-05 12:00:00');
-    app(SettingsRepositoryService::class)->save(['activity_retention_days' => 30]);
+    app(SettingsRepositoryService::class)->save(['activity_retention_days' => 400]);
 
+    $this->travel(-10)->days();
     activity()->log('recent');
-    Activity::query()->latest('id')->first()->forceFill(['created_at' => now()->subDays(10)])->save();
+    $this->travel(-410)->days();
     activity()->log('old');
-    Activity::query()->latest('id')->first()->forceFill(['created_at' => now()->subDays(40)])->save();
+    activity('auth')->log('held by the security retention floor');
+    Date::setTestNow('2026-11-05 12:00:00');
 
     $event = collect(app(Schedule::class)->events())
         ->first(fn ($scheduledEvent): bool => $scheduledEvent->description === 'activitylog:clean');
@@ -358,7 +360,7 @@ it('cleans the activity log with the retention setting', function () {
     $event->run(app());
 
     expect(Activity::query()->where('log_name', 'default')->pluck('description')->all())->toBe(['recent'])
-        ->and(Activity::query()->where('log_name', 'access')->count())->toBe(3);
+        ->and(Activity::query()->where('log_name', 'auth')->pluck('description')->all())->toContain('held by the security retention floor');
 });
 
 test('an instance admin can export activity logs as json and csv', function () {

@@ -10,7 +10,6 @@ Back up before each upgrade and on the instance's automated backup schedule. Kee
 
 ## Restore drills
 
-| Date | Version | Result | Time to restore |
-| --- | --- | --- | --- |
-
-No operator restore drill has been recorded.
+| Date       | Version                | Result                                                                                                                                                   | Time to restore |
+| ---------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| 2026-12-06 | Pre-RC workspace build | Isolated SQLite snapshot restored. The instance setting, encrypted setup state and original signing key were readable. Audit and settings checks passed. | 3 seconds       |

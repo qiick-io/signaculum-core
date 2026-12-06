@@ -216,7 +216,7 @@
             "retentionTitle": "Datenaufbewahrung",
             "retentionDescription": "Wie lange Signaculum das Aktivitätsprotokoll behält. Ältere Einträge werden täglich gelöscht.",
             "activityRetentionDays": "Aktivitätsprotokoll (Tage)",
-            "activityRetentionDaysHint": "Aktivitätsprotokolleinträge älter als dieser Wert werden gelöscht.",
+            "activityRetentionDaysHint": "Allgemeine Aktivitäten werden mindestens 365 Tage gespeichert, Sicherheitsaktivitäten mindestens 730 Tage.",
             "loginLockoutThreshold": "Fehlversuche vor Sperre",
             "loginLockoutThresholdDescription": "Falsche Passwörter für ein Konto, bevor es gesperrt wird.",
             "loginLockoutMinutes": "Sperrdauer (Minuten)",

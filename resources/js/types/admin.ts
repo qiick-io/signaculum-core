@@ -33,7 +33,7 @@ export type AdminUserRow = {
 
 /** One row of `App\Http\Resources\ActivityLogResource`. */
 export type AdminActivityLogRow = {
-    id: number;
+    id: string;
     event: string | null;
     description: string;
     log_name: string | null;

@@ -3,13 +3,13 @@
 declare(strict_types=1);
 
 use App\Enums\ThemePresetEnum;
-use App\Models\Setting;
 use App\Models\User;
 use App\Services\SettingsRepositoryService;
 use App\Services\ThemePresetService;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Testing\AssertableInertia as Assert;
+use Qiick\Settings\Models\Setting;
 
 /**
  * Instance settings pages copied from Excubia's project settings (General, Localization,
@@ -297,15 +297,7 @@ it('names every preset with a translation key present in all locales', function 
 });
 
 it('falls back to Ciclamino for a stored slug that is no longer offered', function () {
-    Setting::query()->updateOrCreate(
-        [
-            'scope' => SettingsRepositoryService::SCOPE_INSTANCE,
-            'scope_id' => '',
-            'group' => SettingsRepositoryService::GROUP_APP,
-            'key' => 'theme_preset',
-        ],
-        ['value' => 'teal'],
-    );
+    app(SettingsRepositoryService::class)->save(['theme_preset' => 'teal']);
 
     expect(app(SettingsRepositoryService::class)->themePreset())->toBe('ciclamino')
         ->and(app(ThemePresetService::class)->current()['light']['primary'])->toBe('#A24A7B');

@@ -189,7 +189,7 @@ it('records the service account, the key and its creator for every entry every A
                 ->and((string) $entry->causer_id)->toBe((string) $servicePrincipal->getKey(), $context)
                 ->and($entry->properties?->get('api_key_id'))->toBe($issued['apiKey']->public_id, $context)
                 ->and($entry->properties?->get('api_key_prefix'))->toBe($issued['apiKey']->key_prefix, $context)
-                ->and($entry->properties?->get('api_key_created_by'))->toBe($issued['admin']->getKey(), $context);
+                ->and($entry->properties?->get('api_key_created_by'))->toBe($issued['admin']->subject, $context);
         }
     }
 });
@@ -229,7 +229,7 @@ it('lists the Admin API actions of a key when the activity log is filtered by it
     ['admin' => $creator, 'plain' => $plainTextToken] = adminApiAuditKey();
     $otherAdmin = User::factory()->instanceAdmin()->create();
     adminApiWriteCalls($plainTextToken)['api.v1.organisations.store']()()->assertCreated();
-    $apiEntryIds = Activity::query()->where('causer_type', (new Principal)->getMorphClass())->pluck('id')->all();
+    $apiEntryIds = Activity::query()->where('causer_type', (new Principal)->getMorphClass())->pluck('public_id')->all();
 
     $filteredEntryIds = static fn (User $filterUser): array => collect(
         test()->actingAs($creator)->get(route('admin.activity-logs.index', ['user_ids' => [$filterUser->id]]))

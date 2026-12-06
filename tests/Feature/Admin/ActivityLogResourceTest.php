@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 use App\Actions\EnsureInstanceServicePrincipalAction;
 use App\Http\Resources\ActivityLogResource;
-use App\Models\Activity;
 use App\Models\OrganisationInvitation;
 use App\Models\Principal;
 use App\Models\User;
 use App\Models\UserGroup;
 use Illuminate\Support\Facades\DB;
+use Qiick\Audit\Models\Activity;
 use Qiick\Outbound\Models\WebhookEndpoint;
 
 /**
