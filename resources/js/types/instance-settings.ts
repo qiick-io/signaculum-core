@@ -22,8 +22,11 @@ export type InstanceSettingsForm = {
     password_require_numbers: boolean;
     password_require_symbols: boolean;
     password_reject_compromised: boolean;
-    /** Derived fleet alias (`weak` / `medium` / `strong`); UI edits discrete flags. */
-    password_policy?: 'weak' | 'medium' | 'strong';
+    /**
+     * Exact fleet alias when the discrete flags match weak/medium/strong; null when custom.
+     * UI edits discrete flags only.
+     */
+    password_policy?: 'weak' | 'medium' | 'strong' | null;
     login_max_attempts: number;
     login_lockout_threshold: number;
     login_lockout_minutes: number;

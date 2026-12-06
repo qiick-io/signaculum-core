@@ -195,20 +195,6 @@
             },
             "loginMaxAttempts": "Max login attempts per minute",
             "name": "Name",
-            "passwordPolicies": {
-                "medium": {
-                    "description": "Minimum 8 characters, with mixed case letters and at least one number.",
-                    "label": "Medium"
-                },
-                "strong": {
-                    "description": "Minimum 12 characters, mixed case, letters, numbers, symbols, and not found in known data breaches.",
-                    "label": "Strong"
-                },
-                "weak": {
-                    "description": "Minimum 6 characters. No mixed case, numbers, or symbols required.",
-                    "label": "Weak"
-                }
-            },
             "passwordPolicy": "Password security",
             "reportBugUrl": "Report bug URL",
             "reportBugUrlHint": "Leave empty to use the Signaculum issue tracker.",
@@ -451,6 +437,7 @@
             "systemBadge": "System",
             "columns": {
                 "name": "Name",
+                "organisation": "Organisation",
                 "permissions": "Permissions",
                 "permissionNames": "Permission names"
             }

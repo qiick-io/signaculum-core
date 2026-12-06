@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\ApiKeyScopeEnum;
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
+use App\Models\Role;
 use App\Models\User;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Support\Facades\Artisan;
@@ -57,8 +58,34 @@ it('lists roles with their permissions on the settings roles page', function () 
             ])->count() === 3)
             ->has('roles.data.0.id')
             ->has('roles.data.0.name')
+            ->has('roles.data.0.organisation_id')
+            ->has('roles.data.0.organisation_name')
             ->has('roles.data.0.permissions_count')
             ->has('roles.data.0.permissions'));
+});
+
+it('shows the organisation name for organisation-scoped roles', function () {
+    $organisation = createOrganizationWithOwner($this->admin);
+    $role = Role::query()->create([
+        'name' => 'org-scoped-reader',
+        'guard_name' => 'web',
+        'organisation_id' => $organisation->id,
+        'is_system' => false,
+        'is_assignable' => true,
+    ]);
+
+    $this->actingAs($this->admin)
+        ->get(route('settings.roles.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where(
+                'roles.data',
+                fn ($roles): bool => collect($roles)->contains(
+                    fn ($row): bool => ($row['id'] ?? null) === $role->id
+                        && ($row['organisation_id'] ?? null) === $organisation->id
+                        && ($row['organisation_name'] ?? null) === $organisation->name,
+                ),
+            ));
 });
 
 it('lists permissions with roles on the settings permissions page', function () {

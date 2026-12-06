@@ -299,22 +299,27 @@ final class SettingsRepositoryService
     }
 
     /**
-     * Derive the closest fleet enum from the stored discrete flags (for read APIs / peers).
+     * Fleet enum that matches the stored discrete flags exactly, or null when the
+     * combination is custom. Lossless for read-modify-write: only echo an alias that
+     * expands back to the same flags (never overstate strength).
      */
-    public function passwordPolicy(): string
+    public function passwordPolicy(): ?string
     {
-        if ($this->rejectsCompromisedPasswords() || $this->passwordMinLength() >= 15) {
-            return 'strong';
+        $current = [
+            'password_min_length' => $this->passwordMinLength(),
+            'password_require_mixed_case' => $this->requiresPasswordMixedCase(),
+            'password_require_numbers' => $this->requiresPasswordNumbers(),
+            'password_require_symbols' => $this->requiresPasswordSymbols(),
+            'password_reject_compromised' => $this->rejectsCompromisedPasswords(),
+        ];
+
+        foreach (self::PASSWORD_POLICIES as $passwordPolicy) {
+            if (self::flagsFromPasswordPolicy($passwordPolicy) === $current) {
+                return $passwordPolicy;
+            }
         }
 
-        if (
-            $this->passwordMinLength() >= 12
-            || ($this->requiresPasswordMixedCase() && $this->requiresPasswordNumbers())
-        ) {
-            return 'medium';
-        }
-
-        return 'weak';
+        return null;
     }
 
     /**

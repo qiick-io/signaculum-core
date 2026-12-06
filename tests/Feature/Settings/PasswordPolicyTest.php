@@ -60,7 +60,27 @@ it('shows the granular password policy fields to instance admins', function () {
             ->where('instance.password_require_symbols', false)
             ->where('instance.password_reject_compromised', false)
             ->where('instance.password_policy', 'weak')
-            ->where('passwordPolicies', SettingsRepositoryService::PASSWORD_POLICIES));
+            ->missing('passwordPolicies'));
+});
+
+it('derives no password_policy alias when discrete flags do not match a fleet enum exactly', function () {
+    app(SettingsRepositoryService::class)->save([
+        'password_min_length' => 8,
+        'password_require_mixed_case' => false,
+        'password_require_numbers' => false,
+        'password_require_symbols' => false,
+        'password_reject_compromised' => true,
+    ]);
+
+    expect(app(SettingsRepositoryService::class)->passwordPolicy())->toBeNull();
+
+    $this->actingAs(passwordPolicyAdmin())
+        ->get(route('instance.security.edit'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('instance.password_policy', null)
+            ->where('instance.password_min_length', 8)
+            ->where('instance.password_reject_compromised', true));
 });
 
 it('accepts the fleet password_policy alias and expands it into discrete flags', function () {
