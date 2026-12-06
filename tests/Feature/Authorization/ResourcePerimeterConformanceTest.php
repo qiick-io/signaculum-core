@@ -41,6 +41,7 @@ it('keeps neighbouring administration, activity and export records unobservable'
         'admin.users.index',
         'admin.users.update',
         'admin.activity-logs.index',
+        'admin.activity-logs.export',
         'organizations.index',
         'profile.export',
     ];
@@ -67,6 +68,22 @@ it('keeps neighbouring administration, activity and export records unobservable'
                 'userOptions' => array_column($page['users'], 'id'),
             ];
         },
+        'admin.activity-logs.export' => function () use ($visible, $hidden): array {
+            $rows = json_decode(
+                $this->get(route('admin.activity-logs.export', ['format' => 'json', 'search' => 'Fleet']))
+                    ->assertOk()
+                    ->streamedContent(),
+                true,
+                flags: JSON_THROW_ON_ERROR,
+            );
+
+            return [
+                'ids' => array_column($rows, 'id'),
+                'total' => count($rows),
+                'includesVisible' => in_array($visible->id, array_column($rows, 'id'), true),
+                'includesHidden' => in_array($hidden->id, array_column($rows, 'id'), true),
+            ];
+        },
         'organizations.index' => fn (): array => [
             'ids' => array_column($this->get(route('organizations.index'))->assertOk()->viewData('page')['props']['organizations'], 'id'),
         ],
@@ -83,6 +100,12 @@ it('keeps neighbouring administration, activity and export records unobservable'
         'admin.activity-logs.index' => [
             'ids' => [$visible->id], 'total' => 1, 'foreignMatches' => 0,
             'userOptions' => User::query()->whereKey([$actor->id, $localUser->id])->orderBy('first_name')->orderBy('last_name')->pluck('id')->all(),
+        ],
+        'admin.activity-logs.export' => [
+            'ids' => [$visible->id],
+            'total' => 1,
+            'includesVisible' => true,
+            'includesHidden' => false,
         ],
         'organizations.index' => ['ids' => [$ownOrganisation->id]],
         'profile.export' => ['ids' => [$ownOrganisation->id]],

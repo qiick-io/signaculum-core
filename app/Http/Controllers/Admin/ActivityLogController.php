@@ -70,10 +70,11 @@ final class ActivityLogController extends Controller
         }
 
         $filters = $request->activityFilters();
-        // lazyById (not cursor): MorphTo causer/subject eager loads must stay hydrated under Model::shouldBeStrict.
+        // lazyByIdDesc (not cursor): MorphTo causer/subject eager loads must stay hydrated under Model::shouldBeStrict,
+        // and descending order keeps the newest rows when the 10k cap truncates the result.
         $activities = $activityLogs->filteredQuery($actor, $filters)
             ->limit(self::EXPORT_ROW_LIMIT)
-            ->lazyById(200);
+            ->lazyByIdDesc(200);
         $stamp = now('UTC')->format('Y-m-d-His');
         $filename = "activity-logs-{$stamp}.{$format}";
 
@@ -159,7 +160,10 @@ final class ActivityLogController extends Controller
      */
     private function exportRow(Activity $activity): array
     {
+        // Ids come from the loaded relations so organisation-perimeter MorphTo constraints
+        // hide the same outsiders the index already shows as null.
         $causer = $activity->causer;
+        $subject = $activity->subject;
         $email = $causer instanceof User ? $causer->email : null;
 
         return [
@@ -168,10 +172,10 @@ final class ActivityLogController extends Controller
             'log_name' => $activity->log_name,
             'event' => $activity->event,
             'description' => $activity->description,
-            'causer_id' => $activity->causer_id,
+            'causer_id' => $causer?->getKey(),
             'causer_email' => $email,
-            'subject_type' => $activity->subject_type,
-            'subject_id' => $activity->subject_id,
+            'subject_type' => $subject !== null ? $activity->subject_type : null,
+            'subject_id' => $subject?->getKey(),
             'properties' => json_encode($activity->properties?->toArray() ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}',
         ];
     }
