@@ -13,10 +13,10 @@ use App\Models\User;
 use App\Services\IdTokenHintValidatorService;
 use App\Services\LogoutTokenService;
 use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
+use Qiick\Outbound\Http\PinnedHttpClient;
 
 beforeEach(function () {
     config(['oidc.issuer' => 'https://id.example.test']);
@@ -31,22 +31,21 @@ beforeEach(function () {
 });
 
 test('send back-channel logout job retries on http failure and logs when it gives up', function () {
-    Http::fake([
+    fakeWebhookNetwork(['client.example.test' => ['93.184.216.34']], [
         'client.example.test/*' => Http::response('no', 500),
     ]);
     Log::spy();
 
     $job = new SendBackChannelLogoutJob(
         clientId: $this->client->getKey(),
-        backchannelLogoutUri: 'https://client.example.test/auth/oidc/backchannel-logout',
         subject: $this->user->subject,
         oidcSessionId: 'sid-http-fail',
     );
 
     try {
-        $job->handle(app(LogoutTokenService::class));
+        $job->handle(app(LogoutTokenService::class), app(PinnedHttpClient::class));
         expect(false)->toBeTrue('expected the back-channel POST to fail');
-    } catch (RequestException $exception) {
+    } catch (RuntimeException $exception) {
         $job->failed($exception);
     }
 
@@ -54,19 +53,49 @@ test('send back-channel logout job retries on http failure and logs when it give
     Log::shouldHaveReceived('error')->once();
 });
 test('send back-channel logout job rethrows connection failures', function () {
-    Http::fake(function () {
+    fakeWebhookNetwork(['client.example.test' => ['93.184.216.34']], function () {
         throw new ConnectionException('connection refused');
     });
 
     $job = new SendBackChannelLogoutJob(
         clientId: $this->client->getKey(),
-        backchannelLogoutUri: 'https://client.example.test/auth/oidc/backchannel-logout',
         subject: $this->user->subject,
         oidcSessionId: 'sid-conn-fail',
     );
 
-    expect(fn () => $job->handle(app(LogoutTokenService::class)))
-        ->toThrow(ConnectionException::class);
+    expect(fn () => $job->handle(app(LogoutTokenService::class), app(PinnedHttpClient::class)))
+        ->toThrow(RuntimeException::class, 'Back-channel logout transport failed.');
+});
+
+test('back-channel delivery revalidates DNS and refuses a private resolution before transport', function () {
+    $http = fakeWebhookNetwork(['client.example.test' => ['127.0.0.1']]);
+    $job = new SendBackChannelLogoutJob($this->client->getKey(), $this->user->subject, 'sid-private');
+
+    $job->handle(app(LogoutTokenService::class), app(PinnedHttpClient::class));
+
+    $http->assertNothingSent();
+});
+
+test('back-channel delivery refuses a previously stored nonstandard HTTPS port', function () {
+    $this->client->forceFill(['backchannel_logout_uri' => 'https://client.example.test:8443/backchannel'])->save();
+    $http = fakeWebhookNetwork(['client.example.test' => ['93.184.216.34']], ['*' => Http::response()]);
+    $job = new SendBackChannelLogoutJob($this->client->getKey(), $this->user->subject, 'sid-nonstandard-port');
+
+    $job->handle(app(LogoutTokenService::class), app(PinnedHttpClient::class));
+
+    $http->assertNothingSent();
+});
+
+test('back-channel delivery never follows a redirect', function () {
+    $http = fakeWebhookNetwork(['client.example.test' => ['93.184.216.34']], [
+        '*' => Http::response('', 307, ['Location' => 'https://client.example.test/other']),
+    ]);
+    $job = new SendBackChannelLogoutJob($this->client->getKey(), $this->user->subject, 'sid-redirect');
+
+    expect(fn () => $job->handle(app(LogoutTokenService::class), app(PinnedHttpClient::class)))
+        ->toThrow(RuntimeException::class, 'Back-channel logout did not return a successful HTTP status.');
+
+    $http->assertSentCount(1);
 });
 
 test('id_token_hint validation refuses empty, forged, foreign and incomplete tokens', function () {

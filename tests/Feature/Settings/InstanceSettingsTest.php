@@ -3,13 +3,14 @@
 declare(strict_types=1);
 
 use App\Enums\ThemePresetEnum;
-use App\Models\Setting;
 use App\Models\User;
 use App\Services\SettingsRepositoryService;
 use App\Services\ThemePresetService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Testing\AssertableInertia as Assert;
+use Qiick\Settings\Models\Setting;
 
 /**
  * Instance settings pages copied from Excubia's project settings (General, Localization,
@@ -297,15 +298,7 @@ it('names every preset with a translation key present in all locales', function 
 });
 
 it('falls back to Ciclamino for a stored slug that is no longer offered', function () {
-    Setting::query()->updateOrCreate(
-        [
-            'scope' => SettingsRepositoryService::SCOPE_INSTANCE,
-            'scope_id' => '',
-            'group' => SettingsRepositoryService::GROUP_APP,
-            'key' => 'theme_preset',
-        ],
-        ['value' => 'teal'],
-    );
+    app(SettingsRepositoryService::class)->save(['theme_preset' => 'teal']);
 
     expect(app(SettingsRepositoryService::class)->themePreset())->toBe('ciclamino')
         ->and(app(ThemePresetService::class)->current()['light']['primary'])->toBe('#A24A7B');
@@ -330,9 +323,11 @@ it('saves the theme preset and brand colours', function () {
 
     $settings = app(SettingsRepositoryService::class);
 
-    expect($settings->themePreset())->toBe('indaco')
-        ->and($settings->projectColor())->toBe('#123456')
-        ->and($settings->projectColorDark())->toBeNull();
+    expect($settings->themeSettings())->toBe([
+        'theme_preset' => 'indaco',
+        'project_color' => '#123456',
+        'project_color_dark' => null,
+    ]);
 
     $this->actingAs($manager)->get(route('dashboard'))
         ->assertInertia(fn (Assert $page) => $page
@@ -349,6 +344,31 @@ it('keeps the stored theme preset when the request omits it', function () {
         ->assertSessionHasNoErrors();
 
     expect(app(SettingsRepositoryService::class)->themePreset())->toBe('ardesia');
+});
+
+it('resolves the whole instance theme from one settings query inside a transaction', function (): void {
+    app(SettingsRepositoryService::class)->save([
+        'theme_preset' => 'indaco',
+        'project_color' => '#123456',
+        'project_color_dark' => '#ABCDEF',
+    ]);
+
+    DB::transaction(function (): void {
+        DB::enableQueryLog();
+
+        try {
+            $theme = app(ThemePresetService::class)->current();
+            $queries = DB::getQueryLog();
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        expect($queries)->toHaveCount(1)
+            ->and($theme['themePreset'])->toBe('indaco')
+            ->and($theme['brandPrimary'])->toBe('#123456')
+            ->and($theme['brandPrimaryDark'])->toBe('#ABCDEF');
+    });
 });
 
 it('rejects an unknown theme preset and invalid brand colours', function () {

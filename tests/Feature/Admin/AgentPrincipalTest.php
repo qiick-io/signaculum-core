@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-use App\Actions\AddOrganizationMemberAction;
+use App\Actions\AddOrganisationMemberAction;
 use App\Actions\DeleteUserAction;
-use App\Actions\RemoveOrganizationMemberAction;
+use App\Actions\RemoveOrganisationMemberAction;
 use App\Enums\PrincipalTypeEnum;
 use App\Models\Client;
-use App\Models\Organization;
+use App\Models\Organisation;
 use App\Models\Principal;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -26,20 +26,20 @@ beforeEach(function (): void {
 });
 
 /**
- * @return array{admin: User, organisation: Organization, owner: User}
+ * @return array{admin: User, organisation: Organisation, owner: User}
  */
 function agentFixture(): array
 {
     $admin = instanceAdmin();
-    $organisation = Organization::factory()->create();
+    $organisation = Organisation::factory()->create();
     $owner = User::factory()->create(['email' => 'owner@example.test']);
-    app(AddOrganizationMemberAction::class)->execute($organisation, $owner, ['member']);
+    app(AddOrganisationMemberAction::class)->execute($organisation, $owner, ['member']);
 
     return ['admin' => $admin, 'organisation' => $organisation, 'owner' => $owner];
 }
 
 /**
- * @param  array{admin: User, organisation: Organization, owner: User}  $fixture
+ * @param  array{admin: User, organisation: Organisation, owner: User}  $fixture
  * @return array{principal: Principal, client: Client, secret: string}
  */
 function createAgentThroughAdmin(array $fixture, ?string $ownerEmail = 'owner@example.test', string $name = 'Report bot'): array
@@ -102,11 +102,11 @@ it('creates an owned agent with a client_credentials-only client and shows the s
 
 it('gives the same agent owner error for an unknown email, a foreign member and an inactive member', function (): void {
     $actor = permissionAdmin();
-    $organisation = createOrganizationWithOwner($actor);
+    $organisation = createOrganisationWithOwner($actor);
     $outsider = User::factory()->create();
-    createOrganizationWithOwner($outsider);
+    createOrganisationWithOwner($outsider);
     $inactiveMember = User::factory()->create(['is_active' => false]);
-    organisationMembershipFixture(['organization_id' => $organisation->id, 'user_id' => $inactiveMember->id, 'roles' => ['member']]);
+    organisationMembershipFixture(['organisation_id' => $organisation->id, 'user_id' => $inactiveMember->id, 'roles' => ['member']]);
 
     foreach ([$outsider->email, 'unknown@example.test', $inactiveMember->email] as $email) {
         $this->actingAs($actor)->post(route('admin.agents.store'), [
@@ -168,7 +168,7 @@ it('suspends an agent when its owner leaves the organisation', function (): void
     $agent = createAgentThroughAdmin($fixture);
     requestAgentToken($agent['client'], $agent['secret'])->assertOk();
 
-    app(RemoveOrganizationMemberAction::class)->execute($fixture['organisation'], $fixture['owner']);
+    app(RemoveOrganisationMemberAction::class)->execute($fixture['organisation'], $fixture['owner']);
 
     expect($agent['principal']->fresh()?->deactivation_reason)->toBe(DeactivationReasonEnum::OwnerDeactivated)
         ->and($agent['client']->fresh()?->revoked)->toBeTrue()

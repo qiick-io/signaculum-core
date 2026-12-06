@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Access;
 
 use App\Models\ApiKey;
-use App\Models\OrganizationMembership;
+use App\Models\OrganisationMembership;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Qiick\Access\Data\ResourceGrantData;
@@ -28,10 +28,10 @@ final readonly class ResourceEnrollmentService
     ) {}
 
     /** Synchronizes under the organisation and user locks held by the membership writer. */
-    public function synchroniseMembership(OrganizationMembership $membership, User $user): Principal
+    public function synchroniseMembership(OrganisationMembership $membership, User $user): Principal
     {
-        return $this->governance->provision($membership->organization_id, ['provision-principal-activation', 'provision-create', 'revoke'], function () use ($membership, $user): Principal {
-            $principal = $this->principals->forMember($user, $membership->organization_id, isProvisioning: true);
+        return $this->governance->provision($membership->organisation_id, ['provision-principal-activation', 'provision-create', 'revoke'], function () use ($membership, $user): Principal {
+            $principal = $this->principals->forMember($user, $membership->organisation_id, isProvisioning: true);
 
             $principal->forceFill([
                 'source' => 'membership',
@@ -55,7 +55,7 @@ final readonly class ResourceEnrollmentService
             $this->grants->create(new ResourceGrantData(
                 GrantSubjectEnum::Principal,
                 $principal->id,
-                $membership->organization_id,
+                $membership->organisation_id,
                 OrganisationPerimeterService::RESOURCE,
                 new ResourceScopeData('boundary'),
                 $membership->accessBundle(),
@@ -72,16 +72,16 @@ final readonly class ResourceEnrollmentService
     }
 
     /** Remove the grant path as part of the same transaction that removes its source. */
-    public function removeMembership(OrganizationMembership $membership): void
+    public function removeMembership(OrganisationMembership $membership): void
     {
-        $this->governance->provision($membership->organization_id, ['revoke'],
+        $this->governance->provision($membership->organisation_id, ['revoke'],
             fn () => $this->retireMembershipGrants($membership));
     }
 
-    private function retireMembershipGrants(OrganizationMembership $membership, ?int $keepRevision = null): void
+    private function retireMembershipGrants(OrganisationMembership $membership, ?int $keepRevision = null): void
     {
         $grants = DB::table('resource_grants')->useWritePdo()
-            ->where('organisation_id', $membership->organization_id)
+            ->where('organisation_id', $membership->organisation_id)
             ->where('source', OrganisationPerimeterService::MEMBERSHIP_SOURCE)
             ->where('source_public_id', $membership->public_id)
             ->whereNull('revoked_at');
@@ -91,7 +91,7 @@ final readonly class ResourceEnrollmentService
         }
 
         foreach ($grants->pluck('public_id') as $publicId) {
-            $this->grants->revoke($publicId, $membership->organization_id, 'membership-changed');
+            $this->grants->revoke($publicId, $membership->organisation_id, 'membership-changed');
         }
     }
 

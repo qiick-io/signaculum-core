@@ -90,10 +90,10 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
         return $this->hasMany(Principal::class);
     }
 
-    /** @return HasMany<OrganizationMembership, $this> */
+    /** @return HasMany<OrganisationMembership, $this> */
     public function organisationMemberships(): HasMany
     {
-        return $this->hasMany(OrganizationMembership::class);
+        return $this->hasMany(OrganisationMembership::class);
     }
 
     /**

@@ -6,9 +6,9 @@ namespace App\Services;
 
 use App\Data\LdapSettingsData;
 use App\Enums\LdapEncryptionEnum;
-use Illuminate\Contracts\Encryption\DecryptException;
-use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Date;
 use InvalidArgumentException;
+use Qiick\Settings\Contracts\SettingsContract;
 
 /**
  * Reads and writes LDAP instance settings. The bind password is encrypted with
@@ -18,8 +18,11 @@ final class LdapSettingsService
 {
     public const string SETTING_KEY = 'ldap';
 
+    public const string BIND_PASSWORD_KEY = 'ldap_bind_password';
+
     public function __construct(
         private readonly SettingsRepositoryService $settings,
+        private readonly SettingsContract $store,
     ) {}
 
     /**
@@ -35,7 +38,6 @@ final class LdapSettingsService
             'port' => LdapEncryptionEnum::Tls->defaultPort(),
             'encryption' => LdapEncryptionEnum::Tls->value,
             'bind_dn' => '',
-            'bind_password' => null,
             'base_dn' => '',
             'user_filter' => '(objectClass=person)',
             'attribute_mail' => 'mail',
@@ -50,7 +52,7 @@ final class LdapSettingsService
     }
 
     /**
-     * Stored settings over defaults. The bind password stays ciphertext (or null).
+     * Stored LDAP options with defaults. The bind password has its own secret definition.
      *
      * @return array<string, mixed>
      */
@@ -98,7 +100,7 @@ final class LdapSettingsService
             'port' => (int) $raw['port'],
             'encryption' => (string) $raw['encryption'],
             'bind_dn' => (string) $raw['bind_dn'],
-            'has_bind_password' => is_string($raw['bind_password']) && $raw['bind_password'] !== '',
+            'has_bind_password' => ($this->store->forEdit(SettingsRepositoryService::GROUP_APP)['has_'.self::BIND_PASSWORD_KEY] ?? false) === true,
             'base_dn' => (string) $raw['base_dn'],
             'user_filter' => (string) $raw['user_filter'],
             'attribute_mail' => (string) $raw['attribute_mail'],
@@ -180,11 +182,7 @@ final class LdapSettingsService
         }
 
         $raw = $this->raw();
-        $bindPassword = $raw['bind_password'];
-
-        if (is_string($settingsData->bindPassword) && $settingsData->bindPassword !== '') {
-            $bindPassword = Crypt::encryptString($settingsData->bindPassword);
-        }
+        $hasNewPassword = is_string($settingsData->bindPassword) && $settingsData->bindPassword !== '';
 
         $this->settings->save([
             self::SETTING_KEY => [
@@ -193,7 +191,6 @@ final class LdapSettingsService
                 'port' => $settingsData->port,
                 'encryption' => $settingsData->encryption->value,
                 'bind_dn' => $settingsData->bindDn,
-                'bind_password' => $bindPassword,
                 'base_dn' => $settingsData->baseDn,
                 'user_filter' => $settingsData->userFilter,
                 'attribute_mail' => $settingsData->attributeMail,
@@ -205,28 +202,19 @@ final class LdapSettingsService
                 'sync_interval_minutes' => max(1, min(10080, $settingsData->syncIntervalMinutes)),
                 'last_synced_at' => $raw['last_synced_at'] ?? null,
             ],
+            ...($hasNewPassword ? [self::BIND_PASSWORD_KEY => $settingsData->bindPassword] : []),
         ]);
     }
 
     public function markSyncedAt(string $iso8601): void
     {
         $raw = $this->raw();
-        $raw['last_synced_at'] = $iso8601;
+        $raw['last_synced_at'] = Date::parse($iso8601)->utc()->toIso8601String();
         $this->settings->save([self::SETTING_KEY => $raw]);
     }
 
     public function decryptedBindPassword(): ?string
     {
-        $ciphertext = $this->raw()['bind_password'] ?? null;
-
-        if (! is_string($ciphertext) || $ciphertext === '') {
-            return null;
-        }
-
-        try {
-            return Crypt::decryptString($ciphertext);
-        } catch (DecryptException) {
-            return null;
-        }
+        return $this->store->secret(self::BIND_PASSWORD_KEY)?->reveal();
     }
 }

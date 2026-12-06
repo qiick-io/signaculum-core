@@ -8,7 +8,9 @@ use App\Models\User;
 use App\Services\LdapSettingsService;
 use App\Services\LdapUserSyncService;
 use App\Services\SettingsRepositoryService;
+use Illuminate\Support\Facades\DB;
 use LdapRecord\Laravel\Testing\DirectoryEmulator;
+use Qiick\Settings\UndecryptableSettingException;
 use Spatie\Activitylog\Models\Activity;
 
 beforeEach(function () {
@@ -34,7 +36,9 @@ test('a connector without a host or a base DN cannot be saved', function () {
  * anything that is not an LDAP settings array falls back to the packaged defaults.
  */
 test('a settings row that is not an LDAP settings array falls back to the defaults', function () {
-    app(SettingsRepositoryService::class)->save([LdapSettingsService::SETTING_KEY => 'not-an-array']);
+    app(SettingsRepositoryService::class)->save([LdapSettingsService::SETTING_KEY => []]);
+    DB::table('settings')->where('key', LdapSettingsService::SETTING_KEY)
+        ->update(['value' => json_encode('not-an-array')]);
 
     $ldapSettings = app(LdapSettingsService::class);
 
@@ -45,15 +49,14 @@ test('a settings row that is not an LDAP settings array falls back to the defaul
         ->and(app(LdapUserSyncService::class)->sync()->created)->toBe(0);
 });
 
-test('a bind password that cannot be decrypted is read as none at all', function () {
+test('a bind password that cannot be decrypted fails closed', function () {
     enableLdapSettings();
 
-    $raw = app(LdapSettingsService::class)->raw();
-    $raw['bind_password'] = 'this-is-not-valid-ciphertext';
-    app(SettingsRepositoryService::class)->save([LdapSettingsService::SETTING_KEY => $raw]);
+    DB::table('settings')->where('key', LdapSettingsService::BIND_PASSWORD_KEY)
+        ->update(['value' => json_encode('this-is-not-valid-ciphertext')]);
 
-    expect(app(LdapSettingsService::class)->decryptedBindPassword())->toBeNull()
-        ->and(app(LdapSettingsService::class)->connectionSettings()->bindPassword)->toBeNull();
+    expect(fn () => app(LdapSettingsService::class)->connectionSettings())
+        ->toThrow(UndecryptableSettingException::class);
 });
 
 test('a connector saved without a bind password has none to decrypt', function () {

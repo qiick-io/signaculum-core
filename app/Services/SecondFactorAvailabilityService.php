@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Exceptions\SecondFactorUnavailableException;
-use App\Models\Organization;
+use App\Models\Organisation;
 use App\Models\User;
 use Laravel\Fortify\Features;
 
@@ -14,7 +14,7 @@ use Laravel\Fortify\Features;
  *
  * The Fortify feature flags say which enrolment and login methods exist; they never say
  * whether an MFA requirement applies. A requirement is stored data (`two_factor_required`,
- * `organizations.is_mfa_required`) and holds whatever `config/fortify.php` enables. This
+ * `organisations.is_mfa_required`) and holds whatever `config/fortify.php` enables. This
  * service only answers how a user can meet it:
  *
  * - A TOTP secret counts only while the TOTP feature is on: with it off, Fortify drops
@@ -48,17 +48,17 @@ final class SecondFactorAvailabilityService
      *
      * @return list<string>
      */
-    public function unsatisfiableOrganizationNames(): array
+    public function unsatisfiableOrganisationNames(): array
     {
         if ($this->isAnyMethodEnabled()) {
             return [];
         }
 
-        return array_values(Organization::query()
+        return array_values(Organisation::query()
             ->where('is_mfa_required', true)
             ->orderBy('name')
             ->get(['name'])
-            ->map(fn (Organization $organization): string => $organization->name)
+            ->map(fn (Organisation $organisation): string => $organisation->name)
             ->all());
     }
 }

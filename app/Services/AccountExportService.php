@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Models\OrganizationMembership;
+use App\Models\OrganisationMembership;
 use App\Models\User;
 use App\Services\Access\OrganisationPerimeterService;
 use Illuminate\Support\Facades\Date;
@@ -33,26 +33,26 @@ final class AccountExportService
      */
     public function exportFor(User $user, string $currentSessionId): array
     {
-        $memberships = OrganizationMembership::query()
-            ->with('organization:id,name,slug')
+        $memberships = OrganisationMembership::query()
+            ->with('organisation:id,name,slug')
             ->where('user_id', $user->getKey())
-            ->whereIn('organization_id', $this->perimeter->organisations($user, shouldIncludeInstance: false)->select('organizations.id'))
+            ->whereIn('organisation_id', $this->perimeter->organisations($user, shouldIncludeInstance: false)->select('organisations.id'))
             ->get();
 
         /** @var list<array{id: string, name: string, slug: string, roles: list<string>}> $organisations */
         $organisations = [];
 
         foreach ($memberships as $membership) {
-            $organization = $membership->organization;
+            $organisation = $membership->organisation;
 
-            if ($organization === null) {
+            if ($organisation === null) {
                 continue;
             }
 
             $organisations[] = [
-                'id' => $organization->id,
-                'name' => $organization->name,
-                'slug' => $organization->slug,
+                'id' => $organisation->id,
+                'name' => $organisation->name,
+                'slug' => $organisation->slug,
                 'roles' => $membership->roles,
             ];
         }

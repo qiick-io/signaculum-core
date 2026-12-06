@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
-use App\Models\Organization;
+use App\Models\Organisation;
 use App\Models\Role;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -29,7 +29,7 @@ final class RolesSettingsController extends Controller
             ->withQueryString();
 
         /** @var Collection<string, string> $organisationNamesById */
-        $organisationNamesById = Organization::query()
+        $organisationNamesById = Organisation::query()
             ->whereIn(
                 'id',
                 collect($roles->items())

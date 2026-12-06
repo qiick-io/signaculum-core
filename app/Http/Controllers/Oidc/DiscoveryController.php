@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Oidc;
 
 use App\Services\DiscoveryDocumentService;
+use App\Services\SigningKeyService;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -16,6 +17,6 @@ final class DiscoveryController
     {
         return response()
             ->json($discoveryDocumentService->document(), options: JSON_UNESCAPED_SLASHES)
-            ->header('Cache-Control', 'public, max-age=3600');
+            ->header('Cache-Control', 'public, max-age='.SigningKeyService::DISCOVERY_CACHE_SECONDS);
     }
 }

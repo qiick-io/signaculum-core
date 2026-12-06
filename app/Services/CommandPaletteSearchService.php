@@ -6,7 +6,7 @@ namespace App\Services;
 
 use App\Data\CommandPaletteSearchResultData;
 use App\Enums\PermissionEnum;
-use App\Models\Organization;
+use App\Models\Organisation;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 use Qiick\Access\EffectivePermissionResolver;
@@ -36,7 +36,7 @@ final class CommandPaletteSearchService
             ];
         }
 
-        if (Gate::forUser($user)->allows('viewAny', Organization::class)) {
+        if (Gate::forUser($user)->allows('viewAny', Organisation::class)) {
             $groups[] = [
                 'type' => 'organisations',
                 'items' => $this->organisations($query),
@@ -84,7 +84,7 @@ final class CommandPaletteSearchService
      */
     private function organisations(string $query): array
     {
-        $organisations = Organization::query()
+        $organisations = Organisation::query()
             ->where('name', 'like', $query.'%')
             ->orderBy('name')
             ->limit(self::GROUP_LIMIT)
@@ -94,9 +94,9 @@ final class CommandPaletteSearchService
 
         foreach ($organisations as $organisation) {
             $items[] = (new CommandPaletteSearchResultData(
-                id: 'organisations:'.$organisation->slug,
+                id: 'organisations:'.$organisation->id,
                 label: $organisation->name,
-                url: '/organizations/'.$organisation->slug,
+                url: route('organisations.show', $organisation, absolute: false),
                 description: $organisation->slug,
             ))->toArray();
         }

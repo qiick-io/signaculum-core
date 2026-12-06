@@ -54,7 +54,6 @@ final class DispatchBackChannelLogoutAction
             // the RP that sid will be present; it must not drop sid from the token.
             SendBackChannelLogoutJob::dispatch(
                 clientId: $client->getKey(),
-                backchannelLogoutUri: $client->backchannel_logout_uri,
                 subject: $user->subject,
                 oidcSessionId: $clientSession->oidc_session_id,
             );

@@ -37,8 +37,18 @@ final class NotifyAdminsOfDemotedApiKeyCreatorListener
 
     public function handle(InstanceAdminDemotedEvent|ApiKeyCreatorDeletedEvent $event): void
     {
+        $creator = User::withTrashed()
+            ->where('subject', $event instanceof ApiKeyCreatorDeletedEvent ? $event->creatorSubject : $event->userSubject)
+            ->first();
+
+        if ($creator === null) {
+            return;
+        }
+
         if ($event instanceof ApiKeyCreatorDeletedEvent) {
-            $this->notifyOtherAdmins($event->creator, ApiKey::query()->whereKey($event->revokedApiKeyIds)->whereNull('organisation_id')->orderBy('id')->get(), isRevoked: true);
+            $revokedKeys = ApiKey::query()->whereIn('public_id', $event->revokedApiKeyPublicIds)
+                ->whereNull('organisation_id')->orderBy('id')->get();
+            $this->notifyOtherAdmins($creator, $revokedKeys, isRevoked: true);
 
             return;
         }
@@ -47,7 +57,7 @@ final class NotifyAdminsOfDemotedApiKeyCreatorListener
             return;
         }
 
-        $this->notifyOtherAdmins($event->user, $this->affectedInstallationKeys($event), isRevoked: false);
+        $this->notifyOtherAdmins($creator, $this->affectedInstallationKeys($creator, $event), isRevoked: false);
     }
 
     /**
@@ -77,10 +87,10 @@ final class NotifyAdminsOfDemotedApiKeyCreatorListener
      *
      * @return Collection<int, ApiKey>
      */
-    private function affectedInstallationKeys(InstanceAdminDemotedEvent $event): Collection
+    private function affectedInstallationKeys(User $creator, InstanceAdminDemotedEvent $event): Collection
     {
         return ApiKey::query()
-            ->where('created_by', $event->user->getKey())
+            ->where('created_by', $creator->getKey())
             ->whereHas('ownerPrincipal', static fn (Builder $principals) => $principals->where('type', PrincipalTypeEnum::InstanceService))
             ->where('expires_at', '>', $event->demotedAt)
             ->whereNull('revoked_at')

@@ -7,6 +7,7 @@ use App\Ldap\DirectoryUser;
 use App\Models\User;
 use App\Services\LdapSettingsService;
 use App\Services\LdapUserSyncService;
+use App\Services\SettingsRepositoryService;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use LdapRecord\Container;
@@ -147,7 +148,9 @@ test('the scheduled job runs when nothing has been synced yet', function () {
  */
 test('the scheduled job runs when the stored last sync timestamp is unreadable', function () {
     enableLdapSettings();
-    app(LdapSettingsService::class)->markSyncedAt('not-a-timestamp');
+    $settings = app(LdapSettingsService::class)->raw();
+    $settings['last_synced_at'] = 'not-a-timestamp';
+    app(SettingsRepositoryService::class)->save([LdapSettingsService::SETTING_KEY => $settings]);
 
     DirectoryUser::create([
         'cn' => 'Recovered Person',

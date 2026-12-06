@@ -64,6 +64,11 @@ return [
      */
     'signing_key_bits' => 3072,
 
+    'signing_algorithm' => env('OIDC_SIGNING_ALGORITHM', 'RS256'),
+
+    // Passport encrypts authorization codes and refresh tokens with this secret.
+    'token_encryption_key' => env('OIDC_TOKEN_ENCRYPTION_KEY'),
+
     /*
      * Lifetime of a back-channel `logout_token` in seconds (OIDC Back-Channel Logout §2.4).
      */
@@ -73,6 +78,8 @@ return [
      * HTTP timeout when POSTing a logout_token to a client's back-channel URI.
      */
     'backchannel_logout_timeout' => (int) env('OIDC_BACKCHANNEL_LOGOUT_TIMEOUT', 5),
+
+    'backchannel_logout_allow_private_hosts' => env('OIDC_BACKCHANNEL_LOGOUT_ALLOW_PRIVATE_HOSTS') === true,
 
     /*
      * Queue attempts for each back-channel logout delivery.
@@ -93,14 +100,14 @@ return [
         'end_session_per_minute' => (int) env('OIDC_RATE_LIMIT_END_SESSION', 30),
         'introspect_per_minute' => (int) env('OIDC_RATE_LIMIT_INTROSPECT', 60),
         'device_per_minute' => (int) env('OIDC_RATE_LIMIT_DEVICE', 60),
-        'organization_invitations_per_minute' => (int) env('OIDC_RATE_LIMIT_ORG_INVITATIONS', 10),
-        'organization_creations_per_hour' => (int) env('OIDC_RATE_LIMIT_ORG_CREATIONS', 10),
+        'organisation_invitations_per_minute' => (int) env('OIDC_RATE_LIMIT_ORG_INVITATIONS', 10),
+        'organisation_creations_per_hour' => (int) env('OIDC_RATE_LIMIT_ORG_CREATIONS', 10),
         'password_reset_per_minute' => (int) env('OIDC_RATE_LIMIT_PASSWORD_RESET', 5),
     ],
 
     /**
      * How long an organisation invitation email link stays valid.
      */
-    'organization_invitation_ttl_days' => (int) env('OIDC_ORG_INVITATION_TTL_DAYS', 7),
+    'organisation_invitation_ttl_days' => (int) env('OIDC_ORG_INVITATION_TTL_DAYS', 7),
 
 ];

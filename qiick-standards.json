@@ -57,8 +57,8 @@
         "hasApiKeys": true,
         "hasSettings": true,
         "hasUserIdentities": false,
-        "organisationTable": "organizations",
-        "membershipTable": "organization_user",
+        "organisationTable": "organisations",
+        "membershipTable": "organisation_user",
         "openApiPath": "resources/openapi/admin-v1.json"
     },
     "access": {
@@ -89,6 +89,12 @@
             "decision": "knowledge/decisions/2026-11-22-ldap-lifecycle-identities-and-key-rechecks",
             "review_by": "2027-05-01",
             "issue": "https://github.com/qiick-io/signaculum-core/issues/219"
+        },
+        "C14": {
+            "reason": "The shared settings package adds the generated organisation_key to the unique key so a user may have a separate value per organisation. The instance uniqueness requirement is unchanged and is covered by C15 and ScopedSettingsMigrationTest.",
+            "decision": "Pre-RC adoption of qiick/laravel-settings",
+            "review_by": "2027-05-01",
+            "issue": "https://github.com/qiick-io/signaculum-core/issues/377"
         },
         "C23": {
             "reason": "Throttle-header contract moves into qiick/laravel-http-basics",

@@ -13,7 +13,7 @@ use App\Enums\WebhookEventEnum;
 use App\Http\Resources\ActivityLogResource;
 use App\Models\ApiKey;
 use App\Models\Client;
-use App\Models\Organization;
+use App\Models\Organisation;
 use App\Models\User;
 use App\Models\UserGroup;
 use App\Services\SettingsRepositoryService;
@@ -186,7 +186,7 @@ it('requires an explicit subject label arm for every activity-logged model', fun
         ->map(fn ($file): string => 'App\\Models\\'.$file->getFilenameWithoutExtension())
         ->filter(fn (string $class): bool => class_exists($class)
             && in_array(LogsApplicationActivityTrait::class, class_uses_recursive($class), true))
-        ->push(Organization::class)
+        ->push(Organisation::class)
         // qiick/laravel-outbound endpoints, logged by the webhook actions.
         ->push(WebhookEndpoint::class)
         ->unique()
@@ -202,7 +202,7 @@ it('requires an explicit subject label arm for every activity-logged model', fun
             User::class => User::factory()->make(['first_name' => 'Ada', 'last_name' => 'Lovelace']),
             Client::class => (new Client)->forceFill(['name' => 'Externa', 'id' => '00000000-0000-0000-0000-000000000001']),
             ApiKey::class => (new ApiKey)->forceFill(['name' => 'CI key', 'id' => 1]),
-            Organization::class => Organization::factory()->make(['name' => 'Acme', 'slug' => 'acme']),
+            Organisation::class => Organisation::factory()->make(['name' => 'Acme', 'slug' => 'acme']),
             WebhookEndpoint::class => (new WebhookEndpoint)->forceFill(['url' => 'https://hooks.example.com/label', 'id' => 1]),
             UserGroup::class => UserGroup::factory()->make(['name' => 'Operators']),
             default => throw new RuntimeException(
@@ -264,7 +264,7 @@ it('logs instance settings updates with keys only', function () {
         'app_name' => 'Logged HQ',
         'description' => 'Audit me',
         'report_bug_url' => '',
-        'activity_retention_days' => 90,
+        'activity_retention_days' => 400,
     ])->assertRedirect(route('instance.edit'));
 
     $activity = latestActivity('settings_updated');
@@ -343,12 +343,14 @@ it('ignores an unknown action filter', function () {
 
 it('cleans the activity log with the retention setting', function () {
     Date::setTestNow('2026-11-05 12:00:00');
-    app(SettingsRepositoryService::class)->save(['activity_retention_days' => 30]);
+    app(SettingsRepositoryService::class)->save(['activity_retention_days' => 400]);
 
+    $this->travel(-10)->days();
     activity()->log('recent');
-    Activity::query()->latest('id')->first()->forceFill(['created_at' => now()->subDays(10)])->save();
+    $this->travel(-410)->days();
     activity()->log('old');
-    Activity::query()->latest('id')->first()->forceFill(['created_at' => now()->subDays(40)])->save();
+    activity('auth')->log('held by the security retention floor');
+    Date::setTestNow('2026-11-05 12:00:00');
 
     $event = collect(app(Schedule::class)->events())
         ->first(fn ($scheduledEvent): bool => $scheduledEvent->description === 'activitylog:clean');
@@ -358,7 +360,7 @@ it('cleans the activity log with the retention setting', function () {
     $event->run(app());
 
     expect(Activity::query()->where('log_name', 'default')->pluck('description')->all())->toBe(['recent'])
-        ->and(Activity::query()->where('log_name', 'access')->count())->toBe(3);
+        ->and(Activity::query()->where('log_name', 'auth')->pluck('description')->all())->toContain('held by the security retention floor');
 });
 
 test('an instance admin can export activity logs as json and csv', function () {

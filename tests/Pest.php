@@ -3,18 +3,18 @@
 declare(strict_types=1);
 
 use App\Actions\CreateApiKeyAction;
-use App\Actions\EnsureOrganizationMembershipPrincipalAction;
+use App\Actions\EnsureOrganisationMembershipPrincipalAction;
 use App\Actions\UpdateLdapSettingsAction;
 use App\Data\ApiKeyData;
 use App\Data\LdapSettingsData;
 use App\Enums\ApiKeyScopeEnum;
 use App\Enums\LdapEncryptionEnum;
-use App\Enums\OrganizationRoleEnum;
+use App\Enums\OrganisationRoleEnum;
 use App\Enums\RoleEnum;
 use App\Enums\WebhookEventEnum;
 use App\Models\ApiKey;
-use App\Models\Organization;
-use App\Models\OrganizationMembership;
+use App\Models\Organisation;
+use App\Models\OrganisationMembership;
 use App\Models\SigningKey;
 use App\Models\User;
 use App\Services\SigningKeyService;
@@ -347,7 +347,7 @@ function assertDeviceFamilyRevoked(object $testCase, array $refreshedTokens): vo
 }
 
 /**
- * Parse an id_token and check its RS256 signature with the stored key of its `kid`.
+ * Parse an id_token and independently verify the algorithm advertised by its key.
  */
 function verifiedIdToken(string $idToken): UnencryptedToken
 {
@@ -358,7 +358,13 @@ function verifiedIdToken(string $idToken): UnencryptedToken
     /** @var UnencryptedToken $token */
     $signingKey = SigningKey::query()->where('kid', $token->headers()->get('kid'))->firstOrFail();
 
-    expect((new Validator)->validate($token, new SignedWith(new Sha256, InMemory::plainText($signingKey->public_key))))->toBeTrue();
+    $signer = match ($signingKey->algorithm) {
+        'RS256' => new Sha256,
+        'ES256' => new Lcobucci\JWT\Signer\Ecdsa\Sha256,
+        default => throw new RuntimeException('Unexpected signing algorithm.'),
+    };
+
+    expect((new Validator)->validate($token, new SignedWith($signer, InMemory::plainText($signingKey->public_key))))->toBeTrue();
 
     return $token;
 }
@@ -559,17 +565,17 @@ function fakeWebhookNetwork(array $hosts = ['hooks.example.com' => ['93.184.216.
  *
  * @param  array<string, mixed>  $attributes
  */
-function createOrganizationWithOwner(User $owner, array $attributes = []): Organization
+function createOrganisationWithOwner(User $owner, array $attributes = []): Organisation
 {
-    $organization = Organization::factory()->create($attributes);
+    $organisation = Organisation::factory()->create($attributes);
 
     organisationMembershipFixture([
-        'organization_id' => $organization->getKey(),
+        'organisation_id' => $organisation->getKey(),
         'user_id' => $owner->getKey(),
-        'roles' => [OrganizationRoleEnum::Owner->value],
+        'roles' => [OrganisationRoleEnum::Owner->value],
     ]);
 
-    return $organization;
+    return $organisation;
 }
 
 /**
@@ -664,14 +670,14 @@ function accessFixtureWrite(Model $subject, Closure $write): void
 /**
  * Attach the fixture's membership and enroll its live grant while preserving the original fixture data.
  *
- * @param  array{organization_id: string, user_id: int, roles: list<string>}  $attributes
+ * @param  array{organisation_id: string, user_id: int, roles: list<string>}  $attributes
  */
-function organisationMembershipFixture(array $attributes): OrganizationMembership
+function organisationMembershipFixture(array $attributes): OrganisationMembership
 {
-    return DB::transaction(function () use ($attributes): OrganizationMembership {
-        $membership = OrganizationMembership::query()->create($attributes);
-        app(EnsureOrganizationMembershipPrincipalAction::class)->execute(
-            Organization::query()->findOrFail($membership->organization_id),
+    return DB::transaction(function () use ($attributes): OrganisationMembership {
+        $membership = OrganisationMembership::query()->create($attributes);
+        app(EnsureOrganisationMembershipPrincipalAction::class)->execute(
+            Organisation::query()->findOrFail($membership->organisation_id),
             User::query()->findOrFail($membership->user_id),
         );
 
@@ -680,12 +686,12 @@ function organisationMembershipFixture(array $attributes): OrganizationMembershi
 }
 
 /** Creates a managed organisation and enrolls all listed fixture accounts in it. */
-function sharedOrganisationFixture(User $owner, User ...$members): Organization
+function sharedOrganisationFixture(User $owner, User ...$members): Organisation
 {
-    $organisation = createOrganizationWithOwner($owner);
+    $organisation = createOrganisationWithOwner($owner);
 
     foreach ($members as $member) {
-        organisationMembershipFixture(['organization_id' => $organisation->id, 'user_id' => $member->id, 'roles' => ['member']]);
+        organisationMembershipFixture(['organisation_id' => $organisation->id, 'user_id' => $member->id, 'roles' => ['member']]);
     }
 
     return $organisation;

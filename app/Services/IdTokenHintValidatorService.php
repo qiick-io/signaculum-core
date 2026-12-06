@@ -11,12 +11,8 @@ use DateTimeImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Str;
 use Lcobucci\JWT\Encoding\JoseEncoder;
-use Lcobucci\JWT\Signer\Key\InMemory;
-use Lcobucci\JWT\Signer\Rsa\Sha256;
 use Lcobucci\JWT\Token\Parser;
 use Lcobucci\JWT\UnencryptedToken;
-use Lcobucci\JWT\Validation\Constraint\SignedWith;
-use Lcobucci\JWT\Validation\Validator;
 use Throwable;
 
 /**
@@ -27,6 +23,10 @@ use Throwable;
  */
 final class IdTokenHintValidatorService
 {
+    public function __construct(
+        private readonly SigningKeyService $signingKeyService,
+    ) {}
+
     /**
      * @return array{subject: string, audience: list<string>, oidcSessionId: ?string, raw: UnencryptedToken}
      *
@@ -49,13 +49,11 @@ final class IdTokenHintValidatorService
         }
 
         $kid = $token->headers()->get('kid');
-        $signingKey = $this->signingKeyForKid(is_string($kid) ? $kid : null);
-        $publicKey = $signingKey?->public_key;
+        $signingKey = is_string($kid) && $kid !== '' && strlen($kid) <= 191
+            ? SigningKey::query()->where('kid', $kid)->first()
+            : null;
 
-        if ($signingKey === null || $publicKey === null || $publicKey === '' || ! (new Validator)->validate(
-            $token,
-            new SignedWith(new Sha256, InMemory::plainText($publicKey)),
-        )) {
+        if ($signingKey === null || ! $this->signingKeyService->hasValidSignature($signingKey, $token)) {
             throw new InvalidIdTokenHintException('The id_token_hint signature is invalid.');
         }
 
@@ -112,18 +110,6 @@ final class IdTokenHintValidatorService
 
         return $expiresAt instanceof DateTimeImmutable
             && $expiresAt < new DateTimeImmutable('@'.Date::now()->getTimestamp());
-    }
-
-    private function signingKeyForKid(?string $kid): ?SigningKey
-    {
-        $retiredAfter = Date::now()->subHours((int) config('oidc.signing_key_overlap_hours'));
-        $query = SigningKey::query()->published($retiredAfter);
-
-        if ($kid !== null) {
-            $query->where('kid', $kid);
-        }
-
-        return $query->latest('id')->first();
     }
 
     /**

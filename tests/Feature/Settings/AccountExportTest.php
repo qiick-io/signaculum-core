@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use App\Enums\OrganizationRoleEnum;
-use App\Models\Organization;
+use App\Enums\OrganisationRoleEnum;
+use App\Models\Organisation;
 use App\Models\User;
 
 test('a signed-in user downloads a JSON account export without secrets', function () {
@@ -13,15 +13,15 @@ test('a signed-in user downloads a JSON account export without secrets', functio
         'last_name' => 'User',
     ]);
 
-    $organization = Organization::factory()->create([
+    $organisation = Organisation::factory()->create([
         'name' => 'Export Org',
         'slug' => 'export-org',
     ]);
 
     organisationMembershipFixture([
-        'organization_id' => $organization->getKey(),
+        'organisation_id' => $organisation->getKey(),
         'user_id' => $user->getKey(),
-        'roles' => [OrganizationRoleEnum::Owner->value],
+        'roles' => [OrganisationRoleEnum::Owner->value],
     ]);
 
     $response = $this->actingAs($user)->get(route('profile.export'));

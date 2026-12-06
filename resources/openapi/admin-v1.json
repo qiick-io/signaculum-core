@@ -17,6 +17,144 @@
                 "scheme": "bearer",
                 "bearerFormat": "sig_<live|test>_<id><secret>"
             }
+        },
+        "schemas": {
+            "ApplicationInput": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "maxLength": 255
+                    },
+                    "redirect_uris": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "uri"
+                        }
+                    },
+                    "post_logout_redirect_uris": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "uri"
+                        }
+                    },
+                    "is_confidential": {
+                        "type": "boolean"
+                    },
+                    "is_first_party": {
+                        "type": "boolean"
+                    },
+                    "is_client_credentials_enabled": {
+                        "type": "boolean"
+                    },
+                    "is_device_authorization_enabled": {
+                        "type": "boolean"
+                    },
+                    "is_pushed_authorization_required": {
+                        "type": "boolean"
+                    },
+                    "frontchannel_logout_uri": {
+                        "type": ["string", "null"],
+                        "format": "uri",
+                        "maxLength": 2048
+                    },
+                    "is_frontchannel_logout_session_required": {
+                        "type": "boolean"
+                    },
+                    "backchannel_logout_uri": {
+                        "type": ["string", "null"],
+                        "format": "uri",
+                        "maxLength": 2048,
+                        "description": "Absolute HTTPS endpoint for back-channel logout on port 443. Omit the port or specify :443. Null disables delivery."
+                    },
+                    "is_backchannel_logout_session_required": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Whether the application requires sid in its logout token."
+                    }
+                },
+                "required": [
+                    "name",
+                    "redirect_uris",
+                    "is_confidential",
+                    "is_first_party"
+                ]
+            },
+            "Application": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "maxLength": 255
+                    },
+                    "redirect_uris": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "uri"
+                        }
+                    },
+                    "post_logout_redirect_uris": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "format": "uri"
+                        }
+                    },
+                    "is_confidential": {
+                        "type": "boolean"
+                    },
+                    "is_first_party": {
+                        "type": "boolean"
+                    },
+                    "is_client_credentials_enabled": {
+                        "type": "boolean"
+                    },
+                    "is_device_authorization_enabled": {
+                        "type": "boolean"
+                    },
+                    "is_pushed_authorization_required": {
+                        "type": "boolean"
+                    },
+                    "frontchannel_logout_uri": {
+                        "type": ["string", "null"],
+                        "format": "uri",
+                        "maxLength": 2048
+                    },
+                    "is_frontchannel_logout_session_required": {
+                        "type": "boolean"
+                    },
+                    "backchannel_logout_uri": {
+                        "type": ["string", "null"],
+                        "format": "uri",
+                        "maxLength": 2048,
+                        "description": "Absolute HTTPS endpoint for back-channel logout on port 443. Omit the port or specify :443. Null disables delivery."
+                    },
+                    "is_backchannel_logout_session_required": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Whether the application requires sid in its logout token."
+                    },
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "created_at": {
+                        "type": ["string", "null"],
+                        "format": "date-time"
+                    },
+                    "updated_at": {
+                        "type": ["string", "null"],
+                        "format": "date-time"
+                    },
+                    "plain_text_secret": {
+                        "type": "string",
+                        "description": "Included when the server creates or rotates a confidential client secret."
+                    }
+                }
+            }
         }
     },
     "security": [
@@ -154,17 +292,19 @@
                 }
             }
         },
-        "/api/v1/organizations/{organization}": {
+        "/api/v1/organizations/{organisation}": {
             "get": {
                 "summary": "Show organisation",
                 "parameters": [
                     {
-                        "name": "organization",
+                        "name": "organisation",
                         "in": "path",
                         "required": true,
                         "schema": {
-                            "type": "string"
-                        }
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "description": "Immutable organisation UUID."
                     }
                 ],
                 "responses": {
@@ -174,17 +314,19 @@
                 }
             }
         },
-        "/api/v1/organizations/{organization}/memberships": {
+        "/api/v1/organizations/{organisation}/memberships": {
             "get": {
                 "summary": "List memberships",
                 "parameters": [
                     {
-                        "name": "organization",
+                        "name": "organisation",
                         "in": "path",
                         "required": true,
                         "schema": {
-                            "type": "string"
-                        }
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "description": "Immutable organisation UUID."
                     }
                 ],
                 "responses": {
@@ -197,12 +339,14 @@
                 "summary": "Add membership",
                 "parameters": [
                     {
-                        "name": "organization",
+                        "name": "organisation",
                         "in": "path",
                         "required": true,
                         "schema": {
-                            "type": "string"
-                        }
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "description": "Immutable organisation UUID."
                     }
                 ],
                 "responses": {
@@ -212,17 +356,19 @@
                 }
             }
         },
-        "/api/v1/organizations/{organization}/memberships/{userId}": {
+        "/api/v1/organizations/{organisation}/memberships/{userId}": {
             "patch": {
                 "summary": "Update membership roles",
                 "parameters": [
                     {
-                        "name": "organization",
+                        "name": "organisation",
                         "in": "path",
                         "required": true,
                         "schema": {
-                            "type": "string"
-                        }
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "description": "Immutable organisation UUID."
                     },
                     {
                         "name": "userId",
@@ -244,12 +390,14 @@
                 "summary": "Remove membership",
                 "parameters": [
                     {
-                        "name": "organization",
+                        "name": "organisation",
                         "in": "path",
                         "required": true,
                         "schema": {
-                            "type": "string"
-                        }
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "description": "Immutable organisation UUID."
                     },
                     {
                         "name": "userId",
@@ -273,7 +421,22 @@
                 "summary": "List applications",
                 "responses": {
                     "200": {
-                        "description": "Paginated applications"
+                        "description": "Paginated applications",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/Application"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             },
@@ -281,7 +444,29 @@
                 "summary": "Create application",
                 "responses": {
                     "201": {
-                        "description": "Created application"
+                        "description": "Created application",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Application"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ApplicationInput"
+                            }
+                        }
                     }
                 }
             }
@@ -301,7 +486,19 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Application"
+                        "description": "Application",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Application"
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -321,7 +518,19 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "Application with plain_text_secret"
+                        "description": "Application with plain_text_secret",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Application"
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

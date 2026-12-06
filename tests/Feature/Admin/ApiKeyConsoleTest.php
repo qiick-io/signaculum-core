@@ -112,7 +112,7 @@ it('searches and paginates API keys by name', function (): void {
 
 it('filters installation and organisation keys on the account console', function (): void {
     $installationKey = consoleKey($this->admin, 'Instance integration');
-    $organisation = createOrganizationWithOwner($this->admin);
+    $organisation = createOrganisationWithOwner($this->admin);
 
     $this->actingAs($this->admin)
         ->post(route('admin.api-keys.store'), [
@@ -155,9 +155,9 @@ it('filters installation and organisation keys on the account console', function
 it('keeps the organisation boundary for non-instance managers on the account console', function (): void {
     $owner = User::factory()->create();
     $owner->givePermissionTo(PermissionEnum::CanShowApiKeys->value, PermissionEnum::CanManageApiKeys->value);
-    $organisation = createOrganizationWithOwner($owner);
+    $organisation = createOrganisationWithOwner($owner);
     consoleKey($this->admin, 'Instance integration');
-    $otherOrganisation = createOrganizationWithOwner($this->admin);
+    $otherOrganisation = createOrganisationWithOwner($this->admin);
 
     foreach ([[$owner, $organisation], [$this->admin, $otherOrganisation]] as [$issuer, $boundary]) {
         app(CreateApiKeyAction::class)->execute($issuer, new ApiKeyData(

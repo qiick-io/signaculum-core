@@ -43,13 +43,13 @@ test('an event is stored once per active endpoint subscribed to its type', funct
 test('a delivery about a person carries the user subject for erasure, an application event none', function (): void {
     existingWebhook(['events' => [
         WebhookEventEnum::UserCreated->value,
-        WebhookEventEnum::OrganizationMembershipChanged->value,
+        WebhookEventEnum::OrganisationMembershipChanged->value,
         WebhookEventEnum::ApplicationCreated->value,
     ]]);
     $user = User::factory()->create();
 
     app(WebhookDispatcherService::class)->dispatch(WebhookEventEnum::UserCreated, ['id' => $user->subject]);
-    app(WebhookDispatcherService::class)->dispatch(WebhookEventEnum::OrganizationMembershipChanged, ['user_id' => $user->subject]);
+    app(WebhookDispatcherService::class)->dispatch(WebhookEventEnum::OrganisationMembershipChanged, ['user_id' => $user->subject]);
     app(WebhookDispatcherService::class)->dispatch(WebhookEventEnum::ApplicationCreated, ['id' => 'client-1']);
 
     expect(WebhookDelivery::query()->pluck('subject_public_id', 'event_type')->all())->toBe([

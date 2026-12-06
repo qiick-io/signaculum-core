@@ -1,0 +1,107 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers;
+
+use App\Actions\CreateOrganisationAction;
+use App\Actions\DeleteOrganisationAction;
+use App\Actions\UpdateOrganisationAction;
+use App\Http\Requests\Organisations\StoreOrganisationRequest;
+use App\Http\Requests\Organisations\UpdateOrganisationRequest;
+use App\Models\Organisation;
+use App\Models\OrganisationMembership;
+use App\Models\User;
+use App\Services\Access\OrganisationPerimeterService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * Organisations the signed-in user belongs to (or all for instance admins).
+ */
+final class OrganisationController extends Controller
+{
+    public function index(Request $request, OrganisationPerimeterService $perimeter): Response
+    {
+        Gate::authorize('viewAny', Organisation::class);
+
+        /** @var User $user */
+        $user = $request->user();
+
+        $organisations = $perimeter->organisations($user)
+            ->orderBy('name')
+            ->get(['id', 'name', 'slug']);
+
+        return Inertia::render('organisations/index', [
+            'organisations' => $organisations,
+        ]);
+    }
+
+    public function store(StoreOrganisationRequest $request, CreateOrganisationAction $createOrganisationAction): RedirectResponse
+    {
+        Gate::authorize('create', Organisation::class);
+
+        /** @var User $user */
+        $user = $request->user();
+        $organisation = $createOrganisationAction->execute($request->toData(), $user);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Organisation created.')]);
+
+        return to_route('organisations.show', $organisation);
+    }
+
+    public function show(Request $request, Organisation $organisation): Response
+    {
+        Gate::authorize('view', $organisation);
+
+        $organisation->load(['memberships.user:id,first_name,last_name,email']);
+
+        return Inertia::render('organisations/show', [
+            'organisation' => [
+                'id' => $organisation->id,
+                'name' => $organisation->name,
+                'slug' => $organisation->slug,
+            ],
+            'members' => $organisation->memberships->map(function (OrganisationMembership $membership): array {
+                $member = $membership->user;
+
+                return [
+                    'user_id' => $membership->user_id,
+                    'name' => $member === null ? '' : trim("{$member->first_name} {$member->last_name}"),
+                    'email' => $member?->email,
+                    'roles' => $membership->roles,
+                ];
+            })->values(),
+            'can' => [
+                'manageMembers' => $request->user()?->can('manageMembers', $organisation) ?? false,
+            ],
+            'view' => 'members',
+        ]);
+    }
+
+    public function update(
+        UpdateOrganisationRequest $request,
+        Organisation $organisation,
+        UpdateOrganisationAction $updateOrganisationAction,
+    ): RedirectResponse {
+        $updateOrganisationAction->execute($organisation, $request->toData(), $request->user());
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Organisation updated.')]);
+
+        return to_route('organisations.settings', $organisation);
+    }
+
+    public function destroy(Organisation $organisation, DeleteOrganisationAction $deleteOrganisationAction): RedirectResponse
+    {
+        Gate::authorize('delete', $organisation);
+
+        $deleteOrganisationAction->execute($organisation);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Organisation deleted.')]);
+
+        return to_route('organisations.index');
+    }
+}

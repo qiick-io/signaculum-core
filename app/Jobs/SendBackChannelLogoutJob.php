@@ -5,124 +5,123 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Data\LogoutTokenRequestData;
+use App\Models\Client;
+use App\Rules\BackchannelLogoutUriRule;
 use App\Services\LogoutTokenService;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Foundation\Queue\Queueable;
-use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Http\Client\RequestException;
 use Illuminate\Queue\Jobs\SyncJob;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Qiick\Outbound\Http\HttpRequestOptions;
+use Qiick\Outbound\Http\OutboundHttpException;
+use Qiick\Outbound\Http\OutboundRequest;
+use Qiick\Outbound\Http\PinnedHttpClient;
+use Qiick\Outbound\Ssrf\UnsafeUrlException;
+use RuntimeException;
 use Throwable;
 
 /**
- * POST one `logout_token` to a client's back-channel logout URI.
- *
- * Retries with backoff so a temporarily down RP still receives the logout; a
- * permanent failure is logged and does not affect other clients' jobs.
- *
- * Queued only after the surrounding transaction commits, so a rolled-back logout or
- * deactivation notifies nobody. Unique per client and `sid` while queued: dispatching the same
- * logout again (a retried deactivation, two logout paths for one session) sends it once.
+ * Deliver the logout only after commit. The queue holds public identifiers;
+ * the worker reads the current endpoint and signs the JWT at delivery time.
  */
 final class SendBackChannelLogoutJob implements ShouldBeUnique, ShouldQueueAfterCommit
 {
     use Queueable;
 
-    /**
-     * How long the uniqueness lock outlives a job that never ran (seconds).
-     */
     public int $uniqueFor = 3600;
 
     public int $tries;
 
-    /**
-     * @var list<int>
-     */
+    /** @var list<int> */
     public array $backoff = [10, 30, 60];
 
     public function __construct(
         public readonly string $clientId,
-        public readonly string $backchannelLogoutUri,
         public readonly ?string $subject,
         public readonly ?string $oidcSessionId,
     ) {
         $this->tries = max(1, (int) config('oidc.backchannel_logout_tries', 3));
     }
 
-    /**
-     * A session without `sid` is identified by the subject, as in its logout token (§2.4).
-     */
+    /** A session without sid is identified by the public subject (§2.4). */
     public function uniqueId(): string
     {
         return $this->clientId.'|'.($this->oidcSessionId ?? 'sub:'.$this->subject);
     }
 
-    /**
-     * On an asynchronous queue a failed delivery throws, and the worker retries it with backoff.
-     *
-     * The sync queue runs the job inline, in the request that dispatched it (after the commit),
-     * with no retry: a throw there would stop the logouts of every other relying party still
-     * waiting in the same commit callbacks. Inline, the delivery is retried at once and a final
-     * failure is logged without throwing.
-     *
-     * Side effect: an HTTP POST to the client's back-channel logout URI.
-     */
-    public function handle(LogoutTokenService $logoutTokenService): void
+    public function handle(LogoutTokenService $logoutTokenService, PinnedHttpClient $http): void
     {
+        $uri = Client::query()->find($this->clientId)?->backchannel_logout_uri;
+
+        if ($uri === null || $uri === '' || str_contains($uri, '#')) {
+            return;
+        }
+
         $logoutToken = $logoutTokenService->issue(new LogoutTokenRequestData(
             clientId: $this->clientId,
             subject: $this->subject,
             oidcSessionId: $this->oidcSessionId,
         ));
 
-        if (! $this->job instanceof SyncJob) {
-            $this->deliver($logoutToken, attempts: 1);
+        $isInline = $this->job instanceof SyncJob;
+        $attempts = $isInline ? $this->tries : 1;
 
-            return;
-        }
+        for ($attempt = 1; $attempt <= $attempts; $attempt++) {
+            try {
+                $this->deliver($http, $uri, $logoutToken);
 
-        try {
-            $this->deliver($logoutToken, attempts: $this->tries);
-        } catch (ConnectionException|RequestException $exception) {
-            $this->failed($exception);
+                return;
+            } catch (UnsafeUrlException) {
+                Log::warning('Back-channel logout destination refused.', ['client_id' => $this->clientId]);
+
+                return;
+            } catch (RuntimeException $exception) {
+                if (! $isInline) {
+                    throw $exception;
+                }
+
+                if ($attempt === $attempts) {
+                    $this->failed($exception);
+                }
+            }
         }
     }
 
-    /**
-     * @throws ConnectionException when the client cannot be reached on the last attempt
-     * @throws RequestException when the client answers with an error on the last attempt
-     */
-    private function deliver(string $logoutToken, int $attempts): void
+    private function deliver(PinnedHttpClient $http, string $uri, #[\SensitiveParameter] string $logoutToken): void
     {
         $timeout = (int) config('oidc.backchannel_logout_timeout', 5);
 
-        $response = Http::asForm()
-            ->timeout($timeout)
-            ->connectTimeout($timeout)
-            ->retry($attempts, 100, throw: false)
-            ->post($this->backchannelLogoutUri, [
-                'logout_token' => $logoutToken,
-            ]);
+        try {
+            $response = $http->send(
+                'POST',
+                $uri,
+                static function (OutboundRequest $request) use ($logoutToken): void {
+                    $request->asForm(['logout_token' => $logoutToken]);
+                },
+                new HttpRequestOptions(
+                    timeoutSeconds: $timeout,
+                    connectTimeoutSeconds: $timeout,
+                    urlOptions: BackchannelLogoutUriRule::urlOptions(),
+                ),
+            );
+        } catch (OutboundHttpException) {
+            // Transport errors can include the full URL. Avoid keeping it in failed_jobs.
+            throw new RuntimeException('Back-channel logout transport failed.');
+        }
 
-        if ($response->failed()) {
+        if (! $response->successful()) {
             Log::warning('Back-channel logout delivery failed.', [
                 'client_id' => $this->clientId,
-                'uri' => $this->backchannelLogoutUri,
                 'status' => $response->status(),
             ]);
 
-            $response->throw();
+            throw new RuntimeException('Back-channel logout did not return a successful HTTP status.');
         }
     }
 
     public function failed(?Throwable $exception): void
     {
-        Log::error('Back-channel logout gave up after retries.', [
-            'client_id' => $this->clientId,
-            'uri' => $this->backchannelLogoutUri,
-            'message' => $exception?->getMessage(),
-        ]);
+        Log::error('Back-channel logout gave up after retries.', ['client_id' => $this->clientId]);
     }
 }

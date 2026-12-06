@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 use App\Actions\EnsureInstanceServicePrincipalAction;
 use App\Http\Resources\ActivityLogResource;
-use App\Models\Activity;
-use App\Models\OrganizationInvitation;
+use App\Models\OrganisationInvitation;
 use App\Models\Principal;
 use App\Models\User;
 use App\Models\UserGroup;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Http\Request;
+use Qiick\Audit\AuditContext;
+use Qiick\Audit\Models\Activity;
 use Qiick\Outbound\Models\WebhookEndpoint;
 
 /**
@@ -34,6 +35,8 @@ beforeEach(function (): void {
 it('shows a user causer, the subject and every recorded field', function (): void {
     $admin = User::factory()->create(['first_name' => 'Ada', 'last_name' => 'Admin', 'email' => 'ada@example.test']);
     $group = UserGroup::factory()->create(['name' => 'Operators']);
+    $httpRequest = Request::create('/admin/groups', server: ['REMOTE_ADDR' => '203.0.113.12', 'HTTP_USER_AGENT' => 'Audit fixture']);
+    AuditContext::rememberHttpRequest($httpRequest);
 
     activity()->causedBy($admin)->performedOn($group)->event('updated')->useLog('default')
         ->withProperties(['reason' => 'audit'])
@@ -48,10 +51,9 @@ it('shows a user causer, the subject and every recorded field', function (): voi
         ->and($row['log_name'])->toBe('default')
         ->and($row['created_at'])->toBe(now()->toIso8601String())
         ->and($row['changes'])->toBe([])
-        // The activity hook records the request's address and agent on every entry.
-        ->and($row['properties']['ip'])->toBe(request()->ip())->not->toBeNull()
-        ->and($row['properties']['user_agent'])->toBe(request()->userAgent())->not->toBeNull()
-        ->and($row['properties']['meta'])->toBe(['reason' => 'audit']);
+        ->and($row['properties']['ip'])->toBe('203.0.113.12')
+        ->and($row['properties']['user_agent'])->toBe('Audit fixture')
+        ->and($row['properties']['meta'])->toBe(['reason' => 'audit', 'actor_kind' => 'unattended']);
 });
 
 it('shows the Admin API service account as the causer, without an email', function (): void {
@@ -79,16 +81,16 @@ it('shows the attribute changes a model event recorded', function (): void {
         ->and($changes['old']['name'] ?? null)->toBe('Before');
 });
 
-it('shows no causer, subject, date, changes or properties for a bare system entry', function (): void {
-    DB::table('activity_log')->insert(['log_name' => 'default', 'description' => 'Bare entry']);
+it('gives a bare system entry a timestamp and leaves request and model properties empty', function (): void {
+    activity()->causedByAnonymous()->log('Bare entry');
 
     $row = activityLogRow(Activity::query()->latest('id')->firstOrFail());
 
     expect($row['causer'])->toBeNull()
         ->and($row['subject'])->toBeNull()
-        ->and($row['created_at'])->toBeNull()
+        ->and($row['created_at'])->toBe(now()->toIso8601String())
         ->and($row['changes'])->toBe([])
-        ->and($row['properties'])->toBe(['ip' => null, 'user_agent' => null, 'meta' => []]);
+        ->and($row['properties'])->toBe(['ip' => null, 'user_agent' => null, 'meta' => ['actor_kind' => 'unattended']]);
 });
 
 it('labels a subject by its trimmed name or url, and by its id when that is empty', function (): void {
@@ -101,5 +103,5 @@ it('labels a subject by its trimmed name or url, and by its id when that is empt
 });
 
 it('refuses to label a subject it has no arm for', function (): void {
-    subjectLabelOf(new OrganizationInvitation);
-})->throws(LogicException::class, 'No activity subject label for App\Models\OrganizationInvitation; add an arm in ActivityLogResource::subjectLabel().');
+    subjectLabelOf(new OrganisationInvitation);
+})->throws(LogicException::class, 'No activity subject label for App\Models\OrganisationInvitation; add an arm in ActivityLogResource::subjectLabel().');

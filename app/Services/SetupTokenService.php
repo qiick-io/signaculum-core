@@ -4,82 +4,102 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Models\Setting;
 use App\Models\User;
 use Closure;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Qiick\Settings\Contracts\SettingsContract;
+use Qiick\Settings\StaleSettingException;
 use SensitiveParameter;
 
 /**
- * Stores the first-run link in a private settings row. Provisioning and permanent
- * closure commit together, so failures leave the link available for retry.
+ * Compare-and-set the first-run link through the settings store. Provisioning
+ * and permanent closure commit together, so failures leave the link available.
  */
 final class SetupTokenService
 {
+    public const string SETTING_KEY = 'first_owner';
+
+    public const string SETTINGS_GROUP = 'setup';
+
     private const int TOKEN_LENGTH = 48;
 
-    private const array STATE_SETTING = [
-        'scope' => SettingsRepositoryService::SCOPE_INSTANCE,
-        'scope_id' => '',
-        'group' => 'setup',
-        'key' => 'first_owner',
-    ];
+    private const string HASH_ALGORITHM = 'sha256';
+
+    private const int SCHEMA_VERSION = 1;
+
+    public function __construct(private readonly SettingsContract $settings) {}
 
     public function isClosed(): bool
     {
-        return $this->state()->first()?->value === true || $this->hasUsers();
+        return $this->hasUsers() || ($this->state()['is_closed'] ?? false) === true;
     }
 
-    /** Replaces any pending link, storing only its digest and expiration. */
+    /** Replaces any pending link, storing only its tagged digest and expiration. */
     public function issue(): ?string
     {
-        return $this->withLockedState(function (Setting $setting): ?string {
-            if ($setting->value === true || $this->hasUsers()) {
-                return null;
-            }
+        try {
+            return DB::transaction(function (): ?string {
+                $revision = $this->settings->revision(self::SETTINGS_GROUP);
 
-            $token = Str::random(self::TOKEN_LENGTH);
-            $setting->update(['value' => [
-                'hash' => hash('sha256', $token),
-                'expires_at' => now()->addHour()->getTimestamp(),
-            ]]);
+                if ($this->isClosed()) {
+                    return null;
+                }
 
-            return $token;
-        });
+                $token = Str::random(self::TOKEN_LENGTH);
+                $this->settings->set([self::SETTING_KEY => json_encode([
+                    'hash' => hash(self::HASH_ALGORITHM, $token),
+                    'alg' => self::HASH_ALGORITHM,
+                    'schema_version' => self::SCHEMA_VERSION,
+                    'expires_at' => now()->addHour()->getTimestamp(),
+                ], JSON_THROW_ON_ERROR)], expectedRevision: $revision);
+
+                return $token;
+            }, attempts: 3);
+        } catch (StaleSettingException) {
+            // Another command issued or claimed the link after we read it.
+            return null;
+        }
     }
 
     public function isValid(#[SensitiveParameter] mixed $token): bool
     {
         return is_string($token) && strlen($token) === self::TOKEN_LENGTH
-            && $this->matches($this->state()->first()?->value, $token) && ! $this->hasUsers();
+            && $this->matches($this->state(), $token) && ! $this->hasUsers();
     }
 
     /**
-     * Rechecks the link under the write lock immediately before provisioning.
+     * Lock the settings revision before provisioning so only one claim can succeed.
      *
      * @param  Closure(): User  $provision
      */
     public function claim(Closure $provision, #[SensitiveParameter] string $token): ?User
     {
-        return $this->withLockedState(function (Setting $setting) use ($provision, $token): ?User {
-            if (! $this->matches($setting->value, $token) || $this->hasUsers()) {
-                return null;
-            }
+        try {
+            return DB::transaction(function () use ($provision, $token): ?User {
+                $revision = $this->settings->revision(self::SETTINGS_GROUP);
 
-            $owner = $provision();
-            $setting->update(['value' => true]);
+                if (! $this->isValid($token)) {
+                    return null;
+                }
 
-            return $owner;
-        });
+                $this->settings->set([self::SETTING_KEY => '{"is_closed":true}'], expectedRevision: $revision);
+
+                return $provision();
+            }, attempts: 3);
+        } catch (StaleSettingException) {
+            return null;
+        }
     }
 
-    private function matches(mixed $state, #[SensitiveParameter] string $token): bool
+    /** @param array<string, mixed> $state */
+    private function matches(array $state, #[SensitiveParameter] string $token): bool
     {
-        return is_array($state) && is_string($state['hash'] ?? null)
+        return is_string($state['hash'] ?? null)
+            && ($state['alg'] ?? null) === self::HASH_ALGORITHM
+            && ($state['schema_version'] ?? null) === self::SCHEMA_VERSION
             && is_int($state['expires_at'] ?? null) && $state['expires_at'] > now()->getTimestamp()
-            && hash_equals($state['hash'], hash('sha256', $token));
+            && hash_equals($state['hash'], hash(self::HASH_ALGORITHM, $token));
     }
 
     private function hasUsers(): bool
@@ -88,31 +108,12 @@ final class SetupTokenService
         return User::withTrashed()->useWritePdo()->exists();
     }
 
-    /** @return Builder<Setting> */
-    private function state(): Builder
+    /** @return array<string, mixed> */
+    private function state(): array
     {
-        return Setting::query()->useWritePdo()->where(self::STATE_SETTING);
-    }
+        $secret = $this->settings->secret(self::SETTING_KEY)?->reveal();
+        $state = $secret === null ? null : json_decode($secret, true, flags: JSON_THROW_ON_ERROR);
 
-    /**
-     * The upsert takes SQLite's write lock before reading. MySQL and PostgreSQL
-     * serialize issuance and claims on the same unique row.
-     *
-     * @template TResult
-     *
-     * @param  Closure(Setting): TResult  $operation
-     * @return TResult
-     */
-    private function withLockedState(Closure $operation): mixed
-    {
-        return DB::transaction(function () use ($operation): mixed {
-            Setting::query()->toBase()->upsert(
-                [self::STATE_SETTING],
-                array_keys(self::STATE_SETTING),
-                ['key'],
-            );
-
-            return $operation($this->state()->lockForUpdate()->firstOrFail());
-        }, attempts: 3);
+        return is_array($state) ? $state : [];
     }
 }

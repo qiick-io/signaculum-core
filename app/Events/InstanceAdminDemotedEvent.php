@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Events;
 
 use App\Enums\InstanceAdminDemotionReasonEnum;
-use App\Models\User;
 use App\Services\InstanceAdminDemotionService;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
@@ -24,7 +23,7 @@ final readonly class InstanceAdminDemotedEvent implements ShouldDispatchAfterCom
     use Dispatchable;
 
     public function __construct(
-        public User $user,
+        public string $userSubject,
         public InstanceAdminDemotionReasonEnum $reason,
         public CarbonImmutable $demotedAt,
     ) {}

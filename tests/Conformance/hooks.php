@@ -3,12 +3,12 @@
 declare(strict_types=1);
 
 use App\Actions\CreateApiKeyAction;
-use App\Actions\AddOrganizationMemberAction;
+use App\Actions\AddOrganisationMemberAction;
 use App\Actions\DeleteUserAction;
-use App\Enums\OrganizationRoleEnum;
-use App\Models\Activity;
+use App\Enums\OrganisationRoleEnum;
+use Qiick\Audit\Models\Activity;
 use App\Models\ErasureRequest;
-use App\Models\Organization;
+use App\Models\Organisation;
 use App\Models\Principal;
 use Qiick\Access\Enums\DeactivationReasonEnum;
 use Qiick\Outbound\Enums\WebhookDeliveryStatusEnum;
@@ -21,7 +21,7 @@ use App\Enums\LdapEncryptionEnum;
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
 use App\Enums\WebhookEventEnum;
-use App\Models\OrganizationMembership;
+use App\Models\OrganisationMembership;
 use App\Models\SigningKey;
 use App\Models\User;
 use App\Models\UserGroup;
@@ -66,7 +66,7 @@ return [
         $resolver = app(EffectivePermissionResolver::class);
         $actor = permissionReader();
         $instanceTeam = $teams->currentId();
-        $organisation = createOrganizationWithOwner($actor);
+        $organisation = createOrganisationWithOwner($actor);
 
         if (! $resolver->hasPermission($actor, PermissionEnum::CanShowUsers->value)) {
             throw new RuntimeException('The actor lacks the instance team assignment.');
@@ -107,17 +107,17 @@ return [
         $subject = $owner->subject;
         $databaseKey = (string) $owner->getKey();
         $apiKey = $created['apiKey'];
-        $organization = Organization::factory()->create();
-        app(AddOrganizationMemberAction::class)->execute($organization, $owner, [OrganizationRoleEnum::Member->value]);
+        $organisation = Organisation::factory()->create();
+        app(AddOrganisationMemberAction::class)->execute($organisation, $owner, [OrganisationRoleEnum::Member->value]);
         $principal = Principal::query()->where('user_id', $owner->getKey())->sole();
         existingWebhook(['events' => [WebhookEventEnum::UserUpdated->value]]);
         app(WebhookDispatcherService::class)->dispatch(WebhookEventEnum::UserUpdated, ['id' => $subject, 'email' => $email]);
         $delivery = WebhookDelivery::query()->where('subject_public_id', $subject)->sole();
 
         // A row someone else caused that names the person (an invitation to their email).
-        activity('organizations')->causedBy(User::factory()->create())->performedOn($organization)
-            ->event('organization_invitation_created')->withProperties(['email' => $email])->log('Invitation created');
-        $otherCausedId = Activity::query()->where('event', 'organization_invitation_created')->value('id');
+        activity('organisations')->causedBy(User::factory()->create())->performedOn($organisation)
+            ->event('organisation_invitation_created')->withProperties(['email' => $email])->log('Invitation created');
+        $otherCausedId = Activity::query()->where('event', 'organisation_invitation_created')->value('id');
 
         $activityIds = Activity::query()
             ->where('subject_type', $owner->getMorphClass())
@@ -505,7 +505,7 @@ return [
             throw new RuntimeException('Instance super-admin must resolve with zero organisations.');
         }
 
-        if (OrganizationMembership::query()->where('user_id', $superAdmin->getKey())->exists()) {
+        if (OrganisationMembership::query()->where('user_id', $superAdmin->getKey())->exists()) {
             throw new RuntimeException('Conformance super-admin fixture must have no organisations.');
         }
     },
@@ -610,9 +610,12 @@ return [
             syncIntervalMinutes: 60,
         ));
 
-        $rawBind = app(LdapSettingsService::class)->raw()['bind_password'] ?? null;
+        $bindPassword = DB::table('settings')->where('key', LdapSettingsService::BIND_PASSWORD_KEY)->first();
 
-        if (! is_string($rawBind) || $rawBind === '' || Crypt::decryptString($rawBind) !== 'ldap-bind-secret') {
+        if ($bindPassword === null || ! is_string($bindPassword->encryption)
+            || ! str_starts_with($bindPassword->encryption, 'v2:')
+            || str_contains((string) $bindPassword->value, 'ldap-bind-secret')
+            || app(LdapSettingsService::class)->decryptedBindPassword() !== 'ldap-bind-secret') {
             throw new RuntimeException('LDAP bind password must be encrypted at rest.');
         }
 

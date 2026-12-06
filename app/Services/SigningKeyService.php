@@ -6,137 +6,138 @@ namespace App\Services;
 
 use App\Actions\RotateSigningKeyAction;
 use App\Data\SigningKeyMaterialData;
+use App\Enums\SigningAlgorithmEnum;
 use App\Models\SigningKey;
 use Illuminate\Support\Facades\Date;
+use JsonException;
+use Lcobucci\JWT\Configuration;
+use Lcobucci\JWT\Signer\Key\InMemory;
+use Lcobucci\JWT\UnencryptedToken;
+use Lcobucci\JWT\Validation\Constraint\SignedWith;
 use RuntimeException;
+use Throwable;
 
 /**
- * Reads the id_token signing keys: the active key, and the public JWKS (RFC 7517) that
- * clients use to verify signatures, including retired keys inside the overlap window.
+ * Uses the stored algorithm for each signing key. Retired public keys support
+ * logout hints independently of the shorter JWKS publication window.
  */
 final class SigningKeyService
 {
-    public const string ALGORITHM = 'RS256';
+    public const int JWKS_CACHE_SECONDS = 300;
 
-    /**
-     * The key that signs new id_tokens. On a fresh install there is none yet, so the
-     * first call creates it.
-     *
-     * ponytail: lazy creation can race on the very first two concurrent logins and
-     * leave two active keys; both are published, and the newest one signs. Run
-     * `signaculum:rotate-signing-key` at install time to avoid it entirely.
-     */
+    public const int DISCOVERY_CACHE_SECONDS = 3600;
+
     public function activeKey(): SigningKey
     {
-        return SigningKey::query()->active()->latest('id')->first()
-            ?? app(RotateSigningKeyAction::class)->execute();
+        $activeKey = SigningKey::query()->active()->first();
+
+        if ($activeKey !== null && ! SigningKey::query()->staged()->where('activated_at', '<=', Date::now('UTC'))->exists()) {
+            return $activeKey;
+        }
+
+        return app(RotateSigningKeyAction::class)->execute(shouldStage: false);
     }
 
-    /**
-     * The JSON Web Key Set served at `jwks_uri`.
-     *
-     * @return array{keys: list<array{kty: string, use: string, alg: string, kid: string, n: string, e: string}>}
-     */
+    /** @return array{keys: list<array<string, string>>} */
     public function publicKeySet(): array
     {
-        $this->activeKey();
+        if (! SigningKey::query()->active()->exists()) {
+            $this->activeKey();
+        }
 
-        $retiredAfter = Date::now()->subHours((int) config('oidc.signing_key_overlap_hours'));
+        $retiredAfter = Date::now('UTC')->subHours((int) config('oidc.signing_key_overlap_hours'));
+        $keys = [];
 
-        $publishedKeys = SigningKey::query()->published($retiredAfter)->latest('id')->get();
+        foreach (SigningKey::query()->published($retiredAfter)->latest('id')->get() as $key) {
+            $algorithm = SigningAlgorithmEnum::tryFrom($key->algorithm);
+            $members = $algorithm === null ? null : $this->jwkMembers($algorithm, $key->public_key);
 
-        return [
-            'keys' => array_values($publishedKeys
-                ->map(fn (SigningKey $signingKey): array => $this->publicJwk($signingKey->kid, $signingKey->public_key))
-                ->all()),
-        ];
+            if ($members !== null) {
+                $keys[] = ['use' => 'sig', 'alg' => $key->algorithm, 'kid' => $key->kid, ...$members];
+            }
+        }
+
+        return ['keys' => $keys];
     }
 
-    /**
-     * Generate a new RSA key pair. The `kid` is the RFC 7638 JWK thumbprint, so it is
-     * derived from the key itself and never collides between keys.
-     *
-     * @throws RuntimeException when OpenSSL cannot generate or export the key
-     */
-    public function generateKeyMaterial(): SigningKeyMaterialData
+    public function signingConfiguration(SigningKey $key): Configuration
     {
-        $privateKey = openssl_pkey_new([
-            'private_key_type' => OPENSSL_KEYTYPE_RSA,
-            'private_key_bits' => (int) config('oidc.signing_key_bits'),
-        ]);
+        $algorithm = SigningAlgorithmEnum::tryFrom($key->algorithm);
+        $publicKey = $key->public_key;
 
-        if ($privateKey === false || ! openssl_pkey_export($privateKey, $privateKeyPem)) {
-            throw new RuntimeException('OpenSSL could not generate an RSA signing key.');
+        if ($algorithm === null || $this->jwkMembers($algorithm, $publicKey) === null
+            || $key->schema_version !== SigningKey::SCHEMA_VERSION) {
+            throw new RuntimeException('The active signing key has an unsupported format.');
         }
 
-        $keyDetails = openssl_pkey_get_details($privateKey);
+        $privateKey = $key->private_key;
 
-        if ($keyDetails === false) {
-            throw new RuntimeException('OpenSSL could not read the generated signing key.');
+        if ($privateKey === null || $privateKey === '' || $publicKey === '') {
+            throw new RuntimeException('The active signing key is missing key material.');
         }
 
-        $publicKeyPem = (string) $keyDetails['key'];
-
-        return new SigningKeyMaterialData(
-            kid: $this->thumbprint($publicKeyPem),
-            publicKeyPem: $publicKeyPem,
-            privateKeyPem: (string) $privateKeyPem,
+        return Configuration::forAsymmetricSigner(
+            $algorithm->signer(),
+            InMemory::plainText($privateKey),
+            InMemory::plainText($publicKey),
         );
     }
 
-    /**
-     * @return array{kty: string, use: string, alg: string, kid: string, n: string, e: string}
-     */
-    private function publicJwk(string $kid, string $publicKeyPem): array
+    public function hasValidSignature(SigningKey $key, UnencryptedToken $token): bool
     {
-        $rsaComponents = $this->rsaComponents($publicKeyPem);
+        $algorithm = SigningAlgorithmEnum::tryFrom($key->algorithm);
+        $publicKey = $key->public_key;
 
-        return [
-            'kty' => 'RSA',
-            'use' => 'sig',
-            'alg' => self::ALGORITHM,
-            'kid' => $kid,
-            'n' => $rsaComponents['n'],
-            'e' => $rsaComponents['e'],
-        ];
+        if ($algorithm === null || $publicKey === '' || $this->jwkMembers($algorithm, $publicKey) === null) {
+            return false;
+        }
+
+        try {
+            (new SignedWith($algorithm->signer(), InMemory::plainText($publicKey)))->assert($token);
+
+            return true;
+        } catch (Throwable) {
+            // Invalid JWT signatures and unreadable key material both fail closed.
+            return false;
+        }
     }
 
     /**
-     * RFC 7638 §3: SHA-256 over the required members in lexicographic order.
+     * RFC 7638 §3: hash the required JWK members in lexicographic order.
+     *
+     * @throws JsonException
      */
-    private function thumbprint(string $publicKeyPem): string
+    public function generateKeyMaterial(): SigningKeyMaterialData
     {
-        $rsaComponents = $this->rsaComponents($publicKeyPem);
+        $algorithm = SigningAlgorithmEnum::tryFrom((string) config('oidc.signing_algorithm'))
+            ?? throw new RuntimeException('Unsupported OIDC signing algorithm.');
+        $privateKey = openssl_pkey_new($algorithm->opensslOptions());
 
-        $canonicalJwk = sprintf('{"e":"%s","kty":"RSA","n":"%s"}', $rsaComponents['e'], $rsaComponents['n']);
+        if ($privateKey === false || ! openssl_pkey_export($privateKey, $privateKeyPem)) {
+            throw new RuntimeException('OpenSSL could not generate an OIDC signing key.');
+        }
 
-        return $this->base64UrlEncode(hash('sha256', $canonicalJwk, true));
+        $keyDetails = openssl_pkey_get_details($privateKey);
+        $jwk = $keyDetails === false ? null : $algorithm->jwkMembers($keyDetails);
+
+        if ($keyDetails === false || $jwk === null) {
+            throw new RuntimeException('OpenSSL could not read the generated signing key.');
+        }
+
+        return new SigningKeyMaterialData(
+            kid: SigningAlgorithmEnum::encode(hash('sha256', json_encode($jwk, JSON_THROW_ON_ERROR), true)),
+            algorithm: $algorithm->value,
+            publicKeyPem: $keyDetails['key'],
+            privateKeyPem: $privateKeyPem,
+        );
     }
 
-    /**
-     * Modulus and exponent of an RSA public key, base64url-encoded (RFC 7518 §6.3.1).
-     *
-     * @return array{n: string, e: string}
-     *
-     * @throws RuntimeException when the PEM is not an RSA public key
-     */
-    private function rsaComponents(string $publicKeyPem): array
+    /** @return array<string, string>|null */
+    private function jwkMembers(SigningAlgorithmEnum $algorithm, string $publicKeyPem): ?array
     {
         $publicKey = openssl_pkey_get_public($publicKeyPem);
         $keyDetails = $publicKey === false ? false : openssl_pkey_get_details($publicKey);
 
-        if ($keyDetails === false || ! isset($keyDetails['rsa']['n'], $keyDetails['rsa']['e'])) {
-            throw new RuntimeException('Stored signing key is not a valid RSA public key.');
-        }
-
-        return [
-            'n' => $this->base64UrlEncode((string) $keyDetails['rsa']['n']),
-            'e' => $this->base64UrlEncode((string) $keyDetails['rsa']['e']),
-        ];
-    }
-
-    private function base64UrlEncode(string $binary): string
-    {
-        return rtrim(strtr(base64_encode($binary), '+/', '-_'), '=');
+        return $keyDetails === false ? null : $algorithm->jwkMembers($keyDetails);
     }
 }

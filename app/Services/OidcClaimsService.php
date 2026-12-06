@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Enums\OidcScopeEnum;
-use App\Models\OrganizationMembership;
+use App\Models\OrganisationMembership;
 use App\Models\User;
 
 /**
@@ -102,8 +102,8 @@ final class OidcClaimsService
      */
     private function organisationClaimsFor(User $user): array
     {
-        $memberships = OrganizationMembership::query()
-            ->with('organization:id,slug')
+        $memberships = OrganisationMembership::query()
+            ->with('organisation:id,slug')
             ->where('user_id', $user->getKey())
             ->get();
 
@@ -111,15 +111,15 @@ final class OidcClaimsService
         $organisations = [];
 
         foreach ($memberships as $membership) {
-            $organization = $membership->organization;
+            $organisation = $membership->organisation;
 
-            if ($organization === null) {
+            if ($organisation === null) {
                 continue;
             }
 
             $organisations[] = [
-                'id' => $organization->id,
-                'slug' => $organization->slug,
+                'id' => $organisation->id,
+                'slug' => $organisation->slug,
                 'roles' => $membership->roles ?? [],
             ];
         }

@@ -8,6 +8,7 @@ use App\Data\ApplicationData;
 use App\Http\Requests\Concerns\ParsesApplicationRedirectUrisTrait;
 use App\Http\Requests\Concerns\ValidatesFrontchannelLogoutUriTrait;
 use App\Models\Client;
+use App\Rules\BackchannelLogoutUriRule;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
@@ -44,6 +45,8 @@ final class StoreApplicationRequest extends FormRequest
             'is_pushed_authorization_required' => ['required', 'boolean'],
             'frontchannel_logout_uri' => ['sometimes', 'nullable', 'string', 'max:2048'],
             'is_frontchannel_logout_session_required' => ['sometimes', 'boolean'],
+            'backchannel_logout_uri' => ['bail', 'sometimes', 'nullable', 'string', 'max:2048', app(BackchannelLogoutUriRule::class)],
+            'is_backchannel_logout_session_required' => ['sometimes', 'boolean'],
         ];
     }
 

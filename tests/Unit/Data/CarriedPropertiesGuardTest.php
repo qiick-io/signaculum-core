@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use App\Data\ApplicationData;
 use App\Data\Concerns\GuardsCarriedPropertiesTrait;
-use App\Data\OrganizationData;
+use App\Data\OrganisationData;
 
 /**
  * #186: the guard that makes a forgotten payload property loud, exercised failing.
@@ -67,14 +67,14 @@ it('says nothing when every payload property is carried', function (): void {
 it('lets both real payloads build themselves', function (): void {
     expect(ApplicationData::fromValidated(['name' => 'Probe', 'redirect_uris' => ['https://probe.test/cb']]))
         ->toBeInstanceOf(ApplicationData::class)
-        ->and(OrganizationData::fromValidated(['name' => 'Probe Corp']))
-        ->toBeInstanceOf(OrganizationData::class);
+        ->and(OrganisationData::fromValidated(['name' => 'Probe Corp']))
+        ->toBeInstanceOf(OrganisationData::class);
 });
 
 it('derives an organisation slug from the name when none is submitted', function (): void {
-    expect(OrganizationData::fromValidated(['name' => 'Probe Corp'])->slug)->toBe('probe-corp')
-        ->and(OrganizationData::fromValidated(['name' => 'Probe Corp', 'slug' => ''])->slug)->toBe('probe-corp')
-        ->and(OrganizationData::fromValidated(['name' => 'Probe Corp', 'slug' => 'chosen'])->slug)->toBe('chosen');
+    expect(OrganisationData::fromValidated(['name' => 'Probe Corp'])->slug)->toBe('probe-corp')
+        ->and(OrganisationData::fromValidated(['name' => 'Probe Corp', 'slug' => ''])->slug)->toBe('probe-corp')
+        ->and(OrganisationData::fromValidated(['name' => 'Probe Corp', 'slug' => 'chosen'])->slug)->toBe('chosen');
 });
 
 it('reads a redirect URI list the same way from a textarea and from a JSON array', function (mixed $submitted): void {

@@ -19,8 +19,9 @@ return new class extends Migration
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->foreignUuid('client_id')->index()->constrained('oauth_clients')->cascadeOnDelete();
             $table->string('oidc_session_id', 64)->index();
-            $table->timestamp('ended_at')->nullable();
-            $table->timestamps();
+            $table->dateTime('ended_at')->nullable();
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
 
             $table->unique(['user_id', 'client_id', 'oidc_session_id']);
         });

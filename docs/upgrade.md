@@ -63,11 +63,21 @@ Every released version lists **Upgrade notes** under its heading in [CHANGELOG.m
 For `1.0.0-beta.1` (first tagged release):
 
 - Fresh installs: `create-project` then `signaculum:install` (migrate is no longer part of `create-project`).
-- Trees installed from earlier `develop` snapshots: put this tag's code in place, `composer install`, then `signaculum:upgrade` so migrations apply (`activity_log`, `email_login_codes`, `organizations.is_mfa_required`, `webhooks` / `webhook_deliveries`, `api_keys`, and earlier OIDC / org tables).
+- Trees installed from earlier `develop` snapshots: put this tag's code in place, `composer install`, then `signaculum:upgrade` so migrations apply (`activity_log`, `email_login_codes`, `organisations.is_mfa_required`, `webhooks` / `webhook_deliveries`, `api_keys`, and earlier OIDC / org tables).
 - New dependency: `spatie/laravel-activitylog`.
 - Authentication & security settings replace the old `weak` / `medium` / `strong` password presets with granular fields. Re-save that page after upgrade if you relied on a stored preset; enable “Reject breached passwords” explicitly if you want the HIBP check (it is never implied).
 - Email-code login and outbound webhooks need a **queue worker**. Mail (verification, reset, invitations, email codes) and webhook delivery are queued.
 - Admin REST API keys are created under Settings → Account → API keys after upgrade; there is no seed key.
+
+## Pre-RC database reset
+
+The pre-RC build edits migrations that shipped in `v1.0.0-beta.1` and replaces the product activity log and settings migrations with the fleet packages' versions. Existing beta databases require a reset. Use the cutover procedure below with the pre-RC code and an empty database. Preserve the old database and configuration as a backup. Users, audit history, settings and other records from the old database stay in that backup and must be recreated where needed.
+
+Keep `APP_KEY` and the Passport keys. Set independent `OIDC_TOKEN_ENCRYPTION_KEY` and `PASSKEYS_USER_HANDLE_SECRET` values with at least 32 bytes each. Run `php artisan signaculum:check` before serving traffic. Re-register applications, webhooks and administrators after initializing the new database.
+
+### Breaking Admin API change for beta clients
+
+Update organisation detail and membership requests from `/api/v1/organizations/{slug}` to `/api/v1/organizations/{organisation_id}`. Get the immutable UUID from the `id` returned by `GET /api/v1/organizations` or `POST /api/v1/organizations`. Use that UUID for the organisation path parameter and keep the existing `/memberships` and `/{user_subject}` suffixes. A slug in the organisation path returns 404.
 
 ## Beta database cutover (`1.0.0-beta.2`)
 
@@ -101,7 +111,7 @@ For `1.0.0-beta.1` (first tagged release):
 
 ## After upgrade
 
-- Confirm `GET /health/ready` returns 200.
+- Run `php artisan signaculum:check` and confirm `GET /health/ready` returns 200.
 - Confirm a queue worker is running if you use mail or webhooks.
 - Spot-check discovery (`/.well-known/openid-configuration`) and a test login from a registered client.
 - If you rotated signing keys as part of maintenance, leave the overlap window in place — [Key rotation and backup](./key-rotation-and-backup.md).

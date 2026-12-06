@@ -23,7 +23,7 @@ $application->make(Kernel::class)->bootstrap();
 
 $alias = getenv('CONFORMANCE_ALIAS') ?: 'signaculum';
 $suiteBaseUrl = rtrim(getenv('CONFORMANCE_SUITE_PUBLIC_URL') ?: 'https://nginx:8443', '/');
-$backchannelBaseUrl = rtrim(getenv('CONFORMANCE_BACKCHANNEL_BASE_URL') ?: 'https://localhost:8443', '/');
+$backchannelBaseUrl = rtrim(getenv('CONFORMANCE_BACKCHANNEL_BASE_URL') ?: 'https://localhost', '/');
 $email = getenv('OIDC_TEST_USER') ?: 'conformance@signaculum.test';
 $password = getenv('OIDC_TEST_PASSWORD') ?: 'ConformanceTest-Password-1';
 

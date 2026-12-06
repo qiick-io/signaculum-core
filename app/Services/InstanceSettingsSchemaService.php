@@ -1,0 +1,36 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+use Qiick\Settings\Contracts\SettingsSchemaContract;
+use Qiick\Settings\Definition;
+
+/** Declares the product's typed settings and classifies its secrets. */
+final readonly class InstanceSettingsSchemaService implements SettingsSchemaContract
+{
+    public function __construct(private SettingsRepositoryService $settings) {}
+
+    public function definitions(): array
+    {
+        $definitions = [];
+
+        foreach ($this->settings->defaults() as $key => $default) {
+            $definition = match (true) {
+                is_bool($default) => Definition::bool($key),
+                is_int($default) => Definition::int($key),
+                is_array($default) => Definition::json($key),
+                default => Definition::string($key),
+            };
+
+            $definitions[] = $definition->default($default);
+        }
+
+        return [
+            ...$definitions,
+            Definition::string(LdapSettingsService::BIND_PASSWORD_KEY)->secret(),
+            Definition::string(SetupTokenService::SETTING_KEY)->in(SetupTokenService::SETTINGS_GROUP)->secret(),
+        ];
+    }
+}

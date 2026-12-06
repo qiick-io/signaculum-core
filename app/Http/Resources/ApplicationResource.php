@@ -31,6 +31,8 @@ final class ApplicationResource extends JsonResource
      *     is_pushed_authorization_required: bool,
      *     frontchannel_logout_uri: string|null,
      *     is_frontchannel_logout_session_required: bool,
+     *     backchannel_logout_uri: string|null,
+     *     is_backchannel_logout_session_required: bool,
      *     discovery_url: string,
      *     configure_command: string,
      *     created_at: string|null,
@@ -59,6 +61,8 @@ final class ApplicationResource extends JsonResource
             'is_pushed_authorization_required' => $application->requiresPushedAuthorizationRequests(),
             'frontchannel_logout_uri' => $application->frontchannel_logout_uri,
             'is_frontchannel_logout_session_required' => (bool) $application->is_frontchannel_logout_session_required,
+            'backchannel_logout_uri' => $application->backchannel_logout_uri,
+            'is_backchannel_logout_session_required' => (bool) $application->is_backchannel_logout_session_required,
             'discovery_url' => $discoveryUrl,
             'configure_command' => sprintf(
                 'php artisan oidc:configure %s --client-id=%s',

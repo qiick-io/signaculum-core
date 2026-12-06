@@ -26,7 +26,7 @@ use Qiick\ApiKeys\TokenCodec;
  * Creates an Admin REST API key owned by the singleton `instance_service` principal.
  *
  * Only an active instance admin may create one, with this product's instance scopes
- * (`users`, `organizations`, `applications`). `created_by` is the issuing admin;
+ * (`users`, `organisations`, `applications`). `created_by` is the issuing admin;
  * `owner_principal_id` is the instance service account (decision 2026-11-22 / #229). Every key
  * expires within the maximum lifetime of {@see ApiKeyLifetimeService}, counted from now.
  *

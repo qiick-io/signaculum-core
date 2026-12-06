@@ -36,7 +36,7 @@ final class WebhookDispatcherService
     public function dispatch(WebhookEventEnum $event, array $data): void
     {
         $subjectKey = match ($event) {
-            WebhookEventEnum::OrganizationMembershipChanged => 'user_id',
+            WebhookEventEnum::OrganisationMembershipChanged => 'user_id',
             WebhookEventEnum::ApplicationCreated, WebhookEventEnum::ApplicationDeleted => null,
             default => 'id',
         };

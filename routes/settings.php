@@ -21,9 +21,9 @@ use App\Http\Controllers\Settings\SecurityController;
 use App\Http\Controllers\Settings\SettingsPlaceholderController;
 use App\Http\Controllers\Settings\SidebarSettingsController;
 use App\Http\Controllers\Settings\WebhookController;
-use App\Models\Setting;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
+use Qiick\Settings\Models\Setting;
 
 Route::middleware(['auth'])->group(function () {
     Route::redirect('settings', '/settings/profile');

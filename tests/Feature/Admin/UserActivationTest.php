@@ -248,7 +248,7 @@ function deactivationTargetWithTwoBrowsers(): User
 
 test('a deactivation that fails half way changes nothing and notifies no relying party, so it can be retried', function () {
     syncPermissions();
-    Http::fake(['*.example.test/*' => Http::response('', 200)]);
+    $http = fakeWebhookNetwork(['rp-a.example.test' => ['93.184.216.34'], 'rp-b.example.test' => ['93.184.216.34']]);
     $target = deactivationTargetWithTwoBrowsers();
     $isFailing = true;
 
@@ -260,7 +260,7 @@ test('a deactivation that fails half way changes nothing and notifies no relying
 
     expect(fn () => app(DeactivateUserAction::class)->execute($target))->toThrow(RuntimeException::class);
 
-    Http::assertNothingSent();
+    $http->assertNothingSent();
     expect($target->fresh()?->is_active)->toBeTrue()
         ->and(ClientSession::query()->whereNull('ended_at')->count())->toBe(4)
         ->and(OidcSession::query()->whereNull('ended_at')->count())->toBe(2);
@@ -268,7 +268,7 @@ test('a deactivation that fails half way changes nothing and notifies no relying
     $isFailing = false;
     app(DeactivateUserAction::class)->execute($target->fresh());
 
-    Http::assertSentCount(4);
+    $http->assertSentCount(4);
     expect($target->fresh()?->is_active)->toBeFalse()
         ->and(ClientSession::query()->whereNull('ended_at')->count())->toBe(0)
         ->and(OidcSession::query()->whereNull('ended_at')->count())->toBe(0);
@@ -277,7 +277,7 @@ test('a deactivation that fails half way changes nothing and notifies no relying
 test('on the sync queue a relying party that fails its logout does not keep the others from theirs', function (Closure $failingResponse) {
     syncPermissions();
     config(['queue.default' => 'sync', 'oidc.backchannel_logout_tries' => 3]);
-    Http::fake([
+    $http = fakeWebhookNetwork(['rp-a.example.test' => ['93.184.216.34'], 'rp-b.example.test' => ['93.184.216.34']], [
         'rp-a.example.test/*' => $failingResponse,
         'rp-b.example.test/*' => Http::response('', 200),
     ]);
@@ -285,7 +285,7 @@ test('on the sync queue a relying party that fails its logout does not keep the 
 
     app(DeactivateUserAction::class)->execute($target);
 
-    $sentHosts = Http::recorded()->map(fn (array $exchange): string => parse_url($exchange[0]->url(), PHP_URL_HOST))->countBy()->all();
+    $sentHosts = $http->recorded()->map(fn (array $exchange): string => parse_url($exchange[0]->url(), PHP_URL_HOST))->countBy()->all();
 
     // Two browser sessions on each relying party; the failing one is tried three times each.
     expect($sentHosts)->toBe(['rp-a.example.test' => 6, 'rp-b.example.test' => 2])

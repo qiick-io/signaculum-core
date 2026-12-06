@@ -14,7 +14,7 @@ use Laravel\Passport\Passport;
  *
  * Used when a user joins an organisation that already requires MFA (#163) and when a password
  * change invalidates outstanding grants. Organisation-wide revocation on the MFA false → true
- * transition stays in {@see RevokeOrganizationMemberTokensAction}.
+ * transition stays in {@see RevokeOrganisationMemberTokensAction}.
  *
  * @return array{
  *     revoked_access_token_count: int,

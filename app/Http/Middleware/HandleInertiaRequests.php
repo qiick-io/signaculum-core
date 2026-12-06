@@ -5,17 +5,17 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use App\Enums\PermissionEnum;
-use App\Models\Activity;
 use App\Models\Client;
-use App\Models\Setting;
 use App\Models\User;
 use App\Services\ImpersonationService;
-use App\Services\OrganizationBrandingService;
+use App\Services\OrganisationBrandingService;
 use App\Services\SettingsRepositoryService;
 use App\Services\UserNotificationsService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 use Qiick\Access\EffectivePermissionResolver;
+use Qiick\Audit\Models\Activity;
+use Qiick\Settings\Models\Setting;
 
 /**
  * Shares Inertia props every page needs (auth user, branding, locale, flash)
@@ -71,7 +71,7 @@ class HandleInertiaRequests extends Middleware
                 'url' => 'https://github.com/qiick-io/signaculum-core/commit/'.$buildId,
             ],
             // Instance theme, with organisation logo/colour overrides when an org context is known.
-            'projectAppearance' => fn (): array => app(OrganizationBrandingService::class)->effectiveAppearance($request),
+            'projectAppearance' => fn (): array => app(OrganisationBrandingService::class)->effectiveAppearance($request),
             'auth' => (function () use ($request): array {
                 $user = $request->user();
                 $permissionResolver = app(EffectivePermissionResolver::class);

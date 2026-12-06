@@ -77,6 +77,18 @@ test('a nonce is required for openid requests', function () {
     expect(redirectQuery($response->headers->get('Location'))['error'])->toBe('invalid_request');
 });
 
+test('authorize refuses a 300 byte nonce before asking for consent', function () {
+    $this->actingAs(User::factory()->create());
+
+    $response = $this->get(authorizeUrl($this->client, $this->pkce['challenge'], ['nonce' => str_repeat('n', 300)]));
+    $response->assertRedirect();
+
+    expect(redirectQuery($response->headers->get('Location')))->toMatchArray([
+        'error' => 'invalid_request',
+        'state' => 'state-123',
+    ])->not->toHaveKey('code');
+});
+
 test('the nonce and PKCE rules can be relaxed for the conformance suite', function () {
     config(['oidc.require_pkce' => false, 'oidc.require_nonce' => false]);
     $this->actingAs(User::factory()->create());

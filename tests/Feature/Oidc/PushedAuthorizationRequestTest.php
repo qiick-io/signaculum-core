@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 use App\Enums\AuthenticationMethodEnum;
-use App\Enums\OrganizationRoleEnum;
+use App\Enums\OrganisationRoleEnum;
 use App\Models\Client;
-use App\Models\OrganizationMembership;
+use App\Models\OrganisationMembership;
 use App\Models\PushedAuthorizationRequest;
 use App\Models\User;
 use Illuminate\Support\Facades\Date;
@@ -50,6 +50,20 @@ test('PAR rows live in signaculum_pushed_authorization_requests not the oauth_ n
     expect(Schema::hasTable('signaculum_pushed_authorization_requests'))->toBeTrue()
         ->and(Schema::hasTable('oauth_pushed_authorization_requests'))->toBeFalse()
         ->and((new PushedAuthorizationRequest)->getTable())->toBe('signaculum_pushed_authorization_requests');
+});
+
+test('PAR request URIs are case exact in storage', function () {
+    foreach (['urn:ietf:params:oauth:request_uri:UPPER', 'urn:ietf:params:oauth:request_uri:upper'] as $uri) {
+        PushedAuthorizationRequest::query()->create([
+            'request_uri' => $uri,
+            'client_id' => $this->client->getKey(),
+            'parameters' => [],
+            'expires_at' => now()->addMinute(),
+        ]);
+    }
+
+    expect(PushedAuthorizationRequest::query()->where('request_uri', 'urn:ietf:params:oauth:request_uri:UPPER')->sole()->request_uri)
+        ->toBe('urn:ietf:params:oauth:request_uri:UPPER');
 });
 
 test('model:prune deletes spent and expired PAR rows and keeps live ones', function (): void {
@@ -142,6 +156,14 @@ test('PAR validates PKCE S256 before storing the request', function () {
 test('PAR validates nonce for openid before storing the request', function () {
     $this->post('/oauth/par', parPayload(['nonce' => null]))
         ->assertStatus(400)
+        ->assertJsonPath('error', 'invalid_request');
+
+    expect(PushedAuthorizationRequest::query()->count())->toBe(0);
+});
+
+test('PAR refuses a nonce longer than the authorization code schema before storing it', function () {
+    $this->post('/oauth/par', parPayload(['nonce' => str_repeat('n', 300)]))
+        ->assertBadRequest()
         ->assertJsonPath('error', 'invalid_request');
 
     expect(PushedAuthorizationRequest::query()->count())->toBe(0);
@@ -534,22 +556,22 @@ test('discovery keeps require_pushed_authorization_requests false when only some
 /*
  * `/oauth/par` carries no user session: it is registered in the `api` group, so
  * the organisation MFA gate (a `web` middleware keyed on route name) never runs
- * on it, and `oidc.par` is classified ungated in OrganizationRequireMfaTest.
+ * on it, and `oidc.par` is classified ungated in OrganisationRequireMfaTest.
  * Pushing a request must therefore not become a way around that gate: the
  * consent step the `request_uri` feeds is still `passport.authorizations.authorize`.
  */
 test('a pushed authorization request does not bypass the organisation MFA gate', function () {
     $owner = User::factory()->create();
     $member = User::factory()->withTwoFactor()->create();
-    $organization = createOrganizationWithOwner($owner, [
+    $organisation = createOrganisationWithOwner($owner, [
         'slug' => 'par-mfa-org',
         'is_mfa_required' => true,
     ]);
 
-    OrganizationMembership::query()->create([
-        'organization_id' => $organization->getKey(),
+    OrganisationMembership::query()->create([
+        'organisation_id' => $organisation->getKey(),
         'user_id' => $member->getKey(),
-        'roles' => [OrganizationRoleEnum::Member->value],
+        'roles' => [OrganisationRoleEnum::Member->value],
     ]);
 
     // The client pushes the request; no user is involved at this point.

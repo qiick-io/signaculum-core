@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Api\V1\ApplicationController;
 use App\Http\Controllers\Api\V1\OpenApiController;
-use App\Http\Controllers\Api\V1\OrganizationController;
-use App\Http\Controllers\Api\V1\OrganizationMembershipController;
+use App\Http\Controllers\Api\V1\OrganisationController;
+use App\Http\Controllers\Api\V1\OrganisationMembershipController;
 use App\Http\Controllers\Api\V1\UserController;
 use App\Http\Controllers\Api\V1\UserLifecycleController;
 use App\Http\Middleware\AuthenticateApiKeyMiddleware;
@@ -35,21 +35,21 @@ Route::prefix('v1')->group(function (): void {
         });
 
         Route::middleware([EnsureApiKeyScopeMiddleware::class.':organizations:read'])->group(function (): void {
-            Route::get('organizations', [OrganizationController::class, 'index'])->name('api.v1.organizations.index');
-            Route::get('organizations/{organization}', [OrganizationController::class, 'show'])
-                ->name('api.v1.organizations.show');
-            Route::get('organizations/{organization}/memberships', [OrganizationMembershipController::class, 'index'])
-                ->name('api.v1.organizations.memberships.index');
+            Route::get('organizations', [OrganisationController::class, 'index'])->name('api.v1.organisations.index');
+            Route::get('organizations/{organisation}', [OrganisationController::class, 'show'])
+                ->name('api.v1.organisations.show');
+            Route::get('organizations/{organisation}/memberships', [OrganisationMembershipController::class, 'index'])
+                ->name('api.v1.organisations.memberships.index');
         });
 
         Route::middleware([EnsureApiKeyScopeMiddleware::class.':organizations:write'])->group(function (): void {
-            Route::post('organizations', [OrganizationController::class, 'store'])->name('api.v1.organizations.store');
-            Route::post('organizations/{organization}/memberships', [OrganizationMembershipController::class, 'store'])
-                ->name('api.v1.organizations.memberships.store');
-            Route::patch('organizations/{organization}/memberships/{userId}', [OrganizationMembershipController::class, 'update'])
-                ->name('api.v1.organizations.memberships.update');
-            Route::delete('organizations/{organization}/memberships/{userId}', [OrganizationMembershipController::class, 'destroy'])
-                ->name('api.v1.organizations.memberships.destroy');
+            Route::post('organizations', [OrganisationController::class, 'store'])->name('api.v1.organisations.store');
+            Route::post('organizations/{organisation}/memberships', [OrganisationMembershipController::class, 'store'])
+                ->name('api.v1.organisations.memberships.store');
+            Route::patch('organizations/{organisation}/memberships/{userId}', [OrganisationMembershipController::class, 'update'])
+                ->name('api.v1.organisations.memberships.update');
+            Route::delete('organizations/{organisation}/memberships/{userId}', [OrganisationMembershipController::class, 'destroy'])
+                ->name('api.v1.organisations.memberships.destroy');
         });
 
         Route::middleware([EnsureApiKeyScopeMiddleware::class.':applications:read'])->group(function (): void {

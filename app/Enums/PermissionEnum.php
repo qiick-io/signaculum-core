@@ -17,7 +17,7 @@ namespace App\Enums;
  * | UserPolicy update (+ activation, lockout, 2FA reset, instance-admin toggle) | can-edit-users |
  * | UserPolicy impersonate | can-impersonate-users |
  * | ApplicationPolicy * | can-show/create/edit/delete-applications |
- * | OrganizationPolicy instance-admin bypass | can-manage-organizations |
+ * | OrganisationPolicy instance-admin bypass | can-manage-organizations |
  * | SettingPolicy update (instance settings, LDAP, webhooks, email templates, branding, security) | can-manage-settings |
  * | ApiKeyPolicy * (+ AuthenticateApiKeyMiddleware owner gate) | can-show-api-keys / can-manage-api-keys |
  * | ActivityPolicy viewAny | can-show-activity-logs |
@@ -44,7 +44,7 @@ enum PermissionEnum: string
     case CanEditApplications = 'can-edit-applications';
     case CanDeleteApplications = 'can-delete-applications';
 
-    case CanManageOrganizations = 'can-manage-organizations';
+    case CanManageOrganisations = 'can-manage-organizations';
 
     case CanManageSettings = 'can-manage-settings';
 

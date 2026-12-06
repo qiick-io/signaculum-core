@@ -27,7 +27,7 @@ Every qiick app keeps working standalone with local login. Signaculum is one sta
 |              |                                                                                                                                                                           |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Install**  | `composer create-project qiick/signaculum-core` · [Install](./docs/install.md) · [Upgrade](./docs/upgrade.md)                                                             |
-| **OIDC**     | [Protocol profile](./docs/oidc-profile.md) · [Clients](./docs/clients.md) · [Organisations](./docs/organizations.md) · [Keys & backup](./docs/key-rotation-and-backup.md) |
+| **OIDC**     | [Protocol profile](./docs/oidc-profile.md) · [Clients](./docs/clients.md) · [Organisations](./docs/organisations.md) · [Keys & backup](./docs/key-rotation-and-backup.md) |
 | **Security** | [SECURITY.md](./SECURITY.md) · [Password policy](./docs/password-policy.md) · [LDAP sync](./docs/ldap.md)                                                                 |
 | **Issues**   | [GitHub Issues](https://github.com/qiick-io/signaculum-core/issues)                                                                                                       |
 
@@ -114,7 +114,7 @@ The list the maintainer sets on `develop` and `main` is in [docs/required-checks
 - [Install](docs/install.md) · [Upgrade](docs/upgrade.md)
 - [OIDC profile](docs/oidc-profile.md) — implemented wire contract
 - [OIDC conformance](docs/conformance/openid.md) — OpenID Foundation suite in CI and locally ([`conformance/`](conformance/README.md))
-- [OIDC clients](docs/clients.md) · [Organisations](docs/organizations.md) · [Key rotation and backup](docs/key-rotation-and-backup.md)
+- [OIDC clients](docs/clients.md) · [Organisations](docs/organisations.md) · [Key rotation and backup](docs/key-rotation-and-backup.md)
 - [Admin REST API](docs/admin-api.md) — Bearer API keys, scopes, OpenAPI at `/api/v1/openapi.json`
 - [Outbound webhooks](docs/webhooks.md) — signed domain events with SSRF guard
 - [Password policy](docs/password-policy.md) — granular rules and optional HIBP k-anonymity check

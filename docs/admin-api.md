@@ -55,8 +55,7 @@ rotation and expiry notices are the fleet's, and Signaculum adds its owner rule 
    creation or rotation; the limit itself is allowed. A request without an expiry or past the
    limit is refused with `422` (the console form shows the error); the actions refuse it too.
    The console proposes an expiry 90 days ahead, or the configured maximum if it is lower.
-   A maximum outside 1–365 days stops the application at boot. An expiry sent with a timezone offset is converted to the application
-   timezone before it is checked and stored, and `api_keys.expires_at` is `NOT NULL`.
+   A maximum outside 1–365 days stops the application at boot. Signaculum converts submitted expiry offsets to UTC before checking and storing them. `api_keys.expires_at` is `NOT NULL`.
 10. **When the issuer loses instance access**, demotion and deactivation cause their installation
     keys to return `401 invalid_token` on the next request. The unexpired, unrevoked key records
     stay available for review. The other active super-admins get one mail per affected key with
@@ -90,9 +89,9 @@ divergence from the app-ui baseline: the identity provider gates its own resourc
 
 - `GET/POST /api/v1/users`, `GET/PATCH /api/v1/users/{id}`
 - `POST /api/v1/users/{id}/deactivate`, `POST /api/v1/users/{id}/reset-two-factor`
-- `GET/POST /api/v1/organizations`, `GET /api/v1/organizations/{slug}`
-- `GET/POST /api/v1/organizations/{slug}/memberships`
-- `PATCH/DELETE /api/v1/organizations/{slug}/memberships/{user_subject}`
+- `GET/POST /api/v1/organizations`, `GET /api/v1/organizations/{organisation_id}`
+- `GET/POST /api/v1/organizations/{organisation_id}/memberships`
+- `PATCH/DELETE /api/v1/organizations/{organisation_id}/memberships/{user_subject}`
 - `GET/POST /api/v1/applications`, `GET /api/v1/applications/{id}`
 - `POST /api/v1/applications/{id}/rotate-secret`
 
@@ -108,14 +107,14 @@ Every activity entry an Admin API request writes is attributable to the key that
   issuing membership principal.
 - `properties.api_key_id`: the key's public UUID, and `properties.api_key_prefix`: its public
   prefix (`sig_<env>_<id>`, as the console lists it);
-- `properties.api_key_created_by`: the id of the admin who created the key.
+- `properties.api_key_created_by`: the public subject UUID of the admin who created the key.
 
 `tests/Feature/Api/AdminApiAuditTest.php` calls every write route of the Admin API and fails when
 one writes no entry, or an entry without these fields; a new write route fails it until it is
 listed there.
 
 Create payloads are built into the same `*Data` object as the admin UI's form requests —
-`ApplicationData::fromValidated()`, `OrganizationData::fromValidated()` — and those refuse to build a
+`ApplicationData::fromValidated()`, `OrganisationData::fromValidated()` — and those refuse to build a
 payload whose property they do not carry, so a field added for the UI reaches the API or fails loudly.
 `tests/Feature/Api/AdminApiApplicationFieldParityTest.php` walks `ApplicationData`'s properties by
 reflection and asserts each one is accepted by the create validation and present in the API resource (#186).

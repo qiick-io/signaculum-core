@@ -6,7 +6,7 @@ import { login } from '@/routes';
 
 type AcceptInvitationProps = {
     status: 'guest' | 'ready' | 'expired';
-    organizationName: string | null;
+    organisationName: string | null;
     email: string;
     token: string;
 };
@@ -17,12 +17,12 @@ type AcceptInvitationProps = {
  */
 export default function AcceptInvitation({
     status,
-    organizationName,
+    organisationName,
     email,
     token,
 }: AcceptInvitationProps) {
     const { t } = useTranslation();
-    const name = organizationName ?? t('organizations.title');
+    const name = organisationName ?? t('organisations.title');
 
     const invitation =
         status === 'expired'

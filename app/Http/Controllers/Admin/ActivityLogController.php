@@ -8,13 +8,13 @@ use App\Enums\ActivityEventEnum;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ActivityLogRequest;
 use App\Http\Resources\ActivityLogResource;
-use App\Models\Activity;
 use App\Models\User;
 use App\Services\Access\OrganisationPerimeterService;
 use App\Services\ActivityLogService;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use Qiick\Audit\Models\Activity;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -169,7 +169,7 @@ final class ActivityLogController extends Controller
 
     /**
      * @return array{
-     *     id: int|string,
+     *     id: string,
      *     created_at: string|null,
      *     log_name: string|null,
      *     event: string|null,
@@ -190,7 +190,7 @@ final class ActivityLogController extends Controller
         $email = $causer instanceof User ? $causer->email : null;
 
         return [
-            'id' => $activity->id,
+            'id' => $activity->public_id,
             'created_at' => $activity->created_at?->toIso8601String(),
             'log_name' => $activity->log_name,
             'event' => $activity->event,

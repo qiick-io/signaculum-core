@@ -12,7 +12,6 @@ use App\Http\Middleware\AddIssuerToAuthorizationResponseMiddleware;
 use App\Http\Middleware\EnforceMaximumAuthenticationAgeMiddleware;
 use App\Http\Middleware\RejectUnsupportedRequestObjectMiddleware;
 use App\Http\Middleware\ResolvePushedAuthorizationRequestMiddleware;
-use App\Models\Activity as ActivityModel;
 use App\Models\ApiKey;
 use App\Models\Client;
 use App\Models\User;
@@ -32,6 +31,7 @@ use App\Services\Access\AccessTwoFactorPolicyService;
 use App\Services\Access\AccessTwoFactorResponderService;
 use App\Services\Access\OrganisationPerimeterService;
 use App\Services\Access\ResourceAccessGovernanceService;
+use App\Services\ActivityAnonymiserService;
 use App\Services\ActivityOrganisationResolverService;
 use App\Services\ApiKeyAuthorizerService;
 use App\Services\ApiKeyErasureRepositoryService;
@@ -41,7 +41,9 @@ use App\Services\ApiKeyRepositoryService;
 use App\Services\ApiKeyScopeVocabularyService;
 use App\Services\EmailTemplateService;
 use App\Services\InstanceAdminDemotionService;
+use App\Services\InstanceSettingsSchemaService;
 use App\Services\PendingAuthorizationService;
+use App\Services\SettingsActorService;
 use App\Services\SettingsRepositoryService;
 use App\Services\TokenFamilyService;
 use App\Services\WebhookDispatcherService;
@@ -92,7 +94,6 @@ use Qiick\Access\Laravel\SpatieTeamContext;
 use Qiick\Access\Principals\PrincipalDirectory;
 use Qiick\Access\Principals\UserDeletionGuard;
 use Qiick\Access\Resources\ResourceRegistryService;
-use Qiick\ApiKeys\ApiKeyAuditProperties;
 use Qiick\ApiKeys\ApiKeyAuthenticator;
 use Qiick\ApiKeys\Contracts\ApiKeyErasureRepositoryContract;
 use Qiick\ApiKeys\Contracts\ApiKeyRepositoryContract;
@@ -106,7 +107,11 @@ use Qiick\ApiKeys\FailedAttemptLimiter;
 use Qiick\ApiKeys\IpAllowlist;
 use Qiick\ApiKeys\TokenCodec;
 use Qiick\ApiKeys\UsageRecorder;
+use Qiick\Audit\Contracts\AuditAnonymiserContract;
+use Qiick\Audit\Models\Activity as ActivityModel;
 use Qiick\Outbound\Contracts\WebhookEndpointNoticeRecipientsContract;
+use Qiick\Settings\Contracts\SettingsActorResolverContract;
+use Qiick\Settings\Contracts\SettingsSchemaContract;
 use Spatie\Activitylog\Facades\Activity;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -126,7 +131,10 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->bind(AuthCodeRepository::class, OidcAuthCodeRepository::class);
         $this->app->bind(DeviceCodeRepository::class, OidcDeviceCodeRepository::class);
-        $this->app->singleton(SettingsRepositoryService::class);
+        $this->app->scoped(SettingsRepositoryService::class);
+        $this->app->tag(InstanceSettingsSchemaService::class, [SettingsSchemaContract::class]);
+        $this->app->bind(SettingsActorResolverContract::class, SettingsActorService::class);
+        $this->app->bind(AuditAnonymiserContract::class, ActivityAnonymiserService::class);
         // One instance per process, so a tracked change nested in another is reported once.
         $this->app->singleton(InstanceAdminDemotionService::class);
         $this->app->bind(WebhookEndpointNoticeRecipientsContract::class, WebhookEndpointNoticeRecipientsService::class);
@@ -197,6 +205,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Eloquent and vendor writers use PHP's default zone for offset-free DATETIME
+        // values. Apply display time zones only when formatting for a person.
+        date_default_timezone_set('UTC');
+
         // Fail closed if the configured API key lifetime is outside the fleet range.
         app(ApiKeyLifetimeService::class)->maximumLifetimeDays();
 
@@ -332,19 +344,19 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // Reserved for organisation invitation POSTs (S5); registered now so routes can attach it.
-        RateLimiter::for('organization-invitations', function (Request $request) {
+        RateLimiter::for('organisation-invitations', function (Request $request) {
             $identifier = $request->user()?->getAuthIdentifier() ?? $request->ip();
 
-            return Limit::perMinute((int) config('oidc.rate_limits.organization_invitations_per_minute', 10))
+            return Limit::perMinute((int) config('oidc.rate_limits.organisation_invitations_per_minute', 10))
                 ->by((string) $identifier);
         });
 
-        // Any verified user may create organisations (OrganizationPolicy::create), so a cap per
+        // Any verified user may create organisations (OrganisationPolicy::create), so a cap per
         // user keeps one account from filling the table or squatting slugs in bulk.
-        RateLimiter::for('organization-creations', function (Request $request) {
+        RateLimiter::for('organisation-creations', function (Request $request) {
             $identifier = $request->user()?->getAuthIdentifier() ?? $request->ip();
 
-            return Limit::perHour((int) config('oidc.rate_limits.organization_creations_per_hour', 10))
+            return Limit::perHour((int) config('oidc.rate_limits.organisation_creations_per_hour', 10))
                 ->by((string) $identifier);
         });
 
@@ -600,6 +612,15 @@ class AppServiceProvider extends ServiceProvider
     protected function configureOpenIdConnect(): void
     {
         Passport::useClientModel(Client::class);
+        Passport::encryptTokensUsing(static function (): string {
+            $key = config('oidc.token_encryption_key');
+
+            if (! is_string($key) || strlen($key) < 32) {
+                throw new \RuntimeException('Configure an independent OIDC_TOKEN_ENCRYPTION_KEY before serving OAuth tokens.');
+            }
+
+            return $key;
+        });
         Gate::policy(Client::class, ApplicationPolicy::class);
 
         // Short-lived access tokens and sliding refresh (RFC 9700); env ISO 8601 durations (#163).
@@ -702,46 +723,24 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Every activity also records the request IP and user agent.
+     * Resolve the organisation perimeter from the subject or the product's explicit scope.
      */
     protected function configureActivityLogging(): void
     {
         Gate::policy(ActivityModel::class, ActivityPolicy::class);
 
-        // An entry written during an Admin API request is caused by the key's service account
-        // (the instance_service principal) and names the key and the admin who created it, so
-        // every API action is attributable (decision 2026-11-22). Organisation-scoped actions
-        // also stamp `organisation_id` (fleet baseline).
         Activity::beforeLogging(function (ActivityModel $activity): void {
-            $apiKey = request()->attributes->get('apiKey');
-
-            if ($apiKey instanceof ApiKey && $apiKey->ownerPrincipal !== null) {
-                $activity->causer()->associate($apiKey->ownerPrincipal);
-            }
-
             $properties = collect($activity->properties ?? []);
             $organisationId = app(ActivityOrganisationResolverService::class)->resolve(
                 $activity->subject,
                 $properties->all(),
             );
 
-            if ($organisationId !== null) {
+            if ($organisationId !== null && $activity->organisation_id === null) {
                 $activity->organisation_id = $organisationId;
             }
 
-            $activity->properties = $properties->merge([
-                'ip' => request()->ip(),
-                'user_agent' => request()->userAgent(),
-                ...($apiKey instanceof ApiKey ? [
-                    'api_key_prefix' => $apiKey->key_prefix,
-                    'api_key_created_by' => $apiKey->created_by,
-                ] : []),
-            ]);
-
-            if ($apiKey instanceof ApiKey) {
-                // The package's audit contract: the key's public UUID, lower case, never the bigint.
-                $activity->properties = collect(ApiKeyAuditProperties::withApiKeyId($activity->properties->all(), $apiKey->public_id));
-            }
+            $activity->properties = $properties->except('organisation_id');
         });
     }
 

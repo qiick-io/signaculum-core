@@ -79,7 +79,7 @@ final class ApiKeyController extends Controller
         if (! $hasInstanceAccess) {
             $keys->whereNotNull('organisation_id')
                 ->where('owner_id', $actor->id)
-                ->whereIn('organisation_id', $this->perimeter->organisations($actor, 'manage')->select('organizations.id'));
+                ->whereIn('organisation_id', $this->perimeter->organisations($actor, 'manage')->select('organisations.id'));
         } elseif ($perimeter === self::PERIMETER_INSTALLATION) {
             $keys->whereNull('organisation_id');
         } elseif ($perimeter === self::PERIMETER_ORGANISATION) {

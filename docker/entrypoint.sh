@@ -7,6 +7,8 @@ mkdir -p storage/framework/{cache/data,sessions,views} storage/logs storage/app/
 chown -R www-data:www-data storage bootstrap/cache database 2>/dev/null || true
 chmod -R ug+rwx storage bootstrap/cache database 2>/dev/null || true
 
+php artisan signaculum:check --no-interaction
+
 if [[ -z "${APP_KEY:-}" ]]; then
   php artisan key:generate --force --ansi
 fi
