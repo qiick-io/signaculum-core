@@ -219,6 +219,7 @@ describe('operator warning', function () {
         Organization::factory()->create(['name' => 'Relaxed Org', 'is_mfa_required' => false]);
 
         $this->actingAs(instanceAdmin())
+            ->withSession(['auth.password_confirmed_at' => time()])
             ->get(route('instance.security.edit'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
@@ -230,6 +231,7 @@ describe('operator warning', function () {
         Organization::factory()->create(['is_mfa_required' => true]);
 
         $this->actingAs(instanceAdmin())
+            ->withSession(['auth.password_confirmed_at' => time()])
             ->get(route('instance.security.edit'))
             ->assertInertia(fn (Assert $page) => $page->where('unavailableSecondFactor', null));
     });

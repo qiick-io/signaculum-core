@@ -56,7 +56,7 @@ it('defaults to a local-only policy with breached-password checks off', function
 });
 
 it('shows the granular password policy fields to instance admins', function () {
-    $this->actingAs(passwordPolicyAdmin())
+    asPasswordConfirmedAdmin()
         ->get(route('instance.security.edit'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
@@ -81,13 +81,39 @@ it('derives no password_policy alias when discrete flags do not match a fleet en
 
     expect(app(SettingsRepositoryService::class)->passwordPolicy())->toBeNull();
 
-    $this->actingAs(passwordPolicyAdmin())
+    asPasswordConfirmedAdmin()
         ->get(route('instance.security.edit'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('instance.password_policy', null)
             ->where('instance.password_min_length', 8)
             ->where('instance.password_reject_compromised', true));
+});
+
+it('accepts a null password_policy alias when discrete flags are echoed back', function () {
+    asPasswordConfirmedAdmin()
+        ->put(route('instance.security.update'), granularSecurityPayload([
+            'password_policy' => null,
+            'password_min_length' => 8,
+            'password_require_mixed_case' => '0',
+            'password_require_numbers' => '0',
+            'password_require_symbols' => '0',
+            'password_reject_compromised' => '1',
+        ]))
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('instance.security.edit'));
+
+    $settings = app(SettingsRepositoryService::class);
+
+    expect($settings->passwordPolicy())->toBeNull()
+        ->and($settings->passwordMinLength())->toBe(8)
+        ->and($settings->rejectsCompromisedPasswords())->toBeTrue();
+});
+
+it('requires a recent password confirmation before opening authentication security settings', function () {
+    $this->actingAs(passwordPolicyAdmin())
+        ->get(route('instance.security.edit'))
+        ->assertRedirect(route('password.confirm'));
 });
 
 it('accepts the fleet password_policy alias and expands it into discrete flags', function () {

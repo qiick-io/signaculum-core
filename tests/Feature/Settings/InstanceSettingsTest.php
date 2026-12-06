@@ -43,7 +43,9 @@ dataset('instance settings writes', [
 ]);
 
 it('shows every instance settings page to instance admins', function (string $route, string $component) {
-    $this->actingAs(instanceAdmin())->get(route($route))
+    $this->actingAs(instanceAdmin())
+        ->withSession(['auth.password_confirmed_at' => time()])
+        ->get(route($route))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component($component));
 })->with('instance settings pages');
@@ -75,7 +77,9 @@ it('shows the defaults until a value is saved', function () {
             ->where('instance.description', null)
             ->where('instance.report_bug_url', null));
 
-    $this->actingAs($admin)->get(route('instance.security.edit'))
+    $this->actingAs($admin)
+        ->withSession(['auth.password_confirmed_at' => time()])
+        ->get(route('instance.security.edit'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('instance.password_min_length', 8)
             ->where('instance.password_require_mixed_case', false)

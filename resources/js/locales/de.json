@@ -435,6 +435,7 @@
             "emptyDescription": "Rollen über Benutzer und Gruppen zuweisen, bis diese Seite angebunden ist.",
             "empty": "Noch keine Rollen synchronisiert. signaculum:sync-permissions ausführen.",
             "systemBadge": "System",
+            "deletedOrganisation": "Gelöschte Organisation",
             "columns": {
                 "name": "Name",
                 "organisation": "Organisation",

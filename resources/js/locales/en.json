@@ -435,6 +435,7 @@
             "emptyDescription": "Assign roles from Users and Groups until this settings page is wired.",
             "empty": "No roles are synced yet. Run signaculum:sync-permissions.",
             "systemBadge": "System",
+            "deletedOrganisation": "Deleted organisation",
             "columns": {
                 "name": "Name",
                 "organisation": "Organisation",

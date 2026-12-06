@@ -435,6 +435,7 @@
             "emptyDescription": "Assegna i ruoli da Utenti e Gruppi fino a quando questa pagina non sarà collegata.",
             "empty": "Nessun ruolo sincronizzato. Esegui signaculum:sync-permissions.",
             "systemBadge": "Sistema",
+            "deletedOrganisation": "Organizzazione eliminata",
             "columns": {
                 "name": "Nome",
                 "organisation": "Organizzazione",

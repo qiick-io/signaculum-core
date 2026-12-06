@@ -68,7 +68,7 @@ export default function RolesSettingsPage({
             cell: ({ row }) =>
                 row.original.organisation_name ??
                 (row.original.organisation_id
-                    ? row.original.organisation_id
+                    ? t('settings.roles.deletedOrganisation')
                     : t('common.instanceWide')),
         },
         {

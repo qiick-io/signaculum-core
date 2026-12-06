@@ -85,7 +85,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::put('settings/localization', [InstanceLocalizationSettingsController::class, 'update'])->name('instance.localization.update');
         Route::redirect('settings/instance/localization', '/settings/localization');
 
-        Route::get('settings/authentication-security', [InstanceSecuritySettingsController::class, 'edit'])->name('instance.security.edit');
+        Route::get('settings/authentication-security', [InstanceSecuritySettingsController::class, 'edit'])
+            ->middleware(RequirePassword::class)
+            ->name('instance.security.edit');
         Route::put('settings/authentication-security', [InstanceSecuritySettingsController::class, 'update'])
             ->middleware(RequirePassword::class)
             ->name('instance.security.update');
