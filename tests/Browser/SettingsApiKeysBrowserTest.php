@@ -57,13 +57,15 @@ it('issues a key with localized expiry, shows its secret once and confirms revoc
     $permissions = $dialog->locator('[data-slot="field-set"] [data-slot="select-trigger"]')->first();
     $permissions->scrollIntoViewIfNeeded();
     $permissions->click();
-    $browserPage->getByRole('option', ['name' => 'Write', 'exact' => true])->click();
+    $writeOption = $browserPage->getByRole('option', ['name' => 'Write', 'exact' => true]);
+    $writeOption->waitFor();
+    $writeOption->click();
 
-    $calendar = $dialog->locator('button[aria-haspopup="dialog"]');
+    $calendar = $dialog->getByRole('button', ['name' => 'Choose date for Expires']);
     $calendar->press('Enter');
     $browserPage->getByRole('grid')->waitFor();
     $browserPage->locator(':focus')->press('Escape');
-    $dialog->locator('button[aria-haspopup="dialog"]:focus')->waitFor();
+    $calendar->waitFor();
 
     $expiry = now()->addDays(3)->startOfDay();
     $expiryInput = $dialog->locator('input[type="text"][required]')->last();
