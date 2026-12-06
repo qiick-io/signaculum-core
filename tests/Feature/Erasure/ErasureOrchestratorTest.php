@@ -21,6 +21,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Laravel\Passport\Passport;
 use Qiick\Audit\AuditContext;
+use Qiick\Audit\Contracts\AuditAnonymiserContract;
+use Qiick\Audit\Data\ErasureSubjectData;
+use Qiick\Audit\Data\MorphReferenceData;
 use Qiick\Audit\Models\Activity;
 use Qiick\Outbound\Models\WebhookDelivery;
 
@@ -283,6 +286,27 @@ it('scrubs the person from audit rows someone else caused', function (): void {
         ->and($rows[0]->properties['ip'])->toBe('203.0.113.8')
         // `_` is a LIKE wildcard: a similar address of someone else stays.
         ->and($rows[1]->properties['email'])->toBe('erase_me@example.test');
+});
+
+it('scrubs anonymous login references without breaking the audit chain and respects legal holds', function (): void {
+    $user = User::factory()->createQuietly();
+    $subject = new ErasureSubjectData([MorphReferenceData::of($user)], '[erased]', [$user->email]);
+    $held = activity('auth')->causedByAnonymous()->event('failed')
+        ->withProperties(['identifier' => $user->email])->log('Held failed login');
+    $eligible = activity('auth')->causedByAnonymous()->event('failed')
+        ->withProperties(['identifier' => $user->email])->log('Failed login');
+    DB::table($held->getTable())->where('id', $held->id)->update(['retain_until' => now()->addDay()]);
+    $this->artisan('audit:seal')->assertSuccessful();
+
+    $anonymiser = app(AuditAnonymiserContract::class);
+
+    expect($anonymiser->anonymise($subject)->rows)->toBe(1)
+        ->and($held->refresh()->properties['identifier'])->toBe($user->email)
+        ->and($eligible->refresh()->properties['identifier'])->toBe('[erased]')
+        ->and($anonymiser->anonymise($subject)->rows)->toBe(0);
+
+    $this->artisan('audit:seal')->assertSuccessful();
+    $this->artisan('audit:verify')->assertSuccessful();
 });
 
 it('removes the memberships and survives a taken tombstone value', function (): void {
