@@ -54,7 +54,9 @@ it('issues a key with localized expiry, shows its secret once and confirms revoc
     $dialog = $browserPage->getByRole('dialog');
     $dialog->locator('#api-key-create-form-name')->fill('Browser integration');
     expect($dialog->locator('input[name="organisation_id"]')->count())->toBe(1);
-    $dialog->getByRole('combobox')->first()->click();
+    $permissions = $dialog->locator('[data-slot="field-set"] [data-slot="select-trigger"]')->first();
+    $permissions->scrollIntoViewIfNeeded();
+    $permissions->click();
     $browserPage->getByRole('option', ['name' => 'Write', 'exact' => true])->click();
 
     $calendar = $dialog->locator('button[aria-haspopup="dialog"]');
