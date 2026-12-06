@@ -11,7 +11,7 @@ use App\Ldap\DirectoryUser;
 use App\Models\User;
 use App\Services\LdapSettingsService;
 use App\Services\LdapUserSyncService;
-use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use LdapRecord\Container;
@@ -170,8 +170,12 @@ test('bind password is encrypted and never returned or logged', function () {
     $raw = app(LdapSettingsService::class)->raw();
     $forEdit = app(LdapSettingsService::class)->forEdit();
 
-    expect($raw['bind_password'])->not->toBe('super-secret-bind-password')
-        ->and(Crypt::decryptString((string) $raw['bind_password']))->toBe('super-secret-bind-password')
+    $storedSecret = DB::table('settings')->where('key', LdapSettingsService::BIND_PASSWORD_KEY)->sole();
+
+    expect($raw)->not->toHaveKey('bind_password')
+        ->and($storedSecret->encryption)->toStartWith('v2:')
+        ->and($storedSecret->value)->not->toContain('super-secret-bind-password')
+        ->and(app(LdapSettingsService::class)->decryptedBindPassword())->toBe('super-secret-bind-password')
         ->and($forEdit)->not->toHaveKey('bind_password')
         ->and($forEdit['has_bind_password'])->toBeTrue();
 
@@ -182,7 +186,7 @@ test('bind password is encrypted and never returned or logged', function () {
 
     expect($settingsActivity)->not->toBeNull()
         ->and(json_encode($settingsActivity?->properties))->not->toContain('super-secret-bind-password')
-        ->and(json_encode($settingsActivity?->properties))->not->toContain((string) $raw['bind_password']);
+        ->and(json_encode($settingsActivity?->properties))->not->toContain((string) $storedSecret->value);
 
     $logger->shouldNotHaveReceived('info', fn (...$arguments): bool => str_contains(json_encode($arguments) ?: '', 'super-secret-bind-password'));
     $logger->shouldNotHaveReceived('debug', fn (...$arguments): bool => str_contains(json_encode($arguments) ?: '', 'super-secret-bind-password'));
@@ -194,13 +198,13 @@ test('empty bind password on save keeps the existing ciphertext', function () {
         'bindPassword' => 'first-secret',
     ]);
 
-    $firstCipher = app(LdapSettingsService::class)->raw()['bind_password'];
+    $firstCipher = DB::table('settings')->where('key', LdapSettingsService::BIND_PASSWORD_KEY)->value('value');
 
     enableLdapSettings([
         'bindPassword' => null,
     ]);
 
-    expect(app(LdapSettingsService::class)->raw()['bind_password'])->toBe($firstCipher)
+    expect(DB::table('settings')->where('key', LdapSettingsService::BIND_PASSWORD_KEY)->value('value'))->toBe($firstCipher)
         ->and(app(LdapSettingsService::class)->decryptedBindPassword())->toBe('first-secret');
 });
 

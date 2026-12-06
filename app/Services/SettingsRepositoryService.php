@@ -122,10 +122,9 @@ final class SettingsRepositoryService
      */
     public function all(): array
     {
-        /** @var array<string, mixed> $values */
-        $values = $this->store->all(self::GROUP_APP);
-
-        return $values;
+        // Instance settings have no inherited scopes. The package's edit snapshot
+        // loads the group once even inside a transaction and redacts secret values.
+        return array_intersect_key($this->store->forEdit(self::GROUP_APP), $this->defaults());
     }
 
     /**
@@ -174,10 +173,15 @@ final class SettingsRepositoryService
      */
     public function brandingUrls(): array
     {
-        $url = function (string $asset): ?string {
-            $path = $this->string(self::BRANDING_ASSETS[$asset]);
+        $settings = $this->all();
+        $url = static function (string $asset) use ($settings): ?string {
+            $path = $settings[self::BRANDING_ASSETS[$asset]];
 
-            return $path === null ? null : route('branding.show', ['asset' => $asset, 'v' => pathinfo($path, PATHINFO_FILENAME)]);
+            if (! is_string($path) || trim($path) === '') {
+                return null;
+            }
+
+            return route('branding.show', ['asset' => $asset, 'v' => pathinfo(trim($path), PATHINFO_FILENAME)]);
         };
 
         return ['logoUrl' => $url('logo'), 'logoDarkUrl' => $url('logo-dark'), 'faviconUrl' => $url('favicon')];

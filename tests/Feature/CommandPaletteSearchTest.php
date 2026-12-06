@@ -16,7 +16,7 @@ it('searches organisations the signed-in user may open', function (): void {
         ->getJson('/search?query=Acme')
         ->assertOk()
         ->assertJsonFragment([
-            'id' => 'organisations:'.$organisation->slug,
+            'id' => 'organisations:'.$organisation->id,
             'label' => 'Acme Labs',
             'url' => '/organisations/'.$organisation->id,
         ]);

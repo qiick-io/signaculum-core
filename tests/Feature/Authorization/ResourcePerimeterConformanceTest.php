@@ -80,8 +80,8 @@ it('keeps neighbouring administration, activity and export records unobservable'
             return [
                 'ids' => array_column($rows, 'id'),
                 'total' => count($rows),
-                'includesVisible' => in_array($visible->id, array_column($rows, 'id'), true),
-                'includesHidden' => in_array($hidden->id, array_column($rows, 'id'), true),
+                'includesVisible' => in_array($visible->public_id, array_column($rows, 'id'), true),
+                'includesHidden' => in_array($hidden->public_id, array_column($rows, 'id'), true),
             ];
         },
         'organisations.index' => fn (): array => [
@@ -98,11 +98,11 @@ it('keeps neighbouring administration, activity and export records unobservable'
         'admin.users.index' => ['ids' => [$localUser->id], 'total' => 1],
         'admin.users.update' => ['status' => 404],
         'admin.activity-logs.index' => [
-            'ids' => [$visible->id], 'total' => 1, 'foreignMatches' => 0,
+            'ids' => [$visible->public_id], 'total' => 1, 'foreignMatches' => 0,
             'userOptions' => User::query()->whereKey([$actor->id, $localUser->id])->orderBy('first_name')->orderBy('last_name')->pluck('id')->all(),
         ],
         'admin.activity-logs.export' => [
-            'ids' => [$visible->id],
+            'ids' => [$visible->public_id],
             'total' => 1,
             'includesVisible' => true,
             'includesHidden' => false,
