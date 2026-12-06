@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Combobox validation wiring; agent create form resets abandoned type/organisation choices; organisation field keeps required semantics; local Combobox carries app-ui #414 contracts ahead of the pin (#381).
+- Combobox validation wiring; agent create form resets abandoned type/organisation choices; organisation field keeps required semantics (#381).
 
 ### Changed
 

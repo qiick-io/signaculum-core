@@ -1,13 +1,13 @@
-import { Form, Head, router } from "@inertiajs/react";
-import { Ban, Bot, Plus } from "lucide-react";
-import { useMemo, useState } from "react";
-import { useTranslation } from "react-i18next";
-import { ConfirmDestructiveDialog } from "@/components/confirm-destructive-dialog";
-import Heading from "@/components/heading";
-import { PageLayout } from "@/components/layout/page-layout";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Form, Head, router } from '@inertiajs/react';
+import { Ban, Bot, Plus } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ConfirmDestructiveDialog } from '@/components/confirm-destructive-dialog';
+import Heading from '@/components/heading';
+import { PageLayout } from '@/components/layout/page-layout';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
     Dialog,
     DialogContent,
@@ -15,31 +15,31 @@ import {
     DialogFooter,
     DialogHeader,
     DialogTitle,
-} from "@/components/ui/dialog";
+} from '@/components/ui/dialog';
 import {
     Field,
     FieldDescription,
     FieldError,
     FieldGroup,
     FieldLabel,
-} from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+} from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import {
     Select,
     SelectContent,
     SelectItem,
     SelectTrigger,
     SelectValue,
-} from "@/components/ui/select";
-import { Combobox } from "@/components/admin/combobox";
-import { useClipboard } from "@/hooks/use-clipboard";
-import AppLayout from "@/layouts/app-layout";
+} from '@/components/ui/select';
+import { Combobox } from '@/components/admin/combobox';
+import { useClipboard } from '@/hooks/use-clipboard';
+import AppLayout from '@/layouts/app-layout';
 import {
     destroy as destroyAgent,
     index as agentsIndex,
     store as storeAgent,
-} from "@/routes/admin/agents";
-import type { BreadcrumbItem } from "@/types";
+} from '@/routes/admin/agents';
+import type { BreadcrumbItem } from '@/types';
 
 type AgentRow = {
     id: string;
@@ -76,14 +76,14 @@ export default function AdminAgentsIndex({
     issuedCredentials = null,
 }: Props) {
     const { t } = useTranslation();
-    const defaultAgentType = types[0] ?? "";
+    const defaultAgentType = types[0] ?? '';
     const [agentType, setAgentType] = useState(defaultAgentType);
-    const [agentOrganisationId, setAgentOrganisationId] = useState("");
+    const [agentOrganisationId, setAgentOrganisationId] = useState('');
     const organisationOptions = useMemo(
         () => [
             {
-                value: "",
-                label: t("admin.agents.organisationPlaceholder"),
+                value: '',
+                label: t('admin.agents.organisationPlaceholder'),
             },
             ...organisations.map((organisation) => ({
                 value: organisation.id,
@@ -94,7 +94,7 @@ export default function AdminAgentsIndex({
     );
     const resetCreateFormChoices = () => {
         setAgentType(defaultAgentType);
-        setAgentOrganisationId("");
+        setAgentOrganisationId('');
     };
     const [, copy] = useClipboard();
     const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -103,7 +103,7 @@ export default function AdminAgentsIndex({
     const [isSuspending, setIsSuspending] = useState(false);
 
     const breadcrumbs: BreadcrumbItem[] = useMemo(
-        () => [{ title: t("admin.agents.title"), href: agentsIndex.url() }],
+        () => [{ title: t('admin.agents.title'), href: agentsIndex.url() }],
         [t],
     );
 
@@ -120,37 +120,37 @@ export default function AdminAgentsIndex({
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={t("admin.agents.head")} />
+            <Head title={t('admin.agents.head')} />
             <PageLayout>
                 <div className="space-y-6">
                     <div className="flex items-start justify-between gap-4">
                         <Heading
-                            title={t("admin.agents.title")}
-                            description={t("admin.agents.description")}
+                            title={t('admin.agents.title')}
+                            description={t('admin.agents.description')}
                         />
                         <Button
                             type="button"
                             onClick={() => setIsCreateOpen(true)}
                         >
                             <Plus />
-                            {t("admin.agents.add")}
+                            {t('admin.agents.add')}
                         </Button>
                     </div>
 
                     {issuedCredentials ? (
                         <Alert>
                             <AlertTitle>
-                                {t("admin.agents.secretTitle")}
+                                {t('admin.agents.secretTitle')}
                             </AlertTitle>
                             <AlertDescription className="space-y-2">
                                 {(
                                     [
                                         [
-                                            t("admin.agents.clientId"),
+                                            t('admin.agents.clientId'),
                                             issuedCredentials.client_id,
                                         ],
                                         [
-                                            t("admin.agents.clientSecret"),
+                                            t('admin.agents.clientSecret'),
                                             issuedCredentials.client_secret,
                                         ],
                                     ] as const
@@ -169,7 +169,7 @@ export default function AdminAgentsIndex({
                                             size="sm"
                                             onClick={() => copy(value)}
                                         >
-                                            {t("common.copy")}
+                                            {t('common.copy')}
                                         </Button>
                                     </div>
                                 ))}
@@ -179,7 +179,7 @@ export default function AdminAgentsIndex({
 
                     {agents.length === 0 ? (
                         <p className="text-sm text-muted-foreground">
-                            {t("admin.agents.empty")}
+                            {t('admin.agents.empty')}
                         </p>
                     ) : (
                         <ul className="space-y-3">
@@ -203,7 +203,7 @@ export default function AdminAgentsIndex({
                                         </p>
                                         {agent.owner_name ? (
                                             <p className="text-sm text-muted-foreground">
-                                                {t("admin.agents.owner", {
+                                                {t('admin.agents.owner', {
                                                     name: agent.owner_name,
                                                 })}
                                             </p>
@@ -218,13 +218,13 @@ export default function AdminAgentsIndex({
                                         <Badge
                                             variant={
                                                 agent.is_active
-                                                    ? "default"
-                                                    : "outline"
+                                                    ? 'default'
+                                                    : 'outline'
                                             }
                                         >
                                             {agent.is_active
-                                                ? t("admin.agents.active")
-                                                : t("admin.agents.suspended")}
+                                                ? t('admin.agents.active')
+                                                : t('admin.agents.suspended')}
                                         </Badge>
                                         {agent.is_active ? (
                                             <Button
@@ -237,7 +237,7 @@ export default function AdminAgentsIndex({
                                             >
                                                 <Ban />
                                                 <span className="sr-only">
-                                                    {t("admin.agents.suspend")}
+                                                    {t('admin.agents.suspend')}
                                                 </span>
                                             </Button>
                                         ) : null}
@@ -255,11 +255,11 @@ export default function AdminAgentsIndex({
                             setAgentToSuspend(null);
                         }
                     }}
-                    title={t("admin.agents.suspendTitle", {
-                        name: agentToSuspend?.name ?? "",
+                    title={t('admin.agents.suspendTitle', {
+                        name: agentToSuspend?.name ?? '',
                     })}
-                    description={t("admin.agents.suspendDescription")}
-                    confirmLabel={t("admin.agents.suspend")}
+                    description={t('admin.agents.suspendDescription')}
+                    confirmLabel={t('admin.agents.suspend')}
                     confirming={isSuspending}
                     onConfirm={() => {
                         if (agentToSuspend) {
@@ -282,10 +282,10 @@ export default function AdminAgentsIndex({
                     <DialogContent>
                         <DialogHeader>
                             <DialogTitle>
-                                {t("admin.agents.createTitle")}
+                                {t('admin.agents.createTitle')}
                             </DialogTitle>
                             <DialogDescription>
-                                {t("admin.agents.formDescription")}
+                                {t('admin.agents.formDescription')}
                             </DialogDescription>
                         </DialogHeader>
                         <Form
@@ -304,7 +304,7 @@ export default function AdminAgentsIndex({
                                     <FieldGroup>
                                         <Field>
                                             <FieldLabel htmlFor="agent-name">
-                                                {t("common.name")}
+                                                {t('common.name')}
                                             </FieldLabel>
                                             <Input
                                                 id="agent-name"
@@ -317,7 +317,7 @@ export default function AdminAgentsIndex({
                                         </Field>
                                         <Field>
                                             <FieldLabel htmlFor="agent-type">
-                                                {t("admin.agents.type")}
+                                                {t('admin.agents.type')}
                                             </FieldLabel>
                                             <>
                                                 <input
@@ -355,7 +355,7 @@ export default function AdminAgentsIndex({
                                         </Field>
                                         <Field>
                                             <FieldLabel htmlFor="agent-organisation">
-                                                {t("admin.agents.organisation")}
+                                                {t('admin.agents.organisation')}
                                             </FieldLabel>
                                             <Combobox
                                                 id="agent-organisation"
@@ -373,7 +373,7 @@ export default function AdminAgentsIndex({
                                                 }
                                                 aria-describedby={
                                                     errors.organisation_id
-                                                        ? "agent-organisation-error"
+                                                        ? 'agent-organisation-error'
                                                         : undefined
                                                 }
                                                 className="w-full"
@@ -384,7 +384,7 @@ export default function AdminAgentsIndex({
                                         </Field>
                                         <Field>
                                             <FieldLabel htmlFor="agent-owner-email">
-                                                {t("admin.agents.ownerEmail")}
+                                                {t('admin.agents.ownerEmail')}
                                             </FieldLabel>
                                             <Input
                                                 id="agent-owner-email"
@@ -393,7 +393,7 @@ export default function AdminAgentsIndex({
                                             />
                                             <FieldDescription>
                                                 {t(
-                                                    "admin.agents.ownerEmailHint",
+                                                    'admin.agents.ownerEmailHint',
                                                 )}
                                             </FieldDescription>
                                             <FieldError>
@@ -409,13 +409,13 @@ export default function AdminAgentsIndex({
                                                 setIsCreateOpen(false)
                                             }
                                         >
-                                            {t("common.cancel")}
+                                            {t('common.cancel')}
                                         </Button>
                                         <Button
                                             type="submit"
                                             disabled={processing}
                                         >
-                                            {t("admin.agents.add")}
+                                            {t('admin.agents.add')}
                                         </Button>
                                     </DialogFooter>
                                 </>
