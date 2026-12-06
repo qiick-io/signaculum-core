@@ -5,14 +5,17 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
+use App\Models\Organization;
 use App\Models\Role;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
 
 /**
  * Access → Roles: read-only catalogue of Spatie roles and their permission counts.
  * Create/edit stays on Users and Groups (Signaculum organisation access model).
+ * Spatie teams are on (`organisation_id`), so the list includes an organisation column.
  */
 final class RolesSettingsController extends Controller
 {
@@ -23,15 +26,38 @@ final class RolesSettingsController extends Controller
             ->withCount('permissions')
             ->orderBy('name')
             ->paginate(perPage: $this->perPage($request))
-            ->withQueryString()
-            ->through(static fn (Role $role): array => [
+            ->withQueryString();
+
+        /** @var Collection<string, string> $organisationNamesById */
+        $organisationNamesById = Organization::query()
+            ->whereIn(
+                'id',
+                collect($roles->items())
+                    ->pluck('organisation_id')
+                    ->filter()
+                    ->unique()
+                    ->values()
+                    ->all(),
+            )
+            ->pluck('name', 'id');
+
+        $roles = $roles->through(static function (Role $role) use ($organisationNamesById): array {
+            $organisationId = $role->getAttribute('organisation_id');
+            $organisationKey = is_string($organisationId) ? $organisationId : null;
+
+            return [
                 'id' => $role->id,
                 'name' => $role->name,
                 'guard_name' => $role->guard_name,
                 'is_system' => (bool) $role->is_system,
+                'organisation_id' => $organisationKey,
+                'organisation_name' => $organisationKey !== null
+                    ? ($organisationNamesById[$organisationKey] ?? null)
+                    : null,
                 'permissions_count' => $role->permissions_count,
                 'permissions' => $role->permissions->pluck('name')->values()->all(),
-            ]);
+            ];
+        });
 
         return Inertia::render('settings/roles', [
             'roles' => $roles,

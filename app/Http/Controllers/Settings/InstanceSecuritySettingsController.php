@@ -46,12 +46,11 @@ final class InstanceSecuritySettingsController extends Controller
             'two_factor_required',
             'email_code_login_enabled',
         ]);
-        // Derived alias for fleet clients that still read `password_policy`; UI keeps discrete flags.
+        // Exact fleet alias only (null when flags are custom); UI keeps discrete flags.
         $instance['password_policy'] = $this->settings->passwordPolicy();
 
         return Inertia::render('settings/authentication-security', [
             'instance' => $instance,
-            'passwordPolicies' => SettingsRepositoryService::PASSWORD_POLICIES,
             'unavailableSecondFactor' => $this->secondFactorAvailabilityService->isAnyMethodEnabled() ? null : [
                 'mfaRequiredOrganizationNames' => $this->secondFactorAvailabilityService->unsatisfiableOrganizationNames(),
             ],

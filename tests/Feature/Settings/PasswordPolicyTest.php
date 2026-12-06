@@ -19,6 +19,13 @@ function passwordPolicyAdmin(): User
     return User::factory()->instanceAdmin()->create();
 }
 
+/** Confirmed password session required by RequirePassword on the security PUT. */
+function asPasswordConfirmedAdmin(): mixed
+{
+    return test()->actingAs(passwordPolicyAdmin())
+        ->withSession(['auth.password_confirmed_at' => time()]);
+}
+
 function granularSecurityPayload(array $overrides = []): array
 {
     return [
@@ -49,7 +56,7 @@ it('defaults to a local-only policy with breached-password checks off', function
 });
 
 it('shows the granular password policy fields to instance admins', function () {
-    $this->actingAs(passwordPolicyAdmin())
+    asPasswordConfirmedAdmin()
         ->get(route('instance.security.edit'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
@@ -60,11 +67,57 @@ it('shows the granular password policy fields to instance admins', function () {
             ->where('instance.password_require_symbols', false)
             ->where('instance.password_reject_compromised', false)
             ->where('instance.password_policy', 'weak')
-            ->where('passwordPolicies', SettingsRepositoryService::PASSWORD_POLICIES));
+            ->missing('passwordPolicies'));
+});
+
+it('derives no password_policy alias when discrete flags do not match a fleet enum exactly', function () {
+    app(SettingsRepositoryService::class)->save([
+        'password_min_length' => 8,
+        'password_require_mixed_case' => false,
+        'password_require_numbers' => false,
+        'password_require_symbols' => false,
+        'password_reject_compromised' => true,
+    ]);
+
+    expect(app(SettingsRepositoryService::class)->passwordPolicy())->toBeNull();
+
+    asPasswordConfirmedAdmin()
+        ->get(route('instance.security.edit'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('instance.password_policy', null)
+            ->where('instance.password_min_length', 8)
+            ->where('instance.password_reject_compromised', true));
+});
+
+it('accepts a null password_policy alias when discrete flags are echoed back', function () {
+    asPasswordConfirmedAdmin()
+        ->put(route('instance.security.update'), granularSecurityPayload([
+            'password_policy' => null,
+            'password_min_length' => 8,
+            'password_require_mixed_case' => '0',
+            'password_require_numbers' => '0',
+            'password_require_symbols' => '0',
+            'password_reject_compromised' => '1',
+        ]))
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('instance.security.edit'));
+
+    $settings = app(SettingsRepositoryService::class);
+
+    expect($settings->passwordPolicy())->toBeNull()
+        ->and($settings->passwordMinLength())->toBe(8)
+        ->and($settings->rejectsCompromisedPasswords())->toBeTrue();
+});
+
+it('requires a recent password confirmation before opening authentication security settings', function () {
+    $this->actingAs(passwordPolicyAdmin())
+        ->get(route('instance.security.edit'))
+        ->assertRedirect(route('password.confirm'));
 });
 
 it('accepts the fleet password_policy alias and expands it into discrete flags', function () {
-    $this->actingAs(passwordPolicyAdmin())
+    asPasswordConfirmedAdmin()
         ->put(route('instance.security.update'), [
             'password_policy' => 'strong',
             'login_max_attempts' => 5,
@@ -86,7 +139,7 @@ it('accepts the fleet password_policy alias and expands it into discrete flags',
 });
 
 it('keeps discrete password flags when both the alias and flags are sent', function () {
-    $this->actingAs(passwordPolicyAdmin())
+    asPasswordConfirmedAdmin()
         ->put(route('instance.security.update'), granularSecurityPayload([
             'password_policy' => 'strong',
             'password_min_length' => 10,
@@ -103,7 +156,7 @@ it('keeps discrete password flags when both the alias and flags are sent', funct
 });
 
 it('saves the granular password policy and enforces it on Password::default', function () {
-    $this->actingAs(passwordPolicyAdmin())
+    asPasswordConfirmedAdmin()
         ->put(route('instance.security.update'), granularSecurityPayload())
         ->assertRedirect(route('instance.security.edit'));
 
@@ -212,7 +265,7 @@ it('applies the instance password policy when a user changes their password', fu
 });
 
 it('validates the granular password policy fields', function () {
-    $this->actingAs(passwordPolicyAdmin())
+    asPasswordConfirmedAdmin()
         ->put(route('instance.security.update'), granularSecurityPayload([
             'password_min_length' => 3,
             'password_require_mixed_case' => 'maybe',
@@ -223,4 +276,12 @@ it('validates the granular password policy fields', function () {
             'password_require_mixed_case',
             'password_reject_compromised',
         ]);
+});
+
+it('requires a recent password confirmation before saving authentication security settings', function () {
+    $this->actingAs(passwordPolicyAdmin())
+        ->put(route('instance.security.update'), granularSecurityPayload())
+        ->assertRedirect(route('password.confirm'));
+
+    expect(app(SettingsRepositoryService::class)->passwordMinLength())->toBe(8);
 });

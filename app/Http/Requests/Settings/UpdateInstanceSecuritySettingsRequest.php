@@ -53,7 +53,8 @@ final class UpdateInstanceSecuritySettingsRequest extends FormRequest
     {
         return [
             // Optional fleet alias; discrete flags below remain the stored shape.
-            'password_policy' => ['sometimes', 'string', Rule::in(SettingsRepositoryService::PASSWORD_POLICIES)],
+            // nullable: peers that echo a lossless read (`password_policy: null` + discrete flags) must save.
+            'password_policy' => ['sometimes', 'nullable', 'string', Rule::in(SettingsRepositoryService::PASSWORD_POLICIES)],
             'password_min_length' => [
                 'required',
                 'integer',

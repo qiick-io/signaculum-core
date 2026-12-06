@@ -17,6 +17,8 @@ type RoleRow = {
     name: string;
     guard_name: string;
     is_system: boolean;
+    organisation_id: string | null;
+    organisation_name: string | null;
     permissions_count: number;
     permissions: string[];
 };
@@ -59,6 +61,15 @@ export default function RolesSettingsPage({
                     ) : null}
                 </span>
             ),
+        },
+        {
+            id: 'organisation',
+            header: t('settings.roles.columns.organisation'),
+            cell: ({ row }) =>
+                row.original.organisation_name ??
+                (row.original.organisation_id
+                    ? t('settings.roles.deletedOrganisation')
+                    : t('common.instanceWide')),
         },
         {
             id: 'permissions',

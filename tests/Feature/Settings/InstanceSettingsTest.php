@@ -43,7 +43,9 @@ dataset('instance settings writes', [
 ]);
 
 it('shows every instance settings page to instance admins', function (string $route, string $component) {
-    $this->actingAs(instanceAdmin())->get(route($route))
+    $this->actingAs(instanceAdmin())
+        ->withSession(['auth.password_confirmed_at' => time()])
+        ->get(route($route))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component($component));
 })->with('instance settings pages');
@@ -75,7 +77,9 @@ it('shows the defaults until a value is saved', function () {
             ->where('instance.description', null)
             ->where('instance.report_bug_url', null));
 
-    $this->actingAs($admin)->get(route('instance.security.edit'))
+    $this->actingAs($admin)
+        ->withSession(['auth.password_confirmed_at' => time()])
+        ->get(route('instance.security.edit'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('instance.password_min_length', 8)
             ->where('instance.password_require_mixed_case', false)
@@ -125,6 +129,7 @@ it('validates the general settings', function () {
 
 it('saves the authentication and security settings and the app uses them', function () {
     $this->actingAs(instanceAdmin())
+        ->withSession(['auth.password_confirmed_at' => time()])
         ->put(route('instance.security.update'), securitySettingsPayload())
         ->assertRedirect(route('instance.security.edit'))
         ->assertInertiaFlash('toast.type', 'success');
@@ -145,6 +150,7 @@ it('saves the authentication and security settings and the app uses them', funct
 
 it('validates the authentication and security settings', function () {
     $this->actingAs(instanceAdmin())
+        ->withSession(['auth.password_confirmed_at' => time()])
         ->put(route('instance.security.update'), securitySettingsPayload([
             'password_min_length' => 2,
             'password_require_mixed_case' => 'maybe',
@@ -175,6 +181,7 @@ it('uses the saved login attempts for the login rate limit', function () {
 
 it('sends users without 2FA to their security page when 2FA is required', function () {
     $this->actingAs(instanceAdmin())
+        ->withSession(['auth.password_confirmed_at' => time()])
         ->put(route('instance.security.update'), securitySettingsPayload(['two_factor_required' => '1']))
         ->assertRedirect(route('instance.security.edit'));
 

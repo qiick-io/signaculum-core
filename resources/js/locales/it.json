@@ -196,20 +196,6 @@
             },
             "loginMaxAttempts": "Tentativi di login massimi al minuto",
             "name": "Nome",
-            "passwordPolicies": {
-                "medium": {
-                    "description": "Minimo 8 caratteri, con maiuscole e minuscole e almeno un numero.",
-                    "label": "Media"
-                },
-                "strong": {
-                    "description": "Minimo 12 caratteri, maiuscole/minuscole, lettere, numeri, simboli e non presente in breach note.",
-                    "label": "Forte"
-                },
-                "weak": {
-                    "description": "Minimo 6 caratteri. Nessun requisito di maiuscole/minuscole, numeri o simboli.",
-                    "label": "Debole"
-                }
-            },
             "passwordPolicy": "Sicurezza password",
             "reportBugUrl": "URL segnalazione bug",
             "reportBugUrlHint": "Lascia vuoto per usare il tracker delle issue di Signaculum.",
@@ -450,8 +436,10 @@
             "emptyDescription": "Assegna i ruoli da Utenti e Gruppi fino a quando questa pagina non sarà collegata.",
             "empty": "Nessun ruolo sincronizzato. Esegui signaculum:sync-permissions.",
             "systemBadge": "Sistema",
+            "deletedOrganisation": "Organizzazione eliminata",
             "columns": {
                 "name": "Nome",
+                "organisation": "Organizzazione",
                 "permissions": "Permessi",
                 "permissionNames": "Nomi dei permessi"
             }
