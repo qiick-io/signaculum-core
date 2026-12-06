@@ -94,7 +94,9 @@ Local site: Laravel Herd at `https://signaculum-core.test` (`herd link`, `herd s
 Unauthenticated:
 
 - `GET /health/live` — process up, no I/O
-- `GET /health/ready` — database (and configured cache / queue) reachable; `503` otherwise
+- `GET /health/ready` — the database and authentication secret checks pass. On failure it returns `503` with the failing checks by name.
+
+Run `php artisan signaculum:check` before serving traffic to validate `OIDC_TOKEN_ENCRYPTION_KEY` and `PASSKEYS_USER_HANDLE_SECRET`. The Docker entrypoint runs this check on startup.
 
 ## Next steps
 

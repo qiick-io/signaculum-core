@@ -22,7 +22,11 @@ test('readiness is 503 when the database file cannot be opened', function () {
         expect($response->getStatusCode())->toBe(503)
             ->and($response->getData(true))->toMatchArray([
                 'status' => 'fail',
-                'checks' => ['database' => 'fail'],
+                'checks' => [
+                    'database' => 'fail',
+                    'OIDC_TOKEN_ENCRYPTION_KEY' => 'ok',
+                    'PASSKEYS_USER_HANDLE_SECRET' => 'ok',
+                ],
             ]);
     } finally {
         config([

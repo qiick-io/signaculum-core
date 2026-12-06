@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
- * Short database probe for the readiness endpoint.
+ * Readiness checks for the database and authentication configuration.
  *
  * Redis is not checked: the default install uses the database for cache, queue
  * and sessions. A failing probe returns `fail` and never the exception text,
@@ -16,6 +16,8 @@ use Throwable;
  */
 final class HealthReadinessService
 {
+    public const int MINIMUM_SECRET_BYTES = 32;
+
     /**
      * @return array<string, string> check name => `ok` or `fail`
      */
@@ -23,6 +25,16 @@ final class HealthReadinessService
     {
         return [
             'database' => $this->database(),
+            ...$this->authenticationSecrets(),
+        ];
+    }
+
+    /** @return array{OIDC_TOKEN_ENCRYPTION_KEY: 'ok'|'fail', PASSKEYS_USER_HANDLE_SECRET: 'ok'|'fail'} */
+    public function authenticationSecrets(): array
+    {
+        return [
+            'OIDC_TOKEN_ENCRYPTION_KEY' => $this->secretStatus(config('oidc.token_encryption_key')),
+            'PASSKEYS_USER_HANDLE_SECRET' => $this->secretStatus(config('fortify.passkeys.user_handle_secret')),
         ];
     }
 
@@ -36,5 +48,11 @@ final class HealthReadinessService
         } catch (Throwable) {
             return 'fail';
         }
+    }
+
+    /** @return 'ok'|'fail' */
+    private function secretStatus(#[\SensitiveParameter] mixed $value): string
+    {
+        return is_string($value) && strlen($value) >= self::MINIMUM_SECRET_BYTES ? 'ok' : 'fail';
     }
 }

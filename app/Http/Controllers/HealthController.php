@@ -29,7 +29,7 @@ final class HealthController extends Controller
     }
 
     /**
-     * Readiness: the database accepts a query. HTTP 503 when it does not.
+     * Readiness: the database and authentication configuration must both pass.
      */
     public function ready(): JsonResponse
     {
