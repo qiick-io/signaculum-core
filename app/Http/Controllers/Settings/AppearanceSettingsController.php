@@ -32,9 +32,7 @@ final class AppearanceSettingsController extends Controller
     {
         return Inertia::render('settings/appearance', [
             'appearance' => [
-                'theme_preset' => $this->settings->themePreset(),
-                'project_color' => $this->settings->projectColor(),
-                'project_color_dark' => $this->settings->projectColorDark(),
+                ...$this->settings->themeSettings(),
                 'default_appearance' => $this->settings->defaultAppearance(),
                 'theme_presets' => $this->themePresets->catalog(),
                 'brand_passes_aa' => $this->themePresets->current()['brandPassesAa'],

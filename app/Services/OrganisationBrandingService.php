@@ -176,10 +176,11 @@ final class OrganisationBrandingService
             return null;
         }
 
+        $instanceTheme = $this->settingsRepositoryService->themeSettings();
         $theme = $this->themePresetService->resolve(
-            $this->settingsRepositoryService->themePreset(),
-            $hasBrandColor ? $brandColor : $this->settingsRepositoryService->projectColor(),
-            $hasBrandColorDark ? $brandColorDark : $this->settingsRepositoryService->projectColorDark(),
+            $instanceTheme['theme_preset'],
+            $hasBrandColor ? $brandColor : $instanceTheme['project_color'],
+            $hasBrandColorDark ? $brandColorDark : $instanceTheme['project_color_dark'],
         );
 
         return $theme['brandPassesAa'] === true ? $theme : null;

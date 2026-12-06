@@ -216,25 +216,24 @@ final class SettingsRepositoryService
 
     public function themePreset(): string
     {
-        $preset = $this->all()['theme_preset'];
-
-        return ThemePresetEnum::tryFromNullable(is_string($preset) ? $preset : null)->value;
+        return $this->themeSettings()['theme_preset'];
     }
 
     /**
-     * Custom brand colour (`#RRGGBB`) that overrides the preset primary, or null.
+     * Read the preset and colours from one package snapshot, including inside a transaction.
+     *
+     * @return array{theme_preset: string, project_color: ?string, project_color_dark: ?string}
      */
-    public function projectColor(): ?string
+    public function themeSettings(): array
     {
-        return $this->hexColor('project_color');
-    }
+        $settings = $this->all();
+        $preset = $settings['theme_preset'];
 
-    /**
-     * Custom dark-mode brand colour, or null (the light one is used then).
-     */
-    public function projectColorDark(): ?string
-    {
-        return $this->hexColor('project_color_dark');
+        return [
+            'theme_preset' => ThemePresetEnum::tryFromNullable(is_string($preset) ? $preset : null)->value,
+            'project_color' => $this->hexColor($settings['project_color']),
+            'project_color_dark' => $this->hexColor($settings['project_color_dark']),
+        ];
     }
 
     /**
@@ -432,11 +431,11 @@ final class SettingsRepositoryService
         return in_array($locale, $this->availableLanguages(), true) ? $locale : 'en';
     }
 
-    private function hexColor(string $key): ?string
+    private function hexColor(mixed $value): ?string
     {
-        $value = $this->string($key);
+        $color = is_string($value) ? trim($value) : '';
 
-        return $value !== null && preg_match('/^#[0-9A-Fa-f]{6}$/', $value) === 1 ? $value : null;
+        return preg_match('/^#[0-9A-Fa-f]{6}$/', $color) === 1 ? $color : null;
     }
 
     private function string(string $key): ?string

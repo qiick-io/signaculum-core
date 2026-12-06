@@ -70,7 +70,9 @@ class ThemePresetService
      */
     public function current(): array
     {
-        return $this->resolve($this->settings->themePreset(), $this->settings->projectColor(), $this->settings->projectColorDark());
+        $theme = $this->settings->themeSettings();
+
+        return $this->resolve($theme['theme_preset'], $theme['project_color'], $theme['project_color_dark']);
     }
 
     /**

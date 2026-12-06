@@ -22,7 +22,8 @@ test('settings isolate an organisation scope while rejecting duplicate instance 
     $instance = [...$setting, 'scope' => 'instance', 'scope_id' => '', 'organisation_id' => null];
     DB::table('settings')->insert($instance);
 
-    expect(fn () => DB::table('settings')->insert($instance))->toThrow(UniqueConstraintViolationException::class);
+    expect(fn () => DB::transaction(fn () => DB::table('settings')->insert($instance)))
+        ->toThrow(UniqueConstraintViolationException::class);
 
     $userId = (string) str()->uuid();
     foreach ([(string) str()->uuid(), (string) str()->uuid()] as $organisationId) {
