@@ -8,7 +8,7 @@ Signaculum signs ID and logout tokens with RS256 by default (3072-bit RSA). It a
 
 1. To switch algorithms, set `OIDC_SIGNING_ALGORITHM` to `RS256` or `ES256` and refresh the deployed configuration.
 2. Run `php artisan signaculum:rotate-signing-key`. The first key activates immediately. Subsequent keys appear in the JWKS and discovery one hour before they can sign. Only one successor is staged at a time.
-3. At the reported activation time, the next token issuance or manual rotation activates the staged key. The previous private key is cleared. Its public key stays in the JWKS for `OIDC_SIGNING_KEY_OVERLAP_HOURS` (24 by default), then remains in the database to verify older logout hints.
+3. At the reported activation time, the next token issuance or manual rotation activates the staged key. The previous private key is cleared. Its public key stays in the JWKS for `OIDC_SIGNING_KEY_OVERLAP_HOURS` (24 by default), then remains in the database to verify older logout hints. If the staged key is unreadable, token issuance continues with the active key and the rotation command reports the error.
 
 Keep the overlap longer than the ID-token lifetime, logout-token lifetime and clock skew. The JWKS caches for 300 seconds and discovery for one hour. Unknown or invalid key formats are excluded from the JWKS. The schema allows larger keys and algorithm identifiers, but future algorithms need JOSE and relying-party support.
 

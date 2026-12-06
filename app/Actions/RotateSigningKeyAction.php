@@ -9,6 +9,7 @@ use App\Services\SigningKeyService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 
 /**
  * Publish a successor for a full discovery/JWKS cache lifetime before it signs.
@@ -41,7 +42,17 @@ final class RotateSigningKeyAction
         if ($stagedKey?->activated_at?->lessThanOrEqualTo($now)) {
             // Validate before replacing a usable key. The DB uniqueness constraint
             // also protects the active slot if concurrent processes lose a cache lock.
-            $this->signingKeyService->signingConfiguration($stagedKey);
+            try {
+                $this->signingKeyService->signingConfiguration($stagedKey);
+            } catch (RuntimeException $exception) {
+                // Automatic promotion preserves service until manual rotation can expose the error.
+                if (! $shouldStage && $activeKey !== null) {
+                    return $activeKey;
+                }
+
+                throw $exception;
+            }
+
             $activeKey?->update(['is_active' => null, 'retired_at' => $now, 'private_key' => null]);
             $stagedKey->update(['is_active' => true]);
 

@@ -111,6 +111,45 @@ test('the database refuses a second active signing key', function () {
     ]))->toThrow(UniqueConstraintViolationException::class);
 });
 
+test('rotation reuses the staged successor and keeps signing with the active key until promotion', function (): void {
+    $keys = app(SigningKeyService::class);
+    $rotation = app(RotateSigningKeyAction::class);
+    $active = $keys->activeKey();
+    $staged = $rotation->execute();
+
+    expect($rotation->execute()->is($staged))->toBeTrue()
+        ->and($rotation->execute(shouldStage: false)->is($active))->toBeTrue()
+        ->and(SigningKey::query()->count())->toBe(2);
+});
+
+test('an unsupported rotation algorithm leaves the existing JWKS and signer intact', function (): void {
+    $active = app(SigningKeyService::class)->activeKey();
+    config(['oidc.signing_algorithm' => 'unsupported']);
+
+    expect(fn () => app(RotateSigningKeyAction::class)->execute())
+        ->toThrow(RuntimeException::class, 'Unsupported OIDC signing algorithm.')
+        ->and(SigningKey::query()->sole()->is($active))->toBeTrue();
+
+    $this->get('/.well-known/jwks.json')->assertOk()->assertJsonCount(1, 'keys')->assertJsonPath('keys.0.kid', $active->kid);
+});
+
+test('signing rejects invalid storage without retiring the current key', function (array $invalidFields, string $message): void {
+    $keys = app(SigningKeyService::class);
+    $active = $keys->activeKey();
+    $staged = app(RotateSigningKeyAction::class)->execute();
+    $staged->forceFill($invalidFields)->save();
+    $this->travel(SigningKeyService::DISCOVERY_CACHE_SECONDS)->seconds();
+
+    expect($keys->activeKey()->is($active))->toBeTrue()
+        ->and(fn () => app(RotateSigningKeyAction::class)->execute())->toThrow(RuntimeException::class, $message)
+        ->and(SigningKey::query()->active()->sole()->is($active))->toBeTrue()
+        ->and($active->refresh()->private_key)->not->toBeNull()
+        ->and($active->retired_at)->toBeNull();
+})->with([
+    'unknown schema' => [['schema_version' => 999], 'The active signing key has an unsupported format.'],
+    'missing private key' => [['private_key' => null], 'The active signing key is missing key material.'],
+]);
+
 test('signing key IDs are case exact in storage', function () {
     $key = app(SigningKeyService::class)->activeKey();
 
