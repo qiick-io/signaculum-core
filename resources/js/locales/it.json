@@ -537,9 +537,11 @@
         "setup": {
             "title": "Configura Signaculum",
             "checkingLink": "Verifica del link di configurazione…",
-            "getLink": "Esegui php artisan signaculum:setup-link sul server e apri il link mostrato.",
+            "getLink": "Sul server, esegui php artisan signaculum:setup-link e apri il link che stampa. Il link funziona una sola volta e scade dopo un’ora.",
             "requiredHint": "I campi contrassegnati con * sono obbligatori.",
-            "organisationName": "Nome dell’organizzazione",
+            "organisationName": "Nome dell’organizzazione (facoltativo)",
+            "organisationNameHint": "Puoi modificarlo in seguito nelle impostazioni.",
+            "invalidLink": "Il link di configurazione non è valido o è scaduto.",
             "submit": "Crea organizzazione e account proprietario",
             "closedTitle": "Signaculum è già configurato",
             "signIn": "Accedi",

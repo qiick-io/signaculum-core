@@ -537,9 +537,11 @@
         "setup": {
             "title": "Signaculum einrichten",
             "checkingLink": "Der Einrichtungslink wird geprüft…",
-            "getLink": "Führe php artisan signaculum:setup-link auf dem Server aus und öffne den ausgegebenen Link.",
+            "getLink": "Führen Sie auf dem Server php artisan signaculum:setup-link aus und öffnen Sie den ausgegebenen Link. Er funktioniert einmal und läuft nach einer Stunde ab.",
             "requiredHint": "Mit * markierte Felder sind erforderlich.",
-            "organisationName": "Name der Organisation",
+            "organisationName": "Name der Organisation (optional)",
+            "organisationNameHint": "Sie können den Namen später in den Einstellungen ändern.",
+            "invalidLink": "Dieser Einrichtungslink ist ungültig oder abgelaufen.",
             "submit": "Organisation und Inhaberkonto erstellen",
             "closedTitle": "Signaculum ist bereits eingerichtet",
             "signIn": "Anmelden",
