@@ -25,9 +25,13 @@ import {
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import {
-    NativeSelect,
-    NativeSelectOption,
-} from '@/components/ui/native-select';
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import { Combobox } from '@/components/admin/combobox';
 import { useClipboard } from '@/hooks/use-clipboard';
 import AppLayout from '@/layouts/app-layout';
 import {
@@ -72,10 +76,32 @@ export default function AdminAgentsIndex({
     issuedCredentials = null,
 }: Props) {
     const { t } = useTranslation();
+    const defaultAgentType = types[0] ?? '';
+    const [agentType, setAgentType] = useState(defaultAgentType);
+    const [agentOrganisationId, setAgentOrganisationId] = useState('');
+    const organisationOptions = useMemo(
+        () =>
+            organisations.map((organisation) => ({
+                value: organisation.id,
+                label: organisation.name,
+            })),
+        [organisations],
+    );
     const [, copy] = useClipboard();
     const [isCreateOpen, setIsCreateOpen] = useState(false);
+    const [createFormKey, setCreateFormKey] = useState(0);
     const [agentToSuspend, setAgentToSuspend] = useState<AgentRow | null>(null);
     const [isSuspending, setIsSuspending] = useState(false);
+
+    function handleCreateOpenChange(isOpen: boolean) {
+        setIsCreateOpen(isOpen);
+        setAgentType(defaultAgentType);
+        setAgentOrganisationId('');
+
+        if (isOpen) {
+            setCreateFormKey((key) => key + 1);
+        }
+    }
 
     const breadcrumbs: BreadcrumbItem[] = useMemo(
         () => [{ title: t('admin.agents.title'), href: agentsIndex.url() }],
@@ -105,7 +131,7 @@ export default function AdminAgentsIndex({
                         />
                         <Button
                             type="button"
-                            onClick={() => setIsCreateOpen(true)}
+                            onClick={() => handleCreateOpenChange(true)}
                         >
                             <Plus />
                             {t('admin.agents.add')}
@@ -243,7 +269,10 @@ export default function AdminAgentsIndex({
                     }}
                 />
 
-                <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+                <Dialog
+                    open={isCreateOpen}
+                    onOpenChange={handleCreateOpenChange}
+                >
                     <DialogContent>
                         <DialogHeader>
                             <DialogTitle>
@@ -254,10 +283,11 @@ export default function AdminAgentsIndex({
                             </DialogDescription>
                         </DialogHeader>
                         <Form
+                            key={createFormKey}
                             action={storeAgent.url()}
                             method="post"
                             options={{ preserveScroll: true }}
-                            onSuccess={() => setIsCreateOpen(false)}
+                            onSuccess={() => handleCreateOpenChange(false)}
                             className="space-y-4"
                         >
                             {({ errors, processing }) => (
@@ -276,67 +306,82 @@ export default function AdminAgentsIndex({
                                                 {errors.name}
                                             </FieldError>
                                         </Field>
-                                        <Field>
+                                        <Field
+                                            data-invalid={Boolean(errors.type)}
+                                        >
                                             <FieldLabel htmlFor="agent-type">
                                                 {t('admin.agents.type')}
                                             </FieldLabel>
-                                            <NativeSelect
-                                                id="agent-type"
+                                            <Select
                                                 name="type"
                                                 required
-                                                defaultValue={types[0]}
-                                                className="w-full"
+                                                value={agentType}
+                                                onValueChange={setAgentType}
                                             >
-                                                {types.map((type) => (
-                                                    <NativeSelectOption
-                                                        key={type}
-                                                        value={type}
-                                                    >
-                                                        {t(
-                                                            `admin.agents.types.${type}`,
-                                                        )}
-                                                    </NativeSelectOption>
-                                                ))}
-                                            </NativeSelect>
-                                            <FieldError>
+                                                <SelectTrigger
+                                                    id="agent-type"
+                                                    className="w-full"
+                                                    aria-invalid={Boolean(
+                                                        errors.type,
+                                                    )}
+                                                    aria-describedby={
+                                                        errors.type
+                                                            ? 'agent-type-error'
+                                                            : undefined
+                                                    }
+                                                >
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {types.map((type) => (
+                                                        <SelectItem
+                                                            key={type}
+                                                            value={type}
+                                                        >
+                                                            {t(
+                                                                `admin.agents.types.${type}`,
+                                                            )}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                            <FieldError id="agent-type-error">
                                                 {errors.type}
                                             </FieldError>
                                         </Field>
-                                        <Field>
+                                        <Field
+                                            data-invalid={Boolean(
+                                                errors.organisation_id,
+                                            )}
+                                        >
                                             <FieldLabel htmlFor="agent-organisation">
                                                 {t('admin.agents.organisation')}
                                             </FieldLabel>
-                                            <NativeSelect
+                                            <Combobox
                                                 id="agent-organisation"
                                                 name="organisation_id"
                                                 required
-                                                defaultValue=""
-                                                className="w-full"
-                                            >
-                                                <NativeSelectOption
-                                                    value=""
-                                                    disabled
-                                                >
-                                                    {t(
-                                                        'admin.agents.organisationPlaceholder',
-                                                    )}
-                                                </NativeSelectOption>
-                                                {organisations.map(
-                                                    (organisation) => (
-                                                        <NativeSelectOption
-                                                            key={
-                                                                organisation.id
-                                                            }
-                                                            value={
-                                                                organisation.id
-                                                            }
-                                                        >
-                                                            {organisation.name}
-                                                        </NativeSelectOption>
-                                                    ),
+                                                placeholder={t(
+                                                    'admin.agents.organisationPlaceholder',
                                                 )}
-                                            </NativeSelect>
-                                            <FieldError>
+                                                options={organisationOptions}
+                                                value={agentOrganisationId}
+                                                onValueChange={
+                                                    setAgentOrganisationId
+                                                }
+                                                aria-invalid={
+                                                    errors.organisation_id
+                                                        ? true
+                                                        : undefined
+                                                }
+                                                aria-describedby={
+                                                    errors.organisation_id
+                                                        ? 'agent-organisation-error'
+                                                        : undefined
+                                                }
+                                                className="w-full"
+                                            />
+                                            <FieldError id="agent-organisation-error">
                                                 {errors.organisation_id}
                                             </FieldError>
                                         </Field>
@@ -364,7 +409,7 @@ export default function AdminAgentsIndex({
                                             type="button"
                                             variant="outline"
                                             onClick={() =>
-                                                setIsCreateOpen(false)
+                                                handleCreateOpenChange(false)
                                             }
                                         >
                                             {t('common.cancel')}
