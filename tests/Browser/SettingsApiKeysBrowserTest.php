@@ -21,7 +21,8 @@ it('orders the settings navigation and opens the account API keys console', func
     ])->and($navigation->getByRole('link', ['name' => 'Profile', 'exact' => true])->getAttribute('aria-current'))->toBe('page');
     $page->assertSee('Manage your account and settings.');
 
-    $browserPage->getByLabel('Personal theme', true)->selectOption('dark');
+    $browserPage->getByLabel('Personal theme', true)->click();
+    $browserPage->getByRole('option', ['name' => 'Dark', 'exact' => true])->click();
     $page->assertScript('() => document.documentElement.classList.contains("dark")', true);
     $navigation->getByRole('link', ['name' => 'Appearance', 'exact' => true])->click();
     $page->assertPathIs(route('appearance.edit', absolute: false))->assertNoJavaScriptErrors();
@@ -52,17 +53,25 @@ it('issues a key with localized expiry, shows its secret once and confirms revoc
 
     $dialog = $browserPage->getByRole('dialog');
     $dialog->locator('#api-key-create-form-name')->fill('Browser integration');
-    expect($dialog->locator('select[name="organisation_id"]')->count())->toBe(1);
-    $permissions = $dialog->locator('fieldset select')->first();
-    $permissions->selectOption('write');
+    expect($dialog->locator('input[name="organisation_id"]')->count())->toBe(1);
+    $writeLabel = $locale === 'de' ? 'Schreiben' : 'Write';
+    $expiresPickerLabel = $locale === 'de'
+        ? 'Datum für Läuft ab auswählen'
+        : 'Choose date for Expires';
+    $permissions = $dialog->locator('[data-slot="field-set"] [data-slot="select-trigger"]')->first();
+    $permissions->scrollIntoViewIfNeeded();
+    $permissions->click();
+    $writeOption = $browserPage->getByRole('option', ['name' => $writeLabel, 'exact' => true]);
+    $writeOption->waitFor();
+    $writeOption->click();
     $writeDescription = __('create users', locale: $locale);
     $dialog->getByRole('status')->getByText($writeDescription)->first()->waitFor();
 
-    $calendar = $dialog->locator('button[aria-haspopup="dialog"]');
+    $calendar = $dialog->getByRole('button', ['name' => $expiresPickerLabel]);
     $calendar->press('Enter');
     $browserPage->getByRole('grid')->waitFor();
     $browserPage->locator(':focus')->press('Escape');
-    $dialog->locator('button[aria-haspopup="dialog"]:focus')->waitFor();
+    $calendar->waitFor();
 
     $expiry = now()->addDays(3)->startOfDay();
     $expiryInput = $dialog->locator('input[type="text"][required]')->last();

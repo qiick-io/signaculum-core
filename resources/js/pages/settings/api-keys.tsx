@@ -39,6 +39,7 @@ import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search';
 import { useReturnFocus } from '@/hooks/use-return-focus';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
+import { isDatePickerTimeZone } from '@/lib/date-picker';
 import { listPerPageQuery } from '@/lib/list-per-page';
 import { destroy, effectiveAccess, store } from '@/routes/admin/api-keys';
 import { update as rotate } from '@/routes/admin/api-keys/secret';
@@ -88,7 +89,7 @@ export default function ApiKeysIndex({
     latestExpiryDate,
 }: Props) {
     const { t, i18n } = useTranslation();
-    const { flash } = usePage();
+    const { flash, props } = usePage();
     const { can } = useCan();
     const title = t('settingsNavigation.items.api-keys');
     const canManageKeys = can(PermissionEnum.CanManageApiKeys);
@@ -275,9 +276,11 @@ export default function ApiKeysIndex({
         visitList({ search: '', perimeter: 'all' });
     };
 
+    const timeZone = props.auth.user?.timezone ?? 'UTC';
     const sharedColumns = useApiKeyColumns<ApiKeyRow>({
         onRotate: canManageKeys ? handleRotate : undefined,
         onRevoke: setKeyToRevoke,
+        timeZone: isDatePickerTimeZone(timeZone) ? timeZone : 'UTC',
     });
     const columns = sharedColumns.filter(
         (column) => canManageKeys || column.id !== 'actions',
