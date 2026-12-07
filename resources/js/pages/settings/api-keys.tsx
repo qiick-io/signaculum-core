@@ -11,13 +11,17 @@ import { OrganisationField } from '@/components/admin/organisation-field';
 import type { OrganisationOption } from '@/components/admin/organisation-field';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import { ApiKeyEffectiveAccessPreview } from '@/components/api-keys/api-key-effective-access';
-import { ApiKeyForm } from '@/components/api-keys/api-key-form';
+import {
+    ApiKeyForm,
+    apiKeyExpiryBounds,
+} from '@/components/api-keys/api-key-form';
 import type { ApiKeyFormValues } from '@/components/api-keys/api-key-form';
 import {
     ApiKeyRevokeDialog,
     useApiKeyColumns,
 } from '@/components/api-keys/api-key-list-row';
 import type { ApiKeyListRow } from '@/components/api-keys/api-key-list-row';
+import { ApiKeyDetailDrawer } from '@/components/api-keys/api-key-detail-drawer';
 import { ApiKeySecretDialog } from '@/components/api-keys/api-key-secret-dialog';
 import { PageLayout } from '@/components/layout/page-layout';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -61,10 +65,8 @@ type Props = {
     hasInstanceAccess: boolean;
     hasApiKeys: boolean;
     availableScopes: string[];
-    earliestExpiryDate: string;
-    defaultExpiryDate: string;
     organisations: OrganisationOption[];
-    latestExpiryDate: string;
+    expiryDays: { default: number; maximum: number };
 };
 
 const CREATE_FORM_ID = 'api-key-create-form';
@@ -84,13 +86,15 @@ export default function ApiKeysIndex({
     hasApiKeys,
     availableScopes,
     organisations,
-    earliestExpiryDate,
-    defaultExpiryDate,
-    latestExpiryDate,
+    expiryDays,
 }: Props) {
     const { t, i18n } = useTranslation();
     const { flash, props } = usePage();
     const { can } = useCan();
+    const profileTimeZone = props.auth.user?.timezone ?? 'UTC';
+    const timeZone = isDatePickerTimeZone(profileTimeZone)
+        ? profileTimeZone
+        : 'UTC';
     const title = t('settingsNavigation.items.api-keys');
     const canManageKeys = can(PermissionEnum.CanManageApiKeys);
     const canCreateOrganisationKey = organisations.length > 0;
@@ -98,6 +102,7 @@ export default function ApiKeysIndex({
         canManageKeys &&
         availableScopes.length > 0 &&
         (hasInstanceAccess || canCreateOrganisationKey);
+    const [selectedKey, setSelectedKey] = useState<ApiKeyRow | null>(null);
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const [keyToRevoke, setKeyToRevoke] = useState<ApiKeyRow | null>(null);
     const [isRevoking, setIsRevoking] = useState(false);
@@ -112,7 +117,7 @@ export default function ApiKeysIndex({
             !hasInstanceAccess && organisations.length === 1
                 ? organisations[0].id
                 : '',
-        expires_at: defaultExpiryDate,
+        expires_at: '',
         ip_allowlist: '',
         rate_limit_per_minute: '',
     });
@@ -188,6 +193,11 @@ export default function ApiKeysIndex({
     const headerCreateRef = useRef<HTMLButtonElement>(null);
 
     const seedCreateForm = (): void => {
+        const { initialValue } = apiKeyExpiryBounds(new Date(), {
+            timeZone,
+            defaultDays: expiryDays.default,
+            maximumDays: expiryDays.maximum,
+        });
         const seeded = {
             name: '',
             scopes: [] as string[],
@@ -195,7 +205,7 @@ export default function ApiKeysIndex({
                 !hasInstanceAccess && organisations.length === 1
                     ? organisations[0].id
                     : '',
-            expires_at: defaultExpiryDate,
+            expires_at: initialValue,
             ip_allowlist: '',
             rate_limit_per_minute: '',
         };
@@ -218,9 +228,10 @@ export default function ApiKeysIndex({
         setIsCreateOpen(false);
     };
 
-    const handleCreate = () => {
+    const handleCreate = (expiryInstant: Date) => {
         form.transform((values) => ({
             ...values,
+            expires_at: expiryInstant.toISOString(),
             organisation_id: values.organisation_id || null,
             ip_allowlist: values.ip_allowlist.trim() || null,
             rate_limit_per_minute:
@@ -276,11 +287,10 @@ export default function ApiKeysIndex({
         visitList({ search: '', perimeter: 'all' });
     };
 
-    const timeZone = props.auth.user?.timezone ?? 'UTC';
     const sharedColumns = useApiKeyColumns<ApiKeyRow>({
         onRotate: canManageKeys ? handleRotate : undefined,
         onRevoke: setKeyToRevoke,
-        timeZone: isDatePickerTimeZone(timeZone) ? timeZone : 'UTC',
+        timeZone,
     });
     const columns = sharedColumns.filter(
         (column) => canManageKeys || column.id !== 'actions',
@@ -293,7 +303,7 @@ export default function ApiKeysIndex({
             onClick={openCreate}
         >
             <KeyRound />
-            {t('admin.apiKeys.createTitle')}
+            {t('apiKeys.form.create')}
         </Button>
     );
     const issuedKey = flash?.issued_api_key;
@@ -339,6 +349,7 @@ export default function ApiKeysIndex({
                     }))}
                     columns={columns}
                     getRowId={(key) => key.uuid}
+                    onRowClick={setSelectedKey}
                     pagination={apiKeys}
                     columnPinning={{
                         left: ['name'],
@@ -359,6 +370,13 @@ export default function ApiKeysIndex({
                 <h1 className="sr-only">{title}</h1>
                 <SettingsLayout wide>{keyList}</SettingsLayout>
 
+                <ApiKeyDetailDrawer
+                    key={selectedKey?.id}
+                    apiKey={selectedKey}
+                    timeZone={timeZone}
+                    onClose={() => setSelectedKey(null)}
+                />
+
                 <ApiKeySecretDialog
                     secret={
                         isCreateOpen
@@ -372,6 +390,7 @@ export default function ApiKeysIndex({
                             ? new Intl.DateTimeFormat(i18n.language, {
                                   dateStyle: 'medium',
                                   timeStyle: 'short',
+                                  timeZone,
                               }).format(new Date(graceExpiry))
                             : undefined
                     }
@@ -430,8 +449,8 @@ export default function ApiKeysIndex({
                             form={form}
                             organisations={organisations}
                             hasInstanceAccess={hasInstanceAccess}
-                            earliestExpiryDate={earliestExpiryDate}
-                            latestExpiryDate={latestExpiryDate}
+                            timeZone={timeZone}
+                            expiryDays={expiryDays}
                             availableScopes={availableScopes}
                             hasIssuedSecret={Boolean(flash?.plain_text_api_key)}
                             onCancel={() => confirmLeave(closeCreate)}
@@ -449,12 +468,12 @@ type CreateApiKeyDialogContentProps = {
     form: InertiaFormProps<CreateApiKeyValues>;
     organisations: OrganisationOption[];
     hasInstanceAccess: boolean;
-    earliestExpiryDate: string;
-    latestExpiryDate: string;
+    timeZone: string;
+    expiryDays: { default: number; maximum: number };
     availableScopes: string[];
     hasIssuedSecret: boolean;
     onCancel: () => void;
-    onSubmit: () => void;
+    onSubmit: (expiryInstant: Date) => void;
 };
 
 /** Organisation perimeter slot and required expiry on the shared issue form. */
@@ -462,14 +481,14 @@ function CreateApiKeyDialogContent({
     form,
     organisations,
     hasInstanceAccess,
-    earliestExpiryDate,
-    latestExpiryDate,
+    timeZone,
+    expiryDays,
     availableScopes,
     hasIssuedSecret,
     onCancel,
     onSubmit,
 }: CreateApiKeyDialogContentProps) {
-    const { t, i18n } = useTranslation();
+    const { t } = useTranslation();
     const createFocus = useReturnFocus();
     const query = new URLSearchParams();
 
@@ -495,13 +514,10 @@ function CreateApiKeyDialogContent({
             }}
         >
             <DrawerHeader>
-                <DrawerTitle>{t('admin.apiKeys.createTitle')}</DrawerTitle>
+                <DrawerTitle>{t('apiKeys.form.create')}</DrawerTitle>
                 <DrawerDescription>
-                    {t('admin.apiKeys.expiresAtHint', {
-                        date: new Intl.DateTimeFormat(i18n.language, {
-                            dateStyle: 'medium',
-                            timeZone: 'UTC',
-                        }).format(new Date(latestExpiryDate)),
+                    {t('apiKeys.form.createDescription', {
+                        maximum: expiryDays.maximum,
                     })}
                 </DrawerDescription>
             </DrawerHeader>
@@ -522,10 +538,9 @@ function CreateApiKeyDialogContent({
                         }),
                     )}
                     expiry={{
-                        hasTime: false,
-                        isRequired: true,
-                        min: earliestExpiryDate,
-                        max: latestExpiryDate,
+                        timeZone,
+                        defaultDays: expiryDays.default,
+                        maximumDays: expiryDays.maximum,
                     }}
                     isProcessing={form.processing}
                     onFieldChange={form.setData}
@@ -549,7 +564,8 @@ function CreateApiKeyDialogContent({
             </DrawerBody>
             <DrawerFooter>
                 <FormFooterActions
-                    primaryLabel={t('admin.apiKeys.createTitle')}
+                    primaryLabel={t('apiKeys.form.create')}
+                    primaryIcon={<KeyRound />}
                     primaryType="submit"
                     primaryForm={CREATE_FORM_ID}
                     isProcessing={form.processing}

@@ -42,7 +42,7 @@ it('orders the settings navigation and opens the account API keys console', func
 
 it('issues a key with localized expiry, shows its secret once and confirms revocation', function (string $mode, string $locale, string $dateFormat): void {
     $admin = instanceAdmin();
-    $admin->forceFill(['locale' => $locale])->save();
+    $admin->forceFill(['locale' => $locale, 'timezone' => 'Europe/Rome'])->save();
     $this->actingAs($admin);
 
     $path = route('settings.api-keys.index', absolute: false);
@@ -73,13 +73,13 @@ it('issues a key with localized expiry, shows its secret once and confirms revoc
     $browserPage->locator(':focus')->press('Escape');
     $calendar->waitFor();
 
-    $expiry = now()->addDays(3)->startOfDay();
+    $expiry = now()->tz('Europe/Rome')->addDays(3)->setTime(14, 25);
     $expiryInput = $dialog->locator('input[type="text"][required]')->last();
     $submit = $dialog->locator('button[form="api-key-create-form"]');
     $expiryInput->fill('invalid');
     $submit->click();
     $dialog->locator('input[aria-invalid="true"]')->waitFor();
-    $expiryInput->fill(now()->addDays(366)->format($dateFormat));
+    $expiryInput->fill(now()->tz('Europe/Rome')->addDays(366)->setTime(14, 25)->format($dateFormat));
     $submit->click();
     $dialog->locator('input[aria-invalid="true"]')->waitFor();
     expect(ApiKey::query()->where('name', 'Browser integration')->exists())->toBeFalse();
@@ -100,8 +100,13 @@ it('issues a key with localized expiry, shows its secret once and confirms revoc
     $secret->waitFor(['state' => 'detached']);
     $key = ApiKey::query()->where('name', 'Browser integration')->sole();
     expect($key->scopes)->toBe(['users:write'])
-        ->and($key->expires_at->toDateTimeString())->toBe($expiry->toDateTimeString());
-    $browserPage->getByRole('row')->getByText($writeDescription)->first()->waitFor();
+        ->and($key->expires_at->toDateTimeString())->toBe($expiry->utc()->toDateTimeString());
+    $browserPage->getByRole('row')->getByText('users: write', true)->first()->waitFor();
+    $browserPage->getByText('Browser integration', true)->click();
+    $details = $browserPage->locator('[data-test="api-key-detail-drawer"]');
+    $details->getByText($writeDescription)->first()->waitFor();
+    $browserPage->locator(':focus')->press('Escape');
+    $details->waitFor(['state' => 'detached']);
 
     $browserPage->setViewportSize(390, 844);
     expect($browserPage->evaluate(<<<'JS'
@@ -145,10 +150,10 @@ it('issues a key with localized expiry, shows its secret once and confirms revoc
     $revoke->waitFor(['state' => 'detached']);
     $confirmation->waitFor(['state' => 'detached']);
     expect($key->fresh()->isRevoked())->toBeTrue()
-        ->and($key->fresh()->expires_at->toDateTimeString())->toBe($expiry->toDateTimeString());
+        ->and($key->fresh()->expires_at->toDateTimeString())->toBe($expiry->utc()->toDateTimeString());
     $page->assertSee('Browser integration')->assertNoJavaScriptErrors();
     visitA11y($path, $mode)->assertNotPresent('[data-test="api-key-secret-dialog"]');
 })->with([
-    ['light', 'en', 'm/d/Y'],
-    ['dark', 'de', 'd.m.Y'],
+    ['light', 'en', 'm/d/Y H:i'],
+    ['dark', 'de', 'd.m.Y H:i'],
 ]);
