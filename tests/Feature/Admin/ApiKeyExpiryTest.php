@@ -86,9 +86,8 @@ it('accepts the latest date the console form proposes', function (): void {
 
     $this->actingAs($this->admin)->get(route('settings.api-keys.index'))
         ->assertInertia(fn ($page) => $page
-            ->where('earliestExpiryDate', now()->addDay()->toDateString())
-            ->where('defaultExpiryDate', now()->addDays(90)->toDateString())
-            ->where('latestExpiryDate', now()->addDays(365)->toDateString()));
+            ->where('expiryDays.default', 90)
+            ->where('expiryDays.maximum', 365));
 
     $this->actingAs($this->admin)
         ->post(route('admin.api-keys.store'), apiKeyCreationPayload(['expires_at' => now()->addDays(365)->toDateString()]))

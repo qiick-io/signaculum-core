@@ -17,7 +17,6 @@ use App\Models\User;
 use App\Services\Access\OrganisationPerimeterService;
 use App\Services\ApiKeyEffectiveAccessService;
 use App\Services\ApiKeyLifetimeService;
-use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -111,7 +110,6 @@ final class ApiKeyController extends Controller
                 'organisation_id' => $apiKey->organisation_id,
             ]);
 
-        $issuedAt = CarbonImmutable::now();
         $organisations = $this->perimeter
             ->organisations($actor, 'manage', shouldIncludeInstance: false)
             ->orderBy('name')
@@ -125,10 +123,10 @@ final class ApiKeyController extends Controller
             'hasApiKeys' => $apiKeys->total() > 0 || ($search !== '' && $keys->exists()),
             'organisations' => $organisations,
             'availableScopes' => ApiKeyScopeEnum::values(),
-            // A date-only expiry is midnight UTC, so the first future date is tomorrow.
-            'earliestExpiryDate' => $issuedAt->addDay()->toDateString(),
-            'defaultExpiryDate' => $this->apiKeyLifetimeService->defaultExpiryFor($issuedAt)->toDateString(),
-            'latestExpiryDate' => $this->apiKeyLifetimeService->latestExpiryFor($issuedAt)->toDateString(),
+            'expiryDays' => [
+                'default' => ApiKeyLifetimeService::DEFAULT_LIFETIME_DAYS,
+                'maximum' => $this->apiKeyLifetimeService->maximumLifetimeDays(),
+            ],
         ]);
     }
 
