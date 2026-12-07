@@ -167,13 +167,13 @@ export function ApiKeyForm({
                             {t('apiKeys.form.role')} *
                         </FieldLabel>
                         <Select
+                            required
                             value={role.value}
                             disabled={isProcessing}
                             onValueChange={role.onChange}
                         >
                             <SelectTrigger
                                 id={`${id}-role`}
-                                aria-required="true"
                                 aria-invalid={Boolean(role.error)}
                                 aria-describedby={
                                     role.error ? `${id}-role-error` : undefined

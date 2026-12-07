@@ -1,7 +1,7 @@
-import { useId, useMemo, useState } from "react";
-import { useTranslation } from "react-i18next";
-import { Combobox } from "@/components/admin/combobox";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { useId, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Combobox } from '@/components/admin/combobox';
+import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 
 export type OrganisationOption = { id: string; name: string };
 
@@ -26,38 +26,34 @@ export function OrganisationField({
     const errorId = `${fieldId}-error`;
     const onlyOrganisation =
         organisations.length === 1 ? organisations[0]?.id : undefined;
-    const emptyValue = "";
     const [internalValue, setInternalValue] = useState(
-        value ??
-            (hasInstanceAccess ? emptyValue : (onlyOrganisation ?? emptyValue)),
+        value ?? (hasInstanceAccess ? '' : (onlyOrganisation ?? '')),
     );
     const selectedValue = value ?? internalValue;
     const isOrganisationRequired = !hasInstanceAccess;
-    const options = useMemo(() => {
-        const emptyLabel = t(
-            hasInstanceAccess
-                ? "common.instanceWide"
-                : "common.chooseOrganisation",
-        );
-
-        return [
-            { value: emptyValue, label: emptyLabel },
+    const options = useMemo(
+        () => [
+            ...(hasInstanceAccess
+                ? [{ value: '', label: t('common.instanceWide') }]
+                : []),
             ...organisations.map((organisation) => ({
                 value: organisation.id,
                 label: organisation.name,
             })),
-        ];
-    }, [organisations, hasInstanceAccess, t]);
+        ],
+        [organisations, hasInstanceAccess, t],
+    );
 
     return (
         <Field data-invalid={error ? true : undefined}>
             <FieldLabel htmlFor={fieldId}>
-                {t("common.organisation")}
+                {t('common.organisation')}
             </FieldLabel>
             <Combobox
                 id={fieldId}
                 name="organisation_id"
                 required={isOrganisationRequired}
+                placeholder={t('common.chooseOrganisation')}
                 options={options}
                 value={selectedValue}
                 onValueChange={(nextValue) => {

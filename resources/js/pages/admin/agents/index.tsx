@@ -80,27 +80,28 @@ export default function AdminAgentsIndex({
     const [agentType, setAgentType] = useState(defaultAgentType);
     const [agentOrganisationId, setAgentOrganisationId] = useState('');
     const organisationOptions = useMemo(
-        () => [
-            {
-                value: '',
-                label: t('admin.agents.organisationPlaceholder'),
-            },
-            ...organisations.map((organisation) => ({
+        () =>
+            organisations.map((organisation) => ({
                 value: organisation.id,
                 label: organisation.name,
             })),
-        ],
-        [organisations, t],
+        [organisations],
     );
-    const resetCreateFormChoices = () => {
-        setAgentType(defaultAgentType);
-        setAgentOrganisationId('');
-    };
     const [, copy] = useClipboard();
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const [createFormKey, setCreateFormKey] = useState(0);
     const [agentToSuspend, setAgentToSuspend] = useState<AgentRow | null>(null);
     const [isSuspending, setIsSuspending] = useState(false);
+
+    function handleCreateOpenChange(isOpen: boolean) {
+        setIsCreateOpen(isOpen);
+        setAgentType(defaultAgentType);
+        setAgentOrganisationId('');
+
+        if (isOpen) {
+            setCreateFormKey((key) => key + 1);
+        }
+    }
 
     const breadcrumbs: BreadcrumbItem[] = useMemo(
         () => [{ title: t('admin.agents.title'), href: agentsIndex.url() }],
@@ -130,7 +131,7 @@ export default function AdminAgentsIndex({
                         />
                         <Button
                             type="button"
-                            onClick={() => setIsCreateOpen(true)}
+                            onClick={() => handleCreateOpenChange(true)}
                         >
                             <Plus />
                             {t('admin.agents.add')}
@@ -270,14 +271,7 @@ export default function AdminAgentsIndex({
 
                 <Dialog
                     open={isCreateOpen}
-                    onOpenChange={(isOpen) => {
-                        setIsCreateOpen(isOpen);
-                        resetCreateFormChoices();
-
-                        if (isOpen) {
-                            setCreateFormKey((key) => key + 1);
-                        }
-                    }}
+                    onOpenChange={handleCreateOpenChange}
                 >
                     <DialogContent>
                         <DialogHeader>
@@ -293,10 +287,7 @@ export default function AdminAgentsIndex({
                             action={storeAgent.url()}
                             method="post"
                             options={{ preserveScroll: true }}
-                            onSuccess={() => {
-                                resetCreateFormChoices();
-                                setIsCreateOpen(false);
-                            }}
+                            onSuccess={() => handleCreateOpenChange(false)}
                             className="space-y-4"
                         >
                             {({ errors, processing }) => (
@@ -315,45 +306,54 @@ export default function AdminAgentsIndex({
                                                 {errors.name}
                                             </FieldError>
                                         </Field>
-                                        <Field>
+                                        <Field
+                                            data-invalid={Boolean(errors.type)}
+                                        >
                                             <FieldLabel htmlFor="agent-type">
                                                 {t('admin.agents.type')}
                                             </FieldLabel>
-                                            <>
-                                                <input
-                                                    type="hidden"
-                                                    name="type"
-                                                    value={agentType}
-                                                />
-                                                <Select
-                                                    value={agentType}
-                                                    onValueChange={setAgentType}
+                                            <Select
+                                                name="type"
+                                                required
+                                                value={agentType}
+                                                onValueChange={setAgentType}
+                                            >
+                                                <SelectTrigger
+                                                    id="agent-type"
+                                                    className="w-full"
+                                                    aria-invalid={Boolean(
+                                                        errors.type,
+                                                    )}
+                                                    aria-describedby={
+                                                        errors.type
+                                                            ? 'agent-type-error'
+                                                            : undefined
+                                                    }
                                                 >
-                                                    <SelectTrigger
-                                                        id="agent-type"
-                                                        className="w-full"
-                                                    >
-                                                        <SelectValue />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        {types.map((type) => (
-                                                            <SelectItem
-                                                                key={type}
-                                                                value={type}
-                                                            >
-                                                                {t(
-                                                                    `admin.agents.types.${type}`,
-                                                                )}
-                                                            </SelectItem>
-                                                        ))}
-                                                    </SelectContent>
-                                                </Select>
-                                            </>
-                                            <FieldError>
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {types.map((type) => (
+                                                        <SelectItem
+                                                            key={type}
+                                                            value={type}
+                                                        >
+                                                            {t(
+                                                                `admin.agents.types.${type}`,
+                                                            )}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                            <FieldError id="agent-type-error">
                                                 {errors.type}
                                             </FieldError>
                                         </Field>
-                                        <Field>
+                                        <Field
+                                            data-invalid={Boolean(
+                                                errors.organisation_id,
+                                            )}
+                                        >
                                             <FieldLabel htmlFor="agent-organisation">
                                                 {t('admin.agents.organisation')}
                                             </FieldLabel>
@@ -361,6 +361,9 @@ export default function AdminAgentsIndex({
                                                 id="agent-organisation"
                                                 name="organisation_id"
                                                 required
+                                                placeholder={t(
+                                                    'admin.agents.organisationPlaceholder',
+                                                )}
                                                 options={organisationOptions}
                                                 value={agentOrganisationId}
                                                 onValueChange={
@@ -406,7 +409,7 @@ export default function AdminAgentsIndex({
                                             type="button"
                                             variant="outline"
                                             onClick={() =>
-                                                setIsCreateOpen(false)
+                                                handleCreateOpenChange(false)
                                             }
                                         >
                                             {t('common.cancel')}

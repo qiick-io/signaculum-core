@@ -218,12 +218,9 @@ export default function Profile({
                                                 {t('settings.profile.locale')}
                                             </FieldLabel>
 
-                                            <input
-                                                type="hidden"
-                                                name="locale"
-                                                value={locale}
-                                            />
                                             <Select
+                                                name="locale"
+                                                required
                                                 value={locale}
                                                 onValueChange={setLocale}
                                             >

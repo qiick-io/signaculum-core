@@ -48,7 +48,7 @@ it('issues a key with localized expiry, shows its secret once and confirms revoc
     $path = route('settings.api-keys.index', absolute: false);
     $page = visitA11y($path, $mode);
     $browserPage = $page->page();
-    $create = $browserPage->locator('button[data-slot="dialog-trigger"]')->first();
+    $create = $browserPage->locator('[data-test="api-key-create-open"]');
     $create->click();
 
     $dialog = $browserPage->getByRole('dialog');

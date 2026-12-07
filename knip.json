@@ -34,8 +34,10 @@
         "resources/js/lib/notification-sound.ts": ["exports"],
         "resources/js/lib/shortcut-keys.ts": ["exports", "types"],
         "resources/js/components/keyboard-shortcuts.tsx": ["exports"],
+        "resources/js/components/external-link.tsx": ["exports"],
         "resources/js/components/sidebar-unread-badge.tsx": ["exports"],
         "resources/js/components/admin/filter-bar-fields.tsx": ["types"],
-        "resources/js/components/admin/filter-bar.tsx": ["types"]
+        "resources/js/components/admin/filter-bar.tsx": ["types"],
+        "resources/js/components/form-footer-actions.tsx": ["types"]
     }
 }

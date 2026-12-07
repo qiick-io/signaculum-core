@@ -7,17 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-
-- Pin `@qiick` / standards to app-ui #414 merge `2ef7bc1`; adopt registry Combobox (#381).
-- Combobox validation wiring; agent create form resets abandoned type/organisation choices; organisation field keeps required semantics (#381).
-
 ### Changed
 
-- Forms: replace native selects with Select / Combobox (F50): profile locale and theme use Select, time zone uses searchable Combobox with the current zone first; API key scopes and roles use Select; organisation pickers use Combobox; menus use a trailing check mark (#381).
-
-### Changed
-
+- **Searchable time zones and organisations** (#381, qiick-io/app-ui#414). Forms use Combobox for long lists and Select for short lists. Single-choice menus show a trailing check mark. Cancel clears abandoned choices when creating an agent.
+- **API key create uses a right drawer** (#379, qiick-io/app-ui#408): sticky header / scrolling body / sticky footer; secret still once after save. Shared `FormFooterActions` for create and settings Save. Dialog/drawer sticky overlay layout (full height on phones); `@qiick` pin follows the app-ui #408 merge.
 - **Breaking for beta Admin API clients** (#377). Use the immutable organisation UUID in `/api/v1/organizations/{organisation_id}` and its membership endpoints. The API returns 404 for a slug in that path. The path segment `organizations` and the `orgs` claim keep their existing spelling.
 - **Back-channel logout endpoints use HTTPS port 443** (#377). Omit the port or specify `:443`. Registration and delivery both enforce this restriction.
 - **Product blueprint adoption** (#371): pin `@qiick` / standards to app-ui `db58af6`, install the required registry shell (Dashboard label, version line, Report a Bug), setup-closed and invitation-flow components, filter-bar / data-table, unsaved-changes guard, route progress, shared format helpers, Signaculum Rose theme, Cmd+K palette and `?` shortcuts. Document the Roles page divergence; skip org-switcher (organisations stay list records). User menu includes Appearance; the build label env is `APP_BUILD` (falls back to `APP_BUILD_SHA`). Screenshots under `docs/screenshots/blueprint-adoption/`.
