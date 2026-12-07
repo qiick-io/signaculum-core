@@ -21,6 +21,7 @@ use App\Traits\LogsApplicationActivityTrait;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -60,6 +61,37 @@ it('shows the activity log to instance admins', function () {
             ->where('logNames', ['default', 'auth', 'settings', 'ldap', 'access'])
             ->where('events', fn ($events) => collect($events)->contains('settings_updated'))
             ->where('auth.canShowActivityLogs', true));
+});
+
+it('filters a whole UTC date without applying a function to the indexed timestamp', function () {
+    foreach (['01-14 23:59:59', '01-15 00:00:00', '01-15 23:59:59', '01-16 00:00:00'] as $dateTime) {
+        $this->travelTo(Date::parse('2041-'.$dateTime, 'UTC'));
+        activity('auth')->log($dateTime);
+    }
+
+    $this->actingAs(activityAdmin());
+    DB::enableQueryLog();
+
+    try {
+        $this->get(route('admin.activity-logs.index', [
+            'log_name' => 'auth',
+            'date_from' => '2041-01-15',
+            'date_to' => '2041-01-15',
+        ]))->assertInertia(fn (Assert $page) => $page
+            ->has('activityLogs.data', 2)
+            ->where('activityLogs.data.0.description', '01-15 23:59:59')
+            ->where('activityLogs.data.1.description', '01-15 00:00:00'));
+
+        $dateQueries = collect(DB::getQueryLog())->filter(
+            fn (array $statement): bool => str_contains($statement['query'], 'activity_log')
+                && in_array('2041-01-16 00:00:00', DB::connection()->prepareBindings($statement['bindings']), true),
+        );
+        expect($dateQueries)->toHaveCount(2);
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+        $this->travelBack();
+    }
 });
 
 it('logs user creation and updates with the acting admin and never the password', function () {
@@ -320,6 +352,7 @@ it('filters the activity log by user, action, log, date and search', function ()
         [['log_name' => 'settings'], ['Instance settings updated']],
         [['log_name' => 'auth', 'date_from' => now()->subDay()->toDateString()], ['User logged in']],
         [['log_name' => 'auth', 'date_to' => now()->subDays(5)->toDateString()], ['User logged out']],
+        [['log_name' => 'auth', 'date_to' => '2026-02-31'], []],
         [['search' => 'logged out'], ['User logged out']],
         [['search' => 'logged'], ['User logged in', 'User logged out']],
     ];

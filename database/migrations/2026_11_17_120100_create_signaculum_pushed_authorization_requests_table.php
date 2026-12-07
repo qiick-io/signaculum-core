@@ -30,7 +30,7 @@ return new class extends Migration
             if ($collation !== null) {
                 $requestUri->collation($collation);
             }
-            $table->uuid('client_id')->index();
+            $table->foreignUuid('client_id')->index()->constrained('oauth_clients')->cascadeOnDelete();
             $table->json('parameters');
             $table->dateTime('expires_at');
             $table->dateTime('used_at')->nullable();

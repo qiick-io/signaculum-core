@@ -33,6 +33,12 @@ it('exports only activity rows inside the organisation perimeter', function () {
     expect($ids)->toContain($visible->public_id)
         ->not->toContain($hidden->public_id)
         ->not->toContain($instance->public_id);
+
+    $filtered = $this->get(route('admin.activity-logs.export', ['format' => 'json', 'user_id' => $foreignUser->id]))
+        ->assertOk()
+        ->streamedContent();
+
+    expect(json_decode($filtered, true, flags: JSON_THROW_ON_ERROR))->toBe([]);
 });
 
 it('masks causer and subject ids the index already hides outside the perimeter', function () {

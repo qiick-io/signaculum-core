@@ -37,7 +37,6 @@ final class UserQueryService
         $query = $this->perimeter->webDirectoryUsers($actor)->with([
             'groups:id,name',
             'roles:id,name',
-            'permissions:id',
         ]);
         $user = $query->getModel();
         $morphKey = config()->string('permission.column_names.model_morph_key');
@@ -50,13 +49,18 @@ final class UserQueryService
                 ->select($morphKey)
                 ->limit(1),
         ]);
+        // A group with no roles is still displayed, but cannot change a user's access.
+        $query->withExists([
+            'groups as directory_has_group_roles' => static fn (Builder $groups) => $groups->whereHas('roles'),
+            'permissions as directory_has_direct_permissions',
+        ]);
 
         return $this->paginateQuery($filters, $query)->through(static fn (User $user): UserDirectoryEntryData => new UserDirectoryEntryData(
             $user,
             isWithinManagedPerimeter: ! (bool) $user->getAttribute('directory_has_unmanaged_membership'),
             hasAccessAssignments: $user->getAttribute('directory_direct_role') !== null
-                || $user->groups->isNotEmpty()
-                || $user->permissions->isNotEmpty(),
+                || (bool) $user->getAttribute('directory_has_group_roles')
+                || (bool) $user->getAttribute('directory_has_direct_permissions'),
         ));
     }
 

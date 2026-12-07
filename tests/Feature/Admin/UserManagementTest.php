@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use App\Models\UserGroup;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /**
@@ -51,6 +53,30 @@ test('an instance admin lists users with the inertia page', function () {
             ->where('filters.status', null)
             ->has('users.data.0.roles')
             ->has('users.data.0.groups'));
+});
+
+test('directory queries stay bounded for members of a group without roles', function () {
+    $admin = instanceAdminUser();
+    $members = User::factory()->count(12)->create(['first_name' => 'Directory']);
+    $group = UserGroup::factory()->create();
+    accessFixtureWrite($group, fn () => $group->users()->attach($members->modelKeys()));
+
+    $this->actingAs($admin);
+    DB::enableQueryLog();
+
+    try {
+        $this->get(route('admin.users.index', ['search' => 'Directory']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('users.data', 12)
+                ->where('users.data.0.groups.0.name', $group->name)
+                ->where('users.data.0.is_instance_admin', false)
+                ->where('users.data.0.can_impersonate', true));
+
+        expect(count(DB::getQueryLog()))->toBeLessThan(35);
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
 });
 
 test('the users list searches sorts filters and paginates', function () {

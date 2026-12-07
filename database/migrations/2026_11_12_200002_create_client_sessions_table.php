@@ -24,6 +24,7 @@ return new class extends Migration
             $table->dateTime('updated_at')->nullable();
 
             $table->unique(['user_id', 'client_id', 'oidc_session_id']);
+            $table->index(['user_id', 'ended_at', 'id']);
         });
     }
 

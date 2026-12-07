@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -17,7 +19,7 @@ return new class extends Migration
             $table->foreignUuid('client_id');
             $table->text('scopes')->nullable();
             $table->boolean('revoked');
-            $table->dateTime('expires_at')->nullable();
+            $table->dateTime('expires_at')->nullable()->index();
             // OpenID Connect context of the code, copied into the id_token at redemption:
             // the client's `nonce` and the time the user authenticated.
             $table->string('nonce', 255)->nullable();

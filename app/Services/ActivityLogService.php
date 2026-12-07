@@ -9,6 +9,8 @@ use App\Models\OrganisationMembership;
 use App\Models\Principal;
 use App\Models\User;
 use App\Services\Access\OrganisationPerimeterService;
+use DateTimeImmutable;
+use DateTimeZone;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Qiick\Audit\Models\Activity;
@@ -52,11 +54,13 @@ final class ActivityLogService
             // the JSON comparison behaves the same on every driver).
             $keys = ApiKey::query()->whereIn('created_by', $filters['user_ids']);
 
-            if (! $hasInstanceAccess) {
-                $keys->whereIn('organisation_id', $this->perimeter->organisations($actor, 'manage')->select('organisations.id'));
+            if (isset($organisations)) {
+                $keys->whereIn('organisation_id', $organisations);
             }
 
-            $apiKeyIds = $keys->pluck('public_id')->all();
+            $apiKeyIds = $keys->getModel()->getConnection()->getDriverName() === 'pgsql'
+                ? $keys->selectRaw('cast(public_id as text)')
+                : $keys->select('public_id');
 
             $query->where(function (Builder $causers) use ($filters, $apiKeyIds): void {
                 // causer_id is a string column (UUID and integer keys share it); PostgreSQL
@@ -65,11 +69,9 @@ final class ActivityLogService
                     ->where('causer_type', (new User)->getMorphClass())
                     ->whereIn('causer_id', array_map(strval(...), $filters['user_ids'])));
 
-                if ($apiKeyIds !== []) {
-                    $causers->orWhere(static fn (Builder $servicePrincipal) => $servicePrincipal
-                        ->where('causer_type', (new Principal)->getMorphClass())
-                        ->whereIn('properties->api_key_id', $apiKeyIds));
-                }
+                $causers->orWhere(static fn (Builder $servicePrincipal) => $servicePrincipal
+                    ->where('causer_type', (new Principal)->getMorphClass())
+                    ->whereIn('properties->api_key_id', $apiKeyIds));
             });
         }
 
@@ -81,13 +83,7 @@ final class ActivityLogService
             $query->inLog($filters['log_name']);
         }
 
-        if (filled($filters['date_from'])) {
-            $query->whereDate('created_at', '>=', $filters['date_from']);
-        }
-
-        if (filled($filters['date_to'])) {
-            $query->whereDate('created_at', '<=', $filters['date_to']);
-        }
+        $this->applyDateRange($query, $filters['date_from'], $filters['date_to']);
 
         if (filled($filters['search'])) {
             $operator = $query->getModel()->getConnection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
@@ -101,5 +97,32 @@ final class ActivityLogService
         }
 
         return $query;
+    }
+
+    /**
+     * Compare UTC bounds directly to the indexed timestamp. The last day is
+     * inclusive in the filter, so its upper bound is the next midnight.
+     *
+     * @param  Builder<Activity>  $query
+     */
+    private function applyDateRange(Builder $query, string $firstDay, string $lastDay): void
+    {
+        foreach (['>=' => $firstDay, '<' => $lastDay] as $operator => $day) {
+            if (blank($day)) {
+                continue;
+            }
+
+            $date = preg_match('/^\d{4}-\d{2}-\d{2}$/D', $day)
+                ? DateTimeImmutable::createFromFormat('!Y-m-d', $day, new DateTimeZone('UTC'))
+                : false;
+
+            if ($date === false || $date->format('Y-m-d') !== $day) {
+                $query->whereRaw('1 = 0');
+
+                return;
+            }
+
+            $query->where('created_at', $operator, $operator === '<' ? $date->modify('+1 day') : $date);
+        }
     }
 }

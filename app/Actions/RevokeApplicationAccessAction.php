@@ -26,13 +26,13 @@ final class RevokeApplicationAccessAction
     public function execute(User $user, string $clientId): void
     {
         DB::transaction(function () use ($user, $clientId): void {
-            $accessTokenIds = Passport::token()->newQuery()
+            $accessTokens = Passport::token()->newQuery()
                 ->where('user_id', $user->getKey())
-                ->where('client_id', $clientId)
-                ->pluck('id');
+                ->where('client_id', $clientId);
 
-            Passport::token()->newQuery()->whereKey($accessTokenIds)->update(['revoked' => true]);
-            Passport::refreshToken()->newQuery()->whereIn('access_token_id', $accessTokenIds)->update(['revoked' => true]);
+            (clone $accessTokens)->where('revoked', false)->update(['revoked' => true]);
+            Passport::refreshToken()->newQuery()->whereIn('access_token_id', $accessTokens->select('id'))
+                ->where('revoked', false)->update(['revoked' => true]);
         });
 
         $activity = activity()

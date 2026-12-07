@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Data\BrowserSessionData;
 use App\Models\User;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -29,6 +30,7 @@ final class BrowserSessionService
         return array_values(DB::connection(config('session.connection'))
             ->table((string) config('session.table'))
             ->where('user_id', $user->getKey())
+            ->where('last_activity', '>=', Date::now()->subMinutes(config()->integer('session.lifetime'))->getTimestamp())
             ->orderByDesc('last_activity')
             ->get(['id', 'ip_address', 'user_agent', 'last_activity'])
             ->map(fn (object $session): BrowserSessionData => new BrowserSessionData(

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\User;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\DB;
 use Laravel\Passport\Passport;
 
 /**
@@ -118,6 +119,42 @@ test('revoked tokens outside a code family are purged as before', function () {
 
     expect(Passport::token()->newQuery()->whereKey(str_repeat('a', 80))->exists())->toBeFalse()
         ->and(Passport::token()->newQuery()->count())->toBe(2);
+});
+
+test('a bulk purge deletes standalone tokens in bounded batches', function (): void {
+    $tokens = Passport::token();
+    $expiredAt = now()->subWeeks(2);
+    $standaloneTokens = [];
+
+    foreach (range(1, 1_005) as $number) {
+        $standaloneTokens[] = [
+            'id' => str_pad((string) $number, 80, '0', STR_PAD_LEFT),
+            'client_id' => $this->client->getKey(),
+            'revoked' => true,
+            'expires_at' => $expiredAt,
+        ];
+    }
+
+    foreach (array_chunk($standaloneTokens, 100) as $batch) {
+        $tokens->newQuery()->insert($batch);
+    }
+
+    DB::enableQueryLog();
+
+    try {
+        $this->artisan('passport:purge')->assertSuccessful();
+
+        $accessDeletes = collect(DB::getQueryLog())->filter(
+            fn (array $statement): bool => str_starts_with($statement['query'], 'delete from')
+                && str_contains($statement['query'], 'oauth_access_tokens')
+                && preg_match('/\boauth_access_tokens["\x60]\.["\x60]id["\x60] in \(/', $statement['query']) === 1,
+        );
+        expect($accessDeletes)->toHaveCount(2)
+            ->and(tokenRowCounts())->toBe([1, 2, 2]);
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
 });
 
 it('purges revoked and expired tokens and codes daily, on one server', function (): void {

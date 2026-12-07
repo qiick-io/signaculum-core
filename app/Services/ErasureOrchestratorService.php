@@ -384,11 +384,11 @@ final class ErasureOrchestratorService
     private function eraseProductData(string $userId, string $email): int
     {
         $morphClass = (new User)->getMorphClass();
-        $accessTokenIds = Passport::token()->newQuery()->where('user_id', $userId)->pluck('id');
+        $accessTokens = Passport::token()->newQuery()->where('user_id', $userId);
 
         $changed = DB::table('passkeys')->where('user_id', $userId)->delete()
-            + Passport::refreshToken()->newQuery()->whereIn('access_token_id', $accessTokenIds)->delete()
-            + Passport::token()->newQuery()->whereKey($accessTokenIds)->delete()
+            + Passport::refreshToken()->newQuery()->whereIn('access_token_id', (clone $accessTokens)->select('id'))->delete()
+            + $accessTokens->delete()
             + Passport::authCode()->newQuery()->where('user_id', $userId)->delete()
             + DB::table('oauth_device_codes')->where('user_id', $userId)->delete()
             + DB::table('client_sessions')->where('user_id', $userId)->delete()

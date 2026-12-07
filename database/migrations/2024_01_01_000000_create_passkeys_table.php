@@ -30,8 +30,9 @@ return new class extends Migration
                 $credentialId->collation($collation);
             }
             $table->json('credential');
-            $table->timestamp('last_used_at')->nullable();
-            $table->timestamps();
+            $table->dateTime('last_used_at')->nullable();
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
 
             $table->index('user_id');
         });

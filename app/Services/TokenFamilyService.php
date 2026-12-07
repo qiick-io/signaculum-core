@@ -85,13 +85,10 @@ final class TokenFamilyService
                 return;
             }
 
-            $familyAccessTokenIds = Passport::token()->newQuery()
-                ->where($family->root->value, $family->rootId)
-                ->lockForUpdate()
-                ->pluck('id');
+            $familyAccessTokens = Passport::token()->newQuery()->where($family->root->value, $family->rootId);
 
-            Passport::token()->newQuery()->whereKey($familyAccessTokenIds)->update(['revoked' => true]);
-            Passport::refreshToken()->newQuery()->whereIn('access_token_id', $familyAccessTokenIds)->update(['revoked' => true]);
+            (clone $familyAccessTokens)->update(['revoked' => true]);
+            Passport::refreshToken()->newQuery()->whereIn('access_token_id', $familyAccessTokens->select('id'))->update(['revoked' => true]);
         }, self::TRANSACTION_ATTEMPTS);
     }
 }

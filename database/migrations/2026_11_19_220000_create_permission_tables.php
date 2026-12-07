@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\MySqlConnection;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
@@ -29,7 +30,8 @@ return new class extends Migration
             $table->id(); // permission id
             $table->string('name');
             $table->string('guard_name');
-            $table->timestamps();
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
 
             $table->unique(['name', 'guard_name']);
         });
@@ -49,13 +51,18 @@ return new class extends Migration
             $table->string('guard_name');
             $table->boolean('is_system')->default(false);
             $table->boolean('is_assignable')->default(true);
-            $table->timestamps();
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
             if ($teams || config('permission.testing')) {
                 $table->unique([$columnNames['team_foreign_key'], 'name', 'guard_name']);
             } else {
                 $table->unique(['name', 'guard_name']);
             }
         });
+
+        if ($teams || config('permission.testing')) {
+            $this->indexGlobalRoles($tableNames['roles'], $columnNames['team_foreign_key']);
+        }
 
         Schema::create($tableNames['model_has_permissions'], static function (Blueprint $table) use ($tableNames, $columnNames, $pivotPermission, $teams) {
             $table->unsignedBigInteger($pivotPermission)->index();
@@ -124,6 +131,23 @@ return new class extends Migration
         app('cache')
             ->store(config('permission.cache.store') != 'default' ? config('permission.cache.store') : null)
             ->forget(config('permission.cache.key'));
+    }
+
+    private function indexGlobalRoles(string $roles, string $team): void
+    {
+        $connection = Schema::getConnection();
+        $grammar = $connection->getQueryGrammar();
+        $table = $grammar->wrapTable($roles);
+        $teamColumn = $grammar->wrap($team);
+        $createIndex = "create unique index roles_global_name_guard_unique on {$table}";
+
+        // A NULL team escapes the composite uniqueness check. Index only global
+        // names without adding columns to the package's role table.
+        if (in_array($connection->getDriverName(), ['pgsql', 'sqlite'], true)) {
+            $connection->statement("{$createIndex} (name, guard_name) where {$teamColumn} is null");
+        } elseif ($connection instanceof MySqlConnection && ! $connection->isMaria()) {
+            $connection->statement("{$createIndex} ((case when {$teamColumn} is null then name end), guard_name)");
+        }
     }
 
     /**

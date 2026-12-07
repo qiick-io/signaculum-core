@@ -71,12 +71,11 @@ final class DeactivateUserAction
                 ->get()
                 ->each(fn (Principal $principal) => $this->principalDirectory->deactivate($principal, DeactivationReasonEnum::Admin));
 
-            $accessTokenIds = Passport::token()->newQuery()
-                ->where('user_id', $user->getKey())
-                ->pluck('id');
+            $accessTokens = Passport::token()->newQuery()->where('user_id', $user->getKey());
 
-            Passport::token()->newQuery()->whereKey($accessTokenIds)->update(['revoked' => true]);
-            Passport::refreshToken()->newQuery()->whereIn('access_token_id', $accessTokenIds)->update(['revoked' => true]);
+            (clone $accessTokens)->where('revoked', false)->update(['revoked' => true]);
+            Passport::refreshToken()->newQuery()->whereIn('access_token_id', $accessTokens->select('id'))
+                ->where('revoked', false)->update(['revoked' => true]);
 
             DB::connection(config('session.connection'))
                 ->table(config()->string('session.table'))
