@@ -80,6 +80,12 @@
                 "reason": "Filters command-palette record groups by the caller's permissions so search never returns users or organisations the signed-in user cannot open; a result filter, not a request authorization",
                 "decision": "knowledge/decisions/2026-11-22-laravel-access-package",
                 "review_by": "2027-05-01"
+            },
+            {
+                "site": "App\\Services\\ApiKeyEffectiveAccessService::allowsPermission",
+                "reason": "Describes potential Admin API operations from the owner's uncached permissions and the selected scopes before there is a record to authorize. The API still authorizes each actual record through its policy.",
+                "decision": "https://github.com/qiick-io/app-ui/pull/416",
+                "review_by": "2027-05-01"
             }
         ]
     },

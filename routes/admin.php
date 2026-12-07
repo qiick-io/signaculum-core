@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\ApiKeySecretController;
 use App\Http\Controllers\Admin\ApplicationController;
 use App\Http\Controllers\Admin\ApplicationSecretController;
 use App\Http\Controllers\Admin\InstanceAdminController;
+use App\Http\Controllers\Admin\PreviewApiKeyAccessController;
 use App\Http\Controllers\Admin\UserActivationController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\UserGroupController;
@@ -54,6 +55,7 @@ Route::middleware(['auth', 'verified'])->prefix('admin')->name('admin.')->group(
     Route::post('groups/bulk', [UserGroupTrashController::class, 'bulk'])->name('groups.bulk');
 
     Route::get('api-keys', [ApiKeyController::class, 'index'])->name('api-keys.index');
+    Route::get('api-keys/effective-access', PreviewApiKeyAccessController::class)->name('api-keys.effective-access');
     Route::post('api-keys', [ApiKeyController::class, 'store'])->name('api-keys.store');
     Route::put('api-keys/{apiKey}/secret', [ApiKeySecretController::class, 'update'])->name('api-keys.secret.update')->middleware('permission:'.PermissionEnum::CanManageApiKeys->value);
     Route::delete('api-keys/{apiKey}', [ApiKeyController::class, 'destroy'])->name('api-keys.destroy')->middleware('permission:'.PermissionEnum::CanManageApiKeys->value);

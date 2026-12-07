@@ -10,6 +10,7 @@ import type { FilterBarView } from '@/components/admin/filter-bar';
 import { OrganisationField } from '@/components/admin/organisation-field';
 import type { OrganisationOption } from '@/components/admin/organisation-field';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
+import { ApiKeyEffectiveAccessPreview } from '@/components/api-keys/api-key-effective-access';
 import { ApiKeyForm } from '@/components/api-keys/api-key-form';
 import type { ApiKeyFormValues } from '@/components/api-keys/api-key-form';
 import {
@@ -39,7 +40,7 @@ import { useReturnFocus } from '@/hooks/use-return-focus';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { listPerPageQuery } from '@/lib/list-per-page';
-import { destroy, store } from '@/routes/admin/api-keys';
+import { destroy, effectiveAccess, store } from '@/routes/admin/api-keys';
 import { update as rotate } from '@/routes/admin/api-keys/secret';
 import { index as settingsApiKeys } from '@/routes/settings/api-keys';
 import type { Paginated } from '@/types';
@@ -467,6 +468,15 @@ function CreateApiKeyDialogContent({
 }: CreateApiKeyDialogContentProps) {
     const { t, i18n } = useTranslation();
     const createFocus = useReturnFocus();
+    const query = new URLSearchParams();
+
+    if (form.data.organisation_id) {
+        query.set('organisation_id', form.data.organisation_id);
+    }
+
+    for (const scope of form.data.scopes) {
+        query.append('scopes[]', scope);
+    }
 
     return (
         <DrawerContent
@@ -517,6 +527,11 @@ function CreateApiKeyDialogContent({
                     isProcessing={form.processing}
                     onFieldChange={form.setData}
                     onSubmit={onSubmit}
+                    afterPermissions={
+                        <ApiKeyEffectiveAccessPreview
+                            url={`${effectiveAccess.url()}?${query}`}
+                        />
+                    }
                 >
                     <OrganisationField
                         organisations={organisations}

@@ -11,6 +11,7 @@ use App\Models\Principal;
 use App\Models\User;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Validation\ValidationException;
 use Qiick\Access\Contracts\PerimeterActorResolverContract;
 use Qiick\Access\Data\PerimeterActorData;
 use Qiick\Access\Data\PerimeterRequestData;
@@ -22,7 +23,6 @@ use Qiick\Access\EffectivePermissionResolver;
 use Qiick\Access\Laravel\AccessContext;
 use Qiick\Access\Resources\PerimeterEvaluatorService;
 use Qiick\Access\Resources\ResourceRegistryService;
-use Symfony\Component\HttpFoundation\Response;
 
 /** Resolves only verified product actors and applies Access before data is counted or hydrated. */
 final class OrganisationPerimeterService implements PerimeterActorResolverContract
@@ -124,8 +124,13 @@ final class OrganisationPerimeterService implements PerimeterActorResolverContra
         return $this->evaluate($actor, fn (): bool => app(PerimeterEvaluatorService::class)->allows($request, $boundary ?? 1));
     }
 
-    /** @param Closure(): Response $request */
-    public function withAdminCredential(ApiKey $key, Closure $request): Response
+    /**
+     * @template Result
+     *
+     * @param  Closure(): Result  $request
+     * @return Result
+     */
+    public function withAdminCredential(ApiKey $key, Closure $request): mixed
     {
         $previousCredential = $this->credential;
         $this->credential = $key;
@@ -135,6 +140,30 @@ final class OrganisationPerimeterService implements PerimeterActorResolverContra
         } finally {
             $this->credential = $previousCredential;
         }
+    }
+
+    /**
+     * Resolve the installation or single manageable organisation chosen by an issuer.
+     * Preview and create use the same boundary, including the implicit single choice.
+     */
+    public function organisationForApiKey(User $issuer, ?string $requestedOrganisation): ?string
+    {
+        if ($requestedOrganisation === null && $this->hasInstanceAccess($issuer)) {
+            return null;
+        }
+
+        $organisations = $this->organisations($issuer, 'manage', shouldIncludeInstance: false);
+        $boundaries = ($requestedOrganisation === null ? $organisations : $organisations->whereKey($requestedOrganisation))
+            ->limit(2)->pluck('id');
+        $organisationId = $boundaries->first();
+
+        if ($boundaries->count() !== 1 || ! is_string($organisationId)) {
+            throw ValidationException::withMessages([
+                'organisation_id' => __('Select an organisation you manage.'),
+            ]);
+        }
+
+        return $organisationId;
     }
 
     private function credentialActor(ApiKey $key): ?PerimeterActorData

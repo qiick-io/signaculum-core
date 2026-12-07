@@ -17,7 +17,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Qiick\ApiKeys\ScopeSet;
 use Qiick\ApiKeys\TokenCodec;
@@ -105,20 +104,13 @@ final class CreateApiKeyAction
 
     private function credentialOwner(User $issuer, ?string $requestedOrganisation): Principal
     {
-        if ($requestedOrganisation === null && $this->perimeter->hasInstanceAccess($issuer)) {
+        $organisationId = $this->perimeter->organisationForApiKey($issuer, $requestedOrganisation);
+
+        if ($organisationId === null) {
             return $this->ensureInstanceServicePrincipalAction->execute();
         }
 
-        $organisations = $this->perimeter->organisations($issuer, 'manage', shouldIncludeInstance: false);
-        $organisationId = $requestedOrganisation;
-        $boundaries = ($organisationId === null ? $organisations : $organisations->whereKey($organisationId))
-            ->limit(2)->pluck('id');
-
-        if ($boundaries->count() !== 1) {
-            throw ValidationException::withMessages(['organisation_id' => __('Select an organisation you manage.')]);
-        }
-
-        return $issuer->principals()->where('type', 'user')->where('organisation_id', $boundaries->first())
+        return $issuer->principals()->where('type', 'user')->where('organisation_id', $organisationId)
             ->lockForUpdate()->firstOrFail();
     }
 }

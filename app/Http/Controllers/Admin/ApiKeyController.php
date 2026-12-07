@@ -15,6 +15,7 @@ use App\Http\Requests\Concerns\ValidatesSearchQueryTrait;
 use App\Models\ApiKey;
 use App\Models\User;
 use App\Services\Access\OrganisationPerimeterService;
+use App\Services\ApiKeyEffectiveAccessService;
 use App\Services\ApiKeyLifetimeService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -40,6 +41,7 @@ final class ApiKeyController extends Controller
     public function __construct(
         private readonly OrganisationPerimeterService $perimeter,
         private readonly ApiKeyLifetimeService $apiKeyLifetimeService,
+        private readonly ApiKeyEffectiveAccessService $effectiveAccess,
     ) {}
 
     public function index(Request $request): RedirectResponse
@@ -74,7 +76,7 @@ final class ApiKeyController extends Controller
         $hasInstanceAccess = $this->perimeter->hasInstanceAccess($actor);
         $perimeter = $this->resolvedPerimeter($request, $hasInstanceAccess);
 
-        $keys = ApiKey::query();
+        $keys = ApiKey::query()->with('ownerPrincipal');
 
         if (! $hasInstanceAccess) {
             $keys->whereNotNull('organisation_id')
@@ -93,11 +95,12 @@ final class ApiKeyController extends Controller
             ->orderByDesc('id')
             ->paginate($this->validatedListPerPage($request))
             ->withQueryString()
-            ->through(static fn (ApiKey $apiKey): array => [
+            ->through(fn (ApiKey $apiKey): array => [
                 'uuid' => $apiKey->public_id,
                 'name' => $apiKey->name,
                 'key_prefix' => $apiKey->key_prefix,
                 'scopes' => $apiKey->scopes,
+                'effective_access' => $this->effectiveAccess->forKey($apiKey),
                 'is_active' => $apiKey->isActive(),
                 'expires_at' => $apiKey->expires_at->toIso8601String(),
                 'last_used_at' => $apiKey->last_used_at?->toIso8601String(),

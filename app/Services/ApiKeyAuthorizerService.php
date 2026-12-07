@@ -35,10 +35,14 @@ final class ApiKeyAuthorizerService implements KeyAuthorizerContract
 
     public function authorizeActor(ApiKeyRecordContract $record, KeyContext $context): AuthorizationDecision
     {
-        if (! $record instanceof ApiKey) {
-            return AuthorizationDecision::deny(__('API key owner may not use the API.'));
-        }
+        return $record instanceof ApiKey && $this->liveActorFor($record) !== null
+            ? AuthorizationDecision::allow()
+            : AuthorizationDecision::deny(__('API key owner may not use the API.'));
+    }
 
+    /** The principal and the user backing its authority must still be active. */
+    public function liveActorFor(ApiKey $record): ?User
+    {
         $ownerPrincipal = $record->ownerPrincipal;
 
         if (
@@ -49,12 +53,11 @@ final class ApiKeyAuthorizerService implements KeyAuthorizerContract
                 : PrincipalTypeEnum::User->value)
             // The package's live check: not deactivated, not expired, and its owner chain active.
             || ! $this->principalDirectory->isActive((string) $ownerPrincipal->getKey())
-            || $this->actingAdminFor($record) === null
         ) {
-            return AuthorizationDecision::deny(__('API key owner may not use the API.'));
+            return null;
         }
 
-        return AuthorizationDecision::allow();
+        return $this->actingAdminFor($record);
     }
 
     public function authorizeScopes(ApiKeyRecordContract $record, ScopeSet $granted, ?Scope $required, KeyContext $context): AuthorizationDecision

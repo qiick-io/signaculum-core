@@ -736,6 +736,10 @@
             }
         },
         "apiKeys": {
+            "effectiveAccess": {
+                "loading": "Berechtigungen dieses Schlüssels werden geprüft…",
+                "unavailable": "Die Berechtigungen dieses Schlüssels konnten nicht geprüft werden."
+            },
             "title": "API-Schlüssel",
             "empty": "Noch keine API-Schlüssel.",
             "createTitle": "API-Schlüssel erstellen",
