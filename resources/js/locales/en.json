@@ -537,9 +537,11 @@
         "setup": {
             "title": "Set up Signaculum",
             "checkingLink": "Checking the setup link…",
-            "getLink": "Run php artisan signaculum:setup-link on the server and open the link it prints.",
+            "getLink": "On the server, run php artisan signaculum:setup-link and open the link it prints. The link works once and expires after one hour.",
             "requiredHint": "Fields marked with * are required.",
-            "organisationName": "Organisation name",
+            "organisationName": "Organisation name (optional)",
+            "organisationNameHint": "You can change this later in Settings.",
+            "invalidLink": "This setup link is invalid or has expired.",
             "submit": "Create organisation and owner",
             "closedTitle": "Signaculum is already set up",
             "signIn": "Sign in",

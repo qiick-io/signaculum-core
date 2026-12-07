@@ -9,6 +9,8 @@ use App\Concerns\ProfileValidationRules;
 use App\Data\FirstOwnerData;
 use App\Data\OrganisationData;
 use App\Rules\ReservedOrganisationSlugRule;
+use App\Services\SetupTokenService;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 /** Applies Signaculum's password and organisation rules to a verified setup request. */
@@ -18,7 +20,18 @@ final class StoreFirstOwnerRequest extends ValidateSetupLinkRequest
 
     protected function prepareForValidation(): void
     {
-        $this->merge(['organisation_slug' => OrganisationData::slugOrDerived(null, $this->input('organisation_name'))]);
+        $name = $this->input('organisation_name') ?? app(SetupTokenService::class)->defaultOrganisationName();
+        $slug = OrganisationData::slugOrDerived(null, $name);
+
+        // The instance name may itself be reserved (for example Signaculum).
+        if (is_string($slug) && ReservedOrganisationSlugRule::isReserved($slug)) {
+            $slug = $slug === '' ? 'first-organisation' : Str::limit($slug, 242, '').'-organisation';
+        }
+
+        $this->merge([
+            'organisation_name' => $name,
+            'organisation_slug' => $slug,
+        ]);
     }
 
     /** @return array<string, mixed> */
@@ -26,7 +39,7 @@ final class StoreFirstOwnerRequest extends ValidateSetupLinkRequest
     {
         return [
             'setup_token' => ['required', 'string', 'size:48'],
-            'organisation_name' => ['required', 'string', 'max:255'],
+            'organisation_name' => ['nullable', 'string', 'max:255'],
             'organisation_slug' => ['required', 'string', 'max:255', 'alpha_dash', Rule::unique('organisations', 'slug'), new ReservedOrganisationSlugRule],
             'first_name' => $this->nameRules(),
             'last_name' => ['nullable', 'string', 'max:255'],

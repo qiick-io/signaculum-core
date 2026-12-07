@@ -14,7 +14,6 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Testing\AssertableInertia;
 use Qiick\Settings\Contracts\SettingsContract;
@@ -144,12 +143,13 @@ it('checks the instance password policy and keeps the token out of flashed input
     $this->postJson(route('setup.validate'), ['setup_token' => $token])->assertNoContent();
 });
 
-it('creates and signs in the first owner then permanently consumes the link', function (): void {
+it('creates and signs in the first owner then permanently consumes the link', function (array $organisationInput, string $expectedName, string $expectedSlug): void {
+    config(['app.name' => 'Signaculum']);
     syncPermissions();
     $token = app(SetupTokenService::class)->issue();
     $payload = [
         'setup_token' => $token,
-        'organisation_name' => 'First Studio',
+        ...$organisationInput,
         'first_name' => 'Ada',
         'last_name' => 'Owner',
         'email' => 'OWNER@example.test',
@@ -166,17 +166,27 @@ it('creates and signs in the first owner then permanently consumes the link', fu
         ->and($owner->email_verified_at)->not->toBeNull()
         ->and(Hash::check($payload['password'], $owner->password))->toBeTrue()
         ->and($owner->isSuperAdmin())->toBeTrue()
-        ->and($organisation->slug)->toBe('first-studio')
+        ->and($organisation->name)->toBe($expectedName)
+        ->and($organisation->slug)->toBe($expectedSlug)
         ->and($owner->principals()->sole()->organisation_id)->toBe($organisation->id)
         ->and($owner->organisationMemberships()->sole()->roles)->toBe([OrganisationRoleEnum::Owner->value])
         ->and(app(SetupTokenService::class)->isClosed())->toBeTrue();
 
     $this->assertDatabaseCount('api_keys', 0);
     $this->postJson(route('setup.validate'), ['setup_token' => $token])->assertForbidden();
+    $this->get(route('setup.show'))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page->component('auth/setup-closed'));
     $this->postJson(route('setup.store'), $payload)->assertForbidden();
     $this->artisan('signaculum:setup-link')->assertFailed();
     $this->assertDatabaseCount('users', 1);
-});
+})->with([
+    'custom name' => [['organisation_name' => 'First Studio'], 'First Studio', 'first-studio'],
+    'prefilled name' => [['organisation_name' => 'Signaculum'], 'Signaculum', 'signaculum-organisation'],
+    'blank name' => [['organisation_name' => ''], 'Signaculum', 'signaculum-organisation'],
+    'whitespace name' => [['organisation_name' => '   '], 'Signaculum', 'signaculum-organisation'],
+    'omitted name' => [[], 'Signaculum', 'signaculum-organisation'],
+]);
 
 it('rolls back the first owner and preserves the link when provisioning fails', function (): void {
     syncPermissions();

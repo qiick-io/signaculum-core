@@ -62,6 +62,14 @@ final class SetupTokenService
         }
     }
 
+    /** The setup form and empty submissions use the same installation name. */
+    public function defaultOrganisationName(): string
+    {
+        $instanceName = str(config()->string('app.name'))->trim()->substr(0, 255)->toString();
+
+        return $instanceName !== '' ? $instanceName : 'Signaculum';
+    }
+
     public function isValid(#[SensitiveParameter] mixed $token): bool
     {
         return is_string($token) && strlen($token) === self::TOKEN_LENGTH
