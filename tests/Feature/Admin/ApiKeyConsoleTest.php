@@ -8,6 +8,7 @@ use App\Enums\ApiKeyScopeEnum;
 use App\Enums\PermissionEnum;
 use App\Models\ApiKey;
 use App\Models\User;
+use App\Services\ApiKeyEffectiveAccessService;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /**
@@ -52,6 +53,7 @@ it('lists every field of each key, newest first', function (): void {
                     'name' => 'Same second, second',
                     'key_prefix' => $sameSecondSecond->key_prefix,
                     'scopes' => [ApiKeyScopeEnum::UsersRead->value],
+                    'effective_access' => app(ApiKeyEffectiveAccessService::class)->forKey($sameSecondSecond->refresh()),
                     'is_active' => false,
                     'expires_at' => apiKeyExpiry()->toIso8601String(),
                     'last_used_at' => now()->toIso8601String(),
@@ -66,6 +68,7 @@ it('lists every field of each key, newest first', function (): void {
                     'name' => 'Same second, first',
                     'key_prefix' => $sameSecondFirst->key_prefix,
                     'scopes' => [ApiKeyScopeEnum::UsersRead->value],
+                    'effective_access' => app(ApiKeyEffectiveAccessService::class)->forKey($sameSecondFirst->refresh()),
                     'is_active' => true,
                     'expires_at' => apiKeyExpiry()->toIso8601String(),
                     'last_used_at' => null,
@@ -80,6 +83,7 @@ it('lists every field of each key, newest first', function (): void {
                     'name' => 'Oldest',
                     'key_prefix' => $oldestKey->key_prefix,
                     'scopes' => [ApiKeyScopeEnum::UsersRead->value],
+                    'effective_access' => app(ApiKeyEffectiveAccessService::class)->forKey($oldestKey->refresh()),
                     'is_active' => true,
                     'expires_at' => $oldestKey->expires_at->toIso8601String(),
                     'last_used_at' => null,
@@ -90,6 +94,18 @@ it('lists every field of each key, newest first', function (): void {
                     'organisation_id' => null,
                 ],
             ]));
+});
+
+it('previews the selected scopes and refuses to preview outside the issuer boundary', function (): void {
+    $this->actingAs($this->admin)->getJson(route('admin.api-keys.effective-access', ['scopes' => ['users:read']]))
+        ->assertOk()
+        ->assertHeaderContains('Cache-Control', 'no-store')
+        ->assertJsonPath('can', 'This key can list and view users.')
+        ->assertJsonPath('cannot', fn (string $summary): bool => str_contains($summary, 'create users'));
+
+    $this->getJson(route('admin.api-keys.effective-access', ['organisation_id' => '018fc53e-318e-7570-a7bb-1ce145adc245']))
+        ->assertUnprocessable()->assertJsonValidationErrors('organisation_id');
+    expect(ApiKey::query()->count())->toBe(0);
 });
 
 it('searches and paginates API keys by name', function (): void {

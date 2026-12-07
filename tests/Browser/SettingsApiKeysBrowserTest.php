@@ -64,6 +64,8 @@ it('issues a key with localized expiry, shows its secret once and confirms revoc
     $writeOption = $browserPage->getByRole('option', ['name' => $writeLabel, 'exact' => true]);
     $writeOption->waitFor();
     $writeOption->click();
+    $writeDescription = __('create users', locale: $locale);
+    $dialog->getByRole('status')->getByText($writeDescription)->first()->waitFor();
 
     $calendar = $dialog->getByRole('button', ['name' => $expiresPickerLabel]);
     $calendar->press('Enter');
@@ -99,6 +101,7 @@ it('issues a key with localized expiry, shows its secret once and confirms revoc
     $key = ApiKey::query()->where('name', 'Browser integration')->sole();
     expect($key->scopes)->toBe(['users:write'])
         ->and($key->expires_at->toDateTimeString())->toBe($expiry->toDateTimeString());
+    $browserPage->getByRole('row')->getByText($writeDescription)->first()->waitFor();
 
     $browserPage->setViewportSize(390, 844);
     expect($browserPage->evaluate(<<<'JS'

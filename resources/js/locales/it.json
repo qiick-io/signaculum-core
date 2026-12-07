@@ -736,6 +736,10 @@
             }
         },
         "apiKeys": {
+            "effectiveAccess": {
+                "loading": "Verifica delle autorizzazioni della chiave…",
+                "unavailable": "Impossibile verificare le autorizzazioni di questa chiave."
+            },
             "title": "Chiavi API",
             "empty": "Nessuna chiave API ancora.",
             "createTitle": "Crea chiave API",
