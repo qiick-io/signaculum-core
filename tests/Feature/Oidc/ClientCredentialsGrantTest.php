@@ -78,6 +78,20 @@ test('a confidential client without the grant is refused', function () {
         ->assertJson(['error' => 'unauthorized_client']);
 });
 
+test('introspection of a machine token has no user claims', function () {
+    $client = createMachineCapableClient();
+    $credentials = ['client_id' => $client->getKey(), 'client_secret' => $client->plainSecret];
+    $token = $this->post('/oauth/token', $credentials + ['grant_type' => 'client_credentials'])
+        ->assertOk()
+        ->json('access_token');
+
+    $this->post('/oauth/introspect', $credentials + ['token' => $token])
+        ->assertOk()
+        ->assertJsonPath('active', true)
+        ->assertJsonPath('sub', '')
+        ->assertJsonMissingPath('username');
+});
+
 test('a public client cannot use client_credentials even if grant_types list it', function () {
     $client = createOidcClient(isConfidential: false);
     $client->forceFill([

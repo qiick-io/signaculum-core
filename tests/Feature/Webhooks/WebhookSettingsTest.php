@@ -103,6 +103,24 @@ it('does not let an organisation owner reach the instance webhook endpoints', fu
     expect($webhook->fresh())->not->toBeNull();
 });
 
+it('lists an empty webhook installation without reading any delivery history', function (): void {
+    $this->actingAs(instanceAdmin());
+    DB::enableQueryLog();
+
+    try {
+        $this->get(route('instance.webhooks.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->has('webhooks.data', 0));
+
+        expect(collect(DB::getQueryLog())->contains(
+            fn (array $statement): bool => str_contains($statement['query'], 'webhook_deliveries'),
+        ))->toBeFalse();
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+});
+
 it('lists the endpoints for an instance admin with their recent deliveries', function (): void {
     $otherWebhook = existingWebhook(['url' => 'https://hooks.example.com/another']);
     $webhook = existingWebhook();
