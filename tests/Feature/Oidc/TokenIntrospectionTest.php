@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\User;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Laravel\Passport\Passport;
 
@@ -149,6 +150,26 @@ test('an active refresh token returns active and standard claims', function () {
             'scope' => 'openid profile email',
         ]);
 });
+
+test('active introspection reads its user claims together', function (string $tokenType) {
+    $tokens = issueTokens($this);
+    DB::enableQueryLog();
+
+    try {
+        introspectAs($this, $tokens[$tokenType], ['token_type_hint' => $tokenType])
+            ->assertOk()
+            ->assertJsonPath('sub', $this->user->subject)
+            ->assertJsonPath('username', $this->user->email);
+
+        $userQueries = collect(DB::getQueryLog())->filter(
+            fn (array $statement): bool => preg_match('/\bfrom ["\x60]?users["\x60]?\s/i', $statement['query']) === 1,
+        );
+        expect($userQueries)->toHaveCount(1);
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+})->with(['access_token', 'refresh_token']);
 
 test('a revoked refresh token is inactive', function () {
     $tokens = issueTokens($this);

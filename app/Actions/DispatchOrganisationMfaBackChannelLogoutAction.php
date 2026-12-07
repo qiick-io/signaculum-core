@@ -29,30 +29,23 @@ final class DispatchOrganisationMfaBackChannelLogoutAction
 {
     public function execute(Organisation $organisation, ?User $actor = null): void
     {
-        $memberUserIds = OrganisationMembership::query()
-            ->where('organisation_id', $organisation->getKey())
-            ->pluck('user_id')
-            ->map(fn (mixed $userId): int => (int) $userId)
-            ->all();
+        $members = OrganisationMembership::query()->where('organisation_id', $organisation->getKey());
+        $logoutTokenCount = ClientSession::query()
+            ->whereIn('user_id', (clone $members)->select('user_id'))
+            ->whereNull('ended_at')
+            ->whereHas(
+                'client',
+                fn ($clientQuery) => $clientQuery
+                    ->whereNotNull('backchannel_logout_uri')
+                    ->where('backchannel_logout_uri', '!=', ''),
+            )
+            ->count();
+        $memberCount = 0;
 
-        $memberCount = count($memberUserIds);
-
-        $logoutTokenCount = $memberCount === 0
-            ? 0
-            : ClientSession::query()
-                ->whereIn('user_id', $memberUserIds)
-                ->whereNull('ended_at')
-                ->whereHas(
-                    'client',
-                    fn ($clientQuery) => $clientQuery
-                        ->whereNotNull('backchannel_logout_uri')
-                        ->where('backchannel_logout_uri', '!=', ''),
-                )
-                ->count();
-
-        foreach ($memberUserIds as $memberUserId) {
+        foreach ($members->select(['id', 'user_id'])->lazyById() as $member) {
             // After commit: a rolled-back offboarding or MFA change must not sign anyone out.
-            EndOrganisationMemberOidcSessionsJob::dispatch($memberUserId)->afterCommit();
+            EndOrganisationMemberOidcSessionsJob::dispatch($member->user_id)->afterCommit();
+            $memberCount++;
         }
 
         $activity = activity()

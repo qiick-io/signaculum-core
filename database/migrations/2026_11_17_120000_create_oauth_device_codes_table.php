@@ -28,7 +28,7 @@ return new class extends Migration
             $table->boolean('revoked');
             $table->dateTime('user_approved_at')->nullable();
             $table->dateTime('last_polled_at')->nullable();
-            $table->dateTime('expires_at')->nullable();
+            $table->dateTime('expires_at')->nullable()->index();
             $table->unsignedBigInteger('auth_time')->nullable();
             $table->string('oidc_session_id', 64)->nullable();
             $table->json('authentication_methods')->nullable();

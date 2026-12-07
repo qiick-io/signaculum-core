@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use App\Models\Client;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
+use Laravel\Passport\Passport;
 
 /**
  * Application secret show-once / regenerate, typed delete, and strict redirect URIs (#26).
@@ -91,6 +93,40 @@ test('an instance admin deletes an application with a typed name confirmation', 
     $this->actingAs($admin)
         ->get(route('admin.applications.index'))
         ->assertInertia(fn (Assert $page) => $page->has('applications.data', 0));
+});
+
+test('application deletion revokes its grants with one update per token table', function () {
+    $admin = applicationAdmin();
+    $client = createOidcClient();
+    $otherClient = createOidcClient();
+
+    foreach ([$client, $client, $otherClient] as $position => $tokenClient) {
+        $tokenId = str_pad((string) $position, 80, '0', STR_PAD_LEFT);
+        $tokenClient->tokens()->create(['id' => $tokenId, 'revoked' => $position === 0]);
+        Passport::refreshToken()->forceFill(['id' => $tokenId, 'access_token_id' => $tokenId, 'revoked' => false])->save();
+    }
+
+    $this->actingAs($admin);
+    DB::enableQueryLog();
+
+    try {
+        $this->delete(route('admin.applications.destroy', $client), ['confirmation' => $client->name])
+            ->assertRedirect(route('admin.applications.index'));
+
+        $tokenUpdates = collect(DB::getQueryLog())->filter(
+            fn (array $statement): bool => str_starts_with($statement['query'], 'update')
+                && preg_match('/\boauth_(access|refresh)_tokens\b/', $statement['query']) === 1,
+        );
+        expect($tokenUpdates)->toHaveCount(2);
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
+    expect($client->tokens()->where('revoked', false)->count())->toBe(0)
+        ->and($otherClient->tokens()->sole()->revoked)->toBeFalse()
+        ->and(Passport::refreshToken()->newQuery()->where('revoked', false)->sole()->getKey())
+        ->toBe($otherClient->tokens()->sole()->getKey());
 });
 
 test('a non admin cannot regenerate or delete applications', function () {

@@ -38,6 +38,14 @@ For a first deployment, configure `APP_KEY`, `OIDC_TOKEN_ENCRYPTION_KEY`, `PASSK
 
 For a self-hosted reverse proxy, set `TRUSTED_PROXIES` to the comma-separated IP addresses or CIDRs of the trusted hops that supply `X-Forwarded-For`. Use `*` only if a trusted proxy sanitizes the forwarding headers and is the sole path to the origin. Leave the setting empty on Laravel Cloud to use Laravel's managed proxy detection. Include Cloudflare's published ranges when it is part of the self-hosted chain. [Cloudflare IP ranges](https://www.cloudflare.com/ips/)
 
+## MySQL 8.4 on a 1 GiB database instance
+
+Start with a 128 MiB InnoDB buffer pool, a 64 MiB TempTable RAM limit and 40 connections. Size the connection limit against the combined maximum of web workers, queue workers, the scheduler, health checks and operator connections. Monitor `Threads_connected`, `Max_used_connections`, `Created_tmp_disk_tables` and the instance's memory during normal traffic and scheduled maintenance. Leave room for MySQL's per-connection allocations and filesystem cache. TempTable may spill to disk, so leave space on the database volume. [MySQL memory use](https://dev.mysql.com/doc/refman/8.4/en/memory-use.html) · [Temporary table limits](https://dev.mysql.com/doc/refman/8.4/en/internal-temporary-tables.html)
+
+Use the default non-persistent database connections. Laravel reconnects on the first query or transaction start when it detects a stale connection after the database wakes. An interrupted open transaction can fail and roll back. Check `GET /health/ready` if the database remains unreachable and let the process supervisor restart a queue worker that exits.
+
+Run the scheduler so `passport:purge` runs daily. It commits batches separately, retains token-family replay evidence while it is needed and can be rerun after an interruption. If a backlog develops, run the command during a quiet period and let it finish before starting a second run.
+
 ## Rollback
 
 - **Code only** (the new release broke something and its migrations were expand-only, F21): put the previous release back, run `composer install`, `php artisan optimize:clear` and `php artisan queue:restart`. The schema stays and the previous release works with it.

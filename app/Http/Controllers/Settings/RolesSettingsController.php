@@ -22,8 +22,7 @@ final class RolesSettingsController extends Controller
     public function index(Request $request): Response
     {
         $roles = Role::query()
-            ->with(['permissions' => static fn ($permissionQuery) => $permissionQuery->orderBy('name')])
-            ->withCount('permissions')
+            ->with(['permissions' => static fn ($permissionQuery) => $permissionQuery->select(['permissions.id', 'permissions.name'])->orderBy('name')])
             ->orderBy('name')
             ->paginate(perPage: $this->perPage($request))
             ->withQueryString();
@@ -54,7 +53,7 @@ final class RolesSettingsController extends Controller
                 'organisation_name' => $organisationKey !== null
                     ? ($organisationNamesById[$organisationKey] ?? null)
                     : null,
-                'permissions_count' => $role->permissions_count,
+                'permissions_count' => $role->permissions->count(),
                 'permissions' => $role->permissions->pluck('name')->values()->all(),
             ];
         });

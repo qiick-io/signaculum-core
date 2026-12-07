@@ -7,8 +7,9 @@ namespace App\Console\Commands;
 use App\Enums\TokenFamilyRootEnum;
 use App\Services\TokenFamilyService;
 use Carbon\CarbonInterface;
-use Closure;
 use Illuminate\Contracts\Database\Query\Builder;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -40,11 +41,13 @@ use Laravel\Passport\Passport;
  * although the sliding refresh lifetime keeps the family itself alive.
  *
  * Rows outside a family (client credentials tokens, or tokens whose root is already
- * gone) are purged one by one, as Passport does.
+ * gone) can be removed independently.
  */
 final class PurgeOAuthTokensCommand extends PurgeCommand
 {
-    private const int FAMILY_CHUNK_SIZE = 500;
+    private const int ROOT_BATCH_SIZE = 500;
+
+    private const int TOKEN_BATCH_SIZE = 1_000;
 
     public function handle(): void
     {
@@ -95,7 +98,7 @@ final class PurgeOAuthTokensCommand extends PurgeCommand
                     ->whereColumn($rootColumn, "{$rootsTable}.id")
                     ->where(fn (Builder $query) => $this->whereUsable($query, $refreshTokensTable, $isRevokedPurged, $retentionCutoff)))
                 ->select("{$rootsTable}.id")
-                ->chunkById(self::FAMILY_CHUNK_SIZE, function (Collection $deadRoots) use ($root, $accessTokensTable): void {
+                ->chunkById(self::ROOT_BATCH_SIZE, function (Collection $deadRoots) use ($root, $accessTokensTable): void {
                     $deadRootIds = $deadRoots->modelKeys();
 
                     DB::transaction(function () use ($root, $deadRootIds, $accessTokensTable): void {
@@ -125,12 +128,19 @@ final class PurgeOAuthTokensCommand extends PurgeCommand
         $accessTokensTable = Passport::token()->getTable();
         $refreshTokensTable = Passport::refreshToken()->getTable();
 
-        $this->retryingOnDeadlock(fn () => Passport::refreshToken()->newQuery()
+        $expiredRotations = Passport::refreshToken()->newQuery()
             ->where('revoked', true)
-            ->where('expires_at', '<', $retentionCutoff)
-            ->delete());
+            ->where('expires_at', '<', $retentionCutoff);
 
-        $this->retryingOnDeadlock(fn () => Passport::token()->newQuery()
+        // The expiry index lets the next batch start at the remaining revoked rows.
+        do {
+            $deleted = DB::transaction(
+                fn (): int => (clone $expiredRotations)->limit(self::TOKEN_BATCH_SIZE)->delete(),
+                TokenFamilyService::TRANSACTION_ATTEMPTS,
+            );
+        } while ($deleted === self::TOKEN_BATCH_SIZE);
+
+        $this->deleteInBatches(Passport::token()->newQuery()
             ->where(function (Builder $query) use ($accessTokensTable): void {
                 foreach (TokenFamilyRootEnum::cases() as $root) {
                     $query->orWhereNotNull("{$accessTokensTable}.{$root->value}");
@@ -139,8 +149,7 @@ final class PurgeOAuthTokensCommand extends PurgeCommand
             ->where(fn (Builder $query) => $this->wherePurgeable($query, $accessTokensTable, $isRevokedPurged, $expiredBefore))
             ->whereNotExists(fn (Builder $query) => $query
                 ->from($refreshTokensTable)
-                ->whereColumn("{$refreshTokensTable}.access_token_id", "{$accessTokensTable}.id"))
-            ->delete());
+                ->whereColumn("{$refreshTokensTable}.access_token_id", "{$accessTokensTable}.id")));
     }
 
     /**
@@ -164,32 +173,41 @@ final class PurgeOAuthTokensCommand extends PurgeCommand
             }
         };
 
-        $this->retryingOnDeadlock(fn () => Passport::token()->newQuery()
+        $this->deleteInBatches(Passport::token()->newQuery()
             ->where(fn (Builder $query) => $this->wherePurgeable($query, $accessTokensTable, $isRevokedPurged, $expiredBefore))
             ->where($isOutsideFamily)
             ->whereDoesntHave('refreshToken', fn ($query) => $query
                 ->where('revoked', false)
-                ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', $now)))
-            ->delete());
+                ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', $now))));
 
-        $this->retryingOnDeadlock(fn () => Passport::refreshToken()->newQuery()
+        $this->deleteInBatches(Passport::refreshToken()->newQuery()
             ->where(fn (Builder $query) => $this->wherePurgeable($query, $refreshTokensTable, $isRevokedPurged, $expiredBefore))
             ->whereNotExists(fn (Builder $query) => $query
                 ->from($accessTokensTable)
                 ->whereColumn("{$accessTokensTable}.id", "{$refreshTokensTable}.access_token_id")
-                ->whereNot($isOutsideFamily))
-            ->delete());
+                ->whereNot($isOutsideFamily)));
     }
 
     /**
-     * Run one purge statement in a transaction that Laravel retries when the database
-     * picks it as a deadlock victim (MySQL and MariaDB may, scanning for `NOT EXISTS`).
+     * Walk the primary key once and release row locks after each batch, so a backlog
+     * cannot put every eligible token in a single transaction. Recheck the predicate
+     * when deleting in case a selected row changed between the read and write.
      *
-     * @param  Closure(): mixed  $statement
+     * @template TokenModel of Model
+     *
+     * @param  EloquentBuilder<TokenModel>  $tokens
      */
-    private function retryingOnDeadlock(Closure $statement): void
+    private function deleteInBatches(EloquentBuilder $tokens): void
     {
-        DB::transaction($statement, TokenFamilyService::TRANSACTION_ATTEMPTS);
+        $id = $tokens->getModel()->qualifyColumn('id');
+        (clone $tokens)->select($id)->chunkById(self::TOKEN_BATCH_SIZE, function (Collection $batch) use ($tokens): void {
+            $tokenIds = $batch->modelKeys();
+
+            DB::transaction(
+                fn (): int => (clone $tokens)->whereKey($tokenIds)->delete(),
+                TokenFamilyService::TRANSACTION_ATTEMPTS,
+            );
+        }, $id, 'id');
     }
 
     /**

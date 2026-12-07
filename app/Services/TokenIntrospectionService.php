@@ -191,8 +191,7 @@ final class TokenIntrospectionService
             return ['active' => false];
         }
 
-        $subject = $this->subjectForUserId($accessToken->user_id);
-        $username = $this->usernameForUserId($accessToken->user_id);
+        $user = $this->userClaims($accessToken->user_id);
 
         $claims = [
             'active' => true,
@@ -201,13 +200,13 @@ final class TokenIntrospectionService
             'token_type' => 'Bearer',
             'exp' => $accessToken->expires_at->getTimestamp(),
             'iat' => ($accessToken->created_at ?? Date::now())->getTimestamp(),
-            'sub' => $subject ?? (string) $accessToken->user_id,
+            'sub' => $user->subject ?? (string) $accessToken->user_id,
             'aud' => (string) $accessToken->client_id,
             'iss' => (string) config('oidc.issuer'),
         ];
 
-        if ($username !== null) {
-            $claims['username'] = $username;
+        if ($user !== null) {
+            $claims['username'] = $user->email;
         }
 
         return $claims;
@@ -231,7 +230,7 @@ final class TokenIntrospectionService
         }
 
         /** @var RefreshToken|null $refreshToken */
-        $refreshToken = Passport::refreshToken()->newQuery()->find($refreshTokenId);
+        $refreshToken = Passport::refreshToken()->newQuery()->find($refreshTokenId, ['revoked', 'expires_at']);
 
         if ($refreshToken === null || $refreshToken->revoked || $refreshToken->expires_at === null || $refreshToken->expires_at->isPast()) {
             return ['active' => false];
@@ -242,8 +241,7 @@ final class TokenIntrospectionService
         $scopes = $refreshPayload['scopes'] ?? [];
         $scopeList = is_array($scopes) ? array_values($scopes) : [];
 
-        $subject = $this->subjectForUserId(is_scalar($userId) ? (string) $userId : null);
-        $username = $this->usernameForUserId(is_scalar($userId) ? (string) $userId : null);
+        $user = $this->userClaims(is_scalar($userId) ? (string) $userId : null);
 
         $claims = [
             'active' => true,
@@ -252,12 +250,12 @@ final class TokenIntrospectionService
             'token_type' => 'refresh_token',
             'exp' => $refreshToken->expires_at->getTimestamp(),
             // ponytail: oauth_refresh_tokens has no created_at; upgrade: persist issued_at and emit iat
-            'sub' => $subject ?? (is_scalar($userId) ? (string) $userId : ''),
+            'sub' => $user->subject ?? (is_scalar($userId) ? (string) $userId : ''),
             'iss' => (string) config('oidc.issuer'),
         ];
 
-        if ($username !== null) {
-            $claims['username'] = $username;
+        if ($user !== null) {
+            $claims['username'] = $user->email;
         }
 
         return $claims;
@@ -290,7 +288,7 @@ final class TokenIntrospectionService
         }
 
         /** @var Token|null $accessToken */
-        $accessToken = Passport::token()->newQuery()->find($tokenId);
+        $accessToken = Passport::token()->newQuery()->find($tokenId, ['user_id', 'client_id', 'scopes', 'revoked', 'expires_at', 'created_at']);
 
         return $accessToken;
     }
@@ -311,26 +309,13 @@ final class TokenIntrospectionService
         return is_array($payload) ? $payload : null;
     }
 
-    private function subjectForUserId(int|string|null $userId): ?string
+    private function userClaims(int|string|null $userId): ?User
     {
         if ($userId === null || $userId === '') {
             return null;
         }
 
-        $subject = User::query()->whereKey($userId)->value('subject');
-
-        return is_string($subject) ? $subject : null;
-    }
-
-    private function usernameForUserId(int|string|null $userId): ?string
-    {
-        if ($userId === null || $userId === '') {
-            return null;
-        }
-
-        $email = User::query()->whereKey($userId)->value('email');
-
-        return is_string($email) ? $email : null;
+        return User::query()->find($userId, ['subject', 'email']);
     }
 
     /**

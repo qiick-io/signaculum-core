@@ -29,7 +29,8 @@ return new class extends Migration
             $table->id(); // permission id
             $table->string('name');
             $table->string('guard_name');
-            $table->timestamps();
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
 
             $table->unique(['name', 'guard_name']);
         });
@@ -49,9 +50,15 @@ return new class extends Migration
             $table->string('guard_name');
             $table->boolean('is_system')->default(false);
             $table->boolean('is_assignable')->default(true);
-            $table->timestamps();
+            $table->dateTime('created_at')->nullable();
+            $table->dateTime('updated_at')->nullable();
             if ($teams || config('permission.testing')) {
                 $table->unique([$columnNames['team_foreign_key'], 'name', 'guard_name']);
+                // SQL unique keys permit multiple NULL teams. Only global roles
+                // have a value here, so their names are unique within each guard.
+                $teamColumn = $columnNames['team_foreign_key'];
+                $table->string('global_role_name')->nullable()->storedAs("case when {$teamColumn} is null then name end");
+                $table->unique(['global_role_name', 'guard_name']);
             } else {
                 $table->unique(['name', 'guard_name']);
             }

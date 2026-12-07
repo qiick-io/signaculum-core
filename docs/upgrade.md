@@ -81,7 +81,7 @@ Update organisation detail and membership requests from `/api/v1/organizations/{
 
 ## Beta database cutover (`1.0.0-beta.2`)
 
-`1.0.0-beta.2` replaces several tables with those of the fleet packages (`qiick/laravel-access`: groups and `principals`; `qiick/laravel-api-keys`: `api_keys`) by editing their `create_` migrations, as allowed before the first stable release. A beta.1 database cannot be migrated forward: `signaculum:upgrade` or `RUN_MIGRATIONS=true` would run the new `create_` migrations against tables that already exist and stop. Production refuses `migrate:fresh`, so the cutover recreates the database instead. Nothing in it is carried over.
+`1.0.0-beta.2` replaces several tables with those of the fleet packages (`qiick/laravel-access`: groups and `principals`; `qiick/laravel-api-keys`: `api_keys`) and folds database indexes and constraints into the `create_` migrations. Recreate databases built from beta.1 or an earlier development snapshot to apply the complete schema. Production refuses `migrate:fresh`, so follow the cutover below and keep the old database as a backup.
 
 **What is lost and what to keep**
 

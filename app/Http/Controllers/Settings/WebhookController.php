@@ -17,6 +17,7 @@ use App\Http\Requests\Settings\UpdateWebhookRequest;
 use App\Http\Resources\WebhookResource;
 use App\Services\SettingsRepositoryService;
 use App\Services\WebhookEndpointUrlService;
+use App\Services\WebhookHistoryService;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -33,18 +34,10 @@ final class WebhookController extends Controller
         private readonly SettingsRepositoryService $settings,
     ) {}
 
-    public function index(): Response
+    public function index(WebhookHistoryService $webhookHistory): Response
     {
-        $webhooks = WebhookEndpoint::query()
-            ->with(['subscriptions', 'deliveries' => static fn ($query) => $query
-                ->orderByDesc('created_at')
-                ->orderByDesc('id')])
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
-            ->get();
-
         return Inertia::render('settings/integrations', [
-            'webhooks' => WebhookResource::collection($webhooks),
+            'webhooks' => WebhookResource::collection($webhookHistory->endpointsWithRecentDeliveries()),
             'availableEvents' => WebhookEventEnum::values(),
             'settings' => $this->settings->forEditOnly(['webhooks_allow_private_urls']),
             'plainTextSecret' => request()->session()->pull('plain_text_webhook_secret'),

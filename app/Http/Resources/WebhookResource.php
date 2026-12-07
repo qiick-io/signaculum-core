@@ -45,7 +45,7 @@ final class WebhookResource extends JsonResource
         $recentDeliveries = [];
 
         if ($endpoint->relationLoaded('deliveries')) {
-            foreach ($endpoint->deliveries->take(5) as $delivery) {
+            foreach ($endpoint->deliveries as $delivery) {
                 /** @var WebhookDelivery $delivery */
                 $recentDeliveries[] = [
                     'event_id' => $delivery->event_id,

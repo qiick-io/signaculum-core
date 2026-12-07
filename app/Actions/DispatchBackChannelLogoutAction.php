@@ -28,7 +28,7 @@ final class DispatchBackChannelLogoutAction
         $query = ClientSession::query()
             ->where('user_id', $user->getKey())
             ->whereNull('ended_at')
-            ->with('client');
+            ->with('client:id,backchannel_logout_uri');
 
         if ($oidcSessionId !== null) {
             $query->where('oidc_session_id', $oidcSessionId);
@@ -38,9 +38,7 @@ final class DispatchBackChannelLogoutAction
             $query->where('client_id', $clientId);
         }
 
-        $clientSessions = $query->get();
-
-        foreach ($clientSessions as $clientSession) {
+        foreach ($query->lazyById() as $clientSession) {
             $client = $clientSession->client;
 
             if (! $client instanceof Client || blank($client->backchannel_logout_uri)) {

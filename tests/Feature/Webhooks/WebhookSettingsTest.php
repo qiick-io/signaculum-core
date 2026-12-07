@@ -17,6 +17,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Qiick\Outbound\Events\WebhookEndpointDisabledEvent;
+use Qiick\Outbound\Models\WebhookDelivery;
 use Qiick\Outbound\Models\WebhookEndpoint;
 use Qiick\Outbound\Models\WebhookEndpointSecret;
 use Qiick\Settings\Models\Setting;
@@ -103,6 +104,7 @@ it('does not let an organisation owner reach the instance webhook endpoints', fu
 });
 
 it('lists the endpoints for an instance admin with their recent deliveries', function (): void {
+    $otherWebhook = existingWebhook(['url' => 'https://hooks.example.com/another']);
     $webhook = existingWebhook();
 
     $eventIds = [];
@@ -125,6 +127,7 @@ it('lists the endpoints for an instance admin with their recent deliveries', fun
             'last_http_status' => 200,
             'delivered_at' => now(),
             'payload_hash' => hash('sha256', $eventId),
+            'payload' => 'encrypted payload not needed by the settings page',
             'payload_bytes' => 2,
             'payload_expires_at' => now()->addDays(30),
             'trigger' => 'event',
@@ -133,11 +136,23 @@ it('lists the endpoints for an instance admin with their recent deliveries', fun
         ]);
     }
 
+    $otherDelivery = DB::table('webhook_deliveries')->where('event_id', $eventIds[6])->first();
+    $otherAttributes = (array) $otherDelivery;
+    unset($otherAttributes['id']);
+    $otherAttributes['public_id'] = (string) Str::uuid7();
+    $otherAttributes['endpoint_id'] = $otherWebhook->id;
+    DB::table('webhook_deliveries')->insert($otherAttributes);
+
+    $readDeliveries = [];
+    Event::listen('eloquent.retrieved: '.WebhookDelivery::class, function (WebhookDelivery $delivery) use (&$readDeliveries): void {
+        $readDeliveries[] = $delivery->getAttributes();
+    });
+
     $this->actingAs(instanceAdmin())->get(route('instance.webhooks.index'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('settings/integrations')
-            ->has('webhooks.data', 1)
+            ->has('webhooks.data', 2)
             ->where('webhooks.data.0.public_id', $webhook->public_id)
             ->where('webhooks.data.0.url', 'https://hooks.example.com/existing')
             ->where('webhooks.data.0.events', [WebhookEventEnum::UserCreated->value])
@@ -148,8 +163,15 @@ it('lists the endpoints for an instance admin with their recent deliveries', fun
             ->where('webhooks.data.0.recent_deliveries.0.status', 'delivered')
             ->where('webhooks.data.0.recent_deliveries.0.http_status', 200)
             ->where('webhooks.data.0.recent_deliveries.0.attempt', 1)
+            ->has('webhooks.data.1.recent_deliveries', 1)
             ->has('availableEvents')
             ->has('settings'));
+
+    expect($readDeliveries)->toHaveCount(6);
+
+    foreach ($readDeliveries as $attributes) {
+        expect($attributes)->not->toHaveKey('payload');
+    }
 });
 
 it('answers 404 for a webhook route key that is not a uuid', function (): void {

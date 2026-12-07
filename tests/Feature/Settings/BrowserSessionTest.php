@@ -37,6 +37,7 @@ test('the sessions page needs a recent password confirmation', function () {
 
 test('the sessions page lists the user browsers without raw session ids', function () {
     insertSessionRow($this->user, 'other-session-id', 'Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/130.0 Safari/537.36', time() - 60);
+    insertSessionRow($this->user, 'expired-session-id', 'Mozilla/5.0 Firefox/130.0', now()->subMinutes(config()->integer('session.lifetime'))->subSecond()->timestamp);
     insertSessionRow(User::factory()->create(), 'someone-else', 'Mozilla/5.0 (Macintosh) Firefox/130.0', time());
 
     $response = $this->get(route('sessions.index'))->assertOk();
