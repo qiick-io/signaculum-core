@@ -145,6 +145,18 @@ test('prompt=none login_required with a revoked client is refused with http 401'
         ->and((string) $response->headers->get('Location'))->toBe('');
 });
 
+test('silent authorization with an expired authentication age refuses a malformed client id', function () {
+    Date::setTestNow('2026-11-05 10:00:00');
+    $this->post('/login', ['email' => 'ada@example.test', 'password' => 'password'])->assertRedirect();
+    Date::setTestNow('2026-11-05 10:10:00');
+
+    $this->get(authorizeUrl($this->client, $this->pkce['challenge'], [
+        'client_id' => 'not-a-uuid',
+        'max_age' => '60',
+        'prompt' => 'none',
+    ]))->assertUnauthorized()->assertHeaderMissing('Location');
+});
+
 test('prompt=none login_required preserves an existing query string on the redirect URI', function () {
     $redirectUriWithQuery = TEST_REDIRECT_URI.'?app=1';
     $this->client->forceFill(['redirect_uris' => [$redirectUriWithQuery]])->save();

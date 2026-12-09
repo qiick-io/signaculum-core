@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Models\Client;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Laravel\Passport\ClientRepository;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -19,6 +20,10 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class AuthorizationErrorRedirectService
 {
+    public function __construct(
+        private readonly ClientRepository $clientRepository,
+    ) {}
+
     /**
      * @param  non-empty-string  $error  OIDC error code (e.g. `login_required`, `interaction_required`)
      */
@@ -31,9 +36,9 @@ final class AuthorizationErrorRedirectService
             abort(401);
         }
 
-        $client = Client::query()->find($clientId);
+        $client = $this->clientRepository->findActive($clientId);
 
-        if ($client === null || $client->revoked || ! in_array($redirectUri, $client->redirect_uris, true)) {
+        if (! $client instanceof Client || ! in_array($redirectUri, $client->redirect_uris, true)) {
             abort(401);
         }
 

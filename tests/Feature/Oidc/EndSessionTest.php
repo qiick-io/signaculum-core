@@ -66,6 +66,24 @@ test('an unregistered post_logout_redirect_uri is refused', function () {
     ]))->assertStatus(400);
 });
 
+test('a malformed client id cannot redirect the browser during logout', function (string $method, string $endpoint) {
+    $parameters = [
+        'client_id' => 'not-a-uuid',
+        'post_logout_redirect_uri' => TEST_POST_LOGOUT_URI,
+    ];
+
+    $this->actingAs($this->user)
+        ->call($method, $endpoint, $parameters)
+        ->assertBadRequest()
+        ->assertHeaderMissing('Location');
+
+    $this->assertAuthenticatedAs($this->user);
+})->with([
+    'query request' => ['GET', '/oauth/end-session'],
+    'form request' => ['POST', '/oauth/end-session'],
+    'confirmation' => ['POST', '/oauth/end-session/confirm'],
+]);
+
 test('a forged id_token_hint shows the confirmation page for a signed-in user', function () {
     $this->post('/login', ['email' => 'ada@example.test', 'password' => 'password'])->assertRedirect();
 

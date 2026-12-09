@@ -11,6 +11,7 @@ use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Laravel\Passport\ClientRepository;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -40,6 +41,7 @@ final class ResolvePushedAuthorizationRequestMiddleware
     public function __construct(
         private readonly PushedAuthorizationRequestService $pushedAuthorizationRequestService,
         private readonly AuthorizationErrorRedirectService $authorizationErrorRedirectService,
+        private readonly ClientRepository $clientRepository,
     ) {}
 
     /**
@@ -117,7 +119,7 @@ final class ResolvePushedAuthorizationRequestMiddleware
             return null;
         }
 
-        $client = Client::query()->find($clientId);
+        $client = $this->clientRepository->find($clientId);
 
         if (! $client instanceof Client || ! $client->requiresPushedAuthorizationRequests()) {
             return null;
