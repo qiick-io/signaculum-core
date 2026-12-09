@@ -13,6 +13,7 @@ use Illuminate\Contracts\Encryption\Encrypter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Hash;
+use Laravel\Passport\ClientRepository;
 use Laravel\Passport\Passport;
 use Laravel\Passport\RefreshToken;
 use Laravel\Passport\Token;
@@ -31,6 +32,7 @@ final class TokenIntrospectionService
 {
     public function __construct(
         private readonly Encrypter $encrypter,
+        private readonly ClientRepository $clientRepository,
     ) {}
 
     /**
@@ -46,9 +48,9 @@ final class TokenIntrospectionService
             return null;
         }
 
-        $client = Client::query()->whereKey($clientId)->where('revoked', false)->first();
+        $client = $this->clientRepository->findActive($clientId);
 
-        if ($client === null || ! $client->confidential()) {
+        if (! $client instanceof Client || ! $client->confidential()) {
             return null;
         }
 

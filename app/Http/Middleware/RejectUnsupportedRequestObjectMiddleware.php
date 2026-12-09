@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
-use App\Models\Client;
+use App\Services\AuthorizationErrorRedirectService;
 use App\Services\PushedAuthorizationRequestService;
 use Closure;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -28,6 +27,10 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class RejectUnsupportedRequestObjectMiddleware
 {
+    public function __construct(
+        private readonly AuthorizationErrorRedirectService $authorizationErrorRedirectService,
+    ) {}
+
     /**
      * @param  Closure(Request): Response  $next
      */
@@ -52,7 +55,7 @@ final class RejectUnsupportedRequestObjectMiddleware
         // OIDC Core §6.1: `request` takes precedence when both are present.
         $error = $hasRequest ? 'request_not_supported' : 'request_uri_not_supported';
 
-        return $this->unsupportedRequestRedirect($request, $error);
+        return $this->authorizationErrorRedirectService->redirect($request, $error);
     }
 
     /**
@@ -70,40 +73,5 @@ final class RejectUnsupportedRequestObjectMiddleware
         $value = $request->input($parameter);
 
         return is_string($value) && $value !== '';
-    }
-
-    /**
-     * Redirect to the registered redirect_uri with the unsupported-request error.
-     * Unknown, revoked or unregistered URI → HTTP 401 (no open redirect).
-     */
-    private function unsupportedRequestRedirect(Request $request, string $error): RedirectResponse|Response
-    {
-        $clientId = $request->input('client_id');
-        $redirectUri = $request->input('redirect_uri');
-
-        if (! is_string($clientId) || $clientId === '' || ! is_string($redirectUri) || $redirectUri === '') {
-            abort(401);
-        }
-
-        $client = Client::query()->find($clientId);
-
-        if ($client === null || $client->revoked || ! in_array($redirectUri, $client->redirect_uris, true)) {
-            abort(401);
-        }
-
-        $query = [
-            'error' => $error,
-            'iss' => (string) config('oidc.issuer'),
-        ];
-
-        $state = $request->input('state');
-
-        if (is_string($state) && $state !== '') {
-            $query['state'] = $state;
-        }
-
-        $separator = str_contains($redirectUri, '?') ? '&' : '?';
-
-        return redirect()->away($redirectUri.$separator.http_build_query($query));
     }
 }

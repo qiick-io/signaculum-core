@@ -121,12 +121,15 @@ test('a redirect uri that only shares a prefix with a registered one is refused'
     expect($response->getStatusCode())->toBe(401);
 });
 
-test('an unknown client is refused', function () {
+test('an unknown or malformed client id is refused', function (string $clientId) {
     $this->actingAs(User::factory()->create());
 
-    $this->get(authorizeUrl($this->client, $this->pkce['challenge'], ['client_id' => '00000000-0000-0000-0000-000000000000']))
+    $this->get(authorizeUrl($this->client, $this->pkce['challenge'], ['client_id' => $clientId]))
         ->assertStatus(401);
-});
+})->with([
+    'unknown UUID' => '00000000-0000-0000-0000-000000000000',
+    'non-UUID' => 'not-a-uuid',
+]);
 
 test('prompt=none without a session returns login_required to the client', function () {
     $response = $this->get(authorizeUrl($this->client, $this->pkce['challenge'], ['prompt' => 'none']));

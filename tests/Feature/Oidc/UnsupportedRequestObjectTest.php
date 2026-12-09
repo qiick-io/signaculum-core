@@ -74,6 +74,13 @@ test('request with an unregistered redirect_uri is never redirected to', functio
         ->and((string) $response->headers->get('Location'))->not->toContain('attacker');
 });
 
+test('a request object with a malformed client id cannot redirect', function () {
+    $this->get(authorizeUrl($this->client, $this->pkce['challenge'], [
+        'client_id' => 'not-a-uuid',
+        'request' => 'request-object',
+    ]))->assertUnauthorized()->assertHeaderMissing('Location');
+});
+
 test('request with a revoked client is refused with http 401', function () {
     $this->actingAs(User::factory()->create());
 

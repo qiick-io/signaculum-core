@@ -189,6 +189,23 @@ test('missing client authentication is refused', function () {
         ->assertJson(['error' => 'invalid_client']);
 });
 
+test('introspection refuses a malformed client id', function (bool $usesBasicAuthentication) {
+    $parameters = ['token' => 'unknown-token'];
+
+    if ($usesBasicAuthentication) {
+        $this->withBasicAuth('not-a-uuid', 'secret');
+    } else {
+        $parameters += ['client_id' => 'not-a-uuid', 'client_secret' => 'secret'];
+    }
+
+    $this->post('/oauth/introspect', $parameters)
+        ->assertUnauthorized()
+        ->assertExactJson(['error' => 'invalid_client']);
+})->with([
+    'body credentials' => false,
+    'HTTP Basic credentials' => true,
+]);
+
 test('a wrong client secret is refused', function () {
     $tokens = issueTokens($this);
 

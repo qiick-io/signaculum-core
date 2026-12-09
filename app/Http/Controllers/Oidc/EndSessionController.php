@@ -17,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use Inertia\Response;
+use Laravel\Passport\ClientRepository;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
@@ -34,6 +35,10 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
  */
 final class EndSessionController extends Controller
 {
+    public function __construct(
+        private readonly ClientRepository $clientRepository,
+    ) {}
+
     public function __invoke(
         EndSessionRequest $request,
         IdTokenHintValidatorService $idTokenHintValidatorService,
@@ -69,13 +74,7 @@ final class EndSessionController extends Controller
             }
         }
 
-        $client = $clientId !== null ? Client::query()->find($clientId) : null;
-
-        if ($postLogoutRedirectUri !== null) {
-            if ($client === null || ! $this->isRegisteredPostLogoutRedirectUri($client, $postLogoutRedirectUri)) {
-                abort(400, 'The post_logout_redirect_uri is not registered for this client.');
-            }
-        }
+        $this->ensureRegisteredPostLogoutRedirectUri($clientId, $postLogoutRedirectUri);
 
         /** @var User|null $authenticatedUser */
         $authenticatedUser = Auth::guard('web')->user();
@@ -136,13 +135,7 @@ final class EndSessionController extends Controller
         $postLogoutRedirectUri = $postLogoutRedirectUri !== '' ? $postLogoutRedirectUri : null;
         $state = $state !== '' ? $state : null;
 
-        $client = $clientId !== null ? Client::query()->find($clientId) : null;
-
-        if ($postLogoutRedirectUri !== null) {
-            if ($client === null || ! $this->isRegisteredPostLogoutRedirectUri($client, $postLogoutRedirectUri)) {
-                abort(400, 'The post_logout_redirect_uri is not registered for this client.');
-            }
-        }
+        $this->ensureRegisteredPostLogoutRedirectUri($clientId, $postLogoutRedirectUri);
 
         /** @var User|null $user */
         $user = Auth::guard('web')->user();
@@ -216,17 +209,20 @@ final class EndSessionController extends Controller
         ]);
     }
 
-    private function isRegisteredPostLogoutRedirectUri(Client $client, string $uri): bool
+    /**
+     * RP-Initiated Logout §3 requires an exact match when a redirect URI is supplied.
+     */
+    private function ensureRegisteredPostLogoutRedirectUri(?string $clientId, ?string $postLogoutRedirectUri): void
     {
-        $registered = $client->post_logout_redirect_uris ?? [];
-
-        foreach ($registered as $registeredUri) {
-            if (hash_equals((string) $registeredUri, $uri)) {
-                return true;
-            }
+        if ($postLogoutRedirectUri === null) {
+            return;
         }
 
-        return false;
+        $client = $clientId !== null ? $this->clientRepository->find($clientId) : null;
+
+        if (! $client instanceof Client || ! in_array($postLogoutRedirectUri, $client->post_logout_redirect_uris ?? [], true)) {
+            abort(400, 'The post_logout_redirect_uri is not registered for this client.');
+        }
     }
 
     private function redirectAfterLogout(?string $postLogoutRedirectUri, ?string $state): RedirectResponse|SymfonyResponse
