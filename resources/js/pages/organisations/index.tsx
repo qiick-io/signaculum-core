@@ -1,6 +1,7 @@
 import type { ColumnDef } from '@tanstack/react-table';
 import { Form, Head, Link } from '@inertiajs/react';
 import { Building2, Plus } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import OrganisationController from '@/actions/App/Http/Controllers/OrganisationController';
 import { DataTable } from '@/components/admin/data-table';
@@ -15,6 +16,7 @@ import {
     FieldLabel,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { useSlugAutofill } from '@/hooks/use-slug-autofill';
 import AppLayout from '@/layouts/app-layout';
 import {
     index as organisationsIndex,
@@ -37,6 +39,8 @@ export default function OrganisationsIndex({
     organisations: OrganisationRow[];
 }) {
     const { t } = useTranslation();
+    const [slug, setSlug] = useState('');
+    const { suggestSlug, setHasEditedSlug } = useSlugAutofill();
 
     const breadcrumbs: BreadcrumbItem[] = [
         {
@@ -82,6 +86,11 @@ export default function OrganisationsIndex({
                     <Form
                         {...OrganisationController.store.form()}
                         className="max-w-xl space-y-4"
+                        resetOnSuccess
+                        onSuccess={() => {
+                            setSlug('');
+                            setHasEditedSlug(false);
+                        }}
                         noValidate
                     >
                         {({ processing, errors }) => (
@@ -97,6 +106,15 @@ export default function OrganisationsIndex({
                                     <Input
                                         id="name"
                                         name="name"
+                                        onChange={(event) => {
+                                            const suggestion = suggestSlug(
+                                                event.target.value,
+                                            );
+
+                                            if (suggestion !== undefined) {
+                                                setSlug(suggestion);
+                                            }
+                                        }}
                                         required
                                         aria-invalid={
                                             errors.name ? true : undefined
@@ -116,6 +134,14 @@ export default function OrganisationsIndex({
                                     <Input
                                         id="slug"
                                         name="slug"
+                                        value={slug}
+                                        onChange={(event) => {
+                                            setHasEditedSlug(true);
+                                            setSlug(event.target.value);
+                                        }}
+                                        autoCorrect="off"
+                                        autoCapitalize="none"
+                                        spellCheck={false}
                                         aria-invalid={
                                             errors.slug ? true : undefined
                                         }
