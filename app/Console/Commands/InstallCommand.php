@@ -35,6 +35,9 @@ use function Laravel\Prompts\text;
 #[Description('Write .env, migrate, and create Passport and signing keys')]
 final class InstallCommand extends Command
 {
+    /** Same mode as passport:keys gives `oauth-public.key`. */
+    private const int PUBLIC_KEY_FILE_MODE = 0660;
+
     public function handle(InstallEnvironmentGuardService $environmentGuard): int
     {
         $force = (bool) $this->option('force');
@@ -131,6 +134,11 @@ final class InstallCommand extends Command
                 Passport::keyPath('oauth-public.key'),
                 AccessTokenKeyService::publicPemFor(File::get(Passport::keyPath('oauth-private.key'))),
             );
+
+            // The mode passport:keys sets: League refuses a world-readable key file.
+            if (! windows_os()) {
+                File::chmod(Passport::keyPath('oauth-public.key'), self::PUBLIC_KEY_FILE_MODE);
+            }
         }
 
         $this->useInstallConnection($connection, $databaseCredentials);
