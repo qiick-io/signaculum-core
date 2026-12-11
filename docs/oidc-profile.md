@@ -217,10 +217,12 @@ Authorization code exchange (Passport + `IdTokenResponse`):
 
 Access token (RFC 9068 JWT profile, signed RS256 with the Passport key):
 
-- Header `typ=at+jwt` (§2.1)
-- Claims (§2.2): `iss`, `aud` = `<issuer>/oauth/userinfo`, `sub` (the same public subject UUID as the `id_token`; the client id for client credentials), `client_id`, `scope` (space-separated), `iat`, `nbf`, `exp`, `jti`. `scopes` (JSON array) stays for one release for readers of the previous shape
+- Header `typ=at+jwt` (§2.1) and `kid` = the RFC 7638 thumbprint of the Passport public key, which the JWKS publishes
+- Claims (§2.2): `iss`, `aud` = `<issuer>/oauth/userinfo`, `sub` (the same public subject UUID as the `id_token`; the client id for client credentials), `client_id`, `scope` (space-separated, omitted when no scope was granted, §2.2.3), `iat`, `nbf`, `exp`, `jti`. `scopes` (JSON array) stays for one release for readers of the previous shape
+- Subject namespaces: user subjects and client ids are both UUIDs from separate tables. Issuance refuses a token when a client id is also a user subject (or the reverse), so a consumer keying by (`iss`, `sub`) never confuses a person with a machine, even after an import with explicit ids
 - `aud` is always the userinfo endpoint, Signaculum's only resource: RFC 8707 resource indicators are not supported, so a `resource` parameter has no effect. `auth_time`, `acr` and `amr` are not in the access token (they are in the `id_token`)
-- Userinfo (the resource server, §4) refuses a token whose `typ` is not `at+jwt`, whose `iss` is not the issuer, or whose `aud` does not contain the userinfo endpoint, besides the signature, time and revocation checks
+- Every endpoint that accepts an access token (userinfo, introspection, revocation) verifies it first (`AccessTokenVerifierService`): `typ` `at+jwt` or `application/at+jwt` (case-insensitive), the Passport RS256 signature, `iss`, `aud` (a list of strings containing the userinfo endpoint), `exp` (required), `iat`, `sub` and `client_id`. The `jti` row must belong to the signed `client_id`, and `sub` must be that row's user subject (or the client id). Userinfo also refuses a revoked row or an expired row (§4)
+- **Upgrade:** access tokens issued before this change (Passport's `typ=JWT`, `aud` = client id, `sub` = internal user id) stop working at userinfo and introspect as `{"active": false}`. Clients get a new token by refreshing (refresh tokens are unchanged). Revoking an old token still works: it is verified by its Passport signature and its `aud`, and revokes the access and refresh token pair
 
 Client credentials exchange:
 
@@ -235,6 +237,7 @@ Client credentials exchange:
 - **Body:** `token` (required), optional `token_type_hint` (`access_token` / `refresh_token`)
 - **Active token:** JSON with `active: true` plus `scope`, `client_id`, `username` (email), `token_type` (`Bearer` or `refresh_token`), `exp`, `iat` (access tokens), `sub` (OIDC subject UUID), `aud` (access tokens), `iss` — only when the token was issued to the calling client (`client_id` match). Another client's token is treated as inactive (RFC 7662 §2.2 / §4).
 - **Inactive / unknown / revoked / expired / foreign client:** `{ "active": false }` only (no reason leaked)
+- An access token is verified as above before its `jti` is trusted; a forged, legacy or foreign-client token is inactive
 - `aud` of an access token is the same audience as its JWT (`<issuer>/oauth/userinfo`); `sub` of a client-credentials token is its client id
 - Out of scope for this endpoint: DPoP
 
@@ -265,7 +268,7 @@ On `oauth_clients` (beside Passport's columns):
 
 `GET|POST /oauth/end-session`:
 
-- `id_token_hint`: signature + `iss` + `aud` validated against the stored public key for the token's `kid`, including retired keys outside the JWKS window. **Expiry is ignored**. The header `typ` must be `JWT` or absent (RFC 8725 §3.11): an access token (`at+jwt`) or a `logout_token` (`logout+jwt`) is refused
+- `id_token_hint`: signature + `iss` + `aud` validated against the stored public key for the token's `kid`, including retired keys outside the JWKS window. **Expiry is ignored**. The hint must have the id_token shape: header `typ` `JWT` or absent (RFC 8725 §3.11), `iat` and `exp` present, and none of another profile's claims (`events` of a `logout_token`, `client_id` or `scope` of an access token). An access token or a `logout_token` is refused
 - `client_id`: optional when the hint has a single audience; required to validate `post_logout_redirect_uri`
 - `post_logout_redirect_uri`: must match a registered URI exactly; otherwise HTTP 400 (no open redirect)
 - `state`: echoed on the post-logout redirect when present
@@ -295,7 +298,7 @@ Queued `SendBackChannelLogoutJob` (retries/backoff) POSTs `application/x-www-for
 
 - RS256 (3072-bit RSA, default) and ES256 (P-256). The stored algorithm selects the signer and public JWK. The `kid` is an RFC 7638 JWK thumbprint.
 - Rotation publishes the successor for one hour before activation. Retired keys stay in the JWKS for `OIDC_SIGNING_KEY_OVERLAP_HOURS` (default 24), then remain stored for logout hint validation. Activation clears the previous private key. See [Key rotation and backup](./key-rotation-and-backup.md).
-- Treat access tokens as opaque. Use token introspection or the userinfo endpoint. Access tokens are signed with the Passport key, which is not in the JWKS; WebAuthn algorithms are managed upstream.
+- The JWKS also publishes the Passport public key (last, `use=sig`, `alg=RS256`, its own `kid`) so resource servers can verify RFC 9068 access tokens (§4). It is not a signing key for id_tokens: `id_token_signing_alg_values_supported` and `id_token_hint` validation use the signing keys only. Rotating it (`passport:keys --force`) invalidates every issued access token. Most clients still use introspection or userinfo. WebAuthn algorithms are managed upstream.
 
 ## Errors
 

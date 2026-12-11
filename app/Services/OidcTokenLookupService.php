@@ -7,21 +7,19 @@ namespace App\Services;
 use Defuse\Crypto\Crypto;
 use Illuminate\Contracts\Encryption\Encrypter;
 use Laravel\Passport\Passport;
-use Lcobucci\JWT\Encoding\JoseEncoder;
-use Lcobucci\JWT\Token\Parser;
-use Lcobucci\JWT\UnencryptedToken;
 use Throwable;
 
 /**
  * Resolve an opaque OAuth token string to its Passport access or refresh token id.
  *
- * Access tokens are league JWTs (`jti`); refresh tokens are Defuse-encrypted JSON
+ * Access tokens are verified JWTs (`jti`, see AccessTokenVerifierService); refresh tokens are Defuse-encrypted JSON
  * (league `BearerTokenResponse`). Used by RFC 7009 revocation (and later RFC 7662).
  */
 final class OidcTokenLookupService
 {
     public function __construct(
         private readonly Encrypter $encrypter,
+        private readonly AccessTokenVerifierService $accessTokenVerifierService,
     ) {}
 
     /**
@@ -49,37 +47,18 @@ final class OidcTokenLookupService
     }
 
     /**
+     * The verified token's row, with the client taken from the row only after the signed
+     * `client_id` matched it (RFC 7009 §2.1). A token issued before RFC 9068 is still
+     * accepted here, verified by its Passport signature and its `aud` (then the client
+     * id), so a client can revoke the grant of a token it obtained before the upgrade.
+     * An expired token is accepted too: revoking it still revokes its refresh token.
+     *
      * @return array{type: 'access_token', id: string, access_token_id: string, client_id: string}|null
      */
     private function resolveAccessToken(string $token): ?array
     {
-        if ($token === '') {
-            return null;
-        }
-
-        try {
-            $parsed = (new Parser(new JoseEncoder))->parse($token);
-        } catch (Throwable) {
-            return null;
-        }
-
-        if (! $parsed instanceof UnencryptedToken) {
-            return null;
-        }
-
-        $tokenId = $parsed->claims()->get('jti');
-        $clientId = $parsed->claims()->get('client_id');
-
-        if (! is_string($tokenId) || $tokenId === '') {
-            return null;
-        }
-
-        // RFC 9068 §2.2: `aud` is the resource; the client is `client_id`.
-        if (! is_string($clientId) || $clientId === '') {
-            return null;
-        }
-
-        $record = Passport::token()->newQuery()->whereKey($tokenId)->first(['id', 'client_id']);
+        $record = $this->accessTokenVerifierService->verify($token, isExpiryChecked: false)
+            ?? $this->accessTokenVerifierService->verifyLegacy($token);
 
         if ($record === null) {
             return null;

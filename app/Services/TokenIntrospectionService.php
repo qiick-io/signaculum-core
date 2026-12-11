@@ -34,6 +34,7 @@ final class TokenIntrospectionService
     public function __construct(
         private readonly Encrypter $encrypter,
         private readonly ClientRepository $clientRepository,
+        private readonly AccessTokenVerifierService $accessTokenVerifierService,
     ) {}
 
     /**
@@ -194,7 +195,8 @@ final class TokenIntrospectionService
             return ['active' => false];
         }
 
-        $user = $this->userClaims($accessToken->user_id);
+        $verifiedUser = $accessToken->getRelationValue('user');
+        $user = $verifiedUser instanceof User ? $verifiedUser : $this->userClaims($accessToken->user_id);
 
         $claims = [
             'active' => true,
@@ -265,36 +267,14 @@ final class TokenIntrospectionService
         return $claims;
     }
 
+    /**
+     * The verified RFC 9068 token's row (signature, `typ`, `iss`, `aud`, claim shapes, `jti`
+     * bound to `client_id`). Expiry is judged on the row, so an expired token is reported
+     * inactive. A token issued before RFC 9068 is never verified: it introspects as inactive.
+     */
     private function findAccessToken(string $tokenString): ?Token
     {
-        $segments = explode('.', $tokenString);
-
-        if (count($segments) !== 3) {
-            return null;
-        }
-
-        $payloadJson = $this->base64UrlDecode($segments[1]);
-
-        if ($payloadJson === null) {
-            return null;
-        }
-
-        $payload = json_decode($payloadJson, true);
-
-        if (! is_array($payload)) {
-            return null;
-        }
-
-        $tokenId = $payload['jti'] ?? null;
-
-        if (! is_string($tokenId) || $tokenId === '') {
-            return null;
-        }
-
-        /** @var Token|null $accessToken */
-        $accessToken = Passport::token()->newQuery()->find($tokenId, ['user_id', 'client_id', 'scopes', 'revoked', 'expires_at', 'created_at']);
-
-        return $accessToken;
+        return $this->accessTokenVerifierService->verify($tokenString, isExpiryChecked: false);
     }
 
     /**
@@ -338,18 +318,5 @@ final class TokenIntrospectionService
         }
 
         return implode(' ', $scopeValues);
-    }
-
-    private function base64UrlDecode(string $value): ?string
-    {
-        $remainder = strlen($value) % 4;
-
-        if ($remainder > 0) {
-            $value .= str_repeat('=', 4 - $remainder);
-        }
-
-        $decoded = base64_decode(strtr($value, '-_', '+/'), true);
-
-        return is_string($decoded) ? $decoded : null;
     }
 }

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Oidc;
 
+use App\Models\Client;
 use App\Models\User;
+use App\Services\AccessTokenKeyService;
 use DateTimeImmutable;
 use Laravel\Passport\Bridge\AccessToken;
 use Lcobucci\JWT\Configuration;
@@ -25,8 +27,9 @@ use SensitiveParameter;
  *   parameter, so every token is for its own userinfo endpoint (§3, default resource);
  * - `sub` is the user's public `subject`, the one id_tokens carry, never the primary key;
  *   for client_credentials it is the client id (§2.2);
- * - `scope` is space-separated (§2.2.3). `scopes` (league's JSON array) stays one release
- *   for readers of the previous shape.
+ * - `scope` is space-separated and omitted when no scope was granted (§2.2.3). `scopes`
+ *   (league's JSON array) stays one release for readers of the previous shape;
+ * - header `kid` names the Passport public key that the JWKS publishes.
  *
  * Signed with Passport's private key, as before; {@see OidcAccessTokenValidator} checks it.
  */
@@ -70,34 +73,54 @@ final class OidcAccessToken extends AccessToken
         $issuedAt = new DateTimeImmutable;
         $scopes = array_map(fn (ScopeEntityInterface $scope): string => $scope->getIdentifier(), $this->getScopes());
 
-        return $configuration->builder(ChainedFormatter::withUnixTimestampDates())
+        $builder = $configuration->builder(ChainedFormatter::withUnixTimestampDates())
             ->withHeader('typ', self::TYPE)
+            ->withHeader('kid', AccessTokenKeyService::kidFor($privateKeyContents, $this->signingKey->getPassPhrase() ?? ''))
             ->issuedBy($this->nonEmpty((string) config('oidc.issuer')))
             ->permittedFor(self::defaultAudience())
-            ->relatedTo($this->nonEmpty($this->subject() ?? $clientId))
+            ->relatedTo($this->nonEmpty($this->subject($clientId)))
             ->identifiedBy($this->getIdentifier())
             ->issuedAt($issuedAt)
             ->canOnlyBeUsedAfter($issuedAt)
             ->expiresAt($this->getExpiryDateTime())
             ->withClaim('client_id', $clientId)
-            ->withClaim('scope', implode(' ', $scopes))
-            ->withClaim('scopes', $scopes)
-            ->getToken($configuration->signer(), $configuration->signingKey())
-            ->toString();
+            ->withClaim('scopes', $scopes);
+
+        // §2.2.3: `scope` is a non-empty scope-token list, so it is left out when nothing was granted.
+        if ($scopes !== []) {
+            $builder = $builder->withClaim('scope', implode(' ', $scopes));
+        }
+
+        return $builder->getToken($configuration->signer(), $configuration->signingKey())->toString();
     }
 
-    private function subject(): ?string
+    /**
+     * The user's public subject, or the client id for client_credentials (§2.2).
+     *
+     * Both are UUIDs from separate tables, so a consumer keying by (`iss`, `sub`) could
+     * confuse a person with a machine only if one id were reused in the other table
+     * (an import or explicit id). Issuance refuses that instead of minting such a token.
+     */
+    private function subject(string $clientId): string
     {
         $userIdentifier = $this->getUserIdentifier();
 
         if ($userIdentifier === null) {
-            return null;
+            if (User::query()->where('subject', $clientId)->exists()) {
+                throw new LogicException('A client id is also a user subject.');
+            }
+
+            return $clientId;
         }
 
         $subject = User::query()->whereKey($userIdentifier)->value('subject');
 
         if (! is_string($subject)) {
             throw new LogicException('An access token user has no subject.');
+        }
+
+        if (Client::query()->whereKey($subject)->exists()) {
+            throw new LogicException('A user subject is also a client id.');
         }
 
         return $subject;
