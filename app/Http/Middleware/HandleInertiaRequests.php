@@ -65,6 +65,8 @@ class HandleInertiaRequests extends Middleware
             'locale' => app()->getLocale(),
             'availableLocales' => config('i18n.available_locales'),
             'instanceSettings' => ['reportBugUrl' => $settings->reportBugUrl()],
+            // Shown under every new-password field (qiick/laravel-access policy guidance).
+            'passwordGuidance' => fn (): string => $settings->passwordGuidance(),
             'appVersion' => $appVersion,
             'appBuild' => $buildId === null ? null : [
                 'id' => $buildId,

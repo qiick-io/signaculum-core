@@ -13,13 +13,13 @@ use League\OAuth2\Server\Exception\OAuthServerException;
 use League\OAuth2\Server\Grant\ClientCredentialsGrant;
 use League\OAuth2\Server\RequestEvent;
 use Psr\Http\Message\ServerRequestInterface;
-use Qiick\Access\Principals\PrincipalDirectory;
+use Qiick\Access\Contracts\PrincipalDirectoryContract;
 
 /**
  * Passport's client_credentials grant (RFC 6749 §4.4), with the rules of agent and service
  * principals (#317) for a client that belongs to one:
  *
- * - the principal must be active at use time (PrincipalDirectory::isActive(): not suspended, not
+ * - the principal must be active at use time (PrincipalDirectoryContract::isActive(): not suspended, not
  *   expired, and every owner up its chain active). A suspended principal's client is revoked as
  *   well, but expiry fires no event, so the grant asks every time. Refused as `invalid_client`
  *   (RFC 6749 §5.2), the same answer as a wrong secret;
@@ -34,7 +34,7 @@ use Qiick\Access\Principals\PrincipalDirectory;
 final class OidcClientCredentialsGrant extends ClientCredentialsGrant
 {
     public function __construct(
-        private readonly PrincipalDirectory $principalDirectory,
+        private readonly PrincipalDirectoryContract $principalDirectory,
         private readonly DateInterval $principalAccessTokenTtl,
     ) {}
 

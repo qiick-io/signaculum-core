@@ -8,12 +8,12 @@ use App\Enums\PrincipalTypeEnum;
 use App\Models\Organisation;
 use App\Models\Principal;
 use App\Models\User;
+use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\Enums\DeactivationReasonEnum;
-use Qiick\Access\Principals\PrincipalDirectory;
 
 /**
  * Deactivates the human principal as `offboarded` when a user leaves an organisation, through
- * qiick/laravel-access' {@see PrincipalDirectory::deactivate()}: the row stays for audit, the
+ * qiick/laravel-access' {@see PrincipalDirectoryContract::deactivate()}: the row stays for audit, the
  * principals it owns are deactivated too, and `PrincipalDeactivatedEvent` revokes their API keys
  * (RevokeDeactivatedPrincipalApiKeysListener). A principal already deactivated with the account
  * becomes `offboarded` as well. Runs in the caller's transaction with the membership delete.
@@ -21,7 +21,7 @@ use Qiick\Access\Principals\PrincipalDirectory;
 final class DeactivateOrganisationMembershipPrincipalAction
 {
     public function __construct(
-        private readonly PrincipalDirectory $principalDirectory,
+        private readonly PrincipalDirectoryContract $principalDirectory,
     ) {}
 
     public function execute(Organisation $organisation, User $user): void

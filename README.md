@@ -34,7 +34,7 @@ Every qiick app keeps working standalone with local login. Signaculum is one sta
 ## What you get
 
 - Local accounts: email and password, TOTP two-factor, passkeys, email verification, optional passwordless email one-time code (off by default)
-- Granular password policy (length and character classes); optional Have I Been Pwned check (off by default) — [Password policy](./docs/password-policy.md)
+- NIST SP 800-63B-4 password policy (15 characters, no composition rules, common-password blocklist) and Argon2id hashing; optional Have I Been Pwned check (off by default) — [Password policy](./docs/password-policy.md)
 - Organisations with members and roles `owner`, `admin`, `member`, `billing` (multi-role; never zero owners); optional per-organisation MFA enrolment gate and branding
 - OpenID Connect on Laravel Passport: authorization code + **PKCE S256** (required), RS256 `id_token`, discovery, JWKS with rotation, userinfo, RP-initiated, back-channel and front-channel logout, token revocation and introspection, optional client credentials
 - Scopes `openid`, `profile`, `email`, `qiick.orgs` (`orgs` claim), plus `amr` / `acr` for MFA signalling
@@ -47,7 +47,7 @@ Every qiick app keeps working standalone with local login. Signaculum is one sta
 
 Not in v1: SAML, SCIM, IdP-initiated login, dynamic client registration, social logins.
 
-Password rules are configured under Settings → Authentication & security (length and character classes). Rejecting passwords found in known breaches is **off by default** and documented in [docs/password-policy.md](./docs/password-policy.md) (k-anonymity check against Have I Been Pwned when enabled).
+Password rules follow the shared NIST SP 800-63B-4 policy, shown under Settings → Authentication & security. Rejecting passwords found in known breaches is **off by default** and documented in [docs/password-policy.md](./docs/password-policy.md) (k-anonymity check against Have I Been Pwned when enabled).
 
 ## Requirements
 
@@ -117,7 +117,7 @@ The list the maintainer sets on `develop` and `main` is in [docs/required-checks
 - [OIDC clients](docs/clients.md) · [Organisations](docs/organisations.md) · [Key rotation and backup](docs/key-rotation-and-backup.md)
 - [Admin REST API](docs/admin-api.md) — Bearer API keys, scopes, OpenAPI at `/api/v1/openapi.json`
 - [Outbound webhooks](docs/webhooks.md) — signed domain events with SSRF guard
-- [Password policy](docs/password-policy.md) — granular rules and optional HIBP k-anonymity check
+- [Password policy](docs/password-policy.md) — NIST policy, Argon2id and optional HIBP k-anonymity check
 - [Competitive parity](docs/COMPETITIVE-PARITY.md) — Signaculum vs common IdPs for beta scoping
 - [Required checks](docs/required-checks.md) — branch-protection job names for the maintainer
 

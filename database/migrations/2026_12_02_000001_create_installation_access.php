@@ -7,11 +7,11 @@ use App\Models\Principal;
 use App\Services\Access\OrganisationPerimeterService;
 use App\Services\Access\ResourceAccessGovernanceService;
 use Illuminate\Database\Migrations\Migration;
+use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\Data\ResourceGrantData;
 use Qiick\Access\Data\ResourceScopeData;
 use Qiick\Access\Enums\GrantEffectEnum;
 use Qiick\Access\Enums\GrantSubjectEnum;
-use Qiick\Access\Principals\PrincipalDirectory;
 use Qiick\Access\Resources\WriteResourceGrantAction;
 
 /** Provisions the reviewed instance administration and instance API grants through Access. */
@@ -21,7 +21,7 @@ return new class extends Migration
 
     public function up(): void
     {
-        $principals = app(PrincipalDirectory::class);
+        $principals = app(PrincipalDirectoryContract::class);
         $service = $principals->instance(PrincipalTypeEnum::InstanceService->value, 'Instance Admin API');
         $ceiling = Principal::unguarded(fn (): Principal => Principal::query()->createOrFirst(
             ['type' => 'ceiling', 'organisation_id' => null],

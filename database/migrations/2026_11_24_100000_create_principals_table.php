@@ -34,7 +34,8 @@ return new class extends Migration
         // NO PAD keeps both letter case and trailing spaces significant.
         $caseExactCollation = match (true) {
             $connection instanceof MySqlConnection => $connection->isMaria() ? 'utf8mb4_nopad_bin' : 'utf8mb4_0900_bin',
-            default => null,
+            $connection->getDriverName() === 'pgsql' => 'C',
+            default => 'BINARY',
         };
 
         Schema::create('principals', function (Blueprint $table) use ($usersTable, $uuidAsText, $caseExactCollation): void {
@@ -48,13 +49,9 @@ return new class extends Migration
             $table->dateTime('expires_at')->nullable()->index();
             $table->dateTime('deactivated_at')->nullable()->index();
             $table->string('deactivation_reason', 32)->nullable();
-            $table->string('source', 16)->nullable();
+            $table->string('source', 96)->collation($caseExactCollation)->nullable();
             $table->uuid('source_connection_public_id')->nullable();
-            $externalId = $table->string('external_id')->nullable();
-
-            if ($caseExactCollation !== null) {
-                $externalId->collation($caseExactCollation);
-            }
+            $table->string('external_id')->nullable()->collation($caseExactCollation);
             $table->json('metadata')->nullable();
             $table->datetimes();
             $table->string('organisation_key', 36)->storedAs("COALESCE({$uuidAsText('organisation_id')}, '')");

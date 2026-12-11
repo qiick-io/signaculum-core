@@ -158,7 +158,7 @@ it('refuses a key when no active instance admin remains', function (): void {
     assertInvalidToken($this->withToken($plain)->getJson('/api/v1/users'), 'API key owner may not use the API.');
 });
 
-// The owner must be active by qiick/laravel-access' own rule (PrincipalDirectory::isActive()),
+// The owner must be active by qiick/laravel-access' own rule (PrincipalDirectoryContract::isActive()),
 // which also ends it at its expiry, not only when it is deactivated.
 it('refuses a key whose instance service principal has expired', function (): void {
     ['plain' => $plain, 'apiKey' => $apiKey] = adminApiKey([ApiKeyScopeEnum::UsersRead->value]);

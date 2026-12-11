@@ -38,17 +38,34 @@ it('creates no user locally while INITIAL_SUPER_ADMIN_PASSWORD is empty', functi
     expect(User::query()->exists())->toBeFalse();
 })->with(['empty' => [''], 'unset' => [null]]);
 
-it('creates the super-admin in local when a password is set', function (): void {
+it('creates the super-admin in local with an Argon2id hash when the password meets the policy', function (): void {
     app()->detectEnvironment(fn (): string => 'local');
     app()->instance(InstallEnvironmentGuardService::RUNTIME_CONFIGURATION_BINDING, false);
-    config(['super_admin.password' => 'password']);
+    config(['super_admin.password' => 'local development passphrase']);
 
     $this->artisan('db:seed', ['--class' => CreateSuperAdminSeeder::class])->assertSuccessful();
 
     $user = User::query()->where('email', 'superadmin@example.com')->sole();
 
-    expect($user->isSuperAdmin())->toBeTrue();
+    expect($user->isSuperAdmin())->toBeTrue()
+        ->and(password_get_info((string) $user->password)['algoName'])->toBe('argon2id');
 });
+
+it('skips the super-admin in local when the password breaks the policy or is a hash', function (string $password): void {
+    app()->detectEnvironment(fn (): string => 'local');
+    app()->instance(InstallEnvironmentGuardService::RUNTIME_CONFIGURATION_BINDING, false);
+    config(['super_admin.password' => $password]);
+
+    $this->artisan('db:seed', ['--class' => CreateSuperAdminSeeder::class])
+        ->expectsOutputToContain('Skipped the initial super-admin')
+        ->assertSuccessful();
+
+    expect(User::query()->exists())->toBeFalse();
+})->with([
+    'known default' => ['password'],
+    'too short' => ['fourteen chars'],
+    'a bcrypt hash' => [password_hash('local development passphrase', PASSWORD_BCRYPT)],
+]);
 
 it('does not bootstrap an owner on a runtime-configured host with a development environment override', function (string $detectedEnvironment): void {
     app()->detectEnvironment(fn (): string => $detectedEnvironment);

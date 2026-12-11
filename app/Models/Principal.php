@@ -15,7 +15,7 @@ use Qiick\Access\Principals\Principal as PackagePrincipal;
  * qiick/laravel-access' principal (`access.principals.model`) with Signaculum's relations: a
  * human membership (`user`), an organisation `agent` or `service` account (#317), or the singleton
  * `instance_service` Admin API owner (#229). Rows are written only through
- * `Qiick\Access\Principals\PrincipalDirectory`; `type` is the plain string the package compares
+ * `Qiick\Access\Contracts\PrincipalDirectoryContract`; `type` is the plain string the package compares
  * ({@see PrincipalTypeEnum} holds the values).
  *
  * @property Carbon|null $created_at

@@ -15,8 +15,8 @@ use App\Services\WebhookDispatcherService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\Enums\DeactivationReasonEnum;
-use Qiick\Access\Principals\PrincipalDirectory;
 
 /**
  * Offboards an organisation: deleting one is a job, never a database CASCADE (laravel-access
@@ -48,7 +48,7 @@ final class DeleteOrganisationAction
         private readonly RevokeOrganisationMemberTokensAction $revokeOrganisationMemberTokensAction,
         private readonly DispatchOrganisationMfaBackChannelLogoutAction $dispatchOrganisationMemberBackChannelLogoutAction,
         private readonly WebhookDispatcherService $webhookDispatcher,
-        private readonly PrincipalDirectory $principalDirectory,
+        private readonly PrincipalDirectoryContract $principalDirectory,
         private readonly ResourceEnrollmentService $enrollment,
     ) {}
 

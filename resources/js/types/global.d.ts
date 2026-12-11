@@ -17,6 +17,8 @@ declare module '@inertiajs/core' {
             locale: string;
             availableLocales: Record<string, string>;
             instanceSettings: SharedInstanceSettings;
+            /** Length guidance of the password policy, shown under new-password fields. */
+            passwordGuidance: string;
             projectAppearance: ProjectAppearance;
             sidebarOpen: boolean;
             /** Release line for the NavUser version footer. */

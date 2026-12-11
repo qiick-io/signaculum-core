@@ -647,11 +647,8 @@ function enableLdapSettings(array $overrides = []): void
 function securitySettingsPayload(array $overrides = []): array
 {
     return [
-        'password_min_length' => 8,
-        'password_require_mixed_case' => '1',
-        'password_require_numbers' => '1',
-        'password_require_symbols' => '0',
-        'password_reject_compromised' => '0',
+        'password_policy' => 'strong',
+        'breach_check' => '0',
         'login_max_attempts' => 3,
         'login_lockout_threshold' => 5,
         'login_lockout_minutes' => 15,

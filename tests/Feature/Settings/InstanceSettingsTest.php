@@ -8,7 +8,6 @@ use App\Services\SettingsRepositoryService;
 use App\Services\ThemePresetService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Validation\Rules\Password;
 use Inertia\Testing\AssertableInertia as Assert;
 use Qiick\Settings\Models\Setting;
 
@@ -82,11 +81,8 @@ it('shows the defaults until a value is saved', function () {
         ->withSession(['auth.password_confirmed_at' => time()])
         ->get(route('instance.security.edit'))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('instance.password_min_length', 8)
-            ->where('instance.password_require_mixed_case', false)
-            ->where('instance.password_require_numbers', false)
-            ->where('instance.password_require_symbols', false)
-            ->where('instance.password_reject_compromised', false)
+            ->where('instance.password_policy', 'strong')
+            ->where('instance.breach_check', false)
             ->where('instance.login_max_attempts', 5)
             ->where('instance.login_lockout_threshold', 5)
             ->where('instance.login_lockout_minutes', 15)
@@ -137,32 +133,25 @@ it('saves the authentication and security settings and the app uses them', funct
 
     $settings = app(SettingsRepositoryService::class);
 
-    expect($settings->passwordMinLength())->toBe(8)
-        ->and($settings->requiresPasswordMixedCase())->toBeTrue()
-        ->and($settings->requiresPasswordNumbers())->toBeTrue()
-        ->and($settings->requiresPasswordSymbols())->toBeFalse()
-        ->and($settings->rejectsCompromisedPasswords())->toBeFalse()
+    expect($settings->rejectsCompromisedPasswords())->toBeFalse()
         ->and($settings->loginMaxAttempts())->toBe(3)
         ->and($settings->isTwoFactorRequired())->toBeFalse();
-
-    expect(validator(['password' => 'alllowercase'], ['password' => Password::default()])->fails())->toBeTrue()
-        ->and(validator(['password' => 'Mixed1Case'], ['password' => Password::default()])->passes())->toBeTrue();
 });
 
 it('validates the authentication and security settings', function () {
     $this->actingAs(instanceAdmin())
         ->withSession(['auth.password_confirmed_at' => time()])
         ->put(route('instance.security.update'), securitySettingsPayload([
-            'password_min_length' => 2,
-            'password_require_mixed_case' => 'maybe',
+            'password_policy' => 'weak',
+            'breach_check' => 'maybe',
             'login_max_attempts' => 0,
             'login_lockout_threshold' => 0,
             'login_lockout_minutes' => 0,
             'two_factor_required' => 'maybe',
         ]))
         ->assertSessionHasErrors([
-            'password_min_length',
-            'password_require_mixed_case',
+            'password_policy',
+            'breach_check',
             'login_max_attempts',
             'login_lockout_threshold',
             'login_lockout_minutes',

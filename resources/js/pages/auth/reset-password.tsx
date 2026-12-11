@@ -1,8 +1,9 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, usePage } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
+import { FieldDescription } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
@@ -20,6 +21,7 @@ type Props = {
  */
 export default function ResetPassword({ token, email, passwordRules }: Props) {
     const { t } = useTranslation();
+    const { passwordGuidance } = usePage().props;
 
     return (
         <>
@@ -65,7 +67,11 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
                                 autoFocus
                                 placeholder={t('common.password')}
                                 passwordrules={passwordRules}
+                                aria-describedby="password-guidance"
                             />
+                            <FieldDescription id="password-guidance">
+                                {passwordGuidance}
+                            </FieldDescription>
                             <InputError message={errors.password} />
                         </div>
 

@@ -6,6 +6,8 @@ namespace App\Services;
 
 use App\Enums\ThemePresetEnum;
 use Illuminate\Validation\Rules\Password;
+use Qiick\Access\Enums\PasswordPolicyEnum;
+use Qiick\Access\Passwords\PasswordPolicyService;
 use Qiick\Settings\Cache\SettingsGroupMemo;
 use Qiick\Settings\Contracts\SettingsContract;
 use Qiick\Settings\ScopeRef;
@@ -31,17 +33,12 @@ final class SettingsRepositoryService
 
     public const string GROUP_APP = 'app';
 
-    public const int PASSWORD_MIN_LENGTH_FLOOR = 6;
-
-    public const int PASSWORD_MIN_LENGTH_CEILING = 128;
-
     /**
-     * Fleet enum used by Excubia / Instituta / Externa. Signaculum stores discrete flags and
-     * maps this alias both ways so shared clients keep working.
-     *
-     * @var list<string>
+     * Whether every password sign-in also challenges a second factor. It does not: the
+     * instance and organisation MFA requirements make a user enrol after the password, so the
+     * password can be the only factor. NIST SP 800-63B-4 then allows only the strong policy.
      */
-    public const array PASSWORD_POLICIES = ['weak', 'medium', 'strong'];
+    public const bool IS_SECOND_FACTOR_CHALLENGED_AT_PASSWORD_SIGN_IN = false;
 
     public const array APPEARANCES = ['system', 'light', 'dark'];
 
@@ -79,14 +76,10 @@ final class SettingsRepositoryService
             'project_logo' => null,
             'project_logo_dark' => null,
             'public_favicon' => null,
-            // Granular password policy (#119). Breached-password check stays off by default:
-            // Laravel's Password::uncompromised() sends a SHA-1 prefix to Have I Been Pwned
-            // (k-anonymity); that is opt-in and documented in the UI and docs/password-policy.md.
-            'password_min_length' => app()->isProduction() ? 12 : 8,
-            'password_require_mixed_case' => app()->isProduction(),
-            'password_require_numbers' => app()->isProduction(),
-            'password_require_symbols' => app()->isProduction(),
-            'password_reject_compromised' => false,
+            // The fleet password policy (qiick/laravel-access, NIST SP 800-63B-4). The breach
+            // check sends a SHA-1 prefix to Have I Been Pwned, so it is opt-in.
+            'password_policy' => PasswordPolicyEnum::Strong->value,
+            'breach_check' => false,
             'login_max_attempts' => 5,
             'login_lockout_threshold' => 5,
             'login_lockout_minutes' => 15,
@@ -237,129 +230,42 @@ final class SettingsRepositoryService
     }
 
     /**
-     * Expand a fleet `password_policy` enum into Signaculum's discrete flags.
-     * Returns null when the value is unknown so validation can reject it.
-     *
-     * @return array{
-     *     password_min_length: int,
-     *     password_require_mixed_case: bool,
-     *     password_require_numbers: bool,
-     *     password_require_symbols: bool,
-     *     password_reject_compromised: bool
-     * }|null
+     * The saved fleet password policy. An unknown stored value fails loudly instead of
+     * falling back to a weaker rule.
      */
-    public static function flagsFromPasswordPolicy(string $passwordPolicy): ?array
+    public function passwordPolicy(): PasswordPolicyEnum
     {
-        return match ($passwordPolicy) {
-            'weak' => [
-                'password_min_length' => 8,
-                'password_require_mixed_case' => false,
-                'password_require_numbers' => false,
-                'password_require_symbols' => false,
-                'password_reject_compromised' => false,
-            ],
-            'medium' => [
-                'password_min_length' => 12,
-                'password_require_mixed_case' => true,
-                'password_require_numbers' => true,
-                'password_require_symbols' => false,
-                'password_reject_compromised' => false,
-            ],
-            'strong' => [
-                'password_min_length' => 15,
-                'password_require_mixed_case' => true,
-                'password_require_numbers' => true,
-                'password_require_symbols' => true,
-                'password_reject_compromised' => true,
-            ],
-            default => null,
-        };
+        $policy = $this->all()['password_policy'];
+
+        return PasswordPolicyEnum::from(is_string($policy) ? $policy : get_debug_type($policy));
     }
 
     /**
-     * Fleet enum that matches the stored discrete flags exactly, or null when the
-     * combination is custom. Lossless for read-modify-write: only echo an alias that
-     * expands back to the same flags (never overstate strength).
-     */
-    public function passwordPolicy(): ?string
-    {
-        $current = [
-            'password_min_length' => $this->passwordMinLength(),
-            'password_require_mixed_case' => $this->requiresPasswordMixedCase(),
-            'password_require_numbers' => $this->requiresPasswordNumbers(),
-            'password_require_symbols' => $this->requiresPasswordSymbols(),
-            'password_reject_compromised' => $this->rejectsCompromisedPasswords(),
-        ];
-
-        foreach (self::PASSWORD_POLICIES as $passwordPolicy) {
-            if (self::flagsFromPasswordPolicy($passwordPolicy) === $current) {
-                return $passwordPolicy;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Minimum password length for new and changed passwords.
-     */
-    public function passwordMinLength(): int
-    {
-        return $this->integer(
-            'password_min_length',
-            self::PASSWORD_MIN_LENGTH_FLOOR,
-            self::PASSWORD_MIN_LENGTH_CEILING,
-        );
-    }
-
-    public function requiresPasswordMixedCase(): bool
-    {
-        return (bool) $this->all()['password_require_mixed_case'];
-    }
-
-    public function requiresPasswordNumbers(): bool
-    {
-        return (bool) $this->all()['password_require_numbers'];
-    }
-
-    public function requiresPasswordSymbols(): bool
-    {
-        return (bool) $this->all()['password_require_symbols'];
-    }
-
-    /**
-     * When true, Laravel calls Have I Been Pwned with a SHA-1 hash prefix (k-anonymity).
-     * Off by default so a self-hosted instance never talks to that service unless an admin opts in.
+     * When true, the package checks new passwords against Have I Been Pwned with a SHA-1 hash
+     * prefix (k-anonymity). Off by default so a self-hosted instance never talks to that
+     * service unless an admin opts in.
      */
     public function rejectsCompromisedPasswords(): bool
     {
-        return (bool) $this->all()['password_reject_compromised'];
+        return (bool) $this->all()['breach_check'];
     }
 
     /**
-     * The password rule of the saved policy, used as `Password::defaults()`.
+     * The package rule for the saved policy, registered as `Password::defaults()`.
      */
     public function passwordRule(): Password
     {
-        $rule = Password::min($this->passwordMinLength());
+        return app(PasswordPolicyService::class)->rule(
+            $this->passwordPolicy(),
+            $this->rejectsCompromisedPasswords(),
+            self::IS_SECOND_FACTOR_CHALLENGED_AT_PASSWORD_SIGN_IN,
+        );
+    }
 
-        if ($this->requiresPasswordMixedCase()) {
-            $rule = $rule->mixedCase();
-        }
-
-        if ($this->requiresPasswordNumbers()) {
-            $rule = $rule->numbers();
-        }
-
-        if ($this->requiresPasswordSymbols()) {
-            $rule = $rule->symbols();
-        }
-
-        if ($this->rejectsCompromisedPasswords()) {
-            $rule = $rule->uncompromised();
-        }
-
-        return $rule;
+    /** The length guidance shown under new-password fields, for the saved policy. */
+    public function passwordGuidance(): string
+    {
+        return app(PasswordPolicyService::class)->guidance($this->passwordPolicy());
     }
 
     /**

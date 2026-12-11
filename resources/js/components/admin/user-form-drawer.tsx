@@ -1,4 +1,4 @@
-import { useForm } from '@inertiajs/react';
+import { useForm, usePage } from '@inertiajs/react';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import PasswordInput from '@/components/password-input';
@@ -53,6 +53,7 @@ export function UserFormDrawer({
     onSuccess,
 }: UserFormDrawerProps) {
     const { t } = useTranslation();
+    const { passwordGuidance } = usePage().props;
     const form = useForm({ ...EMPTY_USER_FORM });
     const isCreate = editing === null;
 
@@ -260,10 +261,13 @@ export function UserFormDrawer({
                                 }
                                 aria-describedby={
                                     form.errors.password
-                                        ? 'user-password-error'
-                                        : undefined
+                                        ? 'user-password-guidance user-password-error'
+                                        : 'user-password-guidance'
                                 }
                             />
+                            <FieldDescription id="user-password-guidance">
+                                {passwordGuidance}
+                            </FieldDescription>
                             <FieldError id="user-password-error">
                                 {form.errors.password}
                             </FieldError>

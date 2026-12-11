@@ -6,18 +6,18 @@ namespace App\Actions;
 
 use App\Enums\PrincipalTypeEnum;
 use App\Models\Principal;
-use Qiick\Access\Principals\PrincipalDirectory;
+use Qiick\Access\Contracts\PrincipalDirectoryContract;
 
 /**
  * The singleton `instance_service` principal that owns every Admin API key (decision 2026-11-22 /
- * #229), through qiick/laravel-access' {@see PrincipalDirectory::instance()}: the singleton index
+ * #229), through qiick/laravel-access' {@see PrincipalDirectoryContract::instance()}: the singleton index
  * makes it idempotent under concurrency. It is returned even when deactivated; the key check
  * looks at `deactivated_at`.
  */
 final class EnsureInstanceServicePrincipalAction
 {
     public function __construct(
-        private readonly PrincipalDirectory $principalDirectory,
+        private readonly PrincipalDirectoryContract $principalDirectory,
     ) {}
 
     public function execute(): Principal

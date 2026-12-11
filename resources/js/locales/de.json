@@ -238,10 +238,9 @@
                 },
                 "pageDescription": "Passe die E-Mails dieser Instanz an."
             },
-            "passwordMinLength": "Mindestlänge des Passworts",
-            "passwordRequireMixedCase": "Groß- und Kleinbuchstaben erforderlich",
-            "passwordRequireNumbers": "Mindestens eine Zahl erforderlich",
-            "passwordRequireSymbols": "Mindestens ein Sonderzeichen erforderlich",
+            "passwordPolicy": "Passwortrichtlinie",
+            "passwordPolicyStrong": "Stark (NIST SP 800-63B-4)",
+            "passwordPolicyHint": "Keine Zusammensetzungsregeln: Länge und eine Sperrliste häufiger Passwörter schützen die Konten. Kürzere Richtlinien erfordern bei jeder Passwortanmeldung einen zweiten Faktor, den Signaculum noch nicht erzwingt.",
             "passwordRejectCompromised": "In bekannten Datenlecks gefundene Passwörter ablehnen",
             "passwordRejectCompromisedHint": "Standardmäßig aus. Wenn aktiviert, sendet Signaculum nur ein kurzes SHA-1-Hash-Präfix des Passworts an Have I Been Pwned (k-Anonymity-API). Das Passwort selbst verlässt diesen Server nie. Siehe docs/password-policy.md.",
             "emailCodeLoginEnabled": "Passwortlose Anmeldung mit E-Mail-Code erlauben",

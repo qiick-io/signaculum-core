@@ -17,7 +17,7 @@ use Qiick\Access\Enums\DeactivationReasonEnum;
  * Reactivate a previously deactivated IdP account so login is allowed again. Tokens and
  * sessions stay revoked; the user must sign in fresh.
  *
- * Product rule on top of qiick/laravel-access' PrincipalDirectory (which only reactivates an
+ * Product rule on top of qiick/laravel-access' PrincipalDirectoryContract (which only reactivates an
  * `offboarded` principal on re-membership): reactivating the user undoes only what deactivating
  * the user did. It reactivates the membership principals deactivated as `admin`
  * ({@see DeactivateUserAction}), in organisations the user still belongs to that are not
