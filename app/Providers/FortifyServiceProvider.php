@@ -124,7 +124,19 @@ class FortifyServiceProvider extends ServiceProvider
             // This authenticator replaces the session guard's attempt(), and with it Laravel's
             // rehash on login: a legacy bcrypt hash moves to Argon2id here (qiick/laravel-access).
             if (config()->boolean('hashing.rehash_on_login', true) && Hash::needsRehash($user->password)) {
-                $user->forceFill(['password' => Hash::make($password)])->saveQuietly();
+                $rehash = Hash::make($password);
+                // Only over the hash just verified, on a still active account: a password reset
+                // or change committed meanwhile wins, and this sign-in with the old one stops.
+                $isRehashed = User::query()->whereKey($user->getKey())
+                    ->where('password', $user->password)
+                    ->where('is_active', true)
+                    ->update(['password' => $rehash]) === 1;
+
+                if (! $isRehashed) {
+                    return null;
+                }
+
+                $user->setRawAttributes(['password' => $rehash] + $user->getAttributes(), true);
             }
 
             $loginLockoutService->clear($user);

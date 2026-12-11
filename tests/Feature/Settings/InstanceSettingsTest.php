@@ -82,7 +82,7 @@ it('shows the defaults until a value is saved', function () {
         ->get(route('instance.security.edit'))
         ->assertInertia(fn (Assert $page) => $page
             ->where('instance.password_policy', 'strong')
-            ->where('instance.password_reject_compromised', false)
+            ->where('instance.breach_check', false)
             ->where('instance.login_max_attempts', 5)
             ->where('instance.login_lockout_threshold', 5)
             ->where('instance.login_lockout_minutes', 15)
@@ -143,7 +143,7 @@ it('validates the authentication and security settings', function () {
         ->withSession(['auth.password_confirmed_at' => time()])
         ->put(route('instance.security.update'), securitySettingsPayload([
             'password_policy' => 'weak',
-            'password_reject_compromised' => 'maybe',
+            'breach_check' => 'maybe',
             'login_max_attempts' => 0,
             'login_lockout_threshold' => 0,
             'login_lockout_minutes' => 0,
@@ -151,7 +151,7 @@ it('validates the authentication and security settings', function () {
         ]))
         ->assertSessionHasErrors([
             'password_policy',
-            'password_reject_compromised',
+            'breach_check',
             'login_max_attempts',
             'login_lockout_threshold',
             'login_lockout_minutes',

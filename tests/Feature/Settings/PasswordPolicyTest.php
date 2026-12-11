@@ -13,6 +13,7 @@ use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Qiick\Access\Enums\PasswordPolicyEnum;
+use Spatie\Activitylog\Models\Activity;
 
 /**
  * The shared qiick/laravel-access password policy (NIST SP 800-63B-4, #214): strong by default,
@@ -59,7 +60,7 @@ it('shows the policy and its guidance to instance admins', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->component('settings/authentication-security')
             ->where('instance.password_policy', 'strong')
-            ->where('instance.password_reject_compromised', false)
+            ->where('instance.breach_check', false)
             ->missing('instance.password_min_length')
             ->where('passwordGuidance', fn (string $guidance): bool => str_contains($guidance, '15'))
             ->where('passwordGuidance', fn (string $guidance): bool => str_contains($guidance, '128')));
@@ -67,7 +68,7 @@ it('shows the policy and its guidance to instance admins', function () {
 
 it('saves the strong policy and the breach check', function () {
     asPasswordConfirmedAdmin()
-        ->put(route('instance.security.update'), securitySettingsPayload(['password_reject_compromised' => '1']))
+        ->put(route('instance.security.update'), securitySettingsPayload(['breach_check' => '1']))
         ->assertSessionHasNoErrors()
         ->assertRedirect(route('instance.security.edit'));
 
@@ -107,7 +108,7 @@ it('checks Have I Been Pwned only when the opt-in is enabled', function () {
     expect(validator(['password' => POLICY_PASSWORD], ['password' => Password::default()])->passes())->toBeTrue();
     Http::assertNothingSent();
 
-    app(SettingsRepositoryService::class)->save(['password_reject_compromised' => true]);
+    app(SettingsRepositoryService::class)->save(['breach_check' => true]);
 
     expect(validator(['password' => POLICY_PASSWORD], ['password' => Password::default()])->fails())->toBeTrue();
 });
@@ -203,7 +204,7 @@ it('refuses a legacy bcrypt match for a password of 72 bytes or more', function 
 
 it('requires a recent password confirmation before saving authentication security settings', function () {
     $this->actingAs(passwordPolicyAdmin())
-        ->put(route('instance.security.update'), securitySettingsPayload(['password_reject_compromised' => '1']))
+        ->put(route('instance.security.update'), securitySettingsPayload(['breach_check' => '1']))
         ->assertRedirect(route('password.confirm'));
 
     expect(app(SettingsRepositoryService::class)->rejectsCompromisedPasswords())->toBeFalse();
@@ -213,4 +214,40 @@ it('requires a recent password confirmation before opening authentication securi
     $this->actingAs(passwordPolicyAdmin())
         ->get(route('instance.security.edit'))
         ->assertRedirect(route('password.confirm'));
+});
+
+it('stops a legacy sign-in whose rehash would overwrite a password reset committed meanwhile', function () {
+    $user = User::factory()->create();
+    DB::table('users')->where('id', $user->id)->update(['password' => password_hash('legacy password', PASSWORD_BCRYPT)]);
+    $resetHash = Hash::make('the reset passphrase');
+    // The reset commits right after the sign-in read the account, so the hash it verifies is stale.
+    $isReset = false;
+    User::retrieved(function (User $retrieved) use ($user, $resetHash, &$isReset): void {
+        if (! $isReset && $retrieved->is($user)) {
+            $isReset = true;
+            DB::table('users')->where('id', $user->id)->update(['password' => $resetHash]);
+        }
+    });
+
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'legacy password'])
+        ->assertSessionHasErrors();
+
+    $this->assertGuest();
+    expect(DB::table('users')->where('id', $user->id)->value('password'))->toBe($resetHash);
+});
+
+it('records the breach check state in the settings audit', function () {
+    foreach (['1', '0'] as $value) {
+        asPasswordConfirmedAdmin()
+            ->put(route('instance.security.update'), securitySettingsPayload(['breach_check' => $value]))
+            ->assertSessionHasNoErrors();
+    }
+
+    $changes = Activity::query()->where('log_name', 'settings')->where('properties->setting->key', 'breach_check')
+        ->orderBy('id')->get();
+
+    expect($changes)->toHaveCount(2)
+        ->and($changes[0]->attribute_changes['attributes']['breach_check'])->toBeTrue()
+        ->and($changes[1]->attribute_changes['old']['breach_check'])->toBeTrue()
+        ->and($changes[1]->attribute_changes['attributes']['breach_check'])->toBeFalse();
 });

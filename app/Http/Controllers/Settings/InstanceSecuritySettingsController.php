@@ -36,7 +36,7 @@ final class InstanceSecuritySettingsController extends Controller
     {
         $instance = $this->settings->forEditOnly([
             'password_policy',
-            'password_reject_compromised',
+            'breach_check',
             'login_max_attempts',
             'login_lockout_threshold',
             'login_lockout_minutes',

@@ -19,7 +19,7 @@ export type InstanceSettingsForm = {
     default_appearance: DefaultAppearance;
     /** The qiick/laravel-access policy; only `strong` while a password can be the only factor. */
     password_policy: 'strong';
-    password_reject_compromised: boolean;
+    breach_check: boolean;
     login_max_attempts: number;
     login_lockout_threshold: number;
     login_lockout_minutes: number;

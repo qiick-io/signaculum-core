@@ -7,7 +7,7 @@ Signaculum uses the shared fleet password policy and password hash of `qiick/lar
 | Setting                   | Default  | Notes                                                                 |
 | ------------------------- | -------- | --------------------------------------------------------------------- |
 | Password policy           | `strong` | At least 15 characters, at most 128. No composition rules, no expiry. |
-| Reject breached passwords | **off**  | Opt-in Have I Been Pwned check, see below                             |
+| Reject breached passwords | **off**  | Opt-in Have I Been Pwned check (setting `breach_check`), see below    |
 
 Every new password is also checked against a local blocklist of common passwords (no network) and may not be a password hash. Each new-password field shows the policy's guidance.
 
@@ -23,6 +23,6 @@ If the instance cannot reach that API within three seconds, the password is acce
 
 ## Hashing
 
-Passwords are hashed with Argon2id (64 MiB memory, 4 iterations, 1 thread). Legacy bcrypt hashes still verify for passwords shorter than 72 bytes without a NUL byte, and are replaced with Argon2id at the user's next successful sign-in. A user whose old password is 72 bytes or longer resets it through **Forgot password**.
+Passwords are hashed with Argon2id (64 MiB memory, 4 iterations, 1 thread). Legacy bcrypt hashes still verify for passwords shorter than 72 bytes without a NUL byte, and are replaced with Argon2id at the user's next successful sign-in. The replacement only overwrites the hash that sign-in just verified, so a password reset or change committed at the same moment wins and that sign-in fails. A user whose old password is 72 bytes or longer resets it through **Forgot password**.
 
 `php artisan access:check` fails when PHP lacks Argon2id, another hasher is in effect or the costs are too low. Run it on every host.

@@ -29,7 +29,7 @@ final class UpdateInstanceSecuritySettingsRequest extends FormRequest
     {
         return [
             'password_policy' => ['required', 'string', Rule::enum(PasswordPolicyEnum::class)->only([PasswordPolicyEnum::Strong])],
-            'password_reject_compromised' => ['required', 'boolean'],
+            'breach_check' => ['required', 'boolean'],
             'login_max_attempts' => ['required', 'integer', 'between:1,100'],
             'login_lockout_threshold' => ['required', 'integer', 'between:1,100'],
             'login_lockout_minutes' => ['required', 'integer', 'between:1,1440'],
@@ -41,7 +41,7 @@ final class UpdateInstanceSecuritySettingsRequest extends FormRequest
     /**
      * @return array{
      *     password_policy: string,
-     *     password_reject_compromised: bool,
+     *     breach_check: bool,
      *     login_max_attempts: int,
      *     login_lockout_threshold: int,
      *     login_lockout_minutes: int,
@@ -53,7 +53,7 @@ final class UpdateInstanceSecuritySettingsRequest extends FormRequest
     {
         return [
             'password_policy' => $this->string('password_policy')->toString(),
-            'password_reject_compromised' => $this->boolean('password_reject_compromised'),
+            'breach_check' => $this->boolean('breach_check'),
             'login_max_attempts' => $this->integer('login_max_attempts'),
             'login_lockout_threshold' => $this->integer('login_lockout_threshold'),
             'login_lockout_minutes' => $this->integer('login_lockout_minutes'),

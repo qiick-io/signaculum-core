@@ -180,7 +180,7 @@ it('accepts a rate limit at the fleet ceiling and refuses above it', function ()
 it('keeps every discrete security field when saving authentication settings', function () {
     $payload = [
         'password_policy' => 'strong',
-        'password_reject_compromised' => '1',
+        'breach_check' => '1',
         'login_max_attempts' => 7,
         'login_lockout_threshold' => 9,
         'login_lockout_minutes' => 20,

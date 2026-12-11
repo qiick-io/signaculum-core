@@ -23,7 +23,7 @@ import type { BreadcrumbItem, InstanceSettingsForm } from '@/types';
 type SecurityInstanceSettings = Pick<
     InstanceSettingsForm,
     | 'password_policy'
-    | 'password_reject_compromised'
+    | 'breach_check'
     | 'login_max_attempts'
     | 'login_lockout_threshold'
     | 'login_lockout_minutes'
@@ -41,7 +41,7 @@ type Props = {
 
 function buildFormState(instance: SecurityInstanceSettings) {
     return {
-        password_reject_compromised: instance.password_reject_compromised,
+        breach_check: instance.breach_check,
         login_max_attempts: instance.login_max_attempts,
         login_lockout_threshold: instance.login_lockout_threshold,
         login_lockout_minutes: instance.login_lockout_minutes,
@@ -146,10 +146,8 @@ export default function InstanceSecuritySettingsPage({
                             />
                             <input
                                 type="hidden"
-                                name="password_reject_compromised"
-                                value={
-                                    form.password_reject_compromised ? '1' : '0'
-                                }
+                                name="breach_check"
+                                value={form.breach_check ? '1' : '0'}
                             />
 
                             <div className="space-y-6">
@@ -194,27 +192,25 @@ export default function InstanceSecuritySettingsPage({
 
                                     <Field
                                         data-invalid={
-                                            errors.password_reject_compromised
+                                            errors.breach_check
                                                 ? true
                                                 : undefined
                                         }
                                     >
                                         <div className="flex items-center gap-3">
                                             <Checkbox
-                                                id="password_reject_compromised"
-                                                checked={
-                                                    form.password_reject_compromised
-                                                }
+                                                id="breach_check"
+                                                checked={form.breach_check}
                                                 onCheckedChange={(checked) =>
                                                     setForm((current) => ({
                                                         ...current,
-                                                        password_reject_compromised:
+                                                        breach_check:
                                                             checked === true,
                                                     }))
                                                 }
                                                 aria-describedby="password-reject-compromised-hint"
                                             />
-                                            <FieldLabel htmlFor="password_reject_compromised">
+                                            <FieldLabel htmlFor="breach_check">
                                                 {t(
                                                     'settings.instance.passwordRejectCompromised',
                                                 )}
@@ -229,7 +225,7 @@ export default function InstanceSecuritySettingsPage({
                                             )}
                                         </FieldDescription>
                                         <FieldError>
-                                            {errors.password_reject_compromised}
+                                            {errors.breach_check}
                                         </FieldError>
                                     </Field>
 

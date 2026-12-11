@@ -648,7 +648,7 @@ function securitySettingsPayload(array $overrides = []): array
 {
     return [
         'password_policy' => 'strong',
-        'password_reject_compromised' => '0',
+        'breach_check' => '0',
         'login_max_attempts' => 3,
         'login_lockout_threshold' => 5,
         'login_lockout_minutes' => 15,

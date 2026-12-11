@@ -79,7 +79,7 @@ final class SettingsRepositoryService
             // The fleet password policy (qiick/laravel-access, NIST SP 800-63B-4). The breach
             // check sends a SHA-1 prefix to Have I Been Pwned, so it is opt-in.
             'password_policy' => PasswordPolicyEnum::Strong->value,
-            'password_reject_compromised' => false,
+            'breach_check' => false,
             'login_max_attempts' => 5,
             'login_lockout_threshold' => 5,
             'login_lockout_minutes' => 15,
@@ -247,7 +247,7 @@ final class SettingsRepositoryService
      */
     public function rejectsCompromisedPasswords(): bool
     {
-        return (bool) $this->all()['password_reject_compromised'];
+        return (bool) $this->all()['breach_check'];
     }
 
     /**
