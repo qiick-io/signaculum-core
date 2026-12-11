@@ -148,6 +148,17 @@ test('install migrates sqlite and creates keys while deferring the owner to the 
         ->and(DB::connection('sqlite')->table('signing_keys')->whereNull('retired_at')->count())->toBe(1);
 })->with([false, true]);
 
+test('install regenerates the Passport pair when only the public key is missing', function () {
+    useInstallSqliteDatabase($this->installDirectory);
+    File::put($this->passportKeyDirectory.'/oauth-private.key', 'stale private key');
+
+    $this->artisan(InstallCommand::class, ['--force' => true, '--no-npm' => true, '--no-interaction' => true, '--no-owner' => true])
+        ->assertSuccessful();
+
+    expect(File::exists($this->passportKeyDirectory.'/oauth-public.key'))->toBeTrue()
+        ->and(File::get($this->passportKeyDirectory.'/oauth-private.key'))->not->toBe('stale private key');
+});
+
 /**
  * Points a non-interactive install at an empty SQLite file inside the test's own directory.
  */

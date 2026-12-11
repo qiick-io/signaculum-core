@@ -70,13 +70,8 @@ final class AccessTokenVerifierService
         }
 
         $claims = $token->claims();
-        $audience = $claims->get('aud');
 
-        if (! (new Validator)->validate($token, ...$constraints)
-            || ! $claims->get('exp') instanceof DateTimeImmutable
-            || ! $claims->get('iat') instanceof DateTimeImmutable
-            || ! is_array($audience) || ! array_is_list($audience)
-            || array_filter($audience, fn (mixed $value): bool => ! is_string($value)) !== []) {
+        if (! (new Validator)->validate($token, ...$constraints) || ! $this->hasRegisteredClaimShapes($jwt)) {
             return null;
         }
 
@@ -96,23 +91,55 @@ final class AccessTokenVerifierService
     }
 
     /**
-     * A Passport access token issued before RFC 9068 (header `typ` `JWT`, `aud` = the
-     * client id, no `iss` or `client_id`). Such tokens are refused everywhere except
-     * revocation, so a client can still revoke the grant of one it holds (RFC 7009 §2.1).
+     * A Passport access token issued before RFC 9068, exactly as league issued it: header
+     * `typ` `JWT`, `aud` the client id as one string, no `iss` and no `client_id`. Such
+     * tokens are refused everywhere except revocation, so a client can still revoke the
+     * grant of one it holds (RFC 7009 §2.1).
      */
     public function verifyLegacy(string $jwt): ?Token
     {
         $token = $this->signedToken($jwt);
+        $header = $this->rawSegment($jwt, 0);
+        $payload = $this->rawSegment($jwt, 1);
 
-        if ($token === null || $token->headers()->get('typ') !== 'JWT' || $token->claims()->has('client_id')) {
+        if ($token === null || $header === null || $payload === null
+            || ($header->typ ?? null) !== 'JWT'
+            || property_exists($payload, 'iss') || property_exists($payload, 'client_id')
+            || ! is_string($payload->aud ?? null)) {
             return null;
         }
 
-        $audience = $token->claims()->get('aud');
+        return $this->record($payload->jti ?? null, $payload->aud);
+    }
 
-        return is_array($audience) && count($audience) === 1
-            ? $this->record($token->claims()->get('jti'), $audience[0])
-            : null;
+    /**
+     * RFC 7519 §4.1 on the JSON as signed, before the JWT library normalises it (it turns
+     * numeric strings into dates and JSON objects into PHP arrays): `aud` is a string or
+     * an array of strings, and `exp`, `iat` and an optional `nbf` are NumericDates.
+     */
+    private function hasRegisteredClaimShapes(string $jwt): bool
+    {
+        $payload = $this->rawSegment($jwt, 1);
+        $audience = $payload->aud ?? null;
+        $isNumericDate = fn (mixed $value): bool => is_int($value) || is_float($value);
+
+        return $payload !== null
+            && (is_string($audience) || (is_array($audience) && array_filter($audience, fn (mixed $value): bool => ! is_string($value)) === []))
+            && $isNumericDate($payload->exp ?? null)
+            && $isNumericDate($payload->iat ?? null)
+            && (! property_exists($payload, 'nbf') || $isNumericDate($payload->nbf));
+    }
+
+    /**
+     * One JOSE segment decoded with JSON objects kept as objects (only called on a JWT
+     * the library already parsed).
+     */
+    private function rawSegment(string $jwt, int $index): ?object
+    {
+        $segment = strtr(explode('.', $jwt)[$index] ?? '', '-_', '+/');
+        $decoded = json_decode((string) base64_decode($segment.str_repeat('=', (4 - strlen($segment) % 4) % 4), true));
+
+        return $decoded instanceof \stdClass ? $decoded : null;
     }
 
     private function signedToken(string $jwt): ?UnencryptedToken

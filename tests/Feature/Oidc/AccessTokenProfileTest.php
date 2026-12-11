@@ -139,6 +139,23 @@ test('userinfo rejects a token with the wrong typ, iss, aud or claim shapes', fu
     'another client_id' => ['at+jwt', ['client_id' => '00000000-0000-4000-8000-000000000000']],
     'aud as an object' => ['at+jwt', ['aud' => ['resource' => 'https://id.example.test/oauth/userinfo']]],
     'aud with a non-string' => ['at+jwt', ['aud' => ['https://id.example.test/oauth/userinfo', 7]]],
+    'aud as an object with list keys' => ['at+jwt', ['aud' => (object) ['https://id.example.test/oauth/userinfo']]],
+    'exp as a numeric string' => ['at+jwt', ['exp' => (string) (time() + 600)]],
+    'iat as a numeric string' => ['at+jwt', ['iat' => (string) time()]],
+]);
+
+test('introspection refuses a token outside its signed validity window while the row is live', function (array $claimOverrides) {
+    $accessToken = resignedAccessToken(profileAccessToken($this), OidcAccessToken::TYPE, $claimOverrides);
+
+    $this->post('/oauth/introspect', [
+        'token' => $accessToken,
+        'client_id' => $this->client->getKey(),
+        'client_secret' => $this->client->plainSecret,
+    ])->assertOk()->assertExactJson(['active' => false]);
+})->with([
+    'signed exp passed' => [['exp' => time() - 60]],
+    'nbf in the future' => [['nbf' => time() + 600]],
+    'iat in the future' => [['iat' => time() + 600]],
 ]);
 
 test('userinfo rejects a token whose stored row has expired', function () {
@@ -198,6 +215,40 @@ test('a token issued before RFC 9068 is refused, but revoking it still revokes i
         ->and(Passport::refreshToken()->newQuery()->where('access_token_id', $row->getKey())->sole()->revoked)->toBeTrue();
 });
 
+test('the legacy revocation fallback accepts only the exact pre RFC 9068 shape', function (array $header, array $claimOverrides) {
+    $this->actingAs($this->user);
+    $code = approveAuthorization($this->client, $this->pkce['challenge'], ['scope' => 'openid', 'nonce' => 'n-1'])['code'];
+    redeemCode($this->client, $code, $this->pkce['verifier'])->assertOk();
+    $row = Passport::token()->newQuery()->sole();
+    // Datasets cannot see the client id: swap it into the audience shape under test.
+    $claimOverrides = match (true) {
+        is_array($claimOverrides['aud'] ?? null) => [...$claimOverrides, 'aud' => [$this->client->getKey()]],
+        is_object($claimOverrides['aud'] ?? null) => [...$claimOverrides, 'aud' => (object) ['0' => $this->client->getKey()]],
+        default => $claimOverrides,
+    };
+    $legacy = signedJwt($header, [
+        'aud' => $this->client->getKey(),
+        'jti' => $row->getKey(),
+        'iat' => time(),
+        'exp' => time() + 600,
+        'sub' => (string) $this->user->getKey(),
+        ...$claimOverrides,
+    ]);
+
+    $this->post('/oauth/revoke', [
+        'token' => $legacy,
+        'client_id' => $this->client->getKey(),
+        'client_secret' => $this->client->plainSecret,
+    ])->assertOk();
+
+    expect($row->refresh()->revoked)->toBeFalse();
+})->with([
+    'no typ' => [[], []],
+    'with iss' => [['typ' => 'JWT'], ['iss' => 'https://id.example.test']],
+    'aud as a list' => [['typ' => 'JWT'], ['aud' => ['placeholder']]],
+    'aud as an object' => [['typ' => 'JWT'], ['aud' => (object) ['0' => 'placeholder']]],
+]);
+
 test('a token without granted scopes carries no scope claim', function () {
     $client = app(ClientRepository::class)->createClientCredentialsGrantClient('Machine');
 
@@ -210,9 +261,14 @@ test('a token without granted scopes carries no scope claim', function () {
     expect(parsedAccessToken($accessToken)->claims()->has('scope'))->toBeFalse();
 });
 
-test('issuance refuses a client id that is also a user subject', function () {
+test('issuance refuses a client id that is also a user subject', function (bool $isUserDeleted) {
     $client = app(ClientRepository::class)->createClientCredentialsGrantClient('Machine');
-    User::factory()->create(['subject' => $client->getKey()]);
+    $user = User::factory()->create(['subject' => $client->getKey()]);
+
+    if ($isUserDeleted) {
+        $user->forceFill(['deleted_at' => now()])->saveQuietly();
+    }
+
     $this->withoutExceptionHandling();
 
     expect(fn () => $this->post('/oauth/token', [
@@ -220,7 +276,7 @@ test('issuance refuses a client id that is also a user subject', function () {
         'client_id' => $client->getKey(),
         'client_secret' => $client->plainSecret,
     ]))->toThrow(LogicException::class, 'A client id is also a user subject.');
-});
+})->with(['active user' => false, 'soft-deleted user' => true]);
 
 test('an access token is refused as id_token_hint', function () {
     expect(fn () => app(IdTokenHintValidatorService::class)->validate(profileAccessToken($this)))

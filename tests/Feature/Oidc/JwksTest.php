@@ -5,10 +5,12 @@ declare(strict_types=1);
 use App\Actions\RotateSigningKeyAction;
 use App\Models\SigningKey;
 use App\Models\User;
+use App\Services\AccessTokenKeyService;
 use App\Services\SigningKeyService;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Laravel\Passport\Passport;
 use Lcobucci\JWT\Encoding\JoseEncoder;
 use Lcobucci\JWT\Token\Parser;
@@ -189,4 +191,23 @@ test('the jwks publishes the access token key last, under the kid access tokens 
     expect($jwk)->toMatchArray(['kty' => 'RSA', 'use' => 'sig', 'alg' => 'RS256', 'kid' => $kid])
         ->and($jwk['n'])->toBe($base64Url($passportKey['rsa']['n']))
         ->and($kid)->not->toBe(SigningKey::query()->active()->sole()->kid);
+});
+
+test('the jwks keeps serving the id_token keys when the access token key is broken', function () {
+    Exceptions::fake();
+    config(['passport.public_key' => 'not a key']);
+
+    $this->get('/.well-known/jwks.json')
+        ->assertOk()
+        ->assertJsonCount(1, 'keys')
+        ->assertJsonPath('keys.0.kid', SigningKey::query()->active()->sole()->kid);
+
+    Exceptions::assertReported(LogicException::class);
+});
+
+test('the access token key thumbprint hides key material from stack traces', function () {
+    $parameters = (new ReflectionMethod(AccessTokenKeyService::class, 'kidFor'))->getParameters();
+
+    expect(array_map(fn (ReflectionParameter $parameter): int => count($parameter->getAttributes(SensitiveParameter::class)), $parameters))
+        ->toBe([1, 1]);
 });

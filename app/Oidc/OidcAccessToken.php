@@ -99,14 +99,15 @@ final class OidcAccessToken extends AccessToken
      *
      * Both are UUIDs from separate tables, so a consumer keying by (`iss`, `sub`) could
      * confuse a person with a machine only if one id were reused in the other table
-     * (an import or explicit id). Issuance refuses that instead of minting such a token.
+     * (an import or explicit id). Issuance refuses that instead of minting such a token;
+     * a soft-deleted user's subject stays reserved, since consumers may still know it.
      */
     private function subject(string $clientId): string
     {
         $userIdentifier = $this->getUserIdentifier();
 
         if ($userIdentifier === null) {
-            if (User::query()->where('subject', $clientId)->exists()) {
+            if (User::withTrashed()->where('subject', $clientId)->exists()) {
                 throw new LogicException('A client id is also a user subject.');
             }
 

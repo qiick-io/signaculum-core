@@ -268,13 +268,13 @@ final class TokenIntrospectionService
     }
 
     /**
-     * The verified RFC 9068 token's row (signature, `typ`, `iss`, `aud`, claim shapes, `jti`
-     * bound to `client_id`). Expiry is judged on the row, so an expired token is reported
-     * inactive. A token issued before RFC 9068 is never verified: it introspects as inactive.
+     * The verified RFC 9068 token's row, with the same checks as userinfo, the signed
+     * `exp` / `iat` / `nbf` window included. A token outside that window, or issued before
+     * RFC 9068, is never verified and introspects as inactive (RFC 7662 §4).
      */
     private function findAccessToken(string $tokenString): ?Token
     {
-        return $this->accessTokenVerifierService->verify($tokenString, isExpiryChecked: false);
+        return $this->accessTokenVerifierService->verify($tokenString);
     }
 
     /**

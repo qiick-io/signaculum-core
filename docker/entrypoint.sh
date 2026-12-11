@@ -13,7 +13,7 @@ if [[ -z "${APP_KEY:-}" ]]; then
   php artisan key:generate --force --ansi
 fi
 
-if [[ ! -f storage/oauth-private.key ]]; then
+if [[ ! -f storage/oauth-private.key || ! -f storage/oauth-public.key ]]; then
   php artisan passport:keys --force --ansi
 fi
 

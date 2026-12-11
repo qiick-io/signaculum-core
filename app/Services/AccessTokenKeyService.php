@@ -9,6 +9,7 @@ use JsonException;
 use Laravel\Passport\Passport;
 use League\OAuth2\Server\CryptKey;
 use RuntimeException;
+use SensitiveParameter;
 
 /**
  * The Passport key pair that signs RFC 9068 access tokens (RS256), kept apart from the
@@ -46,7 +47,7 @@ final class AccessTokenKeyService
     /**
      * The `kid` of the pair, computed from the private half when signing.
      */
-    public static function kidFor(string $privateKeyPem, string $passPhrase = ''): string
+    public static function kidFor(#[SensitiveParameter] string $privateKeyPem, #[SensitiveParameter] string $passPhrase = ''): string
     {
         return self::thumbprint(self::rsaMembers(openssl_pkey_get_private($privateKeyPem, $passPhrase)));
     }

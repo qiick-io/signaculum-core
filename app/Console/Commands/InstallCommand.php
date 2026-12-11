@@ -117,7 +117,7 @@ final class InstallCommand extends Command
 
         // In-process, so the check and the write use the same Passport::keyPath() a deployment
         // (or a test) configured with Passport::loadKeysFrom(); the keys need no database.
-        if (! File::exists(Passport::keyPath('oauth-private.key'))) {
+        if (! File::exists(Passport::keyPath('oauth-private.key')) || ! File::exists(Passport::keyPath('oauth-public.key'))) {
             $passportKeys = $this->call('passport:keys', ['--force' => true]);
 
             if ($passportKeys !== self::SUCCESS) {

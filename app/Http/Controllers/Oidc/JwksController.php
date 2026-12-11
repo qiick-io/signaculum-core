@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Oidc;
 use App\Services\AccessTokenKeyService;
 use App\Services\SigningKeyService;
 use Illuminate\Http\JsonResponse;
+use Throwable;
 
 /**
  * `GET /.well-known/jwks.json`: public keys that verify id_token and logout_token
@@ -21,7 +22,14 @@ final class JwksController
         // Access-token key last, under its own kid (RFC 9068 §4); discovery's id_token
         // algorithms keep reading the signing keys alone.
         $keySet = $signingKeyService->publicKeySet();
-        $keySet['keys'][] = $accessTokenKeyService->publicJwk();
+
+        // A missing or broken Passport key must not take down id_token verification:
+        // the fault is reported, and the id_token signing keys are still served.
+        try {
+            $keySet['keys'][] = $accessTokenKeyService->publicJwk();
+        } catch (Throwable $exception) {
+            report($exception);
+        }
 
         return response()
             ->json($keySet, options: JSON_UNESCAPED_SLASHES)
