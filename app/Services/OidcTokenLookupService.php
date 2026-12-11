@@ -68,15 +68,14 @@ final class OidcTokenLookupService
         }
 
         $tokenId = $parsed->claims()->get('jti');
-        $audience = $parsed->claims()->get('aud');
+        $clientId = $parsed->claims()->get('client_id');
 
         if (! is_string($tokenId) || $tokenId === '') {
             return null;
         }
 
-        $clientId = is_array($audience) ? (string) ($audience[0] ?? '') : (string) $audience;
-
-        if ($clientId === '') {
+        // RFC 9068 §2.2: `aud` is the resource; the client is `client_id`.
+        if (! is_string($clientId) || $clientId === '') {
             return null;
         }
 

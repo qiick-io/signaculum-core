@@ -18,8 +18,8 @@ use Throwable;
 /**
  * Validates `id_token_hint` for RP-initiated logout (OIDC RP-Initiated Logout 1.0 §2.1).
  *
- * Signature, `iss` and `aud` are required. Expiry is ignored so an RP can still end
- * the session after the id_token TTL.
+ * Signature, `iss` and `aud` are required, and the header `typ` must be that of an
+ * id_token. Expiry is ignored so an RP can still end the session after the id_token TTL.
  */
 final class IdTokenHintValidatorService
 {
@@ -46,6 +46,14 @@ final class IdTokenHintValidatorService
 
         if (! $token instanceof UnencryptedToken) {
             throw new InvalidIdTokenHintException('The id_token_hint must be an unencrypted JWT.');
+        }
+
+        // Explicit typing (RFC 8725 §3.11): an id_token is typed `JWT` or untyped, so an
+        // RFC 9068 access token (`at+jwt`) or a logout_token (`logout+jwt`) is never a hint.
+        $type = $token->headers()->get('typ');
+
+        if ($type !== null && (! is_string($type) || strcasecmp($type, 'JWT') !== 0)) {
+            throw new InvalidIdTokenHintException('The id_token_hint is not an id_token.');
         }
 
         $kid = $token->headers()->get('kid');

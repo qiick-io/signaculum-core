@@ -16,6 +16,8 @@ use App\Models\ApiKey;
 use App\Models\Client;
 use App\Models\User;
 use App\Oidc\IdTokenResponse;
+use App\Oidc\OidcAccessToken;
+use App\Oidc\OidcAccessTokenValidator;
 use App\Oidc\OidcAuthCodeGrant;
 use App\Oidc\OidcAuthCodeRepository;
 use App\Oidc\OidcClientCredentialsGrant;
@@ -73,12 +75,15 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
+use Laravel\Passport\Bridge\AccessTokenRepository;
 use Laravel\Passport\Bridge\AuthCodeRepository;
 use Laravel\Passport\Bridge\DeviceCodeRepository;
 use Laravel\Passport\Bridge\RefreshTokenRepository;
 use Laravel\Passport\Passport;
 use Laravel\Passport\Scope;
 use League\OAuth2\Server\AuthorizationServer;
+use League\OAuth2\Server\CryptKey;
+use League\OAuth2\Server\ResourceServer;
 use Qiick\Access\Contracts\ActiveUsersContract;
 use Qiick\Access\Contracts\ActorResolverContract;
 use Qiick\Access\Contracts\AuthorizationResponderContract;
@@ -629,6 +634,24 @@ class AppServiceProvider extends ServiceProvider
 
         Passport::tokensCan(OidcScopeEnum::descriptions());
         Passport::useAuthorizationServerResponseType(new IdTokenResponse);
+
+        // RFC 9068 JWT access tokens, and the resource-server checks userinfo needs for them.
+        Passport::useAccessTokenEntity(OidcAccessToken::class);
+        $this->app->extend(ResourceServer::class, function (ResourceServer $resourceServer): ResourceServer {
+            // Same key source as PassportServiceProvider::makeCryptKey('public').
+            $configuredKey = str_replace('\\n', "\n", (string) config('passport.public_key'));
+            $publicKey = new CryptKey(
+                $configuredKey !== '' ? $configuredKey : 'file://'.Passport::keyPath('oauth-public.key'),
+                null,
+                Passport::$validateKeyPermissions,
+            );
+
+            return new ResourceServer(
+                $this->app->make(AccessTokenRepository::class),
+                $publicKey,
+                new OidcAccessTokenValidator($publicKey),
+            );
+        });
 
         // Replaces Passport's own authorization_code, refresh_token, client_credentials and device_code grants (same identifiers).
         $this->app->extend(AuthorizationServer::class, function (AuthorizationServer $authorizationServer): AuthorizationServer {

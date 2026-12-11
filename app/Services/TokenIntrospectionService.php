@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Models\Client;
 use App\Models\User;
+use App\Oidc\OidcAccessToken;
 use Defuse\Crypto\Crypto;
 use Defuse\Crypto\Exception\EnvironmentIsBrokenException;
 use Defuse\Crypto\Exception\WrongKeyOrModifiedCiphertextException;
@@ -202,8 +203,9 @@ final class TokenIntrospectionService
             'token_type' => 'Bearer',
             'exp' => $accessToken->expires_at->getTimestamp(),
             'iat' => ($accessToken->created_at ?? Date::now())->getTimestamp(),
-            'sub' => $user->subject ?? (string) $accessToken->user_id,
-            'aud' => (string) $accessToken->client_id,
+            'sub' => $user->subject ?? (string) $accessToken->client_id,
+            // The audience the JWT carries (RFC 9068 §3); the client is `client_id`.
+            'aud' => OidcAccessToken::defaultAudience(),
             'iss' => (string) config('oidc.issuer'),
         ];
 
