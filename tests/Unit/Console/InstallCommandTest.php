@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 use App\Console\Commands\InstallCommand;
 use App\Models\User;
+use App\Services\AccessTokenKeyService;
 use App\Services\InstallEnvironmentGuardService;
 use Illuminate\Container\Container;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Laravel\Passport\Passport;
@@ -148,15 +150,41 @@ test('install migrates sqlite and creates keys while deferring the owner to the 
         ->and(DB::connection('sqlite')->table('signing_keys')->whereNull('retired_at')->count())->toBe(1);
 })->with([false, true]);
 
-test('install regenerates the Passport pair when only the public key is missing', function () {
+test('install keeps a present Passport private key and restores only the public half', function (bool $isPublicKeyConfigured) {
     useInstallSqliteDatabase($this->installDirectory);
-    File::put($this->passportKeyDirectory.'/oauth-private.key', 'stale private key');
+    $privateKey = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+    openssl_pkey_export($privateKey, $privateKeyPem);
+    File::put($this->passportKeyDirectory.'/oauth-private.key', $privateKeyPem);
+    $kid = AccessTokenKeyService::kidFor($privateKeyPem);
+
+    if ($isPublicKeyConfigured) {
+        config(['passport.public_key' => openssl_pkey_get_details($privateKey)['key']]);
+    }
 
     $this->artisan(InstallCommand::class, ['--force' => true, '--no-npm' => true, '--no-interaction' => true, '--no-owner' => true])
         ->assertSuccessful();
 
-    expect(File::exists($this->passportKeyDirectory.'/oauth-public.key'))->toBeTrue()
-        ->and(File::get($this->passportKeyDirectory.'/oauth-private.key'))->not->toBe('stale private key');
+    expect(File::get($this->passportKeyDirectory.'/oauth-private.key'))->toBe($privateKeyPem)
+        ->and(AccessTokenKeyService::kidFor(File::get($this->passportKeyDirectory.'/oauth-private.key')))->toBe($kid)
+        ->and(File::exists($this->passportKeyDirectory.'/oauth-public.key'))->toBe(! $isPublicKeyConfigured);
+
+    if (! $isPublicKeyConfigured) {
+        expect(File::get($this->passportKeyDirectory.'/oauth-public.key'))->toBe(openssl_pkey_get_details($privateKey)['key']);
+    }
+})->with(['public file lost' => false, 'public key from PASSPORT_PUBLIC_KEY' => true]);
+
+test('the Docker entrypoint derives a lost public key from the private key without rotating it', function () {
+    preg_match("/php -r '(.+)'\n/", File::get(base_path('docker/entrypoint.sh')), $matches);
+    $privateKey = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+    openssl_pkey_export($privateKey, $privateKeyPem);
+    File::ensureDirectoryExists($this->passportKeyDirectory.'/storage');
+    File::put($this->passportKeyDirectory.'/storage/oauth-private.key', $privateKeyPem);
+
+    $result = Process::path($this->passportKeyDirectory)->run([PHP_BINARY, '-r', $matches[1]]);
+
+    expect($result->successful())->toBeTrue()
+        ->and(File::get($this->passportKeyDirectory.'/storage/oauth-private.key'))->toBe($privateKeyPem)
+        ->and(File::get($this->passportKeyDirectory.'/storage/oauth-public.key'))->toBe(openssl_pkey_get_details($privateKey)['key']);
 });
 
 /**

@@ -13,8 +13,11 @@ if [[ -z "${APP_KEY:-}" ]]; then
   php artisan key:generate --force --ansi
 fi
 
-if [[ ! -f storage/oauth-private.key || ! -f storage/oauth-public.key ]]; then
+if [[ ! -f storage/oauth-private.key ]]; then
   php artisan passport:keys --force --ansi
+elif [[ ! -f storage/oauth-public.key && -z "${PASSPORT_PUBLIC_KEY:-}" ]]; then
+  # Never rotate a present private key: derive the lost public half from it.
+  php -r '$k = openssl_pkey_get_private(file_get_contents("storage/oauth-private.key")); if ($k === false || ! file_put_contents("storage/oauth-public.key", openssl_pkey_get_details($k)["key"])) { fwrite(STDERR, "Cannot derive storage/oauth-public.key from storage/oauth-private.key.\n"); exit(1); }'
 fi
 
 if [[ "${RUN_MIGRATIONS:-false}" == "true" ]]; then

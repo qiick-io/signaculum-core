@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Models\SigningKey;
+use App\Services\AccessTokenKeyService;
 use App\Services\InstallEnvironmentGuardService;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -117,12 +118,19 @@ final class InstallCommand extends Command
 
         // In-process, so the check and the write use the same Passport::keyPath() a deployment
         // (or a test) configured with Passport::loadKeysFrom(); the keys need no database.
-        if (! File::exists(Passport::keyPath('oauth-private.key')) || ! File::exists(Passport::keyPath('oauth-public.key'))) {
+        // A present private key is never rotated (that would invalidate issued tokens): a lost
+        // public file is derived from it, unless PASSPORT_PUBLIC_KEY supplies the public half.
+        if (! File::exists(Passport::keyPath('oauth-private.key'))) {
             $passportKeys = $this->call('passport:keys', ['--force' => true]);
 
             if ($passportKeys !== self::SUCCESS) {
                 return $passportKeys;
             }
+        } elseif (! File::exists(Passport::keyPath('oauth-public.key')) && (string) config('passport.public_key') === '') {
+            File::put(
+                Passport::keyPath('oauth-public.key'),
+                AccessTokenKeyService::publicPemFor(File::get(Passport::keyPath('oauth-private.key'))),
+            );
         }
 
         $this->useInstallConnection($connection, $databaseCredentials);

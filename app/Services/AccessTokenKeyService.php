@@ -53,6 +53,21 @@ final class AccessTokenKeyService
     }
 
     /**
+     * The public PEM of a private key, to restore a lost `oauth-public.key` without rotating.
+     */
+    public static function publicPemFor(#[SensitiveParameter] string $privateKeyPem): string
+    {
+        $key = openssl_pkey_get_private($privateKeyPem);
+        $details = $key === false ? false : openssl_pkey_get_details($key);
+
+        if ($details === false) {
+            throw new RuntimeException('The Passport private key cannot be read.');
+        }
+
+        return $details['key'];
+    }
+
+    /**
      * @return array{e: string, kty: string, n: string}
      */
     private static function rsaMembers(mixed $key): array
