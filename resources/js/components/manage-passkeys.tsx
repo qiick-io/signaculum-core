@@ -65,7 +65,11 @@ export default function ManagePasskeys({
         <>
             <Separator />
 
-            <div className="space-y-6" data-test="passkeys-section">
+            <div
+                id="passkeys"
+                className="scroll-mt-4 space-y-6"
+                data-test="passkeys-section"
+            >
                 <Heading
                     variant="small"
                     title={t('settings.security.passkeysTitle')}

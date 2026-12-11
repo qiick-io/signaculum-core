@@ -50,7 +50,7 @@ export default function ManageTwoFactor(props: Props) {
     }
 
     return (
-        <div className="space-y-6">
+        <div id="two-factor" className="scroll-mt-4 space-y-6">
             <Heading
                 variant="small"
                 title={t('settings.twoFactor.title')}

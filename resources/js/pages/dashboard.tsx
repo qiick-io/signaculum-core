@@ -1,9 +1,9 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import { AppWindow } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { KpiTile } from '@/components/charts/kpi-tile';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import { PageLayout } from '@/components/layout/page-layout';
-import { StatCard } from '@/components/stat-card';
 import {
     Card,
     CardContent,
@@ -27,8 +27,9 @@ type HomeProps = {
 };
 
 /**
- * Home: where a direct login lands. Key numbers of the account as StatCards and the
- * connected applications in a flat card (app-ui `dashboard.md`).
+ * Home: where a direct login lands. Key numbers of the account as linked KpiTiles and the
+ * connected applications in a flat card (app-ui `dashboard.md`). The tiles have no delta or
+ * sparkline: they are current account state with no previous period or daily history.
  */
 export default function Dashboard({
     activeSessionCount,
@@ -50,53 +51,35 @@ export default function Dashboard({
             <h1 className="sr-only">{t('home.head')}</h1>
 
             <PageLayout scrollContent>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-12">
-                    <StatCard
-                        className="xl:col-span-3"
-                        label={t('home.stats.sessions')}
-                        value={String(activeSessionCount)}
-                        headline={
-                            <Link
-                                href={sessionsIndex()}
-                                className="underline-offset-4 hover:underline"
-                            >
-                                {t('home.stats.sessionsHeadline')}
-                            </Link>
-                        }
-                    />
-                    <StatCard
-                        className="xl:col-span-3"
-                        label={t('home.stats.applications')}
-                        value={String(connectedApplications.length)}
-                        headline={t('home.stats.applicationsHeadline')}
-                    />
-                    <StatCard
-                        className="xl:col-span-3"
-                        label={t('home.stats.twoFactor')}
-                        value={
-                            hasTwoFactor
-                                ? t('home.stats.twoFactorOn')
-                                : t('home.stats.twoFactorOff')
-                        }
-                        headline={
-                            <Link
-                                href={editSecurity()}
-                                className="underline-offset-4 hover:underline"
-                            >
-                                {hasTwoFactor
-                                    ? t('home.stats.twoFactorManage')
-                                    : t('home.stats.twoFactorEnable')}
-                            </Link>
-                        }
-                    />
-                    <StatCard
-                        className="xl:col-span-3"
-                        label={t('home.stats.passkeys')}
-                        value={String(passkeyCount)}
-                        headline={t('home.stats.passkeysHeadline')}
-                    />
+                <div className="flex flex-col gap-4">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                        <KpiTile
+                            label={t('home.stats.sessions')}
+                            value={activeSessionCount}
+                            href={sessionsIndex.url()}
+                        />
+                        <KpiTile
+                            label={t('home.stats.applications')}
+                            value={connectedApplications.length}
+                            href={connectedApplicationsIndex.url()}
+                        />
+                        <KpiTile
+                            label={t('home.stats.twoFactor')}
+                            value={
+                                hasTwoFactor
+                                    ? t('home.stats.twoFactorOn')
+                                    : t('home.stats.twoFactorOff')
+                            }
+                            href={`${editSecurity.url()}#two-factor`}
+                        />
+                        <KpiTile
+                            label={t('home.stats.passkeys')}
+                            value={passkeyCount}
+                            href={`${editSecurity.url()}#passkeys`}
+                        />
+                    </div>
 
-                    <Card className="xl:col-span-12">
+                    <Card>
                         <CardHeader className="pb-3">
                             <CardTitle>
                                 {t('home.applications.title')}

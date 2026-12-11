@@ -83,14 +83,9 @@
         "head": "Home",
         "stats": {
             "applications": "App collegate",
-            "applicationsHeadline": "App che possono farti accedere",
             "passkeys": "Passkey",
-            "passkeysHeadline": "Accedi senza password",
             "sessions": "Browser connessi",
-            "sessionsHeadline": "Controlla le sessioni",
             "twoFactor": "Autenticazione a due fattori",
-            "twoFactorEnable": "Attivala",
-            "twoFactorManage": "Gestisci la sicurezza",
             "twoFactorOff": "Disattivata",
             "twoFactorOn": "Attiva"
         }
