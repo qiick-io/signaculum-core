@@ -83,14 +83,9 @@
         "head": "Home",
         "stats": {
             "applications": "Connected apps",
-            "applicationsHeadline": "Apps that can sign you in",
             "passkeys": "Passkeys",
-            "passkeysHeadline": "Sign in without a password",
             "sessions": "Signed-in browsers",
-            "sessionsHeadline": "Review your sessions",
             "twoFactor": "Two-factor authentication",
-            "twoFactorEnable": "Turn it on",
-            "twoFactorManage": "Manage security",
             "twoFactorOff": "Off",
             "twoFactorOn": "On"
         }

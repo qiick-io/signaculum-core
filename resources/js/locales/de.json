@@ -83,14 +83,9 @@
         "head": "Startseite",
         "stats": {
             "applications": "Verbundene Apps",
-            "applicationsHeadline": "Apps, die Sie anmelden können",
             "passkeys": "Passkeys",
-            "passkeysHeadline": "Ohne Passwort anmelden",
             "sessions": "Angemeldete Browser",
-            "sessionsHeadline": "Sitzungen prüfen",
             "twoFactor": "Zwei-Faktor-Authentifizierung",
-            "twoFactorEnable": "Jetzt aktivieren",
-            "twoFactorManage": "Sicherheit verwalten",
             "twoFactorOff": "Aus",
             "twoFactorOn": "An"
         }
