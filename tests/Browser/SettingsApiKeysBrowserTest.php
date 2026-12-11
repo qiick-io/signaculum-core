@@ -58,7 +58,8 @@ it('issues a key with localized expiry, shows its secret once and confirms revoc
     $expiresPickerLabel = $locale === 'de'
         ? 'Datum für Läuft ab auswählen'
         : 'Choose date for Expires';
-    $permissions = $dialog->locator('[data-slot="field-set"] [data-slot="select-trigger"]')->first();
+    // The first trigger is "Set all to"; pick the Users row so only users:write is granted.
+    $permissions = $dialog->locator('[data-test="api-key-permissions"] [data-slot="select-trigger"][id$="-users"]');
     $permissions->scrollIntoViewIfNeeded();
     $permissions->click();
     $writeOption = $browserPage->getByRole('option', ['name' => $writeLabel, 'exact' => true]);
