@@ -18,11 +18,14 @@ use Throwable;
 /**
  * Validates `id_token_hint` for RP-initiated logout (OIDC RP-Initiated Logout 1.0 §2.1).
  *
- * Signature, `iss` and `aud` are required. Expiry is ignored so an RP can still end
- * the session after the id_token TTL.
+ * Signature, `iss` and `aud` are required, and the header `typ` must be that of an
+ * id_token. Expiry is ignored so an RP can still end the session after the id_token TTL.
  */
 final class IdTokenHintValidatorService
 {
+    /** @var list<string> */
+    private const array NON_ID_TOKEN_CLAIMS = ['events', 'client_id', 'scope'];
+
     public function __construct(
         private readonly SigningKeyService $signingKeyService,
     ) {}
@@ -46,6 +49,14 @@ final class IdTokenHintValidatorService
 
         if (! $token instanceof UnencryptedToken) {
             throw new InvalidIdTokenHintException('The id_token_hint must be an unencrypted JWT.');
+        }
+
+        // Explicit typing (RFC 8725 §3.11): an id_token is typed `JWT` or untyped, so an
+        // RFC 9068 access token (`at+jwt`) or a logout_token (`logout+jwt`) is never a hint.
+        $type = $token->headers()->get('typ');
+
+        if ($type !== null && (! is_string($type) || strcasecmp($type, 'JWT') !== 0)) {
+            throw new InvalidIdTokenHintException('The id_token_hint is not an id_token.');
         }
 
         $kid = $token->headers()->get('kid');
@@ -73,6 +84,14 @@ final class IdTokenHintValidatorService
 
         if ($expectedClientId !== null && ! in_array($expectedClientId, $audiences, true)) {
             throw new InvalidIdTokenHintException('The id_token_hint audience does not match client_id.');
+        }
+
+        // OIDC Core §2: an id_token always has `iat` and `exp` (expiry itself is ignored here).
+        // RFC 8725 §3.12 / Back-Channel Logout §4.1: a token with another profile's claims
+        // (logout `events`, access-token `client_id` / `scope`) is not an id_token.
+        if (! $claims->get('iat') instanceof DateTimeImmutable || ! $claims->get('exp') instanceof DateTimeImmutable
+            || array_filter(self::NON_ID_TOKEN_CLAIMS, $claims->has(...)) !== []) {
+            throw new InvalidIdTokenHintException('The id_token_hint is not an id_token.');
         }
 
         $subject = $claims->get('sub');

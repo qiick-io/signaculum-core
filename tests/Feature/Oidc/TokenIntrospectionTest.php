@@ -79,7 +79,7 @@ test('an active access token returns active and standard claims', function () {
             'username' => 'ada@example.test',
             'sub' => $this->user->subject,
             'iss' => 'https://id.example.test',
-            'aud' => $this->client->getKey(),
+            'aud' => 'https://id.example.test/oauth/userinfo',
             'scope' => 'openid profile email',
         ])
         ->assertJsonPath('exp', fn (mixed $expiry): bool => is_int($expiry) && $expiry > time())

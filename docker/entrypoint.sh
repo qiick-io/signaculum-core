@@ -15,7 +15,13 @@ fi
 
 if [[ ! -f storage/oauth-private.key ]]; then
   php artisan passport:keys --force --ansi
+elif [[ ! -f storage/oauth-public.key && -z "${PASSPORT_PUBLIC_KEY:-}" ]]; then
+  # Never rotate a present private key: derive the lost public half from it.
+  php -r '$k = openssl_pkey_get_private(file_get_contents("storage/oauth-private.key")); if ($k === false || ! file_put_contents("storage/oauth-public.key", openssl_pkey_get_details($k)["key"])) { fwrite(STDERR, "Cannot derive storage/oauth-public.key from storage/oauth-private.key.\n"); exit(1); } chmod("storage/oauth-public.key", 0660);'
 fi
+
+# Keys created above belong to root; php-fpm (www-data) must read them (mode 0600 / 0660, as passport:keys sets).
+chown www-data:www-data storage/oauth-private.key storage/oauth-public.key 2>/dev/null || true
 
 if [[ "${RUN_MIGRATIONS:-false}" == "true" ]]; then
   php artisan migrate --force --no-interaction

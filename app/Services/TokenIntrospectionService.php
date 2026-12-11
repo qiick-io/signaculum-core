@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Models\Client;
 use App\Models\User;
+use App\Oidc\OidcAccessToken;
 use Defuse\Crypto\Crypto;
 use Defuse\Crypto\Exception\EnvironmentIsBrokenException;
 use Defuse\Crypto\Exception\WrongKeyOrModifiedCiphertextException;
@@ -33,6 +34,7 @@ final class TokenIntrospectionService
     public function __construct(
         private readonly Encrypter $encrypter,
         private readonly ClientRepository $clientRepository,
+        private readonly AccessTokenVerifierService $accessTokenVerifierService,
     ) {}
 
     /**
@@ -193,7 +195,8 @@ final class TokenIntrospectionService
             return ['active' => false];
         }
 
-        $user = $this->userClaims($accessToken->user_id);
+        $verifiedUser = $accessToken->getRelationValue('user');
+        $user = $verifiedUser instanceof User ? $verifiedUser : $this->userClaims($accessToken->user_id);
 
         $claims = [
             'active' => true,
@@ -202,8 +205,9 @@ final class TokenIntrospectionService
             'token_type' => 'Bearer',
             'exp' => $accessToken->expires_at->getTimestamp(),
             'iat' => ($accessToken->created_at ?? Date::now())->getTimestamp(),
-            'sub' => $user->subject ?? (string) $accessToken->user_id,
-            'aud' => (string) $accessToken->client_id,
+            'sub' => $user->subject ?? (string) $accessToken->client_id,
+            // The audience the JWT carries (RFC 9068 §3); the client is `client_id`.
+            'aud' => OidcAccessToken::defaultAudience(),
             'iss' => (string) config('oidc.issuer'),
         ];
 
@@ -263,36 +267,14 @@ final class TokenIntrospectionService
         return $claims;
     }
 
+    /**
+     * The verified RFC 9068 token's row, with the same checks as userinfo, the signed
+     * `exp` / `iat` / `nbf` window included. A token outside that window, or issued before
+     * RFC 9068, is never verified and introspects as inactive (RFC 7662 §4).
+     */
     private function findAccessToken(string $tokenString): ?Token
     {
-        $segments = explode('.', $tokenString);
-
-        if (count($segments) !== 3) {
-            return null;
-        }
-
-        $payloadJson = $this->base64UrlDecode($segments[1]);
-
-        if ($payloadJson === null) {
-            return null;
-        }
-
-        $payload = json_decode($payloadJson, true);
-
-        if (! is_array($payload)) {
-            return null;
-        }
-
-        $tokenId = $payload['jti'] ?? null;
-
-        if (! is_string($tokenId) || $tokenId === '') {
-            return null;
-        }
-
-        /** @var Token|null $accessToken */
-        $accessToken = Passport::token()->newQuery()->find($tokenId, ['user_id', 'client_id', 'scopes', 'revoked', 'expires_at', 'created_at']);
-
-        return $accessToken;
+        return $this->accessTokenVerifierService->verify($tokenString);
     }
 
     /**
@@ -336,18 +318,5 @@ final class TokenIntrospectionService
         }
 
         return implode(' ', $scopeValues);
-    }
-
-    private function base64UrlDecode(string $value): ?string
-    {
-        $remainder = strlen($value) % 4;
-
-        if ($remainder > 0) {
-            $value .= str_repeat('=', 4 - $remainder);
-        }
-
-        $decoded = base64_decode(strtr($value, '-_', '+/'), true);
-
-        return is_string($decoded) ? $decoded : null;
     }
 }

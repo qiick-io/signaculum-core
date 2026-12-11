@@ -420,6 +420,11 @@ function mintSignedHint(User $user, string $audience, array $claimOverrides = []
         $tokenBuilder = $tokenBuilder->withClaim('sid', $claims['sid']);
     }
 
+    // `typ` is a header, not a claim (explicit typing tests).
+    if (array_key_exists('typ', $claims) && is_string($claims['typ'])) {
+        $tokenBuilder = $tokenBuilder->withHeader('typ', $claims['typ']);
+    }
+
     return $tokenBuilder
         ->getToken($jwtConfiguration->signer(), $jwtConfiguration->signingKey())
         ->toString();

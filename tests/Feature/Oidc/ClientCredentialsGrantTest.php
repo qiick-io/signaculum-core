@@ -88,7 +88,8 @@ test('introspection of a machine token has no user claims', function () {
     $this->post('/oauth/introspect', $credentials + ['token' => $token])
         ->assertOk()
         ->assertJsonPath('active', true)
-        ->assertJsonPath('sub', '')
+        // RFC 9068 §2.2: a client_credentials token's subject is the client.
+        ->assertJsonPath('sub', $client->getKey())
         ->assertJsonMissingPath('username');
 });
 

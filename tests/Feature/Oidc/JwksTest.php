@@ -4,10 +4,16 @@ declare(strict_types=1);
 
 use App\Actions\RotateSigningKeyAction;
 use App\Models\SigningKey;
+use App\Models\User;
+use App\Services\AccessTokenKeyService;
 use App\Services\SigningKeyService;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
+use Laravel\Passport\Passport;
+use Lcobucci\JWT\Encoding\JoseEncoder;
+use Lcobucci\JWT\Token\Parser;
 
 test('the jwks publishes the active RS256 key without private material', function () {
     $response = $this->get('/.well-known/jwks.json')->assertOk();
@@ -15,7 +21,7 @@ test('the jwks publishes the active RS256 key without private material', functio
     $keys = $response->json('keys');
     $activeKey = SigningKey::query()->active()->sole();
 
-    expect($keys)->toHaveCount(1)
+    expect($keys)->toHaveCount(2)
         ->and($keys[0])->toMatchArray(['kty' => 'RSA', 'use' => 'sig', 'alg' => 'RS256', 'kid' => $activeKey->kid])
         ->and($keys[0])->toHaveKeys(['n', 'e'])
         ->and($keys[0])->not->toHaveKeys(['d', 'p', 'q', 'dp', 'dq', 'qi']);
@@ -59,7 +65,7 @@ test('a rotated key stays published during the overlap and then disappears', fun
     expect($oldKey->refresh()->retired_at)->toBeNull()
         ->and(SigningKey::query()->active()->sole()->is($oldKey))->toBeTrue();
 
-    $publishedKids = fn (): array => collect($this->get('/.well-known/jwks.json')->json('keys'))->pluck('kid')->all();
+    $publishedKids = fn (): array => collect($this->get('/.well-known/jwks.json')->json('keys'))->pluck('kid')->slice(0, -1)->values()->all();
 
     expect($publishedKids())->toBe([$newKey->kid, $oldKey->kid]);
 
@@ -87,7 +93,7 @@ test('JWKS publishes ES256 components and isolates unsupported algorithms and mi
         ]);
     }
 
-    $response = $this->get('/.well-known/jwks.json')->assertOk()->assertJsonCount(2, 'keys')
+    $response = $this->get('/.well-known/jwks.json')->assertOk()->assertJsonCount(3, 'keys')
         ->assertJsonPath('keys.0.kid', $staged->kid)
         ->assertJsonPath('keys.0.alg', 'ES256')
         ->assertJsonPath('keys.0.kty', 'EC')
@@ -130,7 +136,7 @@ test('an unsupported rotation algorithm leaves the existing JWKS and signer inta
         ->toThrow(RuntimeException::class, 'Unsupported OIDC signing algorithm.')
         ->and(SigningKey::query()->sole()->is($active))->toBeTrue();
 
-    $this->get('/.well-known/jwks.json')->assertOk()->assertJsonCount(1, 'keys')->assertJsonPath('keys.0.kid', $active->kid);
+    $this->get('/.well-known/jwks.json')->assertOk()->assertJsonCount(2, 'keys')->assertJsonPath('keys.0.kid', $active->kid);
 });
 
 test('signing rejects invalid storage without retiring the current key', function (array $invalidFields, string $message): void {
@@ -167,4 +173,41 @@ test('the rotate command creates a new active key', function () {
 
     expect(SigningKey::query()->count())->toBe(2)
         ->and(SigningKey::query()->active()->count())->toBe(1);
+});
+
+test('the jwks publishes the access token key last, under the kid access tokens carry', function () {
+    $user = User::factory()->create();
+    $client = createOidcClient();
+    $pkce = pkcePair();
+    $this->actingAs($user);
+    $code = approveAuthorization($client, $pkce['challenge'], ['scope' => 'openid', 'nonce' => 'n'])['code'];
+    $accessToken = redeemCode($client, $code, $pkce['verifier'])->json('access_token');
+
+    $kid = (new Parser(new JoseEncoder))->parse($accessToken)->headers()->get('kid');
+    $jwk = collect($this->get('/.well-known/jwks.json')->json('keys'))->last();
+    $passportKey = openssl_pkey_get_details(openssl_pkey_get_public(file_get_contents(Passport::keyPath('oauth-public.key'))));
+    $base64Url = fn (string $binary): string => rtrim(strtr(base64_encode($binary), '+/', '-_'), '=');
+
+    expect($jwk)->toMatchArray(['kty' => 'RSA', 'use' => 'sig', 'alg' => 'RS256', 'kid' => $kid])
+        ->and($jwk['n'])->toBe($base64Url($passportKey['rsa']['n']))
+        ->and($kid)->not->toBe(SigningKey::query()->active()->sole()->kid);
+});
+
+test('the jwks keeps serving the id_token keys when the access token key is broken', function () {
+    Exceptions::fake();
+    config(['passport.public_key' => 'not a key']);
+
+    $this->get('/.well-known/jwks.json')
+        ->assertOk()
+        ->assertJsonCount(1, 'keys')
+        ->assertJsonPath('keys.0.kid', SigningKey::query()->active()->sole()->kid);
+
+    Exceptions::assertReported(LogicException::class);
+});
+
+test('the access token key thumbprint hides key material from stack traces', function () {
+    $parameters = (new ReflectionMethod(AccessTokenKeyService::class, 'kidFor'))->getParameters();
+
+    expect(array_map(fn (ReflectionParameter $parameter): int => count($parameter->getAttributes(SensitiveParameter::class)), $parameters))
+        ->toBe([1, 1]);
 });

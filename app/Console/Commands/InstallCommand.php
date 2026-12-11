@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Models\SigningKey;
+use App\Services\AccessTokenKeyService;
 use App\Services\InstallEnvironmentGuardService;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -34,6 +35,9 @@ use function Laravel\Prompts\text;
 #[Description('Write .env, migrate, and create Passport and signing keys')]
 final class InstallCommand extends Command
 {
+    /** Same mode as passport:keys gives `oauth-public.key`. */
+    private const int PUBLIC_KEY_FILE_MODE = 0660;
+
     public function handle(InstallEnvironmentGuardService $environmentGuard): int
     {
         $force = (bool) $this->option('force');
@@ -117,11 +121,23 @@ final class InstallCommand extends Command
 
         // In-process, so the check and the write use the same Passport::keyPath() a deployment
         // (or a test) configured with Passport::loadKeysFrom(); the keys need no database.
+        // A present private key is never rotated (that would invalidate issued tokens): a lost
+        // public file is derived from it, unless PASSPORT_PUBLIC_KEY supplies the public half.
         if (! File::exists(Passport::keyPath('oauth-private.key'))) {
             $passportKeys = $this->call('passport:keys', ['--force' => true]);
 
             if ($passportKeys !== self::SUCCESS) {
                 return $passportKeys;
+            }
+        } elseif (! File::exists(Passport::keyPath('oauth-public.key')) && (string) config('passport.public_key') === '') {
+            File::put(
+                Passport::keyPath('oauth-public.key'),
+                AccessTokenKeyService::publicPemFor(File::get(Passport::keyPath('oauth-private.key'))),
+            );
+
+            // The mode passport:keys sets: League refuses a world-readable key file.
+            if (! windows_os()) {
+                File::chmod(Passport::keyPath('oauth-public.key'), self::PUBLIC_KEY_FILE_MODE);
             }
         }
 
