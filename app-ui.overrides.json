@@ -6,5 +6,5 @@
     "resources/js/components/admin/date-range-picker.tsx": "Uses the shared fleet appLocale helper from @/lib/format instead of a local copy (#371).",
     "resources/js/components/form-footer-actions.tsx": "Product oxfmt expands FormFooterProcessingSlot onto separate lines; the registry ships a single-line union.",
     "resources/js/components/api-keys/api-key-list-row.tsx": "Backports compact scope badges and the shared timestamp formatter from app-ui #424 before the next fleet registry pin.",
-    "resources/js/components/charts/kpi-tile.tsx": "Installed from app-ui develop (@qiick-kpi-tile) for the linked tile with chevron (app-ui #440) before the next fleet registry pin."
+    "resources/js/components/charts/kpi-tile.tsx": "Temporary: installed from app-ui develop through the @qiick-kpi-tile pin (linked tile, app-ui #440); remove this entry and that pin when the main @qiick pin moves past it."
 }

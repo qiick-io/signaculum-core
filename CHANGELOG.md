@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Home key numbers use linked KPI tiles** (qiick-io/app-ui#440). `KpiTile` from app-ui develop replaces `StatCard`; each tile opens its settings page (sessions, connected apps, two-factor and passkeys on Security). Screenshots under `docs/screenshots/dashboard-kpi-tiles/`.
+- **Home key numbers use linked KPI tiles** (qiick-io/app-ui#440). `KpiTile` from app-ui develop replaces `StatCard`; each tile opens its settings page (sessions, connected apps, two-factor and passkeys on Security).
 - **Searchable time zones and organisations** (#381, qiick-io/app-ui#414). Forms use Combobox for long lists and Select for short lists. Single-choice menus show a trailing check mark. Cancel clears abandoned choices when creating an agent.
 - **API key create uses a right drawer** (#379, qiick-io/app-ui#408): sticky header / scrolling body / sticky footer; secret still once after save. Shared `FormFooterActions` for create and settings Save. Dialog/drawer sticky overlay layout (full height on phones); `@qiick` pin follows the app-ui #408 merge.
 - **Breaking for beta Admin API clients** (#377). Use the immutable organisation UUID in `/api/v1/organizations/{organisation_id}` and its membership endpoints. The API returns 404 for a slug in that path. The path segment `organizations` and the `orgs` claim keep their existing spelling.
