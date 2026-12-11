@@ -8,7 +8,6 @@
         "resources/js/components/admin/page-load-state.tsx",
         "resources/js/components/layout/page-header.tsx",
         "resources/js/components/layout/page-layout.tsx",
-        "resources/js/components/stat-card.tsx",
         "resources/js/components/ui/**",
         "resources/js/components/user-menu-content.tsx",
         "resources/js/lib/clipboard.ts",
