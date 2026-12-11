@@ -19,8 +19,6 @@
     },
     "iconLibrary": "lucide",
     "registries": {
-        "@qiick": "https://raw.githubusercontent.com/qiick-io/app-ui/2ef7bc11a524012adfd854dc6ac907fba60e2699/public/r/{name}.json",
-        "@qiick-slug-autofill": "https://raw.githubusercontent.com/qiick-io/app-ui/92b527fb635ee34ad124755bb66a933feef757b0/public/r/{name}.json",
-        "@qiick-kpi-tile": "https://raw.githubusercontent.com/qiick-io/app-ui/28d254f48fd36080b5fdfb83fde75eb56da198e2/public/r/{name}.json"
+        "@qiick": "https://raw.githubusercontent.com/qiick-io/app-ui/0f39b97fa1eea4cbbea1260a974a73822cf538d4/public/r/{name}.json"
     }
 }
