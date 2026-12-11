@@ -112,7 +112,7 @@ it('does not reactivate or promote an existing user when the seeder runs again',
 
     config([
         'super_admin.email' => 'already@example.com',
-        'super_admin.password' => 'password',
+        'super_admin.password' => 'local development passphrase',
         'super_admin.first_name' => 'Should',
         'super_admin.last_name' => 'NotChange',
     ]);

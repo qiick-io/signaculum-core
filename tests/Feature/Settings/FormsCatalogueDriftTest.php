@@ -179,11 +179,8 @@ it('accepts a rate limit at the fleet ceiling and refuses above it', function ()
 
 it('keeps every discrete security field when saving authentication settings', function () {
     $payload = [
-        'password_min_length' => 11,
-        'password_require_mixed_case' => '1',
-        'password_require_numbers' => '0',
-        'password_require_symbols' => '1',
-        'password_reject_compromised' => '0',
+        'password_policy' => 'strong',
+        'password_reject_compromised' => '1',
         'login_max_attempts' => 7,
         'login_lockout_threshold' => 9,
         'login_lockout_minutes' => 20,
@@ -198,11 +195,8 @@ it('keeps every discrete security field when saving authentication settings', fu
 
     $settings = app(SettingsRepositoryService::class);
 
-    expect($settings->passwordMinLength())->toBe(11)
-        ->and($settings->requiresPasswordMixedCase())->toBeTrue()
-        ->and($settings->requiresPasswordNumbers())->toBeFalse()
-        ->and($settings->requiresPasswordSymbols())->toBeTrue()
-        ->and($settings->rejectsCompromisedPasswords())->toBeFalse()
+    expect($settings->passwordPolicy()->value)->toBe('strong')
+        ->and($settings->rejectsCompromisedPasswords())->toBeTrue()
         ->and($settings->loginMaxAttempts())->toBe(7)
         ->and($settings->loginLockoutThreshold())->toBe(9)
         ->and($settings->loginLockoutMinutes())->toBe(20)

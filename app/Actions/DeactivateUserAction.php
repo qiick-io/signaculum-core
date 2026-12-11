@@ -14,8 +14,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Passport\Passport;
+use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\Enums\DeactivationReasonEnum;
-use Qiick\Access\Principals\PrincipalDirectory;
 
 /**
  * Deactivate an IdP account: refuse further login, revoke Passport tokens, clear
@@ -30,7 +30,7 @@ final class DeactivateUserAction
         private readonly DispatchBackChannelLogoutAction $dispatchBackChannelLogoutAction,
         private readonly SuperAdminGuardService $superAdminGuard,
         private readonly InstanceAdminDemotionService $instanceAdminDemotionService,
-        private readonly PrincipalDirectory $principalDirectory,
+        private readonly PrincipalDirectoryContract $principalDirectory,
     ) {}
 
     /**

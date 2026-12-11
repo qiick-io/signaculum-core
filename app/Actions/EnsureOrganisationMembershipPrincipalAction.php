@@ -10,11 +10,11 @@ use App\Models\Principal;
 use App\Models\User;
 use App\Services\Access\ResourceEnrollmentService;
 use Illuminate\Support\Facades\DB;
-use Qiick\Access\Principals\PrincipalDirectory;
+use Qiick\Access\Contracts\PrincipalDirectoryContract;
 
 /**
  * The user's principal in an organisation, created on joining it, through qiick/laravel-access'
- * {@see PrincipalDirectory::forMember()}: idempotent, and a principal offboarded by an earlier
+ * {@see PrincipalDirectoryContract::forMember()}: idempotent, and a principal offboarded by an earlier
  * departure is reactivated while the account is active. For a deactivated account the principal
  * is deactivated as `admin`, and stays so until the user is reactivated ({@see ReactivateUserAction}).
  */

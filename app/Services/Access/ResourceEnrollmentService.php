@@ -8,13 +8,13 @@ use App\Models\ApiKey;
 use App\Models\OrganisationMembership;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\Data\ResourceGrantData;
 use Qiick\Access\Data\ResourceScopeData;
 use Qiick\Access\Enums\DeactivationReasonEnum;
 use Qiick\Access\Enums\GrantEffectEnum;
 use Qiick\Access\Enums\GrantSubjectEnum;
 use Qiick\Access\Principals\Principal;
-use Qiick\Access\Principals\PrincipalDirectory;
 use Qiick\Access\Resources\ResourceRegistryService;
 use Qiick\Access\Resources\WriteResourceGrantAction;
 
@@ -22,7 +22,7 @@ use Qiick\Access\Resources\WriteResourceGrantAction;
 final readonly class ResourceEnrollmentService
 {
     public function __construct(
-        private PrincipalDirectory $principals,
+        private PrincipalDirectoryContract $principals,
         private ResourceAccessGovernanceService $governance,
         private WriteResourceGrantAction $grants,
     ) {}

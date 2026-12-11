@@ -8,7 +8,7 @@ use App\Enums\PrincipalTypeEnum;
 use App\Models\ApiKey;
 use App\Models\User;
 use App\Services\Access\OrganisationPerimeterService;
-use Qiick\Access\Principals\PrincipalDirectory;
+use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\ApiKeys\AuthorizationDecision;
 use Qiick\ApiKeys\Contracts\ApiKeyRecordContract;
 use Qiick\ApiKeys\Contracts\KeyAuthorizerContract;
@@ -29,7 +29,7 @@ final class ApiKeyAuthorizerService implements KeyAuthorizerContract
 {
     public function __construct(
         private readonly InstanceAdminPresenceService $instanceAdminPresenceService,
-        private readonly PrincipalDirectory $principalDirectory,
+        private readonly PrincipalDirectoryContract $principalDirectory,
         private readonly OrganisationPerimeterService $perimeter,
     ) {}
 

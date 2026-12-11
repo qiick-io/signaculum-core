@@ -238,10 +238,9 @@
                 },
                 "pageDescription": "Personalizza le email inviate da questa istanza."
             },
-            "passwordMinLength": "Lunghezza minima della password",
-            "passwordRequireMixedCase": "Richiedi lettere maiuscole e minuscole",
-            "passwordRequireNumbers": "Richiedi almeno un numero",
-            "passwordRequireSymbols": "Richiedi almeno un simbolo",
+            "passwordPolicy": "Criterio password",
+            "passwordPolicyStrong": "Forte (NIST SP 800-63B-4)",
+            "passwordPolicyHint": "Nessuna regola di composizione: lunghezza e una lista di password comuni proteggono gli account. Criteri più brevi richiedono un secondo fattore a ogni accesso con password, che Signaculum non impone ancora.",
             "passwordRejectCompromised": "Rifiuta password presenti in breach note",
             "passwordRejectCompromisedHint": "Disattivato di default. Se attivo, Signaculum invia solo un breve prefisso SHA-1 della password a Have I Been Pwned (API k-anonymity). La password non lascia mai questo server. Vedi docs/password-policy.md.",
             "emailCodeLoginEnabled": "Consenti accesso senza password con codice email",

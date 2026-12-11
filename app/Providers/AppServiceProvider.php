@@ -88,6 +88,7 @@ use Qiick\Access\Contracts\ActiveUsersContract;
 use Qiick\Access\Contracts\ActorResolverContract;
 use Qiick\Access\Contracts\AuthorizationResponderContract;
 use Qiick\Access\Contracts\PerimeterActorResolverContract;
+use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\Contracts\ResourceGrantGovernanceContract;
 use Qiick\Access\Contracts\ResourceRoleDelegationContract;
 use Qiick\Access\Contracts\RoleCatalogContract;
@@ -96,7 +97,6 @@ use Qiick\Access\Contracts\TwoFactorPolicyContract;
 use Qiick\Access\Contracts\TwoFactorResponderContract;
 use Qiick\Access\Laravel\ContainerActorResolver;
 use Qiick\Access\Laravel\SpatieTeamContext;
-use Qiick\Access\Principals\PrincipalDirectory;
 use Qiick\Access\Principals\UserDeletionGuard;
 use Qiick\Access\Resources\ResourceRegistryService;
 use Qiick\ApiKeys\ApiKeyAuthenticator;
@@ -566,7 +566,8 @@ class AppServiceProvider extends ServiceProvider
         // production, so tests catch them (qiick standards, Automated checks).
         Model::shouldBeStrict(! app()->isProduction());
 
-        // Settings → Authentication & security; `strong` in production until an admin saves.
+        // Settings → Authentication & security: the shared qiick/laravel-access rule for the saved
+        // policy and breach check. It replaces the package's registration, which reads config.
         Password::defaults(fn (): Password => app(SettingsRepositoryService::class)->passwordRule());
     }
 
@@ -667,7 +668,7 @@ class AppServiceProvider extends ServiceProvider
             // Agent and service principals (#317): active at use time, short-lived tokens.
             $authorizationServer->enableGrantType(
                 new OidcClientCredentialsGrant(
-                    $this->app->make(PrincipalDirectory::class),
+                    $this->app->make(PrincipalDirectoryContract::class),
                     new DateInterval((string) config('oidc.agent_access_token_ttl', 'PT15M')),
                 ),
                 Passport::clientCredentialsTokensExpireIn(),

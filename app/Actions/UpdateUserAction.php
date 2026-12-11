@@ -10,6 +10,8 @@ use App\Services\ErasureOrchestratorService;
 use App\Services\WebhookDispatcherService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Qiick\Access\Passwords\PasswordPolicyService;
+use SensitiveParameter;
 
 /**
  * Updates an IdP user's name and email from the admin drawer. A null password keeps the
@@ -24,17 +26,18 @@ final class UpdateUserAction
     public function __construct(
         private readonly WebhookDispatcherService $webhookDispatcher,
         private readonly RevokeOnPasswordChangeAction $revokeOnPasswordChangeAction,
+        private readonly PasswordPolicyService $passwordPolicy,
     ) {}
 
     /**
-     * @throws ValidationException when setting a password on an LDAP-sourced user, or the account is being erased
+     * @throws ValidationException when setting a password on an LDAP-sourced user, the password breaks the policy, or the account is being erased
      */
     public function execute(
         User $user,
         string $firstName,
         ?string $lastName,
         string $email,
-        ?string $password,
+        #[SensitiveParameter] ?string $password,
         ?string $timezone = null,
         ?string $username = null,
         bool $hasUsername = false,
@@ -45,9 +48,13 @@ final class UpdateUserAction
             ]);
         }
 
+        // Every caller (drawer, API) validates too; the action hashes explicitly so the `hashed`
+        // cast never stores a caller's value as it is.
+        $passwordHash = $password === null ? null : $this->passwordPolicy->validatedHash($password);
+
         // Under the user lock, refused once the account's erasure began (#220): a webhook queued
         // after the outbound step would keep the person's email past the erasure.
-        DB::transaction(function () use ($user, $firstName, $lastName, $email, $password, $timezone, $username, $hasUsername): void {
+        DB::transaction(function () use ($user, $firstName, $lastName, $email, $passwordHash, $timezone, $username, $hasUsername): void {
             app(ErasureOrchestratorService::class)->lockLiveUser($user);
 
             $user->forceFill([
@@ -64,10 +71,10 @@ final class UpdateUserAction
                 $user->timezone = $timezone;
             }
 
-            $didChangePassword = $password !== null;
+            $didChangePassword = $passwordHash !== null;
 
             if ($didChangePassword) {
-                $user->password = $password;
+                $user->password = $passwordHash;
             }
 
             $user->save();

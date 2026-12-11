@@ -18,11 +18,11 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Laravel\Passport\ClientRepository;
-use Qiick\Access\Principals\PrincipalDirectory;
+use Qiick\Access\Contracts\PrincipalDirectoryContract;
 
 /**
  * Creates an agent or service principal (#317) through qiick/laravel-access'
- * {@see PrincipalDirectory::createService()}, with its own confidential OAuth client that may use
+ * {@see PrincipalDirectoryContract::createService()}, with its own confidential OAuth client that may use
  * client_credentials only: no password, no redirect URI, no user login. When an owner is given,
  * the principal is owned by that member's `user` principal, so offboarding or erasing the member
  * suspends it ({@see RevokeDeactivatedPrincipalClientsListener}).
@@ -35,7 +35,7 @@ use Qiick\Access\Principals\PrincipalDirectory;
 final class CreateAgentAction
 {
     public function __construct(
-        private readonly PrincipalDirectory $principalDirectory,
+        private readonly PrincipalDirectoryContract $principalDirectory,
         private readonly ClientRepository $clientRepository,
         private readonly OrganisationPerimeterService $perimeter,
     ) {}

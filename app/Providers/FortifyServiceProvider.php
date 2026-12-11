@@ -113,10 +113,18 @@ class FortifyServiceProvider extends ServiceProvider
                 return $user;
             }
 
-            if ($user->password === null || ! Hash::check((string) $request->input('password'), $user->password)) {
+            $password = (string) $request->input('password');
+
+            if ($user->password === null || ! Hash::check($password, $user->password)) {
                 $loginLockoutService->recordFailure($user);
 
                 return null;
+            }
+
+            // This authenticator replaces the session guard's attempt(), and with it Laravel's
+            // rehash on login: a legacy bcrypt hash moves to Argon2id here (qiick/laravel-access).
+            if (config()->boolean('hashing.rehash_on_login', true) && Hash::needsRehash($user->password)) {
+                $user->forceFill(['password' => Hash::make($password)])->saveQuietly();
             }
 
             $loginLockoutService->clear($user);

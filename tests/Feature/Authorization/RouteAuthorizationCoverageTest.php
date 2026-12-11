@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
-use Qiick\Access\Principals\PrincipalDirectory;
+use Qiick\Access\Contracts\PrincipalDirectoryContract;
 
 /**
  * Every route of the app, with every method it answers, is either refused to a signed-in user
@@ -171,7 +171,7 @@ beforeEach(function (): void {
     $apiKey = adminApiKey()['apiKey'];
     $webhook = existingWebhook();
     $target = User::factory()->create();
-    $agentPrincipalId = app(PrincipalDirectory::class)->createService(PrincipalTypeEnum::Agent->value, (string) $organisation->getKey(), 'Fixture agent')->getKey();
+    $agentPrincipalId = app(PrincipalDirectoryContract::class)->createService(PrincipalTypeEnum::Agent->value, (string) $organisation->getKey(), 'Fixture agent')->getKey();
     $agent = Principal::query()->findOrFail($agentPrincipalId);
 
     // Organisation routes take their member as `user`; every other route any user.

@@ -22,10 +22,7 @@ import type { BreadcrumbItem, InstanceSettingsForm } from '@/types';
 
 type SecurityInstanceSettings = Pick<
     InstanceSettingsForm,
-    | 'password_min_length'
-    | 'password_require_mixed_case'
-    | 'password_require_numbers'
-    | 'password_require_symbols'
+    | 'password_policy'
     | 'password_reject_compromised'
     | 'login_max_attempts'
     | 'login_lockout_threshold'
@@ -36,16 +33,14 @@ type SecurityInstanceSettings = Pick<
 
 type Props = {
     instance: SecurityInstanceSettings;
+    /** Length guidance of the saved password policy. */
+    passwordGuidance: string;
     /** Set when no second-factor method is enabled, so no MFA requirement can be met (#169). */
     unavailableSecondFactor: { mfaRequiredOrganisationNames: string[] } | null;
 };
 
 function buildFormState(instance: SecurityInstanceSettings) {
     return {
-        password_min_length: instance.password_min_length,
-        password_require_mixed_case: instance.password_require_mixed_case,
-        password_require_numbers: instance.password_require_numbers,
-        password_require_symbols: instance.password_require_symbols,
         password_reject_compromised: instance.password_reject_compromised,
         login_max_attempts: instance.login_max_attempts,
         login_lockout_threshold: instance.login_lockout_threshold,
@@ -56,12 +51,13 @@ function buildFormState(instance: SecurityInstanceSettings) {
 }
 
 /**
- * Settings → Authentication & security: granular password policy, login attempts
+ * Settings → Authentication & security: the fleet password policy, login attempts
  * and required two-factor authentication. Pattern from app-ui `settings.md` /
  * Excubia instance security, without Excubia's SSO section.
  */
 export default function InstanceSecuritySettingsPage({
     instance,
+    passwordGuidance,
     unavailableSecondFactor,
 }: Props) {
     const { t } = useTranslation();
@@ -145,24 +141,8 @@ export default function InstanceSecuritySettingsPage({
                             />
                             <input
                                 type="hidden"
-                                name="password_require_mixed_case"
-                                value={
-                                    form.password_require_mixed_case ? '1' : '0'
-                                }
-                            />
-                            <input
-                                type="hidden"
-                                name="password_require_numbers"
-                                value={
-                                    form.password_require_numbers ? '1' : '0'
-                                }
-                            />
-                            <input
-                                type="hidden"
-                                name="password_require_symbols"
-                                value={
-                                    form.password_require_symbols ? '1' : '0'
-                                }
+                                name="password_policy"
+                                value={instance.password_policy}
                             />
                             <input
                                 type="hidden"
@@ -184,114 +164,32 @@ export default function InstanceSecuritySettingsPage({
                                 <FieldGroup className="gap-6">
                                     <Field
                                         data-invalid={
-                                            errors.password_min_length
+                                            errors.password_policy
                                                 ? true
                                                 : undefined
                                         }
                                     >
-                                        <FieldLabel htmlFor="password_min_length">
+                                        <FieldLabel>
                                             {t(
-                                                'settings.instance.passwordMinLength',
+                                                'settings.instance.passwordPolicy',
                                             )}
                                         </FieldLabel>
-                                        <Input
-                                            id="password_min_length"
-                                            name="password_min_length"
-                                            type="number"
-                                            min={6}
-                                            max={128}
-                                            value={form.password_min_length}
-                                            onChange={(event) =>
-                                                setForm((current) => ({
-                                                    ...current,
-                                                    password_min_length: Number(
-                                                        event.target.value,
-                                                    ),
-                                                }))
-                                            }
-                                            aria-invalid={
-                                                errors.password_min_length
-                                                    ? true
-                                                    : undefined
-                                            }
-                                            aria-describedby={
-                                                errors.password_min_length
-                                                    ? 'password-min-length-error'
-                                                    : undefined
-                                            }
-                                        />
-                                        <FieldError id="password-min-length-error">
-                                            {errors.password_min_length}
+                                        <p className="text-sm font-medium">
+                                            {t(
+                                                'settings.instance.passwordPolicyStrong',
+                                            )}
+                                        </p>
+                                        <FieldDescription>
+                                            {passwordGuidance}
+                                        </FieldDescription>
+                                        <FieldDescription>
+                                            {t(
+                                                'settings.instance.passwordPolicyHint',
+                                            )}
+                                        </FieldDescription>
+                                        <FieldError>
+                                            {errors.password_policy}
                                         </FieldError>
-                                    </Field>
-
-                                    <Field>
-                                        <div className="flex items-center gap-3">
-                                            <Checkbox
-                                                id="password_require_mixed_case"
-                                                checked={
-                                                    form.password_require_mixed_case
-                                                }
-                                                onCheckedChange={(checked) =>
-                                                    setForm((current) => ({
-                                                        ...current,
-                                                        password_require_mixed_case:
-                                                            checked === true,
-                                                    }))
-                                                }
-                                            />
-                                            <FieldLabel htmlFor="password_require_mixed_case">
-                                                {t(
-                                                    'settings.instance.passwordRequireMixedCase',
-                                                )}
-                                            </FieldLabel>
-                                        </div>
-                                    </Field>
-
-                                    <Field>
-                                        <div className="flex items-center gap-3">
-                                            <Checkbox
-                                                id="password_require_numbers"
-                                                checked={
-                                                    form.password_require_numbers
-                                                }
-                                                onCheckedChange={(checked) =>
-                                                    setForm((current) => ({
-                                                        ...current,
-                                                        password_require_numbers:
-                                                            checked === true,
-                                                    }))
-                                                }
-                                            />
-                                            <FieldLabel htmlFor="password_require_numbers">
-                                                {t(
-                                                    'settings.instance.passwordRequireNumbers',
-                                                )}
-                                            </FieldLabel>
-                                        </div>
-                                    </Field>
-
-                                    <Field>
-                                        <div className="flex items-center gap-3">
-                                            <Checkbox
-                                                id="password_require_symbols"
-                                                checked={
-                                                    form.password_require_symbols
-                                                }
-                                                onCheckedChange={(checked) =>
-                                                    setForm((current) => ({
-                                                        ...current,
-                                                        password_require_symbols:
-                                                            checked === true,
-                                                    }))
-                                                }
-                                            />
-                                            <FieldLabel htmlFor="password_require_symbols">
-                                                {t(
-                                                    'settings.instance.passwordRequireSymbols',
-                                                )}
-                                            </FieldLabel>
-                                        </div>
                                     </Field>
 
                                     <Field

@@ -1,5 +1,5 @@
 // Source: https://github.com/qiick-io/instituta-core/pull/480
-import { Form, Head, useHttp } from '@inertiajs/react';
+import { Form, Head, useHttp, usePage } from '@inertiajs/react';
 import i18n from 'i18next';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -125,6 +125,7 @@ function FirstOwnerForm({
     passwordRules: string;
 }) {
     const { t } = useTranslation();
+    const { passwordGuidance } = usePage().props;
 
     return (
         <Form
@@ -176,6 +177,7 @@ function FirstOwnerForm({
                         type="password"
                         autoComplete="new-password"
                         passwordRules={passwordRules}
+                        description={passwordGuidance}
                         error={errors.password}
                         isRequired
                     />

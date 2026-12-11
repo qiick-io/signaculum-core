@@ -31,7 +31,7 @@ If all prior accounts were erased, run `php artisan signaculum:create-user --rol
 
 ## Initial super-admin
 
-`config/super_admin.php` reads `INITIAL_SUPER_ADMIN_*`. `CreateSuperAdminSeeder` runs only in `local` / `testing` with a non-empty password. `.env.example` sets `INITIAL_SUPER_ADMIN_PASSWORD=password` for local convenience.
+`config/super_admin.php` reads `INITIAL_SUPER_ADMIN_*`. `CreateSuperAdminSeeder` runs only in `local` / `testing` with a non-empty password. The password must meet the password policy (see [password-policy.md](password-policy.md)); `.env.example` sets a local development passphrase.
 
 ## User groups
 

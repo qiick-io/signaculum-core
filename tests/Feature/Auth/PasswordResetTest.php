@@ -66,16 +66,26 @@ class PasswordResetTest extends TestCase
         $this->post(route('password.email'), ['email' => $user->email]);
 
         Notification::assertSentTo($user, ResetPassword::class, function ($notification) use ($user) {
+            // The shared policy applies to resets: 15 characters by default.
+            $this->post(route('password.update'), [
+                'token' => $notification->token,
+                'email' => $user->email,
+                'password' => 'Short1!pass',
+                'password_confirmation' => 'Short1!pass',
+            ])->assertSessionHasErrors('password');
+
             $response = $this->post(route('password.update'), [
                 'token' => $notification->token,
                 'email' => $user->email,
-                'password' => 'password',
-                'password_confirmation' => 'password',
+                'password' => 'a reset password long enough',
+                'password_confirmation' => 'a reset password long enough',
             ]);
 
             $response
                 ->assertSessionHasNoErrors()
                 ->assertRedirect(route('login'));
+
+            $this->assertSame('argon2id', password_get_info((string) $user->refresh()->password)['algoName']);
 
             return true;
         });

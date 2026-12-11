@@ -14,7 +14,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Settings → Authentication & security: granular password policy, login rate limit, lockout
+ * Settings → Authentication & security: the fleet password policy, login rate limit, lockout
  * and required two-factor authentication. Excubia's SSO section is left out: Signaculum is the
  * identity provider and has no upstream IdP in v1. Instance admins only (SettingPolicy).
  */
@@ -35,10 +35,7 @@ final class InstanceSecuritySettingsController extends Controller
     public function edit(): Response
     {
         $instance = $this->settings->forEditOnly([
-            'password_min_length',
-            'password_require_mixed_case',
-            'password_require_numbers',
-            'password_require_symbols',
+            'password_policy',
             'password_reject_compromised',
             'login_max_attempts',
             'login_lockout_threshold',
@@ -46,11 +43,10 @@ final class InstanceSecuritySettingsController extends Controller
             'two_factor_required',
             'email_code_login_enabled',
         ]);
-        // Exact fleet alias only (null when flags are custom); UI keeps discrete flags.
-        $instance['password_policy'] = $this->settings->passwordPolicy();
 
         return Inertia::render('settings/authentication-security', [
             'instance' => $instance,
+            'passwordGuidance' => $this->settings->passwordGuidance(),
             'unavailableSecondFactor' => $this->secondFactorAvailabilityService->isAnyMethodEnabled() ? null : [
                 'mfaRequiredOrganisationNames' => $this->secondFactorAvailabilityService->unsatisfiableOrganisationNames(),
             ],

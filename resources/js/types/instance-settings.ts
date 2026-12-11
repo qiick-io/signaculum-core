@@ -17,16 +17,9 @@ export type InstanceSettingsForm = {
     activity_retention_days: number;
     default_language: string;
     default_appearance: DefaultAppearance;
-    password_min_length: number;
-    password_require_mixed_case: boolean;
-    password_require_numbers: boolean;
-    password_require_symbols: boolean;
+    /** The qiick/laravel-access policy; only `strong` while a password can be the only factor. */
+    password_policy: 'strong';
     password_reject_compromised: boolean;
-    /**
-     * Exact fleet alias when the discrete flags match weak/medium/strong; null when custom.
-     * UI edits discrete flags only.
-     */
-    password_policy?: 'weak' | 'medium' | 'strong' | null;
     login_max_attempts: number;
     login_lockout_threshold: number;
     login_lockout_minutes: number;

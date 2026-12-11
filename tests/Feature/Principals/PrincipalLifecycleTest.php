@@ -17,8 +17,8 @@ use App\Models\Principal;
 use App\Models\User;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\Enums\DeactivationReasonEnum;
-use Qiick\Access\Principals\PrincipalDirectory;
 use Qiick\ApiKeys\Enums\ApiKeyRevocationReasonEnum;
 
 /**
@@ -243,7 +243,7 @@ test('deactivating the instance service principal revokes the Admin API keys it 
     ['apiKey' => $apiKey] = adminApiKey([ApiKeyScopeEnum::UsersRead->value]);
     $instancePrincipal = Principal::query()->whereKey($apiKey->owner_principal_id)->firstOrFail();
 
-    app(PrincipalDirectory::class)->deactivate($instancePrincipal, DeactivationReasonEnum::Admin);
+    app(PrincipalDirectoryContract::class)->deactivate($instancePrincipal, DeactivationReasonEnum::Admin);
 
     expect($apiKey->refresh()->revoked_at)->not->toBeNull()
         ->and($apiKey->revocationReason())->toBe(ApiKeyRevocationReasonEnum::Owner);

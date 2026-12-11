@@ -18,8 +18,8 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Passport\Passport;
 use LogicException;
+use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\Erasure\AccessEraser;
-use Qiick\Access\Principals\PrincipalDirectory;
 use Qiick\ApiKeys\Erasure\ApiKeysEraser;
 use Qiick\Audit\Erasure\AuditEraser;
 use Qiick\Audit\Models\Activity;
@@ -70,7 +70,7 @@ final class ErasureOrchestratorService
     private const string ERASED_TEXT = '[erased]';
 
     public function __construct(
-        private readonly PrincipalDirectory $principalDirectory,
+        private readonly PrincipalDirectoryContract $principalDirectory,
         private readonly ApiKeysEraser $apiKeysEraser,
         private readonly OutboundEraser $outboundEraser,
         private readonly AccessEraser $accessEraser,
