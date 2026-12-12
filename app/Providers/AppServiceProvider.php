@@ -114,6 +114,7 @@ use Qiick\ApiKeys\TokenCodec;
 use Qiick\ApiKeys\UsageRecorder;
 use Qiick\Audit\Contracts\AuditAnonymiserContract;
 use Qiick\Audit\Models\Activity as ActivityModel;
+use Qiick\HttpBasics\Http\ThrottleRequestsWithRateLimitHeadersMiddleware;
 use Qiick\Outbound\Contracts\WebhookEndpointNoticeRecipientsContract;
 use Qiick\Settings\Contracts\SettingsActorResolverContract;
 use Qiick\Settings\Contracts\SettingsSchemaContract;
@@ -400,8 +401,9 @@ class AppServiceProvider extends ServiceProvider
             foreach (Route::getRoutes()->getRoutes() as $route) {
                 $routeName = $route->getName();
 
+                // Machine endpoint: the IETF RateLimit fields tell clients how to pace token requests.
                 if ($routeName === 'passport.token') {
-                    $route->middleware('throttle:oidc-token');
+                    $route->middleware(ThrottleRequestsWithRateLimitHeadersMiddleware::using('oidc-token'));
                 }
 
                 if (is_string($routeName) && in_array($routeName, $authorizeRouteNames, true)) {

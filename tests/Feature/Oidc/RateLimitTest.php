@@ -19,14 +19,8 @@ beforeEach(function (): void {
     ]);
 });
 
-test('the token endpoint is rate limited by oidc-token', function () {
-    $this->post('/oauth/token', [
-        'grant_type' => 'authorization_code',
-        'client_id' => 'not-a-client',
-        'code' => 'x',
-        'redirect_uri' => TEST_REDIRECT_URI,
-        'code_verifier' => 'verifier',
-    ])->assertUnauthorized();
+test('the token endpoint is rate limited by oidc-token, with the IETF RateLimit fields', function () {
+    $this->freezeSecond();
 
     $this->post('/oauth/token', [
         'grant_type' => 'authorization_code',
@@ -34,7 +28,19 @@ test('the token endpoint is rate limited by oidc-token', function () {
         'code' => 'x',
         'redirect_uri' => TEST_REDIRECT_URI,
         'code_verifier' => 'verifier',
-    ])->assertStatus(429);
+    ])->assertUnauthorized()
+        ->assertHeader('RateLimit-Policy', '"oidc-token";q=1;w=60')
+        ->assertHeader('RateLimit', '"oidc-token";a=0;w=60');
+
+    $this->post('/oauth/token', [
+        'grant_type' => 'authorization_code',
+        'client_id' => 'not-a-client',
+        'code' => 'x',
+        'redirect_uri' => TEST_REDIRECT_URI,
+        'code_verifier' => 'verifier',
+    ])->assertStatus(429)
+        ->assertHeader('Retry-After', '60')
+        ->assertHeader('RateLimit', '"oidc-token";a=0;w=60');
 });
 
 test('the authorize endpoint is rate limited by oidc-authorize', function () {

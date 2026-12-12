@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **API response headers from laravel-http-basics** (Team Leader item 212). The paginated Admin API lists (`/api/v1/users`, `/api/v1/organizations`, `/api/v1/applications`) send an RFC 8288 `Link` header built on `APP_URL` with only the list's filters. `/oauth/token`, `/oauth/introspect`, `/oauth/revoke` and `/oauth/par` send the IETF `RateLimit-Policy` and `RateLimit` fields. Adds the `qiick/laravel-http-basics` dependency.
+
 ### Changed
 
 - **Context-specific password words** (qiick-io/laravel-access#153, NIST SP 800-63B-4 §3.1.1.2). A new password is refused when it spells `signaculum`, `qiick`, the Application Name or the account's own email local part, name or username, with separators, digits and common substitutions. Resets, admin create and edit (UI and API), setup, `signaculum:create-user` and the development seeder check the account whose password is set, never the signed-in admin.

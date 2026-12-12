@@ -22,6 +22,8 @@ Issuer = `APP_URL` / `OIDC_ISSUER` without a trailing slash (`config/oidc.php`).
 | `/oauth/end-session`                | `GET`, `POST`           | RP-initiated logout (`end_session_endpoint`); confirmation when hint missing                                                                                                     |
 | `/oauth/end-session/confirm`        | `POST`                  | User confirmation after the logout interstitial                                                                                                                                  |
 
+`/oauth/token`, `/oauth/introspect`, `/oauth/revoke` and `/oauth/par` send the IETF `RateLimit-Policy` and `RateLimit` fields (draft-ietf-httpapi-ratelimit-headers-12) of their named limiter, for example `RateLimit-Policy: "oidc-token";q=60;w=60`. A `429` keeps `Retry-After`; the `X-RateLimit-*` headers there are deprecated.
+
 Known limitation (`/oauth/authorize` form POST): session cookies use `SameSite=Lax`, so a cross-site RP POST carries no session cookie and the user is asked to sign in again.
 
 ## Discovery fields
