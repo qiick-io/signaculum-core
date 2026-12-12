@@ -491,7 +491,7 @@
             "userCodeTitle": "Gerätecode eingeben",
             "userCodeDescription": "Geben Sie den auf dem Gerät oder in der CLI angezeigten Code ein.",
             "userCodeLabel": "Gerätecode",
-            "userCodePlaceholder": "ABCD-EFGH",
+            "userCodePlaceholder": "z. B. ABCD-EFGH",
             "continue": "Weiter",
             "authorizeTitle": "Gerät autorisieren",
             "authorizeDescription": "Bestätigen Sie, dass dieses Gerät auf Ihr Konto zugreifen darf.",

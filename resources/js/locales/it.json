@@ -496,7 +496,7 @@
             "userCodeTitle": "Inserisci codice dispositivo",
             "userCodeDescription": "Digita il codice mostrato sul dispositivo o nella CLI per continuare.",
             "userCodeLabel": "Codice dispositivo",
-            "userCodePlaceholder": "ABCD-EFGH",
+            "userCodePlaceholder": "es. ABCD-EFGH",
             "continue": "Continua",
             "authorizeTitle": "Autorizza dispositivo",
             "authorizeDescription": "Conferma che questo dispositivo può accedere al tuo account.",
