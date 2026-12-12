@@ -2,26 +2,24 @@
 
 declare(strict_types=1);
 
-use App\Actions\CreateApiKeyAction;
 use App\Actions\AddOrganisationMemberAction;
+use App\Actions\CreateApiKeyAction;
 use App\Actions\DeleteUserAction;
-use App\Enums\OrganisationRoleEnum;
-use Qiick\Audit\Models\Activity;
-use App\Models\ErasureRequest;
-use App\Models\Organisation;
-use App\Models\Principal;
-use Qiick\Access\Enums\DeactivationReasonEnum;
-use Qiick\Outbound\Enums\WebhookDeliveryStatusEnum;
-use Qiick\Outbound\Models\WebhookDelivery;
+use App\Concerns\ProfileValidationRules;
 use App\Data\ApiKeyData;
 use App\Data\LdapSettingsData;
 use App\Enums\ApiErrorCodeEnum;
 use App\Enums\ApiKeyScopeEnum;
 use App\Enums\LdapEncryptionEnum;
+use App\Enums\OrganisationRoleEnum;
 use App\Enums\PermissionEnum;
 use App\Enums\RoleEnum;
 use App\Enums\WebhookEventEnum;
+use App\Models\ErasureRequest;
+use App\Models\Organisation;
 use App\Models\OrganisationMembership;
+use App\Models\Principal;
+use App\Models\Role;
 use App\Models\SigningKey;
 use App\Models\User;
 use App\Models\UserGroup;
@@ -44,16 +42,19 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Fortify;
-use Qiick\Access\Data\ActorContextData;
-use Qiick\Access\Enums\ActorKindEnum;
-use Qiick\Access\EffectivePermissionResolver;
 use Qiick\Access\Contracts\TeamContextContract;
+use Qiick\Access\Data\ActorContextData;
+use Qiick\Access\EffectivePermissionResolver;
+use Qiick\Access\Enums\ActorKindEnum;
+use Qiick\Access\Enums\DeactivationReasonEnum;
 use Qiick\Access\Laravel\AccessContext;
+use Qiick\Audit\Models\Activity;
 use Qiick\Outbound\Delivery\WebhookDeliveryCoordinator;
+use Qiick\Outbound\Enums\WebhookDeliveryStatusEnum;
+use Qiick\Outbound\Models\WebhookDelivery;
 use Qiick\Outbound\Models\WebhookEndpointSecret;
 use Qiick\Outbound\Ssrf\RemoteUrlGuard;
 use Qiick\Standards\Conformance\Support\ConformanceBehaviourProbe;
-use App\Models\Role;
 
 /**
  * Product-owned behaviour hooks for the fleet conformance suite.
@@ -752,4 +753,42 @@ return [
 
         $probe->pass();
     },
+
+    // C80: the admin API's user and organisation lists, as an API client reads them.
+    'apiTimestampPayloads' => static function (): array {
+        $created = adminApiKey([ApiKeyScopeEnum::UsersRead->value, ApiKeyScopeEnum::OrganisationsRead->value]);
+        Organisation::factory()->create();
+
+        return array_map(static function (string $uri) use ($created): array {
+            $request = Request::create($uri, 'GET');
+            $request->headers->set('Authorization', 'Bearer '.$created['plain']);
+            $request->headers->set('Accept', 'application/json');
+            $response = app(HttpKernel::class)->handle($request);
+
+            if ($response->getStatusCode() !== 200) {
+                throw new RuntimeException("{$uri} did not answer 200: ".$response->getStatusCode());
+            }
+
+            return json_decode((string) $response->getContent(), true, 512, JSON_THROW_ON_ERROR);
+        }, ['/api/v1/users', '/api/v1/organizations']);
+    },
+
+    // C81: the locales offered in profile settings, which SetLocaleMiddleware emits in Content-Language.
+    'publicLanguageTags' => static fn (): array => [
+        ...array_keys((array) config('i18n.available_locales')),
+        (string) config('app.locale'),
+        (string) config('app.fallback_locale'),
+    ],
+
+    // C82: the shared profile trait's time zone rule, used by the profile settings and first-owner requests.
+    'timeZoneRules' => static fn (): mixed => (new class
+    {
+        use ProfileValidationRules;
+
+        /** @return array<string, mixed> */
+        public function exposedProfileRules(): array
+        {
+            return $this->profileRules();
+        }
+    })->exposedProfileRules()['timezone'],
 ];
