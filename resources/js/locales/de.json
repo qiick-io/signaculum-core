@@ -62,7 +62,8 @@
         "close": "Schließen",
         "confirm": "Bestätigen",
         "edit": "Bearbeiten",
-        "export": "Exportieren"
+        "export": "Exportieren",
+        "emailAddressPlaceholder": "z. B. email@example.com"
     },
     "confirmDestructive": {
         "typeToConfirm": "Tippe „{{name}}“ zur Bestätigung"
@@ -192,7 +193,7 @@
             },
             "loginMaxAttempts": "Max. Login-Versuche pro Minute",
             "name": "Name",
-            "passwordPolicy": "Passwortsicherheit",
+            "passwordPolicy": "Passwortrichtlinie",
             "reportBugUrl": "URL für Bug melden",
             "reportBugUrlHint": "Leer lassen, um den Issue-Tracker von Signaculum zu verwenden.",
             "reportingDescription": "Optionale Links für Problem-, Bug- und Fehlermeldungen",
@@ -239,7 +240,6 @@
                 },
                 "pageDescription": "Passe die E-Mails dieser Instanz an."
             },
-            "passwordPolicy": "Passwortrichtlinie",
             "passwordPolicyStrong": "Stark (NIST SP 800-63B-4)",
             "passwordPolicyHint": "Keine Zusammensetzungsregeln: Länge und eine Sperrliste häufiger Passwörter schützen die Konten. Kürzere Richtlinien erfordern bei jeder Passwortanmeldung einen zweiten Faktor, den Signaculum noch nicht erzwingt.",
             "passwordRejectCompromised": "In bekannten Datenlecks gefundene Passwörter ablehnen",
@@ -378,7 +378,8 @@
             "formDescription": "Ereignisse abonnieren und signierte POSTs empfangen. Bevorzuge öffentliche HTTPS-URLs.",
             "url": "Endpunkt-URL",
             "urlDescription": "Exakte URL für POSTs. Private und Loopback-Hosts werden abgelehnt, außer die Einstellung oben ist aktiv.",
-            "events": "Ereignisse"
+            "events": "Ereignisse",
+            "urlPlaceholder": "z. B. https://example.com/hooks/signaculum"
         },
         "mail": {
             "breadcrumb": "E-Mail",
@@ -601,7 +602,8 @@
             "code": "Anmeldecode",
             "verify": "Anmelden",
             "resend": "Code erneut senden",
-            "backToLogin": "Zurück zur Passwort-Anmeldung"
+            "backToLogin": "Zurück zur Passwort-Anmeldung",
+            "codePlaceholder": "z. B. 123456"
         }
     },
     "admin": {
@@ -1030,7 +1032,9 @@
             "saveBranding": "Branding speichern",
             "requireMfa": "Mitglieder müssen die Zwei-Faktor-Authentifizierung nutzen",
             "requireMfaHint": "Mitglieder ohne TOTP oder Passkey werden zur Sicherheit geleitet, bevor sie eine Anwendung autorisieren können. Signaculum behauptet MFA in amr oder acr nie, wenn kein zweiter Faktor verwendet wurde.",
-            "requireMfaRevokesTokens": "Beim Aktivieren werden die Access- und Refresh-Tokens aller Mitglieder widerrufen und sie von verbundenen Apps abgemeldet, die Back-Channel-Logout unterstützen. Front-Channel-Logout braucht den Browser jedes Mitglieds; Apps ohne Back-Channel-Logout-URI behalten ihre eigene Sitzung bis zum Ablauf. Mitglieder müssen sich erneut mit einem zweiten Faktor anmelden."
+            "requireMfaRevokesTokens": "Beim Aktivieren werden die Access- und Refresh-Tokens aller Mitglieder widerrufen und sie von verbundenen Apps abgemeldet, die Back-Channel-Logout unterstützen. Front-Channel-Logout braucht den Browser jedes Mitglieds; Apps ohne Back-Channel-Logout-URI behalten ihre eigene Sitzung bis zum Ablauf. Mitglieder müssen sich erneut mit einem zweiten Faktor anmelden.",
+            "brandColorPlaceholder": "z. B. #A24A7B",
+            "brandColorDarkPlaceholder": "z. B. #DC77AD"
         },
         "accept": {
             "head": "Organisationseinladung",
@@ -1072,7 +1076,9 @@
         "selected": "Ausgewählt",
         "sheetDescription": "Wählen Sie ein Feld und dann seine Werte. Änderungen gelten sofort.",
         "timeRange": "Zeitraum",
-        "to": "Bis"
+        "to": "Bis",
+        "selectedValues_one": "{{count}} ausgewählt",
+        "selectedValues_other": "{{count}} ausgewählt"
     },
     "apiKeys": {
         "form": {
@@ -1086,14 +1092,24 @@
             "expiresAtDescription": "Der Schlüssel funktioniert ab diesem Zeitpunkt nicht mehr. Wählen Sie ein Ablaufdatum innerhalb von {{maximum}} Tagen.",
             "ipAllowlist": "Erlaubte IP-Adressen",
             "ipAllowlistDescription": "Adressen oder CIDR-Bereiche, durch Kommas getrennt. Anfragen von anderen Adressen werden abgelehnt.",
-            "ipAllowlistPlaceholder": "203.0.113.4, 10.0.0.0/8",
+            "ipAllowlistPlaceholder": "z. B. 203.0.113.4, 10.0.0.0/8",
             "rateLimit": "Anfragen pro Minute",
             "rateLimitDescription": "Anfragen über diesem Limit werden bis zum Ende der Minute mit 429 abgelehnt.",
             "role": "Rolle",
             "selectRole": "Rolle auswählen",
             "create": "API-Schlüssel erstellen",
             "createDescription": "Benennen Sie den Schlüssel nach dem Client, der ihn verwendet, legen Sie seine Berechtigungen fest und wählen Sie ein Ablaufdatum innerhalb von {{maximum}} Tagen.",
-            "expiryUnavailableTime": "Diese Uhrzeit gibt es in Ihrer Zeitzone nicht. Wählen Sie eine andere Uhrzeit."
+            "expiryUnavailableTime": "Diese Uhrzeit gibt es in Ihrer Zeitzone nicht. Wählen Sie eine andere Uhrzeit.",
+            "sections": {
+                "keyDetails": "Schlüsseldetails",
+                "permissions": "Berechtigungen",
+                "expiry": "Ablauf",
+                "restrictions": "Einschränkungen"
+            },
+            "nameHelpLabel": "Hilfe zum Schlüsselnamen",
+            "expiresAtHelpLabel": "Hilfe zum Ablaufdatum",
+            "ipAllowlistHelpLabel": "Hilfe zu erlaubten IP-Adressen",
+            "rateLimitHelpLabel": "Hilfe zur Anfragerate"
         },
         "scopes": {
             "legend": "Berechtigungen",
@@ -1102,7 +1118,12 @@
             "unavailable": "Mit Ihrem Konto können Sie keinen Zugriff auf diese Ressource gewähren.",
             "unavailableLevel": "Die gewählte Zugriffsstufe ist nicht verfügbar. Wählen Sie eine andere Stufe.",
             "read": "Lesen",
-            "write": "Schreiben"
+            "write": "Schreiben",
+            "helpLabel": "Hilfe zu Berechtigungen",
+            "setAll": "Alle setzen auf",
+            "setAllPlaceholder": "Stufe wählen",
+            "maximum": "Maximal verfügbar",
+            "maximumAvailable": "Höchste gewährbare Stufe: {{level}}."
         },
         "secret": {
             "createdTitle": "Schlüssel für „{{name}}“ kopieren",
@@ -1144,8 +1165,8 @@
             "confirm": "Widerrufen"
         },
         "effectiveAccess": {
-            "loading": "Berechtigungen dieses Schlüssels werden geprüft…",
-            "unavailable": "Die Berechtigungen dieses Schlüssels konnten nicht geprüft werden."
+            "loading": "Zugriff wird geprüft…",
+            "unavailable": "Der Zugriff konnte nicht geprüft werden."
         },
         "detail": {
             "title": "Details zum API-Schlüssel"
@@ -1270,7 +1291,9 @@
     "dataTable": {
         "filters": "Filter",
         "activeFilters_one": "{{count}} aktiver Filter",
-        "activeFilters_other": "{{count}} aktive Filter"
+        "activeFilters_other": "{{count}} aktive Filter",
+        "selectedRows_one": "{{count}} ausgewählt",
+        "selectedRows_other": "{{count}} ausgewählt"
     },
     "notifications": {
         "title": "Benachrichtigungen",

@@ -55,7 +55,9 @@ export default function EmailCodeLogin({ email = '', status }: Props) {
                                 required
                                 autoFocus
                                 maxLength={6}
-                                placeholder="000000"
+                                placeholder={t(
+                                    'auth.emailCode.codePlaceholder',
+                                )}
                             />
                             <InputError message={errors.code ?? errors.email} />
                         </div>

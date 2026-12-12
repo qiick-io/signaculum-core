@@ -262,7 +262,9 @@ export default function OrganisationSettings({
                                                 id="brand_color"
                                                 name="brand_color"
                                                 type="text"
-                                                placeholder="#A24A7B"
+                                                placeholder={t(
+                                                    'organisations.settings.brandColorPlaceholder',
+                                                )}
                                                 defaultValue={
                                                     organisation.brand_color ??
                                                     ''
@@ -289,7 +291,9 @@ export default function OrganisationSettings({
                                                 id="brand_color_dark"
                                                 name="brand_color_dark"
                                                 type="text"
-                                                placeholder="#DC77AD"
+                                                placeholder={t(
+                                                    'organisations.settings.brandColorDarkPlaceholder',
+                                                )}
                                                 defaultValue={
                                                     organisation.brand_color_dark ??
                                                     ''

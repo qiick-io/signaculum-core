@@ -87,7 +87,7 @@ export function useFilterValueText(): (
 
         if (Array.isArray(value)) {
             return value.length > 2
-                ? t('common.selectedCount', { count: value.length })
+                ? t('filterBar.selectedValues', { count: value.length })
                 : value
                       .map((item) => optionLabel(definition, item, labels))
                       .join(', ');

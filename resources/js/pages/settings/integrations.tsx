@@ -342,7 +342,9 @@ export default function InstanceWebhooksPage({
                                                 defaultValue={
                                                     editing?.url ?? ''
                                                 }
-                                                placeholder="https://example.com/hooks/signaculum"
+                                                placeholder={t(
+                                                    'settings.webhooks.urlPlaceholder',
+                                                )}
                                             />
                                             <FieldDescription>
                                                 {t(
