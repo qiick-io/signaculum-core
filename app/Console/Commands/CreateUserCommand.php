@@ -7,6 +7,7 @@ namespace App\Console\Commands;
 use App\Actions\CreateUserAction;
 use App\Enums\RoleEnum;
 use App\Models\Role;
+use App\Models\User;
 use App\Services\Authorization\SuperAdminGuardService;
 use App\Services\InitialSuperAdminPasswordService;
 use App\Services\SetupTokenService;
@@ -16,7 +17,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password;
+use Qiick\Access\Passwords\PasswordPolicyService;
 use Qiick\Access\Resources\ResourceRoleWriteContextService;
 
 use function Laravel\Prompts\password;
@@ -98,7 +99,7 @@ final class CreateUserCommand extends Command
             'first_name' => ['required', 'string', 'max:255'],
             'last_name' => ['nullable', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', Password::default()],
+            'password' => ['required', 'string', app(PasswordPolicyService::class)->forAccount(User::passwordOwner((string) $input['first_name'], $input['last_name'], $input['email']))],
             'role' => ['required', 'string', Rule::in($roles)],
         ]);
 

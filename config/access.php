@@ -192,4 +192,9 @@ return [
         ],
     ],
 
+    'passwords' => [
+        // Product words a password may not be built from (NIST SP 800-63B-4 context-specific words).
+        'context_words' => ['signaculum', 'qiick'],
+    ],
+
 ];

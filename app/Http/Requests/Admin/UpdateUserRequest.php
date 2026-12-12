@@ -10,8 +10,8 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\Validator;
+use Qiick\Access\Passwords\PasswordPolicyService;
 
 /**
  * Validates an IdP user edit from the admin drawer. Empty password keeps the current hash.
@@ -50,7 +50,7 @@ final class UpdateUserRequest extends FormRequest
             'last_name' => ['nullable', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', Rule::unique(User::class)->ignore($user->id)],
             'username' => $this->usernameRules($user->id),
-            'password' => ['nullable', 'string', Password::default()],
+            'password' => ['nullable', 'string', app(PasswordPolicyService::class)->forAccount(User::passwordOwner($this->input('first_name'), $this->input('last_name'), $this->input('email'), $this->input('username')))],
         ];
     }
 

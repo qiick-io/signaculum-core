@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "8fcfe2bb9566dc0415ad7336bffe996b",
+    "content-hash": "057d9ba293d259c1522f661634408367",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -4911,12 +4911,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-access.git",
-                "reference": "3ff9aa3989c0145b9b450e1e7b7771d510f509d6"
+                "reference": "571cf0f79aefc4aa02968774e264f7a9b0e8dd22"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-access/zipball/3ff9aa3989c0145b9b450e1e7b7771d510f509d6",
-                "reference": "3ff9aa3989c0145b9b450e1e7b7771d510f509d6",
+                "url": "https://api.github.com/repos/qiick-io/laravel-access/zipball/571cf0f79aefc4aa02968774e264f7a9b0e8dd22",
+                "reference": "571cf0f79aefc4aa02968774e264f7a9b0e8dd22",
                 "shasum": ""
             },
             "require": {
@@ -4977,8 +4977,8 @@
                 "issues": "https://github.com/qiick-io/laravel-access/issues",
                 "source": "https://github.com/qiick-io/laravel-access"
             },
-            "time": "2026-12-11T17:20:13+00:00",
-            "published-time": "2026-12-11T17:20:18+00:00"
+            "time": "2026-12-12T09:39:05+00:00",
+            "published-time": "2026-12-12T09:39:09+00:00"
         },
         {
             "name": "qiick/laravel-api-keys",

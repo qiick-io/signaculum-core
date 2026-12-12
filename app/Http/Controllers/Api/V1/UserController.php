@@ -15,7 +15,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\Rules\Password;
+use Qiick\Access\Passwords\PasswordPolicyService;
 
 /**
  * Admin REST API: users list/show/create/update/deactivate/reset 2FA.
@@ -64,7 +64,7 @@ final class UserController extends Controller
             'first_name' => ['required', 'string', 'max:255'],
             'last_name' => ['nullable', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', Password::defaults()],
+            'password' => ['required', 'string', app(PasswordPolicyService::class)->forAccount(User::passwordOwner($request->input('first_name'), $request->input('last_name'), $request->input('email')))],
             'timezone' => ['nullable', 'string', 'timezone:all'],
         ]);
 
@@ -92,7 +92,7 @@ final class UserController extends Controller
             'first_name' => ['required', 'string', 'max:255'],
             'last_name' => ['nullable', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email,'.$user->getKey()],
-            'password' => ['nullable', 'string', Password::defaults()],
+            'password' => ['nullable', 'string', app(PasswordPolicyService::class)->forAccount(User::passwordOwner($request->input('first_name'), $request->input('last_name'), $request->input('email'), $user->username))],
             'timezone' => ['nullable', 'string', 'timezone:all'],
         ]);
 
