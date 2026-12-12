@@ -1,6 +1,6 @@
 import { Form, Head } from '@inertiajs/react';
 import { useTranslation } from 'react-i18next';
-import PasswordInput from '@/components/password-input';
+import { PasswordInput } from '@/components/password-input';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';

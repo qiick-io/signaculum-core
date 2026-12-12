@@ -67,6 +67,8 @@ class HandleInertiaRequests extends Middleware
             'instanceSettings' => ['reportBugUrl' => $settings->reportBugUrl()],
             // Shown under every new-password field (qiick/laravel-access policy guidance).
             'passwordGuidance' => fn (): string => $settings->passwordGuidance(),
+            // The policy minimum behind that hint, for the strength meter's "meets the policy" line.
+            'passwordMinLength' => fn (): int => $settings->passwordPolicy()->minLength(),
             'appVersion' => $appVersion,
             'appBuild' => $buildId === null ? null : [
                 'id' => $buildId,

@@ -1,9 +1,9 @@
 // Source: https://github.com/qiick-io/instituta-core/pull/480
-import { Form, Head, useHttp, usePage } from '@inertiajs/react';
+import { Form, Head, useHttp } from '@inertiajs/react';
 import i18n from 'i18next';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import PasswordInput from '@/components/password-input';
+import { PasswordInput } from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import {
     Field,
@@ -125,7 +125,6 @@ function FirstOwnerForm({
     passwordRules: string;
 }) {
     const { t } = useTranslation();
-    const { passwordGuidance } = usePage().props;
 
     return (
         <Form
@@ -176,8 +175,8 @@ function FirstOwnerForm({
                         label={t('common.password')}
                         type="password"
                         autoComplete="new-password"
+                        isNewPassword
                         passwordRules={passwordRules}
-                        description={passwordGuidance}
                         error={errors.password}
                         isRequired
                     />
@@ -213,6 +212,7 @@ function SetupField({
     defaultValue,
     description,
     isRequired,
+    isNewPassword,
 }: {
     name: string;
     label: string;
@@ -223,6 +223,8 @@ function SetupField({
     defaultValue?: string;
     description?: string;
     isRequired?: boolean;
+    /** The password the owner chooses: the shared strength meter and guidance. */
+    isNewPassword?: boolean;
 }) {
     const describedBy = [
         description ? `${name}-description` : undefined,
@@ -246,7 +248,11 @@ function SetupField({
                 {isRequired && ' *'}
             </FieldLabel>
             {type === 'password' ? (
-                <PasswordInput {...inputProps} passwordrules={passwordRules} />
+                <PasswordInput
+                    {...inputProps}
+                    passwordrules={passwordRules}
+                    isNewPassword={isNewPassword}
+                />
             ) : type === 'email' ? (
                 <Input {...inputProps} type="email" spellCheck={false} />
             ) : (
