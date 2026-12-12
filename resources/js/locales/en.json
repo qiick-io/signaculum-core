@@ -9,11 +9,13 @@
         "toggleSidebar": "Toggle sidebar",
         "loading": "Loading",
         "notifications": "Notifications",
-        "notificationsUnread": "Notifications, {{count}} unread",
+        "notificationsUnread_one": "Notifications, {{count}} unread",
+        "notificationsUnread_other": "Notifications, {{count}} unread",
         "scrollableContent": "Scrollable content",
         "scrollableTable": "Scrollable table",
         "search": "Search",
-        "unreadCount": "{{count}} unread"
+        "unreadCount_one": "{{count}} unread",
+        "unreadCount_other": "{{count}} unread"
     },
     "ai": {
         "fabDescription": "Quick assistant drawer. Open the full page for history.",
@@ -41,11 +43,13 @@
         "online": "Online",
         "pageOf": "Page {{page}} of {{total}}",
         "pageRange": "{{from}}–{{to}} of {{total}}",
-        "perPageOption": "{{count}} / page",
+        "perPageOption_one": "{{count}} / page",
+        "perPageOption_other": "{{count}} / page",
         "rowsPerPage": "Rows per page",
         "save": "Save",
         "saved": "Saved",
-        "selectedCount": "{{count}} selected",
+        "selectedCount_one": "{{count}} selected",
+        "selectedCount_other": "{{count}} selected",
         "email": "Email",
         "password": "Password",
         "create": "Create",
@@ -68,10 +72,7 @@
             "select": "Select {{name}}"
         },
         "loadMore": "Load more",
-        "loading": "Loading…",
-        "tags": {
-            "moreTags": "{{count}} more tags"
-        }
+        "loading": "Loading…"
     },
     "home": {
         "applications": {
@@ -467,7 +468,8 @@
     "userMenu": {
         "accessibility": "Accessibility",
         "accessibilityOff": "Off",
-        "accessibilityOnCount": "{{count}} on",
+        "accessibilityOnCount_one": "{{count}} on",
+        "accessibilityOnCount_other": "{{count}} on",
         "appearance": "Appearance",
         "highContrast": "High contrast",
         "language": "Language",
@@ -664,7 +666,8 @@
             "newApplication": "New application",
             "searchPlaceholder": "Search applications…",
             "sortBy": "Sort by",
-            "redirectUriCount": "{{count}} redirect URIs",
+            "redirectUriCount_one": "{{count}} redirect URI",
+            "redirectUriCount_other": "{{count}} redirect URIs",
             "columns": {
                 "created": "Created",
                 "updated": "Updated",

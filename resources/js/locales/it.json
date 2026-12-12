@@ -9,11 +9,15 @@
         "toggleSidebar": "Attiva/disattiva barra laterale",
         "loading": "Caricamento",
         "notifications": "Notifiche",
-        "notificationsUnread": "Notifiche, {{count}} non lette",
+        "notificationsUnread_one": "Notifiche, {{count}} non letta",
+        "notificationsUnread_many": "Notifiche, {{count}} non lette",
+        "notificationsUnread_other": "Notifiche, {{count}} non lette",
         "scrollableContent": "Contenuto scorrevole",
         "scrollableTable": "Tabella scorrevole",
         "search": "Cerca",
-        "unreadCount": "{{count}} non lette"
+        "unreadCount_one": "{{count}} non letto",
+        "unreadCount_many": "{{count}} non letti",
+        "unreadCount_other": "{{count}} non letti"
     },
     "ai": {
         "fabDescription": "Drawer rapido dell'assistente. Apri la pagina completa per la cronologia.",
@@ -41,11 +45,15 @@
         "online": "Online",
         "pageOf": "Pagina {{page}} di {{total}}",
         "pageRange": "{{from}}–{{to}} di {{total}}",
-        "perPageOption": "{{count}} / pagina",
+        "perPageOption_one": "{{count}} / pagina",
+        "perPageOption_many": "{{count}} / pagina",
+        "perPageOption_other": "{{count}} / pagina",
         "rowsPerPage": "Righe per pagina",
         "save": "Salva",
         "saved": "Salvato",
-        "selectedCount": "{{count}} selezionati",
+        "selectedCount_one": "{{count}} selezionato",
+        "selectedCount_many": "{{count}} selezionati",
+        "selectedCount_other": "{{count}} selezionati",
         "email": "Email",
         "password": "Password",
         "create": "Crea",
@@ -68,10 +76,7 @@
             "select": "Seleziona {{name}}"
         },
         "loadMore": "Carica altri",
-        "loading": "Caricamento…",
-        "tags": {
-            "moreTags": "{{count}} altri tag"
-        }
+        "loading": "Caricamento…"
     },
     "home": {
         "applications": {
@@ -467,7 +472,9 @@
     "userMenu": {
         "accessibility": "Accessibilità",
         "accessibilityOff": "Off",
-        "accessibilityOnCount": "{{count}} attive",
+        "accessibilityOnCount_one": "{{count}} attiva",
+        "accessibilityOnCount_many": "{{count}} attive",
+        "accessibilityOnCount_other": "{{count}} attive",
         "appearance": "Aspetto",
         "highContrast": "Alto contrasto",
         "language": "Lingua",
@@ -664,7 +671,9 @@
             "newApplication": "Nuova applicazione",
             "searchPlaceholder": "Cerca applicazioni…",
             "sortBy": "Ordina per",
-            "redirectUriCount": "{{count}} URI di redirect",
+            "redirectUriCount_one": "{{count}} URI di redirect",
+            "redirectUriCount_many": "{{count}} URI di redirect",
+            "redirectUriCount_other": "{{count}} URI di redirect",
             "columns": {
                 "created": "Creata",
                 "updated": "Aggiornata",
@@ -1042,6 +1051,7 @@
     },
     "filterBar": {
         "activeCount_one": "{{count}} filtro attivo",
+        "activeCount_many": "{{count}} filtri attivi",
         "activeCount_other": "{{count}} filtri attivi",
         "activeFilters": "Filtri attivi",
         "apply": "Applica",
@@ -1128,6 +1138,7 @@
             "rotate": "Ruota {{name}}",
             "revoke": "Revoca {{name}}",
             "morePermissions_one": "{{count}} altro permesso",
+            "morePermissions_many": "{{count}} altri permessi",
             "morePermissions_other": "{{count}} altri permessi"
         },
         "status": {
@@ -1267,6 +1278,7 @@
     "dataTable": {
         "filters": "Filtri",
         "activeFilters_one": "{{count}} filtro attivo",
+        "activeFilters_many": "{{count}} filtri attivi",
         "activeFilters_other": "{{count}} filtri attivi"
     },
     "notifications": {

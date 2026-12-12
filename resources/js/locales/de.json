@@ -9,11 +9,13 @@
         "toggleSidebar": "Seitenleiste umschalten",
         "loading": "Wird geladen",
         "notifications": "Benachrichtigungen",
-        "notificationsUnread": "Benachrichtigungen, {{count}} ungelesen",
+        "notificationsUnread_one": "Benachrichtigungen, {{count}} ungelesen",
+        "notificationsUnread_other": "Benachrichtigungen, {{count}} ungelesen",
         "scrollableContent": "Scrollbarer Inhalt",
         "scrollableTable": "Scrollbare Tabelle",
         "search": "Suchen",
-        "unreadCount": "{{count}} ungelesen"
+        "unreadCount_one": "{{count}} ungelesen",
+        "unreadCount_other": "{{count}} ungelesen"
     },
     "ai": {
         "fabDescription": "Schnelle Assistenten-Schublade. Öffnen Sie die Vollseite für den Verlauf.",
@@ -41,11 +43,13 @@
         "online": "Online",
         "pageOf": "Seite {{page}} von {{total}}",
         "pageRange": "{{from}}–{{to}} von {{total}}",
-        "perPageOption": "{{count}} / Seite",
+        "perPageOption_one": "{{count}} / Seite",
+        "perPageOption_other": "{{count}} / Seite",
         "rowsPerPage": "Zeilen pro Seite",
         "save": "Speichern",
         "saved": "Gespeichert",
-        "selectedCount": "{{count}} ausgewählt",
+        "selectedCount_one": "{{count}} ausgewählt",
+        "selectedCount_other": "{{count}} ausgewählt",
         "email": "E-Mail",
         "password": "Passwort",
         "create": "Erstellen",
@@ -68,10 +72,7 @@
             "select": "{{name}} auswählen"
         },
         "loadMore": "Mehr laden",
-        "loading": "Laden…",
-        "tags": {
-            "moreTags": "{{count}} weitere Tags"
-        }
+        "loading": "Laden…"
     },
     "home": {
         "applications": {
@@ -467,7 +468,8 @@
     "userMenu": {
         "accessibility": "Barrierefreiheit",
         "accessibilityOff": "Aus",
-        "accessibilityOnCount": "{{count}} an",
+        "accessibilityOnCount_one": "{{count}} an",
+        "accessibilityOnCount_other": "{{count}} an",
         "appearance": "Darstellung",
         "highContrast": "Hoher Kontrast",
         "language": "Sprache",
@@ -664,7 +666,8 @@
             "newApplication": "Neue Anwendung",
             "searchPlaceholder": "Anwendungen suchen…",
             "sortBy": "Sortieren nach",
-            "redirectUriCount": "{{count}} Redirect-URIs",
+            "redirectUriCount_one": "{{count}} Redirect-URI",
+            "redirectUriCount_other": "{{count}} Redirect-URIs",
             "columns": {
                 "created": "Erstellt",
                 "updated": "Aktualisiert",
