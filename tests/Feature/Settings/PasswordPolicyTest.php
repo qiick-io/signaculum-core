@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Actions\CreateUserAction;
+use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\UpdateUserAction;
 use App\Models\User;
 use App\Services\SettingsRepositoryService;
@@ -251,3 +252,37 @@ it('records the breach check state in the settings audit', function () {
         ->and($changes[1]->attribute_changes['old']['breach_check'])->toBeTrue()
         ->and($changes[1]->attribute_changes['attributes']['breach_check'])->toBeFalse();
 });
+
+it('refuses the product words and the current Application Name, and accepts a passphrase that only contains one', function () {
+    $isAllowed = fn (string $password): bool => validator(['password' => $password], ['password' => Password::defaults()])->passes();
+
+    expect($isAllowed('SiGnAcUlUm-2026-2027'))->toBeFalse()
+        ->and($isAllowed('QIICK-2026-2027-!!'))->toBeFalse()
+        ->and($isAllowed('Signaculum2026!harbour'))->toBeTrue()
+        ->and($isAllowed('harbour_lights_2026'))->toBeTrue();
+
+    app(SettingsRepositoryService::class)->save(['app_name' => 'Harbour Lights']);
+
+    expect($isAllowed('harbour_lights_2026'))->toBeFalse();
+});
+
+it('checks the new account\'s words when an admin creates a user, never the admin\'s', function () {
+    $admin = User::factory()->instanceAdmin()->create(['first_name' => 'Margaret', 'last_name' => 'Hamilton']);
+    $payload = ['first_name' => 'Grace', 'last_name' => 'Hopper', 'email' => 'grace@example.com'];
+
+    $this->actingAs($admin)->post(route('admin.users.store'), [...$payload, 'password' => 'Grace-Hopper-1906!'])
+        ->assertSessionHasErrors(['password' => __('access::passwords.context_specific')]);
+    $this->actingAs($admin)->post(route('admin.users.store'), [...$payload, 'password' => 'Margaret-Hamilton-1936'])
+        ->assertSessionHasNoErrors();
+});
+
+it('checks the password owner in writers outside a form request', function (Closure $write) {
+    expect(fn () => DB::transaction(fn () => $write('Harbourmaster-2026!')))
+        ->toThrow(ValidationException::class, __('access::passwords.context_specific'));
+})->with([
+    'a reset, for the account the broker resolved' => [fn (string $password) => app(ResetUserPassword::class)
+        ->reset(User::factory()->create(['first_name' => 'Harbourmaster']), ['password' => $password, 'password_confirmation' => $password])],
+    'user creation' => [fn (string $password) => app(CreateUserAction::class)->execute('Harbourmaster', null, 'grace@example.com', $password)],
+    'an edit, with the new name' => [fn (string $password) => app(UpdateUserAction::class)
+        ->execute($user = User::factory()->create(), 'Harbourmaster', null, $user->email, $password)],
+]);

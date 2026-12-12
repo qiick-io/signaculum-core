@@ -10,7 +10,7 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password;
+use Qiick\Access\Passwords\PasswordPolicyService;
 
 /**
  * Validates a new IdP user from the admin create drawer.
@@ -42,7 +42,7 @@ final class StoreUserRequest extends FormRequest
             'last_name' => ['nullable', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', Rule::unique(User::class)],
             'username' => $this->usernameRules(),
-            'password' => ['required', 'string', Password::default()],
+            'password' => ['required', 'string', app(PasswordPolicyService::class)->forAccount(User::passwordOwner($this->input('first_name'), $this->input('last_name'), $this->input('email'), $this->input('username')))],
         ];
     }
 }

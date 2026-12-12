@@ -8,6 +8,7 @@ use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
 use App\Data\FirstOwnerData;
 use App\Data\OrganisationData;
+use App\Models\User;
 use App\Rules\ReservedOrganisationSlugRule;
 use App\Services\SetupTokenService;
 use Illuminate\Support\Str;
@@ -44,7 +45,7 @@ final class StoreFirstOwnerRequest extends ValidateSetupLinkRequest
             'first_name' => $this->nameRules(),
             'last_name' => ['nullable', 'string', 'max:255'],
             'email' => $this->emailRules(),
-            'password' => $this->passwordRules(),
+            'password' => $this->passwordRules(User::passwordOwner($this->input('first_name'), $this->input('last_name'), $this->input('email'))),
         ];
     }
 
@@ -52,13 +53,13 @@ final class StoreFirstOwnerRequest extends ValidateSetupLinkRequest
     {
         return new FirstOwnerData(
             organisation: new OrganisationData(
-                name: $this->string('organisation_name')->toString(),
-                slug: $this->string('organisation_slug')->toString(),
+                name: $this->input('organisation_name'),
+                slug: $this->input('organisation_slug'),
             ),
-            firstName: $this->string('first_name')->toString(),
-            lastName: $this->filled('last_name') ? $this->string('last_name')->toString() : null,
-            email: $this->string('email')->toString(),
-            password: $this->string('password')->toString(),
+            firstName: $this->input('first_name'),
+            lastName: $this->filled('last_name') ? $this->input('last_name') : null,
+            email: $this->input('email'),
+            password: $this->input('password'),
         );
     }
 }

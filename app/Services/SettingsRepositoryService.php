@@ -251,7 +251,8 @@ final class SettingsRepositoryService
     }
 
     /**
-     * The package rule for the saved policy, registered as `Password::defaults()`.
+     * The package rule for the saved policy, registered as `Password::defaults()`. The
+     * Application Name is a context word because admins can change it at runtime.
      */
     public function passwordRule(): Password
     {
@@ -259,6 +260,7 @@ final class SettingsRepositoryService
             $this->passwordPolicy(),
             $this->rejectsCompromisedPasswords(),
             self::IS_SECOND_FACTOR_CHALLENGED_AT_PASSWORD_SIGN_IN,
+            [$this->appName()],
         );
     }
 

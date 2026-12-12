@@ -50,7 +50,7 @@ final class UpdateUserAction
 
         // Every caller (drawer, API) validates too; the action hashes explicitly so the `hashed`
         // cast never stores a caller's value as it is.
-        $passwordHash = $password === null ? null : $this->passwordPolicy->validatedHash($password);
+        $passwordHash = $password === null ? null : $this->passwordPolicy->validatedHash($password, User::passwordOwner($firstName, $lastName, $email, $hasUsername ? $username : $user->username));
 
         // Under the user lock, refused once the account's erasure began (#220): a webhook queued
         // after the outbound step would keep the person's email past the erasure.

@@ -46,7 +46,7 @@ class CreateSuperAdminSeeder extends Seeder
         }
 
         try {
-            $passwordHash = $passwordPolicy->validatedHash((string) $passwordValue);
+            $passwordHash = $passwordPolicy->validatedHash((string) $passwordValue, User::passwordOwner((string) config('super_admin.first_name'), (string) config('super_admin.last_name'), (string) config('super_admin.email')));
         } catch (ValidationException $exception) {
             $this->command?->warn('Skipped the initial super-admin: '.implode(' ', $exception->validator->errors()->all()));
 
