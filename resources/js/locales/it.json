@@ -196,7 +196,7 @@
             },
             "loginMaxAttempts": "Tentativi di login massimi al minuto",
             "name": "Nome",
-            "passwordPolicy": "Sicurezza password",
+            "passwordPolicy": "Criterio password",
             "reportBugUrl": "URL segnalazione bug",
             "reportBugUrlHint": "Lascia vuoto per usare il tracker delle issue di Signaculum.",
             "reportingDescription": "Link opzionali per segnalare problemi, bug ed errori",
@@ -243,7 +243,6 @@
                 },
                 "pageDescription": "Personalizza le email inviate da questa istanza."
             },
-            "passwordPolicy": "Criterio password",
             "passwordPolicyStrong": "Forte (NIST SP 800-63B-4)",
             "passwordPolicyHint": "Nessuna regola di composizione: lunghezza e una lista di password comuni proteggono gli account. Criteri più brevi richiedono un secondo fattore a ogni accesso con password, che Signaculum non impone ancora.",
             "passwordRejectCompromised": "Rifiuta password presenti in breach note",
@@ -1292,5 +1291,18 @@
         "markAllRead": "Segna tutte come lette",
         "markRead": "Segna come letta",
         "markUnread": "Segna come non letta"
+    },
+    "passwordInput": {
+        "show": "Mostra password",
+        "hide": "Nascondi password",
+        "generate": "Genera una password casuale",
+        "strength": "Robustezza della password",
+        "levels": {
+            "weak": "Debole",
+            "medium": "Media",
+            "strong": "Forte"
+        },
+        "meetsPolicy": "Rispetta la policy delle password.",
+        "belowPolicy": "Continua per rispettare la policy delle password."
     }
 }

@@ -1,7 +1,7 @@
-import { useForm, usePage } from '@inertiajs/react';
+import { useForm } from '@inertiajs/react';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import PasswordInput from '@/components/password-input';
+import { PasswordInput } from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import {
     DrawerBody,
@@ -53,7 +53,6 @@ export function UserFormDrawer({
     onSuccess,
 }: UserFormDrawerProps) {
     const { t } = useTranslation();
-    const { passwordGuidance } = usePage().props;
     const form = useForm({ ...EMPTY_USER_FORM });
     const isCreate = editing === null;
 
@@ -249,6 +248,7 @@ export function UserFormDrawer({
                             </FieldLabel>
                             <PasswordInput
                                 id="user_password"
+                                isNewPassword
                                 value={form.data.password}
                                 onChange={(event) =>
                                     form.setData('password', event.target.value)
@@ -261,13 +261,10 @@ export function UserFormDrawer({
                                 }
                                 aria-describedby={
                                     form.errors.password
-                                        ? 'user-password-guidance user-password-error'
-                                        : 'user-password-guidance'
+                                        ? 'user-password-error'
+                                        : undefined
                                 }
                             />
-                            <FieldDescription id="user-password-guidance">
-                                {passwordGuidance}
-                            </FieldDescription>
                             <FieldError id="user-password-error">
                                 {form.errors.password}
                             </FieldError>

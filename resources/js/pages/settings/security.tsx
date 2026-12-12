@@ -1,4 +1,4 @@
-import { Form, Head, usePage } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
@@ -7,11 +7,10 @@ import type { Props as ManagePasskeysProps } from '@/components/manage-passkeys'
 import ManagePasskeys from '@/components/manage-passkeys';
 import type { Props as ManageTwoFactorProps } from '@/components/manage-two-factor';
 import ManageTwoFactor from '@/components/manage-two-factor';
-import PasswordInput from '@/components/password-input';
+import { PasswordInput } from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import {
     Field,
-    FieldDescription,
     FieldError,
     FieldGroup,
     FieldLabel,
@@ -33,7 +32,6 @@ type Props = {
  */
 export default function Security({ passwordRules, ...props }: Props) {
     const { t } = useTranslation();
-    const { passwordGuidance } = usePage().props;
     const passwordInput = useRef<HTMLInputElement>(null);
     const currentPasswordInput = useRef<HTMLInputElement>(null);
 
@@ -150,6 +148,7 @@ export default function Security({ passwordRules, ...props }: Props) {
 
                                             <PasswordInput
                                                 id="password"
+                                                isNewPassword
                                                 ref={passwordInput}
                                                 name="password"
                                                 className="mt-1 block w-full"
@@ -165,14 +164,10 @@ export default function Security({ passwordRules, ...props }: Props) {
                                                 }
                                                 aria-describedby={
                                                     formErrors.password
-                                                        ? 'password-guidance password-error'
-                                                        : 'password-guidance'
+                                                        ? 'password-error'
+                                                        : undefined
                                                 }
                                             />
-
-                                            <FieldDescription id="password-guidance">
-                                                {passwordGuidance}
-                                            </FieldDescription>
 
                                             <FieldError id="password-error">
                                                 {formErrors.password}

@@ -3,5 +3,6 @@
     "resources/js/hooks/use-focus-after-navigation.ts": "Skips the initial Inertia navigate so a fresh page load keeps the skip link as the first Tab stop (#359).",
     "resources/js/components/ui/sidebar.tsx": "Mobile sheet uses the translated Main navigation title, keeps the Close control visible, returns focus to the sidebar trigger, and skips menu-button tooltips so Escape closes the drawer (#359).",
     "resources/js/components/admin/date-range-picker.tsx": "Uses the shared fleet appLocale helper from @/lib/format instead of a local copy (#371).",
-    "resources/js/components/form-footer-actions.tsx": "Product oxfmt expands FormFooterProcessingSlot onto separate lines; the registry ships a single-line union."
+    "resources/js/components/form-footer-actions.tsx": "Product oxfmt expands FormFooterProcessingSlot onto separate lines; the registry ships a single-line union.",
+    "resources/js/components/auth/invitation-flow.tsx": "Renders the new password with @qiick/password-input ahead of the registry pin (qiick-io/app-ui#448, item 247); drop this entry when the pin moves past it."
 }

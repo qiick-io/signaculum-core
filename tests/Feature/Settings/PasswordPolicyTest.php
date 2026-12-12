@@ -67,6 +67,15 @@ it('shows the policy and its guidance to instance admins', function () {
             ->where('passwordGuidance', fn (string $guidance): bool => str_contains($guidance, '128')));
 });
 
+it('shares the guidance and its policy minimum on the password reset page', function () {
+    // @qiick/password-input reads both top-level props under every new-password field.
+    $this->get(route('password.reset', ['token' => 'any-token']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('passwordGuidance', __('access::passwords.guidance', ['min' => 15, 'max' => 128]))
+            ->where('passwordMinLength', 15));
+});
+
 it('saves the strong policy and the breach check', function () {
     asPasswordConfirmedAdmin()
         ->put(route('instance.security.update'), securitySettingsPayload(['breach_check' => '1']))

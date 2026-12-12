@@ -192,7 +192,7 @@
             },
             "loginMaxAttempts": "Max. Login-Versuche pro Minute",
             "name": "Name",
-            "passwordPolicy": "Passwortsicherheit",
+            "passwordPolicy": "Passwortrichtlinie",
             "reportBugUrl": "URL für Bug melden",
             "reportBugUrlHint": "Leer lassen, um den Issue-Tracker von Signaculum zu verwenden.",
             "reportingDescription": "Optionale Links für Problem-, Bug- und Fehlermeldungen",
@@ -239,7 +239,6 @@
                 },
                 "pageDescription": "Passe die E-Mails dieser Instanz an."
             },
-            "passwordPolicy": "Passwortrichtlinie",
             "passwordPolicyStrong": "Stark (NIST SP 800-63B-4)",
             "passwordPolicyHint": "Keine Zusammensetzungsregeln: Länge und eine Sperrliste häufiger Passwörter schützen die Konten. Kürzere Richtlinien erfordern bei jeder Passwortanmeldung einen zweiten Faktor, den Signaculum noch nicht erzwingt.",
             "passwordRejectCompromised": "In bekannten Datenlecks gefundene Passwörter ablehnen",
@@ -1283,5 +1282,18 @@
         "markAllRead": "Alle als gelesen markieren",
         "markRead": "Als gelesen markieren",
         "markUnread": "Als ungelesen markieren"
+    },
+    "passwordInput": {
+        "show": "Passwort anzeigen",
+        "hide": "Passwort ausblenden",
+        "generate": "Zufälliges Passwort erzeugen",
+        "strength": "Passwortstärke",
+        "levels": {
+            "weak": "Schwach",
+            "medium": "Mittel",
+            "strong": "Stark"
+        },
+        "meetsPolicy": "Erfüllt die Passwortrichtlinie.",
+        "belowPolicy": "Noch etwas länger, um die Passwortrichtlinie zu erfüllen."
     }
 }

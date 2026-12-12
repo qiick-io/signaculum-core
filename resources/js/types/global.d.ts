@@ -19,6 +19,8 @@ declare module '@inertiajs/core' {
             instanceSettings: SharedInstanceSettings;
             /** Length guidance of the password policy, shown under new-password fields. */
             passwordGuidance: string;
+            /** The minimum length of that policy, for the strength meter. */
+            passwordMinLength: number;
             projectAppearance: ProjectAppearance;
             sidebarOpen: boolean;
             /** Release line for the NavUser version footer. */
