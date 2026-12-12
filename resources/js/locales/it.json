@@ -66,7 +66,8 @@
         "close": "Chiudi",
         "confirm": "Conferma",
         "edit": "Modifica",
-        "export": "Esporta"
+        "export": "Esporta",
+        "emailAddressPlaceholder": "es. email@example.com"
     },
     "confirmDestructive": {
         "typeToConfirm": "Digita \"{{name}}\" per confermare"
@@ -196,7 +197,7 @@
             },
             "loginMaxAttempts": "Tentativi di login massimi al minuto",
             "name": "Nome",
-            "passwordPolicy": "Sicurezza password",
+            "passwordPolicy": "Criterio password",
             "reportBugUrl": "URL segnalazione bug",
             "reportBugUrlHint": "Lascia vuoto per usare il tracker delle issue di Signaculum.",
             "reportingDescription": "Link opzionali per segnalare problemi, bug ed errori",
@@ -243,7 +244,6 @@
                 },
                 "pageDescription": "Personalizza le email inviate da questa istanza."
             },
-            "passwordPolicy": "Criterio password",
             "passwordPolicyStrong": "Forte (NIST SP 800-63B-4)",
             "passwordPolicyHint": "Nessuna regola di composizione: lunghezza e una lista di password comuni proteggono gli account. Criteri più brevi richiedono un secondo fattore a ogni accesso con password, che Signaculum non impone ancora.",
             "passwordRejectCompromised": "Rifiuta password presenti in breach note",
@@ -382,7 +382,8 @@
             "formDescription": "Sottoscrivi gli eventi e ricevi POST firmati. Preferisci URL HTTPS pubblici.",
             "url": "URL endpoint",
             "urlDescription": "URL esatto a cui Signaculum invierà il POST. Host privati e loopback sono rifiutati salvo l’impostazione sopra.",
-            "events": "Eventi"
+            "events": "Eventi",
+            "urlPlaceholder": "es. https://example.com/hooks/signaculum"
         },
         "mail": {
             "breadcrumb": "Posta",
@@ -606,7 +607,8 @@
             "code": "Codice di accesso",
             "verify": "Accedi",
             "resend": "Reinvia codice",
-            "backToLogin": "Torna all'accesso con password"
+            "backToLogin": "Torna all'accesso con password",
+            "codePlaceholder": "es. 123456"
         }
     },
     "admin": {
@@ -1036,7 +1038,9 @@
             "saveBranding": "Salva branding",
             "requireMfa": "I membri devono usare l'autenticazione a due fattori",
             "requireMfaHint": "I membri senza TOTP o passkey vengono inviati a Sicurezza prima di autorizzare un'applicazione. Signaculum non dichiara mai MFA in amr o acr se l'utente non ha usato un secondo fattore.",
-            "requireMfaRevokesTokens": "Attivando questa opzione vengono revocati gli access token e i refresh token di tutti i membri e vengono disconnessi dalle app collegate che supportano il back-channel logout. Il front-channel logout non può avvenire senza il browser di ogni membro, quindi le app senza URI di back-channel logout mantengono la propria sessione fino alla scadenza. I membri devono accedere di nuovo con un secondo fattore."
+            "requireMfaRevokesTokens": "Attivando questa opzione vengono revocati gli access token e i refresh token di tutti i membri e vengono disconnessi dalle app collegate che supportano il back-channel logout. Il front-channel logout non può avvenire senza il browser di ogni membro, quindi le app senza URI di back-channel logout mantengono la propria sessione fino alla scadenza. I membri devono accedere di nuovo con un secondo fattore.",
+            "brandColorPlaceholder": "es. #A24A7B",
+            "brandColorDarkPlaceholder": "es. #DC77AD"
         },
         "accept": {
             "head": "Invito all'organizzazione",
@@ -1079,7 +1083,10 @@
         "selected": "Selezionato",
         "sheetDescription": "Scegli un campo, poi i suoi valori. Le modifiche si applicano subito.",
         "timeRange": "Periodo",
-        "to": "A"
+        "to": "A",
+        "selectedValues_one": "{{count}} selezionato",
+        "selectedValues_many": "{{count}} selezionati",
+        "selectedValues_other": "{{count}} selezionati"
     },
     "apiKeys": {
         "form": {
@@ -1093,14 +1100,24 @@
             "expiresAtDescription": "La chiave smette di funzionare a quest’ora. Scegli una scadenza entro {{maximum}} giorni.",
             "ipAllowlist": "Indirizzi IP consentiti",
             "ipAllowlistDescription": "Indirizzi o intervalli CIDR, separati da virgole. Le richieste da qualsiasi altro indirizzo vengono rifiutate.",
-            "ipAllowlistPlaceholder": "203.0.113.4, 10.0.0.0/8",
+            "ipAllowlistPlaceholder": "es. 203.0.113.4, 10.0.0.0/8",
             "rateLimit": "Richieste al minuto",
             "rateLimitDescription": "Le richieste oltre questo limite vengono rifiutate con 429 fino alla fine del minuto.",
             "role": "Ruolo",
             "selectRole": "Seleziona un ruolo",
             "create": "Crea chiave API",
             "createDescription": "Dai alla chiave il nome del client che la usa, scegli cosa può fare e imposta una scadenza obbligatoria entro {{maximum}} giorni.",
-            "expiryUnavailableTime": "Questo orario non esiste nel tuo fuso orario. Scegli un altro orario."
+            "expiryUnavailableTime": "Questo orario non esiste nel tuo fuso orario. Scegli un altro orario.",
+            "sections": {
+                "keyDetails": "Dettagli della chiave",
+                "permissions": "Permessi",
+                "expiry": "Scadenza",
+                "restrictions": "Restrizioni"
+            },
+            "nameHelpLabel": "Informazioni sul nome della chiave",
+            "expiresAtHelpLabel": "Informazioni sulla scadenza",
+            "ipAllowlistHelpLabel": "Informazioni sugli indirizzi IP consentiti",
+            "rateLimitHelpLabel": "Informazioni sul limite di richieste"
         },
         "scopes": {
             "legend": "Permessi",
@@ -1109,7 +1126,12 @@
             "unavailable": "Il tuo account non può concedere l’accesso a questa risorsa.",
             "unavailableLevel": "Il livello di accesso selezionato non è disponibile. Scegli un altro livello.",
             "read": "Lettura",
-            "write": "Scrittura"
+            "write": "Scrittura",
+            "helpLabel": "Informazioni sui permessi",
+            "setAll": "Imposta tutti a",
+            "setAllPlaceholder": "Scegli un livello",
+            "maximum": "Massimo disponibile",
+            "maximumAvailable": "Il massimo che puoi concedere: {{level}}."
         },
         "secret": {
             "createdTitle": "Copia la chiave per “{{name}}”",
@@ -1152,8 +1174,8 @@
             "confirm": "Revoca"
         },
         "effectiveAccess": {
-            "loading": "Verifica delle autorizzazioni della chiave…",
-            "unavailable": "Impossibile verificare le autorizzazioni di questa chiave."
+            "loading": "Verifica dell'accesso…",
+            "unavailable": "Impossibile verificare l'accesso."
         },
         "detail": {
             "title": "Dettagli della chiave API"
@@ -1279,7 +1301,10 @@
         "filters": "Filtri",
         "activeFilters_one": "{{count}} filtro attivo",
         "activeFilters_many": "{{count}} filtri attivi",
-        "activeFilters_other": "{{count}} filtri attivi"
+        "activeFilters_other": "{{count}} filtri attivi",
+        "selectedRows_one": "{{count}} selezionato",
+        "selectedRows_many": "{{count}} selezionati",
+        "selectedRows_other": "{{count}} selezionati"
     },
     "notifications": {
         "title": "Notifiche",

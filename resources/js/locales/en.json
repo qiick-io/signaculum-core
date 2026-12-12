@@ -62,7 +62,8 @@
         "close": "Close",
         "confirm": "Confirm",
         "edit": "Edit",
-        "export": "Export"
+        "export": "Export",
+        "emailAddressPlaceholder": "e.g. email@example.com"
     },
     "confirmDestructive": {
         "typeToConfirm": "Type \"{{name}}\" to confirm"
@@ -192,7 +193,7 @@
             },
             "loginMaxAttempts": "Max login attempts per minute",
             "name": "Name",
-            "passwordPolicy": "Password security",
+            "passwordPolicy": "Password policy",
             "reportBugUrl": "Report bug URL",
             "reportBugUrlHint": "Leave empty to use the Signaculum issue tracker.",
             "reportingDescription": "Where \"Report a bug\" in the settings nav points",
@@ -239,7 +240,6 @@
                 },
                 "pageDescription": "Customize the emails this instance sends."
             },
-            "passwordPolicy": "Password policy",
             "passwordPolicyStrong": "Strong (NIST SP 800-63B-4)",
             "passwordPolicyHint": "No composition rules: length and a blocklist of common passwords protect accounts. Shorter policies need a second factor at every password sign-in, which Signaculum does not enforce yet.",
             "passwordRejectCompromised": "Reject passwords found in known data breaches",
@@ -378,7 +378,8 @@
             "formDescription": "Subscribe to events and receive signed POSTs. Prefer HTTPS public URLs.",
             "url": "Endpoint URL",
             "urlDescription": "Exact URL Signaculum will POST to. Private and loopback hosts are refused unless the setting above is on.",
-            "events": "Events"
+            "events": "Events",
+            "urlPlaceholder": "e.g. https://example.com/hooks/signaculum"
         },
         "mail": {
             "breadcrumb": "Mail",
@@ -601,7 +602,8 @@
             "code": "Sign-in code",
             "verify": "Sign in",
             "resend": "Resend code",
-            "backToLogin": "Back to password login"
+            "backToLogin": "Back to password login",
+            "codePlaceholder": "e.g. 123456"
         }
     },
     "admin": {
@@ -1030,7 +1032,9 @@
             "saveBranding": "Save branding",
             "requireMfa": "Members must use two-factor authentication",
             "requireMfaHint": "Members without TOTP or a passkey are sent to Security before they can authorize an application. Signaculum never claims MFA in amr or acr unless the user actually used a second factor.",
-            "requireMfaRevokesTokens": "Turning this on revokes every member's access and refresh tokens and signs them out of connected apps that support back-channel logout. Front-channel logout cannot run without each member's browser, so apps without a back-channel logout URI keep their own session until it expires. Members must sign in again with a second factor."
+            "requireMfaRevokesTokens": "Turning this on revokes every member's access and refresh tokens and signs them out of connected apps that support back-channel logout. Front-channel logout cannot run without each member's browser, so apps without a back-channel logout URI keep their own session until it expires. Members must sign in again with a second factor.",
+            "brandColorPlaceholder": "e.g. #A24A7B",
+            "brandColorDarkPlaceholder": "e.g. #DC77AD"
         },
         "accept": {
             "head": "Organisation invitation",
@@ -1072,7 +1076,9 @@
         "selected": "Selected",
         "sheetDescription": "Pick a field, then its values. Changes apply right away.",
         "timeRange": "Time range",
-        "to": "To"
+        "to": "To",
+        "selectedValues_one": "{{count}} selected",
+        "selectedValues_other": "{{count}} selected"
     },
     "apiKeys": {
         "form": {
@@ -1086,14 +1092,24 @@
             "expiresAtDescription": "The key stops working at this time. Choose an expiry within {{maximum}} days.",
             "ipAllowlist": "Allowed IP addresses",
             "ipAllowlistDescription": "Addresses or CIDR ranges, separated by commas. Requests from anywhere else are refused.",
-            "ipAllowlistPlaceholder": "203.0.113.4, 10.0.0.0/8",
+            "ipAllowlistPlaceholder": "e.g. 203.0.113.4, 10.0.0.0/8",
             "rateLimit": "Requests per minute",
             "rateLimitDescription": "Requests above this limit are refused with 429 until the minute is over.",
             "role": "Role",
             "selectRole": "Choose a role",
             "create": "Create API key",
             "createDescription": "Name the key after the client that uses it, pick what it may do, and set a required expiry within {{maximum}} days.",
-            "expiryUnavailableTime": "This time does not exist in your time zone. Choose another time."
+            "expiryUnavailableTime": "This time does not exist in your time zone. Choose another time.",
+            "sections": {
+                "keyDetails": "Key details",
+                "permissions": "Permissions",
+                "expiry": "Expiry",
+                "restrictions": "Restrictions"
+            },
+            "nameHelpLabel": "About the key name",
+            "expiresAtHelpLabel": "About the expiry",
+            "ipAllowlistHelpLabel": "About allowed IP addresses",
+            "rateLimitHelpLabel": "About the request rate limit"
         },
         "scopes": {
             "legend": "Permissions",
@@ -1102,7 +1118,12 @@
             "unavailable": "Your account cannot grant access to this resource.",
             "unavailableLevel": "The selected access level is unavailable. Choose another level.",
             "read": "Read",
-            "write": "Write"
+            "write": "Write",
+            "helpLabel": "About permissions",
+            "setAll": "Set all to",
+            "setAllPlaceholder": "Choose a level",
+            "maximum": "Maximum available",
+            "maximumAvailable": "Highest you can grant: {{level}}."
         },
         "secret": {
             "createdTitle": "Copy the key for “{{name}}”",
@@ -1144,8 +1165,8 @@
             "confirm": "Revoke"
         },
         "effectiveAccess": {
-            "loading": "Checking what this key can do…",
-            "unavailable": "Could not check what this key can do."
+            "loading": "Checking access…",
+            "unavailable": "Could not check access."
         },
         "detail": {
             "title": "API key details"
@@ -1270,7 +1291,9 @@
     "dataTable": {
         "filters": "Filters",
         "activeFilters_one": "{{count}} active filter",
-        "activeFilters_other": "{{count}} active filters"
+        "activeFilters_other": "{{count}} active filters",
+        "selectedRows_one": "{{count}} selected",
+        "selectedRows_other": "{{count}} selected"
     },
     "notifications": {
         "title": "Notifications",

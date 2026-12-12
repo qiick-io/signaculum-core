@@ -59,7 +59,9 @@ export default function Login({
                                     name="email"
                                     required
                                     autoComplete="email"
-                                    placeholder="email@example.com"
+                                    placeholder={t(
+                                        'common.emailAddressPlaceholder',
+                                    )}
                                     aria-invalid={Boolean(errors.email)}
                                     aria-describedby={
                                         errors.email
@@ -140,7 +142,9 @@ export default function Login({
                                 type="email"
                                 name="email"
                                 autoComplete="email"
-                                placeholder="email@example.com"
+                                placeholder={t(
+                                    'common.emailAddressPlaceholder',
+                                )}
                                 aria-label={t('auth.emailCode.email')}
                                 aria-invalid={Boolean(errors.email)}
                                 aria-describedby={
