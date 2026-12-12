@@ -26,10 +26,6 @@ final class SetSecurityHeadersMiddleware
     {
         $response = $next($request);
 
-        if (! (bool) config('security.enabled', true)) {
-            return $response;
-        }
-
         if ($request->is('api/*') || $request->is('.well-known/*') || $request->is('oauth/userinfo')) {
             return $response;
         }
