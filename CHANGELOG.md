@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Wire-format conformance (app-ui F53, item 210): C80 checks that the admin API's user and organisation lists emit RFC 3339 instants in UTC, C81 that the offered locales are BCP 47 tags, C82 that the profile time zone rule follows the IANA database; C83 (E.164) is skipped because Signaculum stores no phone numbers.
 - **API response headers from laravel-http-basics** (Team Leader item 212). The paginated Admin API lists (`/api/v1/users`, `/api/v1/organizations`, `/api/v1/applications`) send an RFC 8288 `Link` header built on `APP_URL` with only the list's filters. `/oauth/token`, `/oauth/introspect`, `/oauth/revoke` and `/oauth/par` send the IETF `RateLimit-Policy` and `RateLimit` fields. Adds the `qiick/laravel-http-basics` dependency.
 
 ### Changed
