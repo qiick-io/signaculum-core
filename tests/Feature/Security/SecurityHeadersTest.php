@@ -63,8 +63,9 @@ test('SECURITY_CSP override is returned verbatim', function (): void {
     expect(securityHeadersForWebPage()->get('Content-Security-Policy'))->toBe("default-src 'none'");
 });
 
-test('security headers can be disabled', function (): void {
+test('security headers have no off switch', function (): void {
     config(['security.enabled' => false]);
 
-    expect(securityHeadersForWebPage()->has('X-Frame-Options'))->toBeFalse();
+    expect(securityHeadersForWebPage()->get('X-Frame-Options'))->toBe('DENY')
+        ->and(require config_path('security.php'))->not->toHaveKey('enabled');
 });
