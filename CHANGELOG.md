@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Dates follow the user's regional locale; example placeholders read “e.g. …”** (Team Leader item 248). The `@qiick` registry pin moves to app-ui#447. It re-pulls `format`, `date-picker`, `filter-bar`, `data-table` and `api-key-scope-picker`, and merges the `apiKeys.*` and `datePicker.*` keys, including the shared section and help labels the form was missing. An English UI in a British browser now types and shows 24/11/2026. The IP allowlist, webhook URL, organisation brand colours, email code and sign-in email placeholders are translated “e.g. …” keys (“es. …”, “z. B. …”).
 - **Device code placeholder reads “e.g. ABCD-EFGH”** (Team Leader item 248). The bare code looked like a filled value; the fleet rule (app-ui `docs/forms.md#placeholders`) prefixes example placeholders, translated as “es. …” and “z. B. …”.
 - **The filter bar never disappears on an empty list** (#337, qiick-io/app-ui#333): applications, users and groups no longer hide the bar while the list is empty, so nothing jumps when the first record arrives and the status and trash filters stay reachable. A search or filter that matches nothing keeps every control enabled and shows "No results for these filters" with **Clear all filters**. Before the first application the search stays in place, disabled (`aria-disabled`). The `@qiick` registry pin moves to app-ui#333.
 
