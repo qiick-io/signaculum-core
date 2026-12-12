@@ -14,8 +14,8 @@ use Qiick\Access\Data\ActorContextData;
 use Qiick\Access\EffectivePermissionResolver;
 use Qiick\Access\Enums\ActorKindEnum;
 use Qiick\Access\Laravel\AccessContext;
-use Qiick\ApiKeys\Scope;
-use Qiick\ApiKeys\ScopeSet;
+use Qiick\ApiKeys\ScopeData;
+use Qiick\ApiKeys\ScopeSetData;
 
 /** Describes Admin REST operations within the live principal and organisation ceiling. */
 final readonly class ApiKeyEffectiveAccessService
@@ -75,7 +75,7 @@ final readonly class ApiKeyEffectiveAccessService
      */
     private function describe(?User $actor, array $values, bool $hasInstallationAccess, bool $canManageOrganisation): array
     {
-        $granted = ScopeSet::parseStored($values, $this->vocabulary);
+        $granted = ScopeSetData::parseStored($values, $this->vocabulary);
         $canReachDirectory = $hasInstallationAccess || $canManageOrganisation;
         $allowed = [];
         $denied = [];
@@ -92,7 +92,7 @@ final readonly class ApiKeyEffectiveAccessService
             ['create applications', ApiKeyScopeEnum::ApplicationsWrite, PermissionEnum::CanCreateApplications, $hasInstallationAccess],
             ['rotate application secrets', ApiKeyScopeEnum::ApplicationsWrite, PermissionEnum::CanEditApplications, $hasInstallationAccess],
         ] as [$action, $scope, $permission, $isWithinPerimeter]) {
-            $required = Scope::tryFromString($scope->value);
+            $required = ScopeData::tryFromString($scope->value);
             $canAct = $actor !== null && $isWithinPerimeter && $required !== null && $granted->allows($required)
                 && $this->allowsPermission($actor, $permission);
 

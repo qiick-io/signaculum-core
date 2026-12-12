@@ -14,8 +14,8 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
-use Qiick\ApiKeys\IpAllowlist;
-use Qiick\ApiKeys\ScopeSet;
+use Qiick\ApiKeys\IpAllowlistService;
+use Qiick\ApiKeys\ScopeSetData;
 
 /**
  * Admin → API keys: a new key with a name, at least one scope of this product's vocabulary, a
@@ -87,7 +87,7 @@ final class StoreApiKeyRequest extends FormRequest
         return new ApiKeyData(
             name: $this->string('name')->trim()->toString(),
             // Highest per resource: `write` already implies `read` on the same resource.
-            scopes: ScopeSet::parseStored(array_values(array_unique($scopes)), app(ApiKeyScopeVocabularyService::class))->values(),
+            scopes: ScopeSetData::parseStored(array_values(array_unique($scopes)), app(ApiKeyScopeVocabularyService::class))->values(),
             expiresAt: $this->validatedExpiresAt(),
             ipAllowlist: $ipAllowlist === [] ? null : $ipAllowlist,
             rateLimitPerMinute: $rateLimitPerMinute === null ? null : (int) $rateLimitPerMinute,
@@ -107,11 +107,11 @@ final class StoreApiKeyRequest extends FormRequest
     }
 
     /**
-     * An address or a CIDR range by qiick/laravel-api-keys' own rules ({@see IpAllowlist::isValidEntry()}):
+     * An address or a CIDR range by qiick/laravel-api-keys' own rules ({@see IpAllowlistService::isValidEntry()}):
      * the verifier denies the whole list on one entry it cannot read, so the form refuses it first.
      */
     private function isIpAddressOrRange(string $entry): bool
     {
-        return app(IpAllowlist::class)->isValidEntry($entry);
+        return app(IpAllowlistService::class)->isValidEntry($entry);
     }
 }

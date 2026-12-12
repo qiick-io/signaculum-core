@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
 use Qiick\ApiKeys\Contracts\ClockContract;
 use Qiick\ApiKeys\RotationService;
-use Qiick\ApiKeys\TokenCodec;
+use Qiick\ApiKeys\TokenCodecService;
 
 /**
  * Issues a new secret for an existing key: same row, `public_id`, `key_prefix`, scopes and audit
@@ -33,7 +33,7 @@ final class RotateApiKeyAction
 {
     public function __construct(
         private readonly RotationService $rotationService,
-        private readonly TokenCodec $tokenCodec,
+        private readonly TokenCodecService $tokenCodec,
         private readonly ClockContract $clock,
         private readonly ApiKeyLifetimeService $apiKeyLifetimeService,
     ) {}
@@ -69,6 +69,7 @@ final class RotateApiKeyAction
                 'key_prefix' => $rotation->newKeyPrefix,
                 'key_hash' => $rotation->newKeyHash,
                 'token_version' => $rotation->tokenVersion,
+                'hash_algorithm' => $rotation->hashAlgorithm,
                 'previous_key_prefix' => $rotation->previousKeyPrefix,
                 'previous_key_hash' => $rotation->previousKeyHash,
                 'previous_key_valid_until' => $rotation->previousKeyValidUntil,

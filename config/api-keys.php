@@ -38,6 +38,11 @@ return [
     'token_version' => env('API_KEYS_TOKEN_VERSION', 2),
 
     /*
+     * Digest algorithm for issuance and rotation (sha256, sha384 or sha512). All three are read.
+     */
+    'hash_algorithm' => env('API_KEYS_HASH_ALGORITHM', 'sha256'),
+
+    /*
      * Hours the previous secret stays valid after rotation. Above
      * rotation_max_grace_hours → 0 (no grace).
      */

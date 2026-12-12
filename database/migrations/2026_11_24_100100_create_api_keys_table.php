@@ -44,8 +44,8 @@ return new class extends Migration
             $caseExact($table->string('key_prefix', 32))->unique();
             $caseExact($table->string('key_hash', 255))->unique();
             // 1 canonical, 2 canonical with checksum (new issuance); 0 would be a product legacy format.
-            $table->unsignedSmallInteger('token_version')->default(1);
-            $table->string('hash_algorithm', 16)->default('sha256');
+            $table->unsignedSmallInteger('token_version');
+            $table->string('hash_algorithm', 64);
             $caseExact($table->string('previous_key_prefix', 32))->nullable()->index();
             $caseExact($table->string('previous_key_hash', 255))->nullable();
             $table->dateTime('previous_key_valid_until')->nullable();

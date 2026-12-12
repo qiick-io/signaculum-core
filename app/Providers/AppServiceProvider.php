@@ -99,7 +99,8 @@ use Qiick\Access\Laravel\ContainerActorResolver;
 use Qiick\Access\Laravel\SpatieTeamContext;
 use Qiick\Access\Principals\UserDeletionGuard;
 use Qiick\Access\Resources\ResourceRegistryService;
-use Qiick\ApiKeys\ApiKeyAuthenticator;
+use Qiick\ApiKeys\ApiKeyAuthenticationService;
+use Qiick\ApiKeys\ApiKeyUsageService;
 use Qiick\ApiKeys\Contracts\ApiKeyErasureRepositoryContract;
 use Qiick\ApiKeys\Contracts\ApiKeyRepositoryContract;
 use Qiick\ApiKeys\Contracts\AttemptLimiterContract;
@@ -108,10 +109,9 @@ use Qiick\ApiKeys\Contracts\ExpiryRecipientResolverContract;
 use Qiick\ApiKeys\Contracts\KeyAuthorizerContract;
 use Qiick\ApiKeys\Contracts\LifetimePolicyContract;
 use Qiick\ApiKeys\Contracts\ScopeVocabularyContract;
-use Qiick\ApiKeys\FailedAttemptLimiter;
-use Qiick\ApiKeys\IpAllowlist;
-use Qiick\ApiKeys\TokenCodec;
-use Qiick\ApiKeys\UsageRecorder;
+use Qiick\ApiKeys\FailedAttemptLimiterService;
+use Qiick\ApiKeys\IpAllowlistService;
+use Qiick\ApiKeys\TokenCodecService;
 use Qiick\Audit\Contracts\AuditAnonymiserContract;
 use Qiick\Audit\Models\Activity as ActivityModel;
 use Qiick\HttpBasics\Http\ThrottleRequestsWithRateLimitHeadersMiddleware;
@@ -165,16 +165,16 @@ class AppServiceProvider extends ServiceProvider
         // The fleet lifetime ceiling, which configuration may lower.
         $this->app->singleton(LifetimePolicyContract::class, ApiKeyLifetimeService::class);
 
-        $this->app->scoped(ApiKeyAuthenticator::class, fn ($app): ApiKeyAuthenticator => new ApiKeyAuthenticator(
-            codec: $app->make(TokenCodec::class),
+        $this->app->scoped(ApiKeyAuthenticationService::class, fn ($app): ApiKeyAuthenticationService => new ApiKeyAuthenticationService(
+            codec: $app->make(TokenCodecService::class),
             repository: $app->make(ApiKeyRepositoryContract::class),
             authorizer: $app->make(KeyAuthorizerContract::class),
             vocabulary: $app->make(ScopeVocabularyContract::class),
-            ipAllowlist: $app->make(IpAllowlist::class),
-            usageRecorder: $app->make(UsageRecorder::class),
+            ipAllowlist: $app->make(IpAllowlistService::class),
+            usageRecorder: $app->make(ApiKeyUsageService::class),
             clock: $app->make(ClockContract::class),
             attemptLimiter: $app->make(AttemptLimiterContract::class),
-            failedAttemptLimiter: $app->make(FailedAttemptLimiter::class),
+            failedAttemptLimiter: $app->make(FailedAttemptLimiterService::class),
             usageThrottleSeconds: config()->integer('api-keys.usage_throttle_seconds'),
             bypassThrottleOnIpChange: config()->boolean('api-keys.usage_bypass_throttle_on_ip_change'),
             defaultRateLimitPerMinute: config()->integer('api-keys.default_rate_limit_per_minute'),

@@ -9,14 +9,14 @@ use App\Models\ApiKey;
 use App\Models\User;
 use App\Services\Access\OrganisationPerimeterService;
 use Qiick\Access\Contracts\PrincipalDirectoryContract;
-use Qiick\ApiKeys\AuthorizationDecision;
+use Qiick\ApiKeys\AuthorizationDecisionData;
 use Qiick\ApiKeys\Contracts\ApiKeyRecordContract;
 use Qiick\ApiKeys\Contracts\KeyAuthorizerContract;
-use Qiick\ApiKeys\KeyContext;
-use Qiick\ApiKeys\RateLimitDecision;
-use Qiick\ApiKeys\ResourceRestrictions;
-use Qiick\ApiKeys\Scope;
-use Qiick\ApiKeys\ScopeSet;
+use Qiick\ApiKeys\KeyContextData;
+use Qiick\ApiKeys\RateLimitDecisionData;
+use Qiick\ApiKeys\ResourceRestrictionsData;
+use Qiick\ApiKeys\ScopeData;
+use Qiick\ApiKeys\ScopeSetData;
 
 /**
  * Signaculum's rules on top of qiick/laravel-api-keys' verification ({@see KeyAuthorizerContract}).
@@ -33,11 +33,11 @@ final class ApiKeyAuthorizerService implements KeyAuthorizerContract
         private readonly OrganisationPerimeterService $perimeter,
     ) {}
 
-    public function authorizeActor(ApiKeyRecordContract $record, KeyContext $context): AuthorizationDecision
+    public function authorizeActor(ApiKeyRecordContract $record, KeyContextData $context): AuthorizationDecisionData
     {
         return $record instanceof ApiKey && $this->liveActorFor($record) !== null
-            ? AuthorizationDecision::allow()
-            : AuthorizationDecision::deny(__('API key owner may not use the API.'));
+            ? AuthorizationDecisionData::allow()
+            : AuthorizationDecisionData::deny(__('API key owner may not use the API.'));
     }
 
     /** The principal and the user backing its authority must still be active. */
@@ -60,23 +60,23 @@ final class ApiKeyAuthorizerService implements KeyAuthorizerContract
         return $this->actingAdminFor($record);
     }
 
-    public function authorizeScopes(ApiKeyRecordContract $record, ScopeSet $granted, ?Scope $required, KeyContext $context): AuthorizationDecision
+    public function authorizeScopes(ApiKeyRecordContract $record, ScopeSetData $granted, ?ScopeData $required, KeyContextData $context): AuthorizationDecisionData
     {
-        return AuthorizationDecision::allow();
+        return AuthorizationDecisionData::allow();
     }
 
-    public function authorizeCredentialCeiling(ApiKeyRecordContract $record, ScopeSet $granted, ?Scope $required, KeyContext $context): AuthorizationDecision
+    public function authorizeCredentialCeiling(ApiKeyRecordContract $record, ScopeSetData $granted, ?ScopeData $required, KeyContextData $context): AuthorizationDecisionData
     {
         return $record instanceof ApiKey && $this->perimeter->allowsAdminCredential($record)
-            ? AuthorizationDecision::allow()
-            : AuthorizationDecision::deny(__('API key owner may not use the API.'));
+            ? AuthorizationDecisionData::allow()
+            : AuthorizationDecisionData::deny(__('API key owner may not use the API.'));
     }
 
     /**
      * @param  list<string>  $knownScopes
      * @return list<string>
      */
-    public function scopesCreatorMayGrant(ApiKeyRecordContract $record, array $knownScopes, KeyContext $context): array
+    public function scopesCreatorMayGrant(ApiKeyRecordContract $record, array $knownScopes, KeyContextData $context): array
     {
         return $knownScopes;
     }
@@ -85,16 +85,16 @@ final class ApiKeyAuthorizerService implements KeyAuthorizerContract
      * Empty: the package applies the key's own per-minute, per-day and per-month limits, and
      * `api-keys.default_rate_limit_per_minute` when the key has none.
      *
-     * @return list<RateLimitDecision>
+     * @return list<RateLimitDecisionData>
      */
-    public function rateLimit(ApiKeyRecordContract $record, KeyContext $context): array
+    public function rateLimit(ApiKeyRecordContract $record, KeyContextData $context): array
     {
         return [];
     }
 
-    public function authorizeResources(ApiKeyRecordContract $record, ResourceRestrictions $resources, KeyContext $context): AuthorizationDecision
+    public function authorizeResources(ApiKeyRecordContract $record, ResourceRestrictionsData $resources, KeyContextData $context): AuthorizationDecisionData
     {
-        return AuthorizationDecision::deny(__('API key restrictions are not supported.'));
+        return AuthorizationDecisionData::deny(__('API key restrictions are not supported.'));
     }
 
     /**
