@@ -12,7 +12,7 @@
         "types:check": "tsc --noEmit",
         "knip": "knip",
         "lint": "vp check",
-        "lint:i18n": "oxlint -c .oxlintrc.i18n.json -A all -f json resources/js | node scripts/qiick-ratchet.mjs lint --rule i18next/no-literal-string --baseline i18n-literal-baseline.json",
+        "lint:i18n": "oxlint -c .oxlintrc.i18n.json -A all -f json resources/js | node scripts/qiick-ratchet.mjs lint --rule i18next/no-literal-string --baseline i18n-literal-baseline.json && node scripts/check-i18n-plurals.mjs",
         "lint:standards": "oxlint -c .oxlintrc.standards.json -f json resources/js | node scripts/qiick-ratchet.mjs lint --rule eslint/no-restricted-imports,eslint/no-restricted-properties,eslint/id-length --baseline qiick-lint-baseline.json",
         "types": "tsc --noEmit",
         "a11y:contrast": "node scripts/a11y-contrast.mjs"
