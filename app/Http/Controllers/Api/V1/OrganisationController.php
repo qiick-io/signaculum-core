@@ -14,15 +14,24 @@ use App\Rules\ReservedOrganisationSlugRule;
 use App\Services\Access\OrganisationPerimeterService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
+use Qiick\HttpBasics\Http\PaginationLinkHeaderBuilder;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Admin REST API: organisations list/show/create.
  */
 final class OrganisationController extends Controller
 {
-    public function index(Request $request, OrganisationPerimeterService $perimeter): AnonymousResourceCollection
+    /**
+     * Query parameters the RFC 8288 `Link` header keeps, besides the page: the list's filters.
+     * Anything else in the request (a token, a signature) is never echoed into the header.
+     *
+     * @var list<string>
+     */
+    private const array LIST_QUERY_PARAMETERS = ['search', 'per_page'];
+
+    public function index(Request $request, OrganisationPerimeterService $perimeter): Response
     {
         Gate::authorize('viewAny', Organisation::class);
 
@@ -45,7 +54,9 @@ final class OrganisationController extends Controller
             });
         }
 
-        return OrganisationResource::collection($query->paginate($perPage)->withQueryString());
+        $organisations = $query->paginate($perPage)->withQueryString();
+
+        return PaginationLinkHeaderBuilder::addTo(OrganisationResource::collection($organisations)->response(), $organisations, config()->string('app.url'), self::LIST_QUERY_PARAMETERS);
     }
 
     public function show(Organisation $organisation): OrganisationResource

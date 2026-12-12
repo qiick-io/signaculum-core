@@ -17,16 +17,25 @@ use App\Rules\RedirectUriRule;
 use App\Services\ApplicationQueryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use Qiick\HttpBasics\Http\PaginationLinkHeaderBuilder;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Admin REST API: applications list/show/create/rotate secret.
  */
 final class ApplicationController extends Controller
 {
-    public function index(Request $request, ApplicationQueryService $applicationQueryService): AnonymousResourceCollection
+    /**
+     * Query parameters the RFC 8288 `Link` header keeps, besides the page: the list's filters.
+     * Anything else in the request (a token, a signature) is never echoed into the header.
+     *
+     * @var list<string>
+     */
+    private const array LIST_QUERY_PARAMETERS = ['search', 'sort', 'direction', 'per_page'];
+
+    public function index(Request $request, ApplicationQueryService $applicationQueryService): Response
     {
         Gate::authorize('viewAny', Client::class);
 
@@ -44,7 +53,9 @@ final class ApplicationController extends Controller
             perPage: $perPage,
         );
 
-        return ApplicationResource::collection($applicationQueryService->paginate($filters));
+        $applications = $applicationQueryService->paginate($filters);
+
+        return PaginationLinkHeaderBuilder::addTo(ApplicationResource::collection($applications)->response(), $applications, config()->string('app.url'), self::LIST_QUERY_PARAMETERS);
     }
 
     public function show(Client $application): ApplicationResource

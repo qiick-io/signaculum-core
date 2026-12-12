@@ -6,7 +6,7 @@ namespace App\Services;
 
 use App\Data\ApplicationFilterData;
 use App\Models\Client;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 /**
  * Builds the admin applications list query: search, sort and pagination (non-revoked only).

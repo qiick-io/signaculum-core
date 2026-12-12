@@ -10,6 +10,7 @@ use App\Http\Controllers\Oidc\RevokeTokenController;
 use App\Http\Controllers\Oidc\UserinfoController;
 use App\Http\Middleware\AcceptFormBodyAccessTokenMiddleware;
 use Illuminate\Support\Facades\Route;
+use Qiick\HttpBasics\Http\ThrottleRequestsWithRateLimitHeadersMiddleware;
 
 /*
  * OpenID Connect endpoints on top of Passport's `/oauth/authorize` and `/oauth/token`.
@@ -23,13 +24,13 @@ Route::match(['get', 'post'], 'oauth/userinfo', UserinfoController::class)
     ->name('oidc.userinfo');
 
 Route::post('oauth/introspect', IntrospectionController::class)
-    ->middleware('throttle:oidc-introspect')
+    ->middleware(ThrottleRequestsWithRateLimitHeadersMiddleware::using('oidc-introspect'))
     ->name('oidc.introspect');
 
 Route::post('oauth/revoke', RevokeTokenController::class)
-    ->middleware('throttle:oidc-token')
+    ->middleware(ThrottleRequestsWithRateLimitHeadersMiddleware::using('oidc-token'))
     ->name('oidc.revoke');
 
 Route::post('oauth/par', PushedAuthorizationRequestController::class)
-    ->middleware('throttle:oidc-token')
+    ->middleware(ThrottleRequestsWithRateLimitHeadersMiddleware::using('oidc-token'))
     ->name('oidc.par');

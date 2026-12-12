@@ -13,16 +13,25 @@ use App\Models\User;
 use App\Services\UserQueryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
 use Qiick\Access\Passwords\PasswordPolicyService;
+use Qiick\HttpBasics\Http\PaginationLinkHeaderBuilder;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Admin REST API: users list/show/create/update/deactivate/reset 2FA.
  */
 final class UserController extends Controller
 {
-    public function index(Request $request, UserQueryService $userQueryService): AnonymousResourceCollection
+    /**
+     * Query parameters the RFC 8288 `Link` header keeps, besides the page: the list's filters.
+     * Anything else in the request (a token, a signature) is never echoed into the header.
+     *
+     * @var list<string>
+     */
+    private const array LIST_QUERY_PARAMETERS = ['search', 'status', 'sort', 'direction', 'per_page'];
+
+    public function index(Request $request, UserQueryService $userQueryService): Response
     {
         Gate::authorize('viewAny', User::class);
 
@@ -46,7 +55,9 @@ final class UserController extends Controller
         /** @var User $actor */
         $actor = $request->user();
 
-        return UserResource::collection($userQueryService->paginate($filters, $actor));
+        $users = $userQueryService->paginate($filters, $actor);
+
+        return PaginationLinkHeaderBuilder::addTo(UserResource::collection($users)->response(), $users, config()->string('app.url'), self::LIST_QUERY_PARAMETERS);
     }
 
     public function show(User $user): UserResource
