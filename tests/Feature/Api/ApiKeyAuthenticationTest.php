@@ -264,6 +264,27 @@ it('keeps the old secret working through the grace window after a rotation, then
     $this->withToken($newToken)->getJson('/api/v1/users')->assertOk();
 });
 
+// The grace slot is verified by the digest's own tag, so a secret refused because its
+// `hash_algorithm` does not fit its digest must not start working again through a rotation.
+it('gives no grace to a secret its hash_algorithm already makes invalid', function (string $hashAlgorithm): void {
+    ['plain' => $oldToken, 'apiKey' => $apiKey, 'admin' => $admin] = adminApiKey([ApiKeyScopeEnum::UsersRead->value]);
+    DB::table('api_keys')->where('id', $apiKey->id)->update(['hash_algorithm' => $hashAlgorithm]);
+
+    assertInvalidToken($this->withToken($oldToken)->getJson('/api/v1/users'), 'The API key is not valid.');
+
+    $this->actingAs($admin, 'web')->put(route('admin.api-keys.secret.update', $apiKey->public_id), ['expires_at' => apiKeyExpiryInput()])->assertRedirect();
+    $newToken = $this->get(route('settings.api-keys.index'))->viewData('page')['flash']['plain_text_api_key'];
+
+    expect($apiKey->fresh())
+        ->previous_key_hash->toBeNull()
+        ->previous_key_valid_until->toBeNull();
+    assertInvalidToken($this->withToken($oldToken)->getJson('/api/v1/users'), 'The API key is not valid.');
+    $this->withToken($newToken)->getJson('/api/v1/users')->assertOk();
+})->with([
+    'unsupported algorithm' => ['md5'],
+    'algorithm that does not match the digest' => ['sha512'],
+]);
+
 it('ends the grace window when a rotated key is revoked', function (): void {
     ['plain' => $oldToken, 'apiKey' => $apiKey, 'admin' => $admin] = adminApiKey([ApiKeyScopeEnum::UsersRead->value]);
 
