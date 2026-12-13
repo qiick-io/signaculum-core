@@ -55,7 +55,7 @@ final class SecondFactorChangedNotification extends Notification implements Shou
     }
 
     /**
-     * Shape for the in-app notification centre (`defaultNotificationItem`).
+     * Shape for the in-app notification centre (product `toNotificationItem` mapper).
      *
      * @return array{title: string, body: string, url: string}
      */

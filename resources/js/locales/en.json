@@ -916,9 +916,6 @@
         "exportCsv": "Download CSV"
     },
     "errors": {
-        "dashboard": "Back to dashboard",
-        "signIn": "Sign in",
-        "requestId": "Reference: {{id}}",
         "403": {
             "head": "Forbidden",
             "title": "You do not have permission",
@@ -939,6 +936,9 @@
             "title": "Temporarily unavailable",
             "description": "Signaculum is briefly unavailable. Please try again soon."
         },
+        "dashboard": "Back to dashboard",
+        "signIn": "Sign in",
+        "requestId": "Reference: {{id}}",
         "forbidden": {
             "head": "Forbidden",
             "title": "You do not have permission",
@@ -1300,11 +1300,22 @@
     },
     "notifications": {
         "title": "Notifications",
-        "description": "What happened while you were away.",
+        "description": "Updates for you, newest first.",
         "loading": "Loading…",
         "empty": "No notifications yet.",
-        "loadFailed": "Could not load notifications.",
-        "updateFailed": "Could not update notifications.",
+        "emptyTitle": "You’re all caught up",
+        "emptyUnread": "No unread notifications",
+        "unreadPageEmpty": "Load more to look for older unread notifications.",
+        "showAll": "Show all",
+        "filter": "Filter notifications",
+        "all": "All",
+        "unread": "Unread",
+        "today": "Today",
+        "yesterday": "Yesterday",
+        "earlier": "Earlier",
+        "loadMore": "Load more",
+        "loadFailed": "The notifications could not be loaded. Try again.",
+        "updateFailed": "The notification could not be updated.",
         "untitled": "Notification",
         "markAllRead": "Mark all as read",
         "markRead": "Mark as read",
