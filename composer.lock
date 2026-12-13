@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "e9005b14d799d4d4f303ce2f93e3f6f6",
+    "content-hash": "4397521b8f8c3589192b00ac25240dfb",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -5139,12 +5139,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-http-basics.git",
-                "reference": "dc73757c1ae2f352b0e94ab93b9d9ef47831188e"
+                "reference": "0c14a9573985e76526191d2a811269ee3c312580"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-http-basics/zipball/dc73757c1ae2f352b0e94ab93b9d9ef47831188e",
-                "reference": "dc73757c1ae2f352b0e94ab93b9d9ef47831188e",
+                "url": "https://api.github.com/repos/qiick-io/laravel-http-basics/zipball/0c14a9573985e76526191d2a811269ee3c312580",
+                "reference": "0c14a9573985e76526191d2a811269ee3c312580",
                 "shasum": ""
             },
             "require": {
@@ -5211,8 +5211,8 @@
                 "issues": "https://github.com/qiick-io/laravel-http-basics/issues",
                 "source": "https://github.com/qiick-io/laravel-http-basics"
             },
-            "time": "2026-12-12T11:55:34+00:00",
-            "published-time": "2026-12-12T11:55:39+00:00"
+            "time": "2026-12-13T11:49:33+00:00",
+            "published-time": "2026-12-13T11:49:38+00:00"
         },
         {
             "name": "qiick/laravel-outbound",

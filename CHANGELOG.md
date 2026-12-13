@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **laravel-http-basics at its merged item 250 commit** (`0c14a95`, qiick-io/laravel-http-basics#110). That release removes its security-header off switches (`HTTP_BASICS_SECURITY_ENABLED`, `HTTP_BASICS_CSP_MODE`, `HTTP_BASICS_BASELINE_ON_API_ROUTES` and the CSP `off` mode). Signaculum uses only the package's `Link` and `RateLimit` helpers and keeps its own security-header middleware, so nothing changes at runtime and no variable needs removing.
 - **Browser security headers are always on** (Team Leader item 250). `SECURITY_HEADERS_ENABLED` is removed. The web and Inertia responses always send `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` and the CSP. Their values still come from `SECURITY_X_FRAME_OPTIONS`, `SECURITY_REFERRER_POLICY`, `SECURITY_PERMISSIONS_POLICY` and `SECURITY_CSP`. Delete the variable from `.env`.
 
 - **Context-specific password words** (qiick-io/laravel-access#153, NIST SP 800-63B-4 §3.1.1.2). A new password is refused when it spells `signaculum`, `qiick`, the Application Name or the account's own email local part, name or username, with separators, digits and common substitutions. Resets, admin create and edit (UI and API), setup, `signaculum:create-user` and the development seeder check the account whose password is set, never the signed-in admin.
