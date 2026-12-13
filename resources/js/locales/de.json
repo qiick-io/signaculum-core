@@ -340,8 +340,8 @@
             "disabledDescription": "Wenn Sie die Zwei-Faktor-Authentifizierung aktivieren, werden Sie bei der Anmeldung nach einer sicheren PIN gefragt. Diese PIN rufen Sie in einer TOTP-fähigen App auf Ihrem Telefon ab.",
             "enable": "2FA aktivieren",
             "disable": "2FA deaktivieren",
-            "continueSetup": "Einrichtung fortsetzen",
             "recoveryCodes": {
+                "loadFailed": "Die Wiederherstellungscodes konnten nicht geladen werden.",
                 "title": "2FA-Wiederherstellungscodes",
                 "description": "Mit Wiederherstellungscodes erhalten Sie wieder Zugriff, wenn Sie Ihr 2FA-Gerät verlieren. Bewahren Sie sie in einem sicheren Passwortmanager auf.",
                 "view": "Wiederherstellungscodes anzeigen",
@@ -352,6 +352,9 @@
                 "regenerateHint": "Jeder Wiederherstellungscode kann einmal für den Zugriff auf Ihr Konto verwendet werden und wird danach entfernt. Wenn Sie weitere benötigen, klicken Sie oben auf <bold>Codes neu erzeugen</bold>."
             },
             "setup": {
+                "loadFailed": "Die Zwei-Faktor-Einrichtung konnte nicht geladen werden. Wählen Sie „2FA aktivieren“, um es erneut zu versuchen.",
+                "setupKey": "Einrichtungsschlüssel für die Authenticator-App",
+                "authenticationCode": "Authentifizierungscode",
                 "manualEntry": "oder geben Sie den Code manuell ein",
                 "enabledTitle": "Zwei-Faktor-Authentifizierung aktiviert",
                 "enabledDescription": "Die Zwei-Faktor-Authentifizierung ist jetzt aktiviert. Scannen Sie den QR-Code oder geben Sie den Einrichtungsschlüssel in Ihrer Authenticator-App ein.",

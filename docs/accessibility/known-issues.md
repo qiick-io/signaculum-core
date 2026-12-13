@@ -18,6 +18,8 @@ See [acr-vpat-int.md](./acr-vpat-int.md) for the full conformance report. Do not
 | KI-04 | Moderate | Light brand-colour hex input has the same `aria-label` as the dark field.                                 |
 | KI-05 | Serious  | `useReturnFocus` on `ConfirmDestructiveDialog` and `TwoFactorSetupModal`; drawers already returned focus. |
 
+During two-factor setup, **Enable 2FA** shows a spinner and exposes its busy state while Signaculum prepares the QR code and manual key. **Cancel** returns focus to **Enable 2FA** during the request. Escape also returns focus to that button when dismissing the setup dialog. Pest Browser covers focus return in light and dark and verifies that a late response after cancellation cannot reopen the dialog.
+
 ## Already mitigated (not open gaps)
 
 - Skip link and single main landmark: `resources/js/components/skip-to-content.tsx`, `resources/js/layouts/app/app-sidebar-layout.tsx`, `resources/js/layouts/auth/auth-simple-layout.tsx`.

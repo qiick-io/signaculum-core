@@ -162,6 +162,8 @@ An organisation owner/admin may set **Members must use two-factor authentication
 1. **Enrol** TOTP or a passkey (otherwise redirect to Settings → Security, intended URL preserved).
 2. **Prove a second factor in this session's `amr`** (RFC 8176): `mfa`, or a passkey method (`hwk` / `swk`). Email-code-only (`otp`) or password-only (`pwd`) sessions are stepped up like `max_age` / `prompt=login` (local re-auth, same `sid`, no back-channel fan-out; login toast explains that a second factor is required), then resume authorization.
 
+In **Settings → Security**, choose **Enable 2FA**, scan the QR code or enter the setup key in your authenticator app, then verify its six-digit code. Closing or cancelling clears the setup details from the page. Choose **Enable 2FA** again to reload them. If Fortify cleared a pending setup in another tab, this starts a new enrollment. If password confirmation expires during setup, confirm your password and choose **Enable 2FA** again.
+
 Both the consent screen and the approving request are checked, so a requirement switched on while a consent screen is open still applies. Denying is never gated.
 
 With `prompt=none` (OIDC Core §3.1.2.1 / §3.1.2.6), an unsatisfied organisation MFA requirement returns `interaction_required` (with `state` and `iss`) **without** ending the Signaculum session or showing UI. The device flow has no `prompt` parameter, so a device approval always gets the interactive path: the code is left pending (the device keeps polling `authorization_pending`) and the user goes to enrolment or step-up and then back to `/oauth/device` code entry.
