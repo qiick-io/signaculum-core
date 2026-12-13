@@ -10,12 +10,12 @@ use Illuminate\Support\Str;
 
 /**
  * OIDC redirect URI shape for admin registration: absolute URL, https except
- * localhost / 127.0.0.1, no fragments, no user name or password. Exact string match is enforced at runtime
- * by Passport (OIDC Core 1.0 §3.1.2.1).
+ * HTTP loopback, no fragments, no user name or password. At authorization
+ * the registration must match except for the port on an HTTP loopback URI
+ * (OIDC Core §3.1.2.1, RFC 8252 §§7.3 and 8.4).
  *
- * Post-logout redirect URIs have the same shape, because the end-session endpoint
- * matches them exactly too (OIDC RP-Initiated Logout 1.0 §3); their messages name
- * the post-logout field so an operator knows which list to fix.
+ * The end-session endpoint compares post-logout redirects exactly and keeps
+ * its own HTTP host allowances (OIDC RP-Initiated Logout 1.0 §3).
  */
 final class RedirectUriRule implements ValidationRule
 {
@@ -57,13 +57,15 @@ final class RedirectUriRule implements ValidationRule
             return null;
         }
 
-        if ($scheme === 'http' && in_array($host, ['localhost', '127.0.0.1'], true)) {
+        $loopbackHosts = $isPostLogoutRedirectUri ? ['localhost', '127.0.0.1'] : ['localhost', '127.0.0.1', '[::1]'];
+
+        if ($scheme === 'http' && in_array($host, $loopbackHosts, true)) {
             return null;
         }
 
         return $isPostLogoutRedirectUri
             ? __('Post-logout redirect URIs must use https, except http://localhost or http://127.0.0.1.')
-            : __('Redirect URIs must use https, except http://localhost or http://127.0.0.1.');
+            : __('Redirect URIs must use https, except http://localhost, http://127.0.0.1, or http://[::1].');
     }
 
     public function validate(string $attribute, mixed $value, Closure $fail): void

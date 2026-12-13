@@ -38,7 +38,7 @@ final class AuthorizationErrorRedirectService
 
         $client = $this->clientRepository->findActive($clientId);
 
-        if (! $client instanceof Client || ! in_array($redirectUri, $client->redirect_uris, true)) {
+        if (! $client instanceof Client || ! OAuthRedirectUriService::hasRegisteredRedirectUri($client->redirect_uris, $redirectUri)) {
             abort(401);
         }
 
