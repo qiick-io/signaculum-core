@@ -16,18 +16,20 @@ use Illuminate\Notifications\Notification;
  * Mail telling a key's owner (and its issuer, when someone else) that the key expires soon, so
  * it can be rotated or replaced before integrations break. Copy lives in `lang/<locale>/api_keys.php`.
  *
- * Carries only the key's public details (name, `key_prefix`, expiry): the queued payload holds
- * the model's identifier, and the hashes are hidden attributes, so no secret can travel here.
+ * The queued payload holds only the key's public ID and expiry; the name and `key_prefix` are
+ * read when the notice renders, so no secret and no stale display data travel in the queue.
  */
 final class ApiKeyExpiringNotification extends Notification implements ShouldQueue
 {
     use Queueable;
 
+    private ?ApiKey $apiKey = null;
+
     /**
-     * Built by `api-keys:notify-expiring` (qiick/laravel-api-keys) with the record and its expiry.
+     * Built by `api-keys:notify-expiring` (qiick/laravel-api-keys) with the key's public ID and expiry.
      */
     public function __construct(
-        public readonly ApiKey $apiKey,
+        public readonly string $apiKeyId,
         public readonly \DateTimeImmutable $expiresAt,
     ) {}
 
@@ -51,7 +53,7 @@ final class ApiKeyExpiringNotification extends Notification implements ShouldQue
             ->subject(__('api_keys.expiring.subject', $replacements, $locale))
             ->line(__('api_keys.expiring.intro', $replacements, $locale))
             ->line(__('api_keys.expiring.advice', [], $locale))
-            ->action(__('api_keys.expiring.action', [], $locale), route(ApiKeyManagementAreaEnum::forOrganisation($this->apiKey->organisation_id)->value));
+            ->action(__('api_keys.expiring.action', [], $locale), route(ApiKeyManagementAreaEnum::forOrganisation($this->apiKey()->organisation_id)->value));
     }
 
     /**
@@ -69,7 +71,7 @@ final class ApiKeyExpiringNotification extends Notification implements ShouldQue
         return [
             'title' => __('api_keys.expiring.subject', $replacements, $locale),
             'body' => __('api_keys.expiring.intro', $replacements, $locale),
-            'url' => route(ApiKeyManagementAreaEnum::forOrganisation($this->apiKey->organisation_id)->value),
+            'url' => route(ApiKeyManagementAreaEnum::forOrganisation($this->apiKey()->organisation_id)->value),
         ];
     }
 
@@ -79,11 +81,16 @@ final class ApiKeyExpiringNotification extends Notification implements ShouldQue
     private function copyReplacements(): array
     {
         return [
-            'name' => $this->apiKey->name,
-            'prefix' => $this->apiKey->key_prefix,
+            'name' => $this->apiKey()->name,
+            'prefix' => $this->apiKey()->key_prefix,
             'app' => app(SettingsRepositoryService::class)->appName(),
             // ISO date: unambiguous in every locale.
             'date' => $this->expiresAt->format('Y-m-d'),
         ];
+    }
+
+    private function apiKey(): ApiKey
+    {
+        return $this->apiKey ??= ApiKey::query()->where('public_id', $this->apiKeyId)->firstOrFail();
     }
 }

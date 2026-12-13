@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Qiick\ApiKeys\Contracts\ApiKeyRecordContract;
 use Qiick\ApiKeys\Contracts\ApiKeyRepositoryContract;
 use Qiick\ApiKeys\Enums\CredentialKindEnum;
-use Qiick\ApiKeys\ExpiryNoticeClaimSql;
+use Qiick\ApiKeys\ExpiryNoticeClaimSqlService;
 
 /**
  * Signaculum's `api_keys` table behind qiick/laravel-api-keys' {@see ApiKeyRepositoryContract}: the
@@ -57,14 +57,14 @@ final class ApiKeyRepositoryService implements ApiKeyRepositoryContract
      *
      * @return iterable<ApiKeyRecordContract>
      */
-    public function expiringUnnotified(\DateTimeImmutable $until): iterable
+    public function expiringUnnotified(\DateTimeImmutable $from, \DateTimeImmutable $until): iterable
     {
         return ApiKey::query()
             ->with(['owner', 'creator'])
             ->where('credential_kind', CredentialKindEnum::ApiKey->value)
             ->whereNull('revoked_at')
             ->whereNull('expiry_notified_at')
-            ->where('expires_at', '>', now())
+            ->where('expires_at', '>', $from)
             ->where('expires_at', '<=', $until)
             ->lazyById();
     }
@@ -73,7 +73,7 @@ final class ApiKeyRepositoryService implements ApiKeyRepositoryContract
     {
         $leaseCutoff = $now->sub(new \DateInterval('PT'.$leaseSeconds.'S'));
 
-        return DB::update(ExpiryNoticeClaimSql::claim(), [
+        return DB::update(ExpiryNoticeClaimSqlService::claim(), [
             self::stored($now),
             $claimToken,
             $record->publicId(),
@@ -84,7 +84,7 @@ final class ApiKeyRepositoryService implements ApiKeyRepositoryContract
 
     public function markExpiryNotified(ApiKeyRecordContract $record, \DateTimeImmutable $notifiedAt, string $claimToken): bool
     {
-        return DB::update(ExpiryNoticeClaimSql::markNotified(), [
+        return DB::update(ExpiryNoticeClaimSqlService::markNotified(), [
             self::stored($notifiedAt),
             $record->publicId(),
             ...self::selectedExpiryWindow($record),
@@ -94,7 +94,7 @@ final class ApiKeyRepositoryService implements ApiKeyRepositoryContract
 
     public function releaseExpiryNotice(ApiKeyRecordContract $record, string $claimToken): void
     {
-        DB::update(ExpiryNoticeClaimSql::release(), [$record->publicId(), ...self::selectedExpiryWindow($record), $claimToken]);
+        DB::update(ExpiryNoticeClaimSqlService::release(), [$record->publicId(), ...self::selectedExpiryWindow($record), $claimToken]);
     }
 
     /**
@@ -116,7 +116,7 @@ final class ApiKeyRepositoryService implements ApiKeyRepositoryContract
      */
     private static function selectedExpiryWindow(ApiKeyRecordContract $record): array
     {
-        [$expiresFrom, $expiresUntil] = ExpiryNoticeClaimSql::expiryWindow($record->expiresAt() ?? new \DateTimeImmutable('@0'));
+        [$expiresFrom, $expiresUntil] = ExpiryNoticeClaimSqlService::expiryWindow($record->expiresAt() ?? new \DateTimeImmutable('@0'));
 
         return [self::stored($expiresFrom), self::stored($expiresUntil)];
     }

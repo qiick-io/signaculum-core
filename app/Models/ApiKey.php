@@ -16,9 +16,9 @@ use Illuminate\Support\Carbon;
 use Qiick\ApiKeys\Contracts\ApiKeyRecordContract;
 use Qiick\ApiKeys\Enums\ApiKeyRevocationReasonEnum;
 use Qiick\ApiKeys\Enums\CredentialKindEnum;
-use Qiick\ApiKeys\IpAllowlist;
-use Qiick\ApiKeys\Scope;
-use Qiick\ApiKeys\ScopeSet;
+use Qiick\ApiKeys\IpAllowlistService;
+use Qiick\ApiKeys\ScopeData;
+use Qiick\ApiKeys\ScopeSetData;
 use Spatie\Activitylog\Support\LogOptions;
 
 /**
@@ -141,17 +141,17 @@ class ApiKey extends Model implements ApiKeyRecordContract
      * resource; empty when they do not parse (missing, malformed or no longer known): such a key
      * may do nothing.
      */
-    public function grantedScopes(): ScopeSet
+    public function grantedScopes(): ScopeSetData
     {
-        return ScopeSet::parseStored($this->getAttribute('scopes'), app(ApiKeyScopeVocabularyService::class));
+        return ScopeSetData::parseStored($this->getAttribute('scopes'), app(ApiKeyScopeVocabularyService::class));
     }
 
     /**
-     * `write` implies `read` on the same resource ({@see Scope::satisfies()}).
+     * `write` implies `read` on the same resource ({@see ScopeData::satisfies()}).
      */
     public function hasScope(ApiKeyScopeEnum|string $scope): bool
     {
-        $requiredScope = Scope::tryFromString($scope instanceof ApiKeyScopeEnum ? $scope->value : $scope);
+        $requiredScope = ScopeData::tryFromString($scope instanceof ApiKeyScopeEnum ? $scope->value : $scope);
 
         return $requiredScope !== null && $this->grantedScopes()->allows($requiredScope);
     }
@@ -176,7 +176,7 @@ class ApiKey extends Model implements ApiKeyRecordContract
             return false;
         }
 
-        return is_array($allowlist) && app(IpAllowlist::class)->allows($ipAddress, $allowlist);
+        return is_array($allowlist) && app(IpAllowlistService::class)->allows($ipAddress, $allowlist);
     }
 
     public function getActivitylogOptions(): LogOptions
@@ -239,6 +239,11 @@ class ApiKey extends Model implements ApiKeyRecordContract
     public function oauthClientId(): ?string
     {
         return $this->oauth_client_id;
+    }
+
+    public function name(): string
+    {
+        return $this->name;
     }
 
     public function description(): ?string

@@ -16,17 +16,17 @@ use Illuminate\Support\Str;
 use Qiick\Access\Data\ActorContextData;
 use Qiick\Access\Enums\ActorKindEnum;
 use Qiick\Access\Laravel\AccessContext;
-use Qiick\ApiKeys\ApiKeyAuthenticator;
+use Qiick\ApiKeys\ApiKeyAuthenticationService;
 use Qiick\ApiKeys\Exceptions\ApiKeyRejectionException;
-use Qiick\ApiKeys\Http\BearerTokenExtractor;
-use Qiick\ApiKeys\Http\KeyContextFactory;
+use Qiick\ApiKeys\Http\BearerTokenService;
+use Qiick\ApiKeys\Http\KeyContextService;
 use Qiick\Audit\AuditContext;
 use Qiick\Audit\Data\AuditActorData;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Authenticates Admin REST API requests with a Bearer API key, failing closed, through
- * qiick/laravel-api-keys' {@see ApiKeyAuthenticator}: failed-attempt brake, format, lookup and
+ * qiick/laravel-api-keys' {@see ApiKeyAuthenticationService}: failed-attempt brake, format, lookup and
  * constant-time hash match, revoked and expired keys, the owner rule
  * ({@see ApiKeyAuthorizerService}), IP allowlist, scopes, rate limits, then usage. Every refusal
  * keeps the package's RFC 6750 shape (`error`, `message`, `WWW-Authenticate`).
@@ -43,14 +43,14 @@ use Symfony\Component\HttpFoundation\Response;
 final class AuthenticateApiKeyMiddleware
 {
     public function __construct(
-        private readonly ApiKeyAuthenticator $apiKeyAuthenticator,
+        private readonly ApiKeyAuthenticationService $apiKeyAuthenticator,
         private readonly ApiKeyAuthorizerService $apiKeyAuthorizerService,
         private readonly OrganisationPerimeterService $perimeter,
     ) {}
 
     public function handle(Request $request, Closure $next): Response
     {
-        $presentedToken = (new BearerTokenExtractor)->fromRequest($request);
+        $presentedToken = (new BearerTokenService)->fromRequest($request);
 
         if ($presentedToken === null) {
             return BearerTokenErrorResponse::invalidToken(__('Missing API key.'));
@@ -63,7 +63,7 @@ final class AuthenticateApiKeyMiddleware
         }
 
         try {
-            $authentication = $this->apiKeyAuthenticator->authenticate($presentedToken, KeyContextFactory::fromRequest($request, $boundary));
+            $authentication = $this->apiKeyAuthenticator->authenticate($presentedToken, KeyContextService::fromRequest($request, $boundary));
         } catch (ApiKeyRejectionException $rejection) {
             return $rejection->render();
         }

@@ -18,8 +18,8 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
-use Qiick\ApiKeys\ScopeSet;
-use Qiick\ApiKeys\TokenCodec;
+use Qiick\ApiKeys\ScopeSetData;
+use Qiick\ApiKeys\TokenCodecService;
 
 /**
  * Creates an Admin REST API key owned by the singleton `instance_service` principal.
@@ -36,7 +36,7 @@ use Qiick\ApiKeys\TokenCodec;
 final class CreateApiKeyAction
 {
     public function __construct(
-        private readonly TokenCodec $tokenCodec,
+        private readonly TokenCodecService $tokenCodec,
         private readonly ApiKeyScopeVocabularyService $apiKeyScopeVocabularyService,
         private readonly EnsureInstanceServicePrincipalAction $ensureInstanceServicePrincipalAction,
         private readonly ApiKeyLifetimeService $apiKeyLifetimeService,
@@ -53,7 +53,7 @@ final class CreateApiKeyAction
     {
         Gate::forUser($issuer)->authorize('create', ApiKey::class);
 
-        $grantedScopes = ScopeSet::parseStored($apiKeyData->scopes, $this->apiKeyScopeVocabularyService);
+        $grantedScopes = ScopeSetData::parseStored($apiKeyData->scopes, $this->apiKeyScopeVocabularyService);
 
         if ($grantedScopes->isEmpty()) {
             throw new InvalidArgumentException('An API key needs at least one known scope.');
@@ -72,6 +72,7 @@ final class CreateApiKeyAction
                 'key_prefix' => $secret->keyPrefix,
                 'key_hash' => $secret->keyHash,
                 'token_version' => $secret->tokenVersion,
+                'hash_algorithm' => $secret->hashAlgorithm,
                 // Attribution / FK: the issuing admin. Ownership for auth is the principal.
                 'owner_id' => $issuer->getKey(),
                 'owner_principal_id' => $owner->id,

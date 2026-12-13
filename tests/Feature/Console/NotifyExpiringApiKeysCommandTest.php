@@ -67,7 +67,7 @@ it('skips keys that expire later and revoked keys, and warns a key already insid
     $this->artisan('api-keys:notify-expiring')->assertSuccessful();
 
     Notification::assertSentToTimes($owner, ApiKeyExpiringNotification::class, 1);
-    Notification::assertSentTo($owner, ApiKeyExpiringNotification::class, static fn (ApiKeyExpiringNotification $notification): bool => $notification->apiKey->is($soonKey));
+    Notification::assertSentTo($owner, ApiKeyExpiringNotification::class, static fn (ApiKeyExpiringNotification $notification): bool => $notification->apiKeyId === $soonKey->public_id);
 });
 
 it('names the key by its public prefix and never includes the secret', function (): void {
@@ -91,7 +91,7 @@ it('writes the warning in the recipient\'s language', function (string $locale):
     $owner = User::factory()->instanceAdmin()->create(['locale' => $locale]);
     $issuedApiKey = keyExpiringAt($owner, CarbonImmutable::now()->addDays(6));
 
-    $mail = (new ApiKeyExpiringNotification($issuedApiKey->apiKey, $issuedApiKey->apiKey->expires_at->toDateTimeImmutable()))->toMail($owner);
+    $mail = (new ApiKeyExpiringNotification($issuedApiKey->apiKey->public_id, $issuedApiKey->apiKey->expires_at->toDateTimeImmutable()))->toMail($owner);
 
     expect($mail->subject)->toBe(trans('api_keys.expiring.subject', ['name' => 'Nightly sync'], $locale))
         ->and($mail->subject)->not->toContain('api_keys.');
@@ -136,7 +136,7 @@ it('warns as many days ahead as configured', function (): void {
     Notification::assertSentTo(
         $owner,
         ApiKeyExpiringNotification::class,
-        static fn (ApiKeyExpiringNotification $notification): bool => $notification->apiKey->is($tomorrowsKey),
+        static fn (ApiKeyExpiringNotification $notification): bool => $notification->apiKeyId === $tomorrowsKey->public_id,
     );
 });
 
@@ -172,7 +172,7 @@ it('keeps the notice of the new expiry when a rotation lands while the old one i
     $owner = User::factory()->instanceAdmin()->create();
     $apiKey = keyExpiringAt($owner, CarbonImmutable::now()->addDays(6))->apiKey;
     $repository = new ApiKeyRepositoryService;
-    $selectedRecord = collect($repository->expiringUnnotified(CarbonImmutable::now()->addDays(7)->toDateTimeImmutable()))->sole();
+    $selectedRecord = collect($repository->expiringUnnotified(CarbonImmutable::now()->toDateTimeImmutable(), CarbonImmutable::now()->addDays(7)->toDateTimeImmutable()))->sole();
 
     expect($repository->claimExpiryNotice($selectedRecord, CarbonImmutable::now()->toDateTimeImmutable(), 300, 'old-run'))->toBeTrue();
 
@@ -190,7 +190,7 @@ it('never lets a stale run stamp or release the claim of the run that took over'
     $owner = User::factory()->instanceAdmin()->create();
     $apiKey = keyExpiringAt($owner, CarbonImmutable::now()->addDays(6))->apiKey;
     $repository = new ApiKeyRepositoryService;
-    $record = collect($repository->expiringUnnotified(CarbonImmutable::now()->addDays(7)->toDateTimeImmutable()))->sole();
+    $record = collect($repository->expiringUnnotified(CarbonImmutable::now()->toDateTimeImmutable(), CarbonImmutable::now()->addDays(7)->toDateTimeImmutable()))->sole();
     $now = CarbonImmutable::now()->toDateTimeImmutable();
 
     expect($repository->claimExpiryNotice($record, $now, 60, 'stale-run'))->toBeTrue();
