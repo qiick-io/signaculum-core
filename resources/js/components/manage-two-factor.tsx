@@ -41,6 +41,7 @@ export default function ManageTwoFactor(props: Props) {
     const [hasSetupError, setHasSetupError] = useState(false);
     const setupRequestRef = useRef<AbortController | null>(null);
     const setupTriggerRef = useRef<HTMLButtonElement>(null);
+    const setupCancelRef = useRef<HTMLButtonElement>(null);
     const previousTwoFactorEnabled = useRef(twoFactorEnabled);
     const isPreparingSetup = setupPhase !== null;
 
@@ -68,6 +69,10 @@ export default function ManageTwoFactor(props: Props) {
 
         if (setupRequest.signal.aborted) {
             return;
+        }
+
+        if (result === 'failed' && setupCancelRef.current?.matches(':focus')) {
+            setupTriggerRef.current?.focus({ preventScroll: true });
         }
 
         stopPreparingSetup();
@@ -191,6 +196,7 @@ export default function ManageTwoFactor(props: Props) {
                         </Button>
                         {setupPhase === 'loading' && (
                             <Button
+                                ref={setupCancelRef}
                                 type="button"
                                 variant="outline"
                                 onClick={cancelSetup}

@@ -159,10 +159,8 @@ A remember-me **recaller** login (session restored from the cookie, `Auth::viaRe
 
 An organisation owner/admin may set **Members must use two-factor authentication** (`organisations.is_mfa_required`). Before `/oauth/authorize` or an RFC 8628 device approval can complete, a member of such an organisation must:
 
-1. **Enrol** TOTP or a passkey (otherwise redirect to Settings → Security, intended URL preserved).
+1. **Enrol** [TOTP](./two-factor-setup.md) or a passkey (otherwise redirect to Settings → Security, intended URL preserved).
 2. **Prove a second factor in this session's `amr`** (RFC 8176): `mfa`, or a passkey method (`hwk` / `swk`). Email-code-only (`otp`) or password-only (`pwd`) sessions are stepped up like `max_age` / `prompt=login` (local re-auth, same `sid`, no back-channel fan-out; login toast explains that a second factor is required), then resume authorization.
-
-In **Settings → Security**, choose **Enable 2FA**, scan the QR code or enter the setup key in your authenticator app, then verify its six-digit code. Closing or cancelling clears the setup details from the page. Choose **Enable 2FA** again to reload them. If Fortify cleared a pending setup in another tab, this starts a new enrollment. If password confirmation expires during setup, confirm your password and choose **Enable 2FA** again.
 
 Both the consent screen and the approving request are checked, so a requirement switched on while a consent screen is open still applies. Denying is never gated.
 

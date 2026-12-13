@@ -229,9 +229,7 @@ it('rejects mismatched setup credentials and ignores a late response after cance
             window.fetch = async (input, options) => {
                 const path = new URL(input.url ?? input, location.href).pathname;
                 if (path === '/user/two-factor-qr-code' || path === '/user/two-factor-secret-key') {
-                    const headers = new Headers(options.headers);
-                    window.setupReads.push(options.cache === 'no-store'
-                        && !headers.has('x-csrf-token') && !headers.has('x-xsrf-token'));
+                    window.setupReads.push(options.cache === 'no-store');
                 }
 
                 if (path !== '/user/two-factor-secret-key') {
@@ -240,7 +238,9 @@ it('rejects mismatched setup credentials and ignores a late response after cance
 
                 const requestNumber = ++window.setupKeyRequests;
                 if (requestNumber === 1) {
-                    return Response.json({ secretKey: 'replacement-setup-key' });
+                    return new Promise((resolve) => {
+                        window.releaseMismatchedKey = () => resolve(Response.json({ secretKey: 'replacement-setup-key' }));
+                    });
                 }
 
                 const response = await fetchFromServer(input, options);
@@ -262,7 +262,13 @@ it('rejects mismatched setup credentials and ignores a late response after cance
         JS);
 
     $page->keys($trigger, 'Enter')
-        ->assertSee('Could not load two-factor setup. Choose Enable 2FA to try again.')
+        ->assertScript('() => typeof window.releaseMismatchedKey === "function"')
+        ->keys($trigger, 'Tab')
+        ->assertSeeIn('button:focus', 'Cancel');
+
+    $page->script('() => window.releaseMismatchedKey()');
+    $page->assertSee('Could not load two-factor setup. Choose Enable 2FA to try again.')
+        ->assertVisible($trigger.':focus[aria-busy="false"]')
         ->assertMissing('[role="dialog"]')
         ->assertScript('() => window.setupKeyRequests === 1');
 
