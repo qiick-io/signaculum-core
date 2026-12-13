@@ -12,6 +12,7 @@ use App\Http\Middleware\VerifyCsrfTokenMiddleware;
 use App\Models\User;
 use App\Notifications\ApiKeyCreatorDemotedNotification;
 use Illuminate\Cache\RateLimiter;
+use Illuminate\Support\Defer\DeferredCallbackCollection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
@@ -246,6 +247,26 @@ it('refuses every address when the stored allowlist does not parse, and reports 
     'a JSON null' => ['null', 'is JSON null; only SQL NULL means no restriction'],
     'an empty object' => ['{}', 'is not a JSON list'],
 ]);
+
+it('reports a malformed stored allowlist only after the response, once per key per hour', function (): void {
+    Exceptions::fake();
+    ['plain' => $plain, 'apiKey' => $apiKey] = adminApiKey([ApiKeyScopeEnum::UsersRead->value]);
+    DB::table('api_keys')->where('id', $apiKey->getKey())->update(['ip_allowlist' => '{}']);
+
+    // Refused on the caller's path with no report yet: the report is a deferred callback.
+    expect($apiKey->fresh()?->allowsIp('127.0.0.1'))->toBeFalse();
+    Exceptions::assertNothingReported();
+    app(DeferredCallbackCollection::class)->invoke();
+    Exceptions::assertReportedCount(1);
+
+    assertInvalidToken($this->withToken($plain)->getJson('/api/v1/users'), 'The API key is not valid.');
+    assertInvalidToken($this->withToken($plain)->getJson('/api/v1/users'), 'The API key is not valid.');
+    Exceptions::assertReportedCount(1);
+
+    $this->travel(61)->minutes();
+    assertInvalidToken($this->withToken($plain)->getJson('/api/v1/users'), 'The API key is not valid.');
+    Exceptions::assertReportedCount(2);
+});
 
 it('lets every address through when no allowlist is stored', function (?string $storedAllowlist): void {
     ['plain' => $plain, 'apiKey' => $apiKey] = adminApiKey([ApiKeyScopeEnum::UsersRead->value]);

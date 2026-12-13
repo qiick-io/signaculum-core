@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Qiick\ApiKeys\Contracts\ApiKeyRecordContract;
 use Qiick\ApiKeys\Enums\ApiKeyRevocationReasonEnum;
 use Qiick\ApiKeys\Enums\CredentialKindEnum;
@@ -20,6 +21,8 @@ use Qiick\ApiKeys\IpAllowlistService;
 use Qiick\ApiKeys\ScopeData;
 use Qiick\ApiKeys\ScopeSetData;
 use Spatie\Activitylog\Support\LogOptions;
+
+use function Illuminate\Support\defer;
 
 /**
  * Admin REST API key, on the column contract of qiick/laravel-api-keys
@@ -79,6 +82,9 @@ use Spatie\Activitylog\Support\LogOptions;
 class ApiKey extends Model implements ApiKeyRecordContract
 {
     use HasUuids, LogsApplicationActivityTrait, RejectsInvalidUuidRouteKeysTrait;
+
+    /** One malformed-allowlist report per key per hour is enough to act on and cannot flood the log. */
+    private const int STORED_ALLOWLIST_REPORT_INTERVAL_SECONDS = 3600;
 
     /**
      * @return list<string>
@@ -163,7 +169,9 @@ class ApiKey extends Model implements ApiKeyRecordContract
      *
      * The repository drops a refused key before the package sees it, so the package's stored-data
      * diagnostic cannot fire: a stored value that is not a JSON list is reported here, in the
-     * package's words, so operators learn why the key is refused.
+     * package's words, so operators learn why the key is refused. The report runs after the
+     * response and at most once per key per hour, so a request for a key with a malformed
+     * allowlist does no logging work before it is answered.
      */
     public function allowsIp(?string $ipAddress): bool
     {
@@ -177,23 +185,33 @@ class ApiKey extends Model implements ApiKeyRecordContract
             // Objects stay objects here, so `{}` is not mistaken for an empty list.
             $allowlist = is_string($storedAllowlist) ? json_decode($storedAllowlist, false, flags: JSON_THROW_ON_ERROR) : $storedAllowlist;
         } catch (\JsonException $exception) {
-            report(new \UnexpectedValueException(
-                "The stored ip_allowlist of API key {$this->publicId()} is not valid JSON: the key is denied.",
-                previous: $exception,
-            ));
+            $this->reportStoredAllowlistLater('is not valid JSON', $exception);
 
             return false;
         }
 
         if (! is_array($allowlist)) {
-            report(new \UnexpectedValueException($allowlist === null
-                ? "The stored ip_allowlist of API key {$this->publicId()} is JSON null; only SQL NULL means no restriction: the key is denied."
-                : "The stored ip_allowlist of API key {$this->publicId()} is not a JSON list: the key is denied."));
+            $this->reportStoredAllowlistLater($allowlist === null ? 'is JSON null; only SQL NULL means no restriction' : 'is not a JSON list');
 
             return false;
         }
 
         return app(IpAllowlistService::class)->allows($ipAddress, $allowlist);
+    }
+
+    /** Deferred even for a refused (4xx) response, and throttled per key through the cache. */
+    private function reportStoredAllowlistLater(string $problem, ?\Throwable $previous = null): void
+    {
+        $publicId = $this->publicId();
+
+        defer(function () use ($publicId, $problem, $previous): void {
+            if (Cache::add("api-keys:ip-allowlist-diagnostic:{$publicId}", true, self::STORED_ALLOWLIST_REPORT_INTERVAL_SECONDS)) {
+                report(new \UnexpectedValueException(
+                    "The stored ip_allowlist of API key {$publicId} {$problem}: the key is denied.",
+                    previous: $previous,
+                ));
+            }
+        }, always: true);
     }
 
     public function getActivitylogOptions(): LogOptions
