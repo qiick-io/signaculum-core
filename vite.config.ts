@@ -42,6 +42,7 @@ export default defineConfig({
             'tailwind.config.js',
             'resources/js/actions/**',
             'resources/js/components/ui/*',
+            'scripts/check-i18n-plurals.mjs',
             // Registry items (app-ui), formatted upstream; the drift check keeps them in sync.
             'resources/js/components/realtime/*',
             'resources/js/components/admin/*',
