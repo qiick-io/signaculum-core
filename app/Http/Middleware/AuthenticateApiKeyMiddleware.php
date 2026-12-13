@@ -26,9 +26,9 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Authenticates Admin REST API requests with a Bearer API key, failing closed, through
- * qiick/laravel-api-keys' {@see ApiKeyAuthenticationService}: failed-attempt brake, format, lookup and
- * constant-time hash match, revoked and expired keys, the owner rule
- * ({@see ApiKeyAuthorizerService}), IP allowlist, scopes, rate limits, then usage. Every refusal
+ * qiick/laravel-api-keys' {@see ApiKeyAuthenticationService}: failed-attempt brake, format, lookup
+ * by prefix filtered by IP, constant-time hash match, revoked and expired keys, the owner rule
+ * ({@see ApiKeyAuthorizerService}), scopes, rate limits, then usage. Every refusal
  * keeps the package's RFC 6750 shape (`error`, `message`, `WWW-Authenticate`).
  *
  * Installation keys use the singleton `instance_service` principal and require their issuer

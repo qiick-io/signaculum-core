@@ -161,7 +161,7 @@ class ApiKey extends Model implements ApiKeyRecordContract
      * NULL or an empty list allows every address; anything else must be a list of valid entries,
      * so a JSON `null`, an object (`{}` included) or a value that does not parse allows none.
      */
-    public function allowsIp(string $ipAddress): bool
+    public function allowsIp(?string $ipAddress): bool
     {
         $storedAllowlist = $this->rawIpAllowlist();
 
