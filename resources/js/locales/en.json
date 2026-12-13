@@ -1319,7 +1319,22 @@
         "untitled": "Notification",
         "markAllRead": "Mark all as read",
         "markRead": "Mark as read",
-        "markUnread": "Mark as unread"
+        "markUnread": "Mark as unread",
+        "secondFactor": {
+            "changed": "A sign-in factor of your {{app}} account changed",
+            "changes": {
+                "two_factor_enabled": "Two-factor authentication setup was started: a new authenticator secret was created.",
+                "two_factor_confirmed": "An authenticator app was confirmed as a second factor.",
+                "two_factor_disabled": "Two-factor authentication with an authenticator app was turned off.",
+                "recovery_codes_regenerated": "New recovery codes were generated. The previous codes no longer work.",
+                "passkey_registered": "A passkey was added.",
+                "passkey_deleted": "A passkey was removed."
+            }
+        },
+        "apiKeyExpiring": {
+            "subject": "Your API key {{name}} expires soon",
+            "intro": "The API key {{name}} ({{prefix}}) on {{app}} expires on {{date}}."
+        }
     },
     "passwordInput": {
         "show": "Show password",

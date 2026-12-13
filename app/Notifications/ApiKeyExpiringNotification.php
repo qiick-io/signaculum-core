@@ -57,20 +57,18 @@ final class ApiKeyExpiringNotification extends Notification implements ShouldQue
     }
 
     /**
-     * Shape for the in-app notification centre (product `toNotificationItem` mapper).
+     * Typed payload for the in-app notification centre. The client formats
+     * `expires_at` with the account time zone; never store a pre-rendered date.
      *
-     * @return array{title: string, body: string, url: string}
+     * @return array{name: string, prefix: string, expires_at: string, url: string}
      */
     public function toArray(object $notifiable): array
     {
-        $locale = is_string(data_get($notifiable, 'locale'))
-            ? (string) data_get($notifiable, 'locale')
-            : (string) config('app.locale', 'en');
-        $replacements = $this->copyReplacements();
-
         return [
-            'title' => __('api_keys.expiring.subject', $replacements, $locale),
-            'body' => __('api_keys.expiring.intro', $replacements, $locale),
+            'name' => $this->apiKey()->name,
+            'prefix' => $this->apiKey()->key_prefix,
+            // RFC 3339 instant: the drawer formats it in the account zone.
+            'expires_at' => $this->expiresAt->setTimezone(new \DateTimeZone('UTC'))->format(DATE_ATOM),
             'url' => route(ApiKeyManagementAreaEnum::forOrganisation($this->apiKey()->organisation_id)->value),
         ];
     }

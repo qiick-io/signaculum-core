@@ -1319,7 +1319,22 @@
         "untitled": "Benachrichtigung",
         "markAllRead": "Alle als gelesen markieren",
         "markRead": "Als gelesen markieren",
-        "markUnread": "Als ungelesen markieren"
+        "markUnread": "Als ungelesen markieren",
+        "secondFactor": {
+            "changed": "Ein Anmeldefaktor Ihres {{app}}-Kontos wurde geändert",
+            "changes": {
+                "two_factor_enabled": "Die Einrichtung der Zwei-Faktor-Authentifizierung wurde gestartet: Ein neues Authenticator-Geheimnis wurde erstellt.",
+                "two_factor_confirmed": "Eine Authenticator-App wurde als zweiter Faktor bestätigt.",
+                "two_factor_disabled": "Die Zwei-Faktor-Authentifizierung per Authenticator-App wurde deaktiviert.",
+                "recovery_codes_regenerated": "Neue Wiederherstellungscodes wurden erstellt. Die bisherigen Codes funktionieren nicht mehr.",
+                "passkey_registered": "Ein Passkey wurde hinzugefügt.",
+                "passkey_deleted": "Ein Passkey wurde entfernt."
+            }
+        },
+        "apiKeyExpiring": {
+            "subject": "Ihr API-Schlüssel {{name}} läuft bald ab",
+            "intro": "Der API-Schlüssel {{name}} ({{prefix}}) auf {{app}} läuft am {{date}} ab."
+        }
     },
     "passwordInput": {
         "show": "Passwort anzeigen",
