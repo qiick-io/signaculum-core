@@ -150,9 +150,7 @@ function apiKeyExpiringItem(row: DatabaseNotificationRow): NotificationItem {
  * Maps a stored notification to the drawer item. Known types render localised
  * copy from typed fields; unknown types never fall through `defaultNotificationItem`.
  */
-export function toNotificationItem(
-    row: DatabaseNotificationRow,
-): NotificationItem {
+function toNotificationItem(row: DatabaseNotificationRow): NotificationItem {
     if (row.type === SECOND_FACTOR_TYPE) {
         return secondFactorItem(row);
     }
