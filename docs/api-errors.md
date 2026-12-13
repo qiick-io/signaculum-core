@@ -38,7 +38,7 @@ translator. `error` is an opaque code and is never translated.
 ```
 
 A response that already has an `error` key is never decorated, so the RFC 6750 codes
-`invalid_token`, `insufficient_scope` and `ip_not_allowed` keep their exact body and
+`invalid_token` and `insufficient_scope` keep their exact body and
 `WWW-Authenticate` challenge. Unmapped application exceptions become `server_error`; adding a new
 `App\Exceptions` class requires a code in `ApiErrorCodeEnum::applicationExceptionCodes()`.
 

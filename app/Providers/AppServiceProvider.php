@@ -9,6 +9,7 @@ use App\Enums\OidcScopeEnum;
 use App\Enums\WebhookEventEnum;
 use App\Http\Controllers\Oidc\AuthorizationEndpointPostController;
 use App\Http\Middleware\AddIssuerToAuthorizationResponseMiddleware;
+use App\Http\Middleware\ConsumeOidcConsentMiddleware;
 use App\Http\Middleware\EnforceMaximumAuthenticationAgeMiddleware;
 use App\Http\Middleware\RejectUnsupportedRequestObjectMiddleware;
 use App\Http\Middleware\ResolvePushedAuthorizationRequestMiddleware;
@@ -526,6 +527,10 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->booted(function (): void {
             foreach (Route::getRoutes()->getRoutes() as $route) {
+                if (in_array($route->getName(), ['passport.authorizations.approve', 'passport.authorizations.deny'], true)) {
+                    $route->middleware(ConsumeOidcConsentMiddleware::class);
+                }
+
                 if ($route->getName() !== 'passport.authorizations.approve') {
                     continue;
                 }
@@ -698,6 +703,10 @@ class AppServiceProvider extends ServiceProvider
         Passport::authorizationView(function (array $parameters): Response {
             /** @var list<Scope> $scopes */
             $scopes = $parameters['scopes'];
+            request()->session()->put(
+                ConsumeOidcConsentMiddleware::EXPIRES_AT_SESSION_KEY,
+                now()->addMinutes(config()->integer('session.lifetime'))->getTimestamp(),
+            );
 
             return Inertia::render('oauth/authorize', [
                 'clientName' => $parameters['client']->name,

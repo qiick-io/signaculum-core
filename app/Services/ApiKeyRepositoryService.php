@@ -22,19 +22,21 @@ use Qiick\ApiKeys\ExpiryNoticeClaimSqlService;
 final class ApiKeyRepositoryService implements ApiKeyRepositoryContract
 {
     /**
-     * The key itself, or the key whose previous prefix is still inside its grace window.
+     * Only offer candidates allowed from the request IP. Omitted candidates share the package's
+     * invalid-token response and failure budget with unknown prefixes, including retired ones.
      *
      * @return iterable<ApiKeyRecordContract>
      */
     public function findCandidatesByPrefix(#[\SensitiveParameter] string $keyPrefix): iterable
     {
+        $clientIp = request()->ip();
+
         return ApiKey::query()
-            ->with(['ownerPrincipal', 'creator'])
             ->where('key_prefix', $keyPrefix)
-            ->orWhere(fn ($previousPrefixQuery) => $previousPrefixQuery
-                ->where('previous_key_prefix', $keyPrefix)
-                ->where('previous_key_valid_until', '>', now()))
-            ->get();
+            ->orWhere('previous_key_prefix', $keyPrefix)
+            ->get()
+            ->filter(fn (ApiKey $apiKey): bool => $apiKey->allowsIp($clientIp))
+            ->load(['ownerPrincipal', 'creator']);
     }
 
     public function findByPublicId(string $publicId): ?ApiKeyRecordContract

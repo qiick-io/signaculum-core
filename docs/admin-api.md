@@ -26,16 +26,18 @@ rotation and expiry notices are the fleet's, and Signaculum adds its owner rule 
 4. A key that cannot authenticate is `401` with `WWW-Authenticate: Bearer error="invalid_token"`
    and `{"message": "…", "error": "invalid_token"}`: missing, unknown, expired or revoked key, a key
    whose owner or live credential binding is unavailable, or a request with the wrong organisation.
+   A request from outside the key's IP allowlist gets the same generic `401` and counts toward
+   the failed-attempt limit, just like an unknown key or wrong secret.
    A tenant key loses access when its owner loses the relevant membership or grants. An installation
    key follows its service principal and stops authenticating as soon as its issuer loses instance access.
 5. A missing scope is `403` with `"error": "insufficient_scope"` and the `scope` it needed; a key
    whose stored scopes no longer parse is `403 insufficient_scope` too ("The API key holds no
-   scopes."); an address outside the key's IP allowlist is `403` (`ip_not_allowed`); the per-key
-   rate limit is `429` (`too_many_requests`, with `Retry-After` and `X-RateLimit-*`), and so is
+   scopes."). The per-key rate limit is `429` (`too_many_requests`, with `Retry-After` and
+   `X-RateLimit-*`), and so is
    more than `API_ADDRESS_RATE_LIMIT_PER_MINUTE` (60) requests from one address in a minute,
    counted before the key is checked; `0` switches that address limit off, as
    `API_KEYS_DEFAULT_RATE_LIMIT_PER_MINUTE=0` switches off the default per-key limit only.
-   After `API_KEYS_FAILED_ATTEMPTS_PER_MINUTE` (20) wrong guesses from one address in a minute,
+   After `API_KEYS_FAILED_ATTEMPTS_PER_MINUTE` (20) failed attempts from one address in a minute,
    every key from that address, the right one included, is `429` until the minute ends.
    The counters use Laravel's rate limiter on the default cache store (`database` by default,
    Redis when configured; `php artisan api-keys:check` names the active one). An unreachable

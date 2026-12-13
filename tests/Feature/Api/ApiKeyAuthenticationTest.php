@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Actions\RevokeApiKeyAction;
+use App\Actions\RotateApiKeyAction;
 use App\Actions\SetInstanceAdminAction;
 use App\Data\ApiKeyData;
 use App\Enums\ApiKeyScopeEnum;
@@ -170,11 +171,41 @@ it('refuses a key whose instance service principal has expired', function (): vo
 it('refuses a request from outside the ip allowlist', function (): void {
     ['plain' => $plain] = adminApiKey(apiKeyData: new ApiKeyData('Office only', [ApiKeyScopeEnum::UsersRead->value], expiresAt: apiKeyExpiry(), ipAllowlist: ['10.0.0.0/8']));
 
-    $this->withToken($plain)->getJson('/api/v1/users')
-        ->assertForbidden()
-        ->assertJsonPath('message', 'API key is not allowed from this IP address.');
+    assertInvalidToken($this->withToken($plain)->getJson('/api/v1/users'), 'The API key is not valid.');
 
     $this->withServerVariables(['REMOTE_ADDR' => '10.1.2.3'])->withToken($plain)->getJson('/api/v1/users')->assertOk();
+});
+
+it('gives the same denial and failure budget outside the allowlist across key states', function (): void {
+    config(['api-keys.failed_attempts_per_minute' => 7]);
+    ['plain' => $previousToken, 'apiKey' => $apiKey, 'admin' => $admin] = adminApiKey(apiKeyData: new ApiKeyData(
+        'Office only', [ApiKeyScopeEnum::UsersRead->value], expiresAt: apiKeyExpiry(), ipAllowlist: ['10.0.0.0/8'],
+    ));
+
+    $currentToken = app(RotateApiKeyAction::class)->execute($apiKey, $admin, apiKeyExpiry())->plainTextToken;
+    $assertDenied = fn (string $token) => assertInvalidToken($this->withToken($token)->getJson('/api/v1/users'), 'The API key is not valid.');
+
+    $assertDenied($currentToken);
+    $assertDenied($previousToken);
+
+    $apiKey->refresh()->forceFill(['previous_key_valid_until' => now()->subSecond()])->saveQuietly();
+    $assertDenied($previousToken);
+
+    $latestToken = app(RotateApiKeyAction::class)->execute($apiKey, $admin, apiKeyExpiry())->plainTextToken;
+    $assertDenied($previousToken);
+
+    $apiKey->refresh()->forceFill(['expires_at' => now()->subSecond()])->saveQuietly();
+    $assertDenied($latestToken);
+    $apiKey->forceFill(['expires_at' => apiKeyExpiry()])->saveQuietly();
+
+    app(RevokeApiKeyAction::class)->execute($apiKey, $admin);
+    $assertDenied($currentToken);
+    $assertDenied($latestToken);
+
+    $this->withToken($latestToken)->getJson('/api/v1/users')
+        ->assertTooManyRequests()
+        ->assertHeader('Retry-After')
+        ->assertJsonPath('error', 'too_many_requests');
 });
 
 /**
@@ -196,7 +227,7 @@ it('refuses every address when the stored allowlist does not parse', function (s
     ['plain' => $plain, 'apiKey' => $apiKey] = adminApiKey([ApiKeyScopeEnum::UsersRead->value]);
     DB::table('api_keys')->where('id', $apiKey->getKey())->update(['ip_allowlist' => $storedAllowlist]);
 
-    $this->withToken($plain)->getJson('/api/v1/users')->assertForbidden();
+    assertInvalidToken($this->withToken($plain)->getJson('/api/v1/users'), 'The API key is not valid.');
 })->with([
     'not json' => '127.0.0.1',
     'a map' => '{"office": "127.0.0.1"}',
