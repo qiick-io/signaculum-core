@@ -139,7 +139,7 @@ test('a non admin cannot regenerate or delete applications', function () {
     ])->assertForbidden();
 });
 
-test('redirect uris must be https except localhost and must not contain fragments', function () {
+test('redirect uris must use HTTPS except HTTP loopback and must not contain fragments', function () {
     $admin = applicationAdmin();
 
     $this->actingAs($admin)
@@ -157,7 +157,7 @@ test('redirect uris must be https except localhost and must not contain fragment
     $this->actingAs($admin)
         ->post(route('admin.applications.store'), [
             'name' => 'Localhost OK',
-            'redirect_uris' => "http://localhost:3000/callback\nhttp://127.0.0.1/callback\nhttps://app.example.test/cb",
+            'redirect_uris' => "http://localhost:3000/callback\nhttp://127.0.0.1/callback\nhttp://[::1]/callback\nhttps://app.example.test/cb",
             'is_confidential' => true,
             'is_first_party' => false,
             'is_client_credentials_enabled' => false,

@@ -263,8 +263,8 @@ final class PushedAuthorizationRequestService
 
         $redirectUri = $parameters['redirect_uri'] ?? null;
 
-        if (! is_string($redirectUri) || $redirectUri === '' || ! in_array($redirectUri, $client->redirect_uris, true)) {
-            throw OAuthServerException::invalidRequest('redirect_uri', 'The redirect_uri must match a registered URI exactly.');
+        if (! is_string($redirectUri) || $redirectUri === '' || ! OAuthRedirectUriService::hasRegisteredRedirectUri($client->redirect_uris, $redirectUri)) {
+            throw OAuthServerException::invalidRequest('redirect_uri', 'The redirect_uri must match a registered URI.');
         }
 
         $this->assertValidScopes($parameters['scope'] ?? null);

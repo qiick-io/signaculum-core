@@ -9,6 +9,7 @@ use App\Data\ClaimsRequestData;
 use App\Data\TokenFamilyData;
 use App\Enums\OidcScopeEnum;
 use App\Enums\TokenFamilyRootEnum;
+use App\Services\OAuthRedirectUriService;
 use App\Services\PendingAuthorizationService;
 use App\Services\TokenFamilyService;
 use DateInterval;
@@ -21,6 +22,7 @@ use League\OAuth2\Server\Exception\OAuthServerException;
 use League\OAuth2\Server\Grant\AuthCodeGrant;
 use League\OAuth2\Server\Repositories\AuthCodeRepositoryInterface;
 use League\OAuth2\Server\Repositories\RefreshTokenRepositoryInterface;
+use League\OAuth2\Server\RequestEvent;
 use League\OAuth2\Server\RequestTypes\AuthorizationRequestInterface;
 use League\OAuth2\Server\ResponseTypes\ResponseTypeInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -110,6 +112,16 @@ final class OidcAuthCodeGrant extends AuthCodeGrant
         );
 
         return $authorizationRequest;
+    }
+
+    /** Use the same registration check as PAR and early errors before League can redirect. */
+    protected function validateRedirectUri(string $redirectUri, ClientEntityInterface $client, ServerRequestInterface $request): void
+    {
+        if (! OAuthRedirectUriService::hasRegisteredRedirectUri((array) $client->getRedirectUri(), $redirectUri)) {
+            $this->getEmitter()->emit(new RequestEvent(RequestEvent::CLIENT_AUTHENTICATION_FAILED, $request));
+
+            throw OAuthServerException::invalidClient($request);
+        }
     }
 
     /**

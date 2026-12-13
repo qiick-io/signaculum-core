@@ -169,9 +169,9 @@ function approveAuthorization(Client $client, string $codeChallenge, array $over
 /**
  * @return array<string, string>
  */
-function redirectQuery(?string $location): array
+function redirectQuery(?string $location, string $expectedPrefix = TEST_REDIRECT_URI): array
 {
-    expect($location)->toStartWith(TEST_REDIRECT_URI);
+    expect($location)->toStartWith($expectedPrefix);
 
     parse_str((string) parse_url((string) $location, PHP_URL_QUERY), $query);
 

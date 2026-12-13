@@ -35,6 +35,23 @@ test('approving redirects back with a code and the original state', function () 
         ->and($query['state'])->toBe('state-123');
 });
 
+test('authorize returns the code to the requested HTTP loopback port', function (string $registeredUri, string $redirectUri): void {
+    $this->client->update(['redirect_uris' => [$registeredUri]]);
+    $this->actingAs(User::factory()->create());
+
+    $this->get(authorizeUrl($this->client, $this->pkce['challenge'], ['redirect_uri' => $redirectUri]))
+        ->assertOk();
+
+    $approval = $this->post('/oauth/authorize', ['auth_token' => session('authToken')])->assertRedirect();
+    $expectedPrefix = $redirectUri.(str_contains($redirectUri, '?') ? '&' : '?');
+
+    expect(redirectQuery($approval->headers->get('Location'), $expectedPrefix))->toHaveKey('code');
+})->with([
+    'localhost without a registered port' => ['http://localhost/cb?mode=native', 'http://localhost:49152/cb?mode=native'],
+    'IPv4 with a registered port' => ['http://127.0.0.1:3000/cb', 'http://127.0.0.1:49152/cb'],
+    'IPv6 with a registered port' => ['http://[::1]:3000/cb', 'http://[::1]:49152/cb'],
+]);
+
 test('denying redirects back with access_denied and the state', function () {
     $this->actingAs(User::factory()->create());
 
