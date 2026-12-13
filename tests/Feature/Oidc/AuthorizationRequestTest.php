@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 
 beforeEach(function () {
     $this->client = createOidcClient();
@@ -56,11 +57,37 @@ test('denying redirects back with access_denied and the state', function () {
     $this->actingAs(User::factory()->create());
 
     $this->get(authorizeUrl($this->client, $this->pkce['challenge']))->assertOk();
+    $authToken = session('authToken');
 
-    $query = redirectQuery($this->delete('/oauth/authorize', ['auth_token' => session('authToken')])->headers->get('Location'));
+    $query = redirectQuery($this->delete('/oauth/authorize', ['auth_token' => $authToken])->headers->get('Location'));
 
     expect($query['error'])->toBe('access_denied')
         ->and($query['state'])->toBe('state-123');
+    expect(Cache::store('database')->lock('oidc:consent:'.hash('sha256', $authToken), 60)->get())->toBeFalse();
+});
+
+test('a consent decision is refused when another request has claimed the form', function (string $method) {
+    $this->actingAs(User::factory()->create());
+    $this->get(authorizeUrl($this->client, $this->pkce['challenge']))->assertOk();
+    $authToken = session('authToken');
+
+    $claim = Cache::store('database')->lock('oidc:consent:'.hash('sha256', $authToken), 60);
+    expect($claim->get())->toBeTrue();
+
+    $this->call($method, '/oauth/authorize', ['auth_token' => $authToken])->assertForbidden();
+    $this->assertDatabaseCount('oauth_auth_codes', 0);
+})->with(['POST', 'DELETE']);
+
+test('an expired consent form is refused even when the session still holds it', function () {
+    config(['session.lifetime' => 1]);
+    $this->actingAs(User::factory()->create());
+    $this->get(authorizeUrl($this->client, $this->pkce['challenge']))->assertOk();
+    $authToken = session('authToken');
+
+    $this->travel(1)->minute();
+
+    $this->post('/oauth/authorize', ['auth_token' => $authToken])->assertForbidden();
+    $this->assertDatabaseCount('oauth_auth_codes', 0);
 });
 
 test('PKCE is required, also for confidential clients', function () {
