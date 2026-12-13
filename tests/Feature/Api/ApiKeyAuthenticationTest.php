@@ -14,6 +14,7 @@ use App\Notifications\ApiKeyCreatorDemotedNotification;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter as RateLimiterFacade;
 use Illuminate\Support\Str;
@@ -219,22 +220,31 @@ it('gives the same denial and failure budget outside the allowlist across key st
  *   other values." at position 5
  * - mariadb: SQLSTATE[23000] 4025 CONSTRAINT `api_keys.ip_allowlist` failed
  */
-it('refuses every address when the stored allowlist does not parse', function (string $storedAllowlist): void {
+it('refuses every address when the stored allowlist does not parse, and reports a stored value that is not a list', function (string $storedAllowlist, ?string $diagnostic): void {
     if (DB::getDriverName() !== 'sqlite' && ! json_validate($storedAllowlist)) {
         $this->markTestSkipped('A non-JSON allowlist value is only storable on SQLite.');
     }
 
+    Exceptions::fake();
     ['plain' => $plain, 'apiKey' => $apiKey] = adminApiKey([ApiKeyScopeEnum::UsersRead->value]);
     DB::table('api_keys')->where('id', $apiKey->getKey())->update(['ip_allowlist' => $storedAllowlist]);
 
     assertInvalidToken($this->withToken($plain)->getJson('/api/v1/users'), 'The API key is not valid.');
+
+    if ($diagnostic === null) {
+        Exceptions::assertNotReported(UnexpectedValueException::class);
+    } else {
+        Exceptions::assertReported(fn (UnexpectedValueException $exception): bool => $exception->getMessage()
+            === "The stored ip_allowlist of API key {$apiKey->public_id} {$diagnostic}: the key is denied.");
+    }
 })->with([
-    'not json' => '127.0.0.1',
-    'a map' => '{"office": "127.0.0.1"}',
-    'a non-string entry' => '[127]',
+    'not json' => ['127.0.0.1', 'is not valid JSON'],
+    'a map' => ['{"office": "127.0.0.1"}', 'is not a JSON list'],
+    // An entry that is not an address is denied by the package's matcher, which reports nothing either.
+    'a non-string entry' => ['[127]', null],
     // Only SQL NULL means "no allowlist": a JSON null or an object, empty included, denies.
-    'a JSON null' => 'null',
-    'an empty object' => '{}',
+    'a JSON null' => ['null', 'is JSON null; only SQL NULL means no restriction'],
+    'an empty object' => ['{}', 'is not a JSON list'],
 ]);
 
 it('lets every address through when no allowlist is stored', function (?string $storedAllowlist): void {

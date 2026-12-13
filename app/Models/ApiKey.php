@@ -160,6 +160,10 @@ class ApiKey extends Model implements ApiKeyRecordContract
      * The package's allowlist rule on the stored JSON (qiick/laravel-api-keys 0.3.0-beta.3): SQL
      * NULL or an empty list allows every address; anything else must be a list of valid entries,
      * so a JSON `null`, an object (`{}` included) or a value that does not parse allows none.
+     *
+     * The repository drops a refused key before the package sees it, so the package's stored-data
+     * diagnostic cannot fire: a stored value that is not a JSON list is reported here, in the
+     * package's words, so operators learn why the key is refused.
      */
     public function allowsIp(?string $ipAddress): bool
     {
@@ -172,11 +176,24 @@ class ApiKey extends Model implements ApiKeyRecordContract
         try {
             // Objects stay objects here, so `{}` is not mistaken for an empty list.
             $allowlist = is_string($storedAllowlist) ? json_decode($storedAllowlist, false, flags: JSON_THROW_ON_ERROR) : $storedAllowlist;
-        } catch (\JsonException) {
+        } catch (\JsonException $exception) {
+            report(new \UnexpectedValueException(
+                "The stored ip_allowlist of API key {$this->publicId()} is not valid JSON: the key is denied.",
+                previous: $exception,
+            ));
+
             return false;
         }
 
-        return is_array($allowlist) && app(IpAllowlistService::class)->allows($ipAddress, $allowlist);
+        if (! is_array($allowlist)) {
+            report(new \UnexpectedValueException($allowlist === null
+                ? "The stored ip_allowlist of API key {$this->publicId()} is JSON null; only SQL NULL means no restriction: the key is denied."
+                : "The stored ip_allowlist of API key {$this->publicId()} is not a JSON list: the key is denied."));
+
+            return false;
+        }
+
+        return app(IpAllowlistService::class)->allows($ipAddress, $allowlist);
     }
 
     public function getActivitylogOptions(): LogOptions
