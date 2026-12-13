@@ -169,7 +169,7 @@ test('PAR refuses a nonce longer than the authorization code schema before stori
     expect(PushedAuthorizationRequest::query()->count())->toBe(0);
 });
 
-test('PAR validates the redirect_uri exactly before storing the request', function () {
+test('PAR refuses an unregistered remote redirect before storing the request', function () {
     $this->post('/oauth/par', parPayload([
         'redirect_uri' => 'https://attacker.example.test/callback',
     ]))->assertStatus(400)
@@ -177,6 +177,47 @@ test('PAR validates the redirect_uri exactly before storing the request', functi
 
     expect(PushedAuthorizationRequest::query()->count())->toBe(0);
 });
+
+test('PAR preserves the requested HTTP loopback port through consent', function (): void {
+    $this->client->update(['redirect_uris' => ['http://localhost:3000/cb']]);
+    $redirectUri = 'http://localhost:49152/cb';
+    $requestUri = $this->post('/oauth/par', parPayload(['redirect_uri' => $redirectUri]))
+        ->assertCreated()->json('request_uri');
+
+    $this->actingAs(User::factory()->create());
+    $this->get(pushedAuthorizeUrl((string) $this->client->getKey(), $requestUri))->assertOk();
+
+    $approval = $this->post('/oauth/authorize', ['auth_token' => session('authToken')])->assertRedirect();
+    expect(redirectQuery($approval->headers->get('Location'), $redirectUri.'?'))->toHaveKey('code');
+});
+
+test('authorize, PAR and early errors refuse redirects outside the registration', function (string $registeredUri, string $redirectUri): void {
+    $this->client->update(['redirect_uris' => [$registeredUri]]);
+
+    $this->post('/oauth/par', parPayload(['redirect_uri' => $redirectUri]))
+        ->assertBadRequest()->assertJsonPath('error', 'invalid_request')->assertHeaderMissing('Location');
+    expect(PushedAuthorizationRequest::query()->exists())->toBeFalse();
+
+    $this->actingAs(User::factory()->create());
+    $this->get(authorizeUrl($this->client, $this->pkce['challenge'], ['redirect_uri' => $redirectUri]))
+        ->assertUnauthorized()->assertHeaderMissing('Location');
+    $this->get(authorizeUrl($this->client, $this->pkce['challenge'], [
+        'redirect_uri' => $redirectUri,
+        'request_uri' => 'https://app.example.test/request',
+    ]))->assertUnauthorized()->assertHeaderMissing('Location');
+})->with([
+    'path' => ['http://localhost/cb', 'http://localhost:49152/other'],
+    'query' => ['http://localhost/cb?value=1', 'http://localhost:49152/cb?value=2'],
+    'empty query' => ['http://127.0.0.1/cb', 'http://127.0.0.1:49152/cb?'],
+    'host' => ['http://localhost/cb', 'http://127.0.0.1:49152/cb'],
+    'scheme' => ['http://localhost/cb', 'https://localhost:49152/cb'],
+    'HTTPS loopback port' => ['https://localhost/cb', 'https://localhost:49152/cb'],
+    'remote port' => ['https://app.example.test/cb', 'https://app.example.test:49152/cb'],
+    'userinfo' => ['http://localhost/cb', 'http://user:pass@localhost:49152/cb'],
+    'at sign in authority' => ['http://localhost/cb', 'http://localhost:49152@app.example.test/cb'],
+    'backslash in authority' => ['http://localhost/cb', 'http://localhost:49152\\cb'],
+    'encoded host' => ['http://127.0.0.1/cb', 'http://%31%32%37.0.0.1:49152/cb'],
+]);
 
 test('PAR refuses an unknown scope before storing the request', function () {
     $this->post('/oauth/par', parPayload(['scope' => 'openid admin']))

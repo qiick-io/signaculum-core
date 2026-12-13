@@ -51,6 +51,21 @@ test('an authorization request with request_uri is rejected as request_uri_not_s
         ->and($query)->not->toHaveKey('code');
 });
 
+test('a matched loopback error redirect uses the requested port and returns state and issuer', function (): void {
+    $this->client->update(['redirect_uris' => ['http://localhost:3000/cb?mode=native']]);
+    $redirectUri = 'http://localhost:49152/cb?mode=native';
+    $response = $this->get(authorizeUrl($this->client, $this->pkce['challenge'], [
+        'redirect_uri' => $redirectUri,
+        'request_uri' => 'https://app.example.test/request',
+    ]))->assertRedirect();
+
+    expect(redirectQuery($response->headers->get('Location'), $redirectUri.'&'))->toMatchArray([
+        'error' => 'request_uri_not_supported',
+        'state' => 'state-123',
+        'iss' => (string) config('oidc.issuer'),
+    ]);
+});
+
 test('request takes precedence over request_uri when both are sent', function () {
     $this->actingAs(User::factory()->create());
 
