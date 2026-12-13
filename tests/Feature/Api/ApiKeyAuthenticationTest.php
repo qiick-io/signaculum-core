@@ -265,10 +265,11 @@ it('keeps the old secret working through the grace window after a rotation, then
 });
 
 // The grace slot is verified by the digest's own tag, so a secret refused because its
-// `hash_algorithm` does not fit its digest must not start working again through a rotation.
-it('gives no grace to a secret its hash_algorithm already makes invalid', function (string $hashAlgorithm): void {
+// `hash_algorithm` or `token_version` does not fit must not start working again through a
+// rotation. The audit entry must then show no grace deadline, since none was stored.
+it('gives no grace to a secret its row already makes invalid', function (string $column, string|int $value): void {
     ['plain' => $oldToken, 'apiKey' => $apiKey, 'admin' => $admin] = adminApiKey([ApiKeyScopeEnum::UsersRead->value]);
-    DB::table('api_keys')->where('id', $apiKey->id)->update(['hash_algorithm' => $hashAlgorithm]);
+    DB::table('api_keys')->where('id', $apiKey->id)->update([$column => $value]);
 
     assertInvalidToken($this->withToken($oldToken)->getJson('/api/v1/users'), 'The API key is not valid.');
 
@@ -276,13 +277,17 @@ it('gives no grace to a secret its hash_algorithm already makes invalid', functi
     $newToken = $this->get(route('settings.api-keys.index'))->viewData('page')['flash']['plain_text_api_key'];
 
     expect($apiKey->fresh())
+        ->previous_key_prefix->toBeNull()
         ->previous_key_hash->toBeNull()
         ->previous_key_valid_until->toBeNull();
+    expect(Activity::query()->where('log_name', 'api-keys')->where('event', 'rotated')->sole()->properties->toArray())
+        ->toHaveKey('previous_key_valid_until', null);
     assertInvalidToken($this->withToken($oldToken)->getJson('/api/v1/users'), 'The API key is not valid.');
     $this->withToken($newToken)->getJson('/api/v1/users')->assertOk();
 })->with([
-    'unsupported algorithm' => ['md5'],
-    'algorithm that does not match the digest' => ['sha512'],
+    'unsupported algorithm' => ['hash_algorithm', 'md5'],
+    'algorithm that does not match the digest' => ['hash_algorithm', 'sha512'],
+    'unsupported token version' => ['token_version', 9],
 ]);
 
 it('ends the grace window when a rotated key is revoked', function (): void {
