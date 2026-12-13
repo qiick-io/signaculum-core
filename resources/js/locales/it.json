@@ -922,9 +922,6 @@
         "exportCsv": "Scarica CSV"
     },
     "errors": {
-        "dashboard": "Torna alla dashboard",
-        "signIn": "Accedi",
-        "requestId": "Riferimento: {{id}}",
         "403": {
             "head": "Non autorizzato",
             "title": "Non hai il permesso",
@@ -945,6 +942,9 @@
             "title": "Temporaneamente non disponibile",
             "description": "Signaculum non è disponibile per un momento. Riprova tra poco."
         },
+        "dashboard": "Torna alla dashboard",
+        "signIn": "Accedi",
+        "requestId": "Riferimento: {{id}}",
         "forbidden": {
             "head": "Non autorizzato",
             "title": "Non hai il permesso",
@@ -1311,15 +1311,41 @@
     },
     "notifications": {
         "title": "Notifiche",
-        "description": "Cosa è successo mentre non c'eri.",
+        "description": "Aggiornamenti per te, dal più recente.",
         "loading": "Caricamento…",
         "empty": "Nessuna notifica.",
-        "loadFailed": "Impossibile caricare le notifiche.",
-        "updateFailed": "Impossibile aggiornare le notifiche.",
+        "emptyTitle": "Sei in pari",
+        "emptyUnread": "Nessuna notifica da leggere",
+        "unreadPageEmpty": "Carica altre notifiche per cercare quelle meno recenti ancora da leggere.",
+        "showAll": "Mostra tutte",
+        "filter": "Filtra notifiche",
+        "all": "Tutte",
+        "unread": "Non lette",
+        "today": "Oggi",
+        "yesterday": "Ieri",
+        "earlier": "Precedenti",
+        "loadMore": "Carica altre",
+        "loadFailed": "Impossibile caricare le notifiche. Riprova.",
+        "updateFailed": "Impossibile aggiornare la notifica.",
         "untitled": "Notifica",
         "markAllRead": "Segna tutte come lette",
         "markRead": "Segna come letta",
-        "markUnread": "Segna come non letta"
+        "markUnread": "Segna come non letta",
+        "secondFactor": {
+            "changed": "Un fattore di accesso del tuo account {{app}} è cambiato",
+            "changes": {
+                "two_factor_enabled": "È stata avviata la configurazione dell'autenticazione a due fattori: è stato creato un nuovo segreto per l'app di autenticazione.",
+                "two_factor_confirmed": "Un'app di autenticazione è stata confermata come secondo fattore.",
+                "two_factor_disabled": "L'autenticazione a due fattori con un'app di autenticazione è stata disattivata.",
+                "recovery_codes_regenerated": "Sono stati generati nuovi codici di recupero. I codici precedenti non funzionano più.",
+                "passkey_registered": "È stata aggiunta una passkey.",
+                "passkey_deleted": "È stata rimossa una passkey."
+            }
+        },
+        "apiKeyExpiring": {
+            "subject": "La tua chiave API {{name}} sta per scadere",
+            "intro": "La chiave API {{name}} ({{prefix}}) su {{app}} scade il {{date}}."
+        }
     },
     "passwordInput": {
         "show": "Mostra password",

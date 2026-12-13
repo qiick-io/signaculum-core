@@ -1,5 +1,5 @@
 import type { ColumnDef } from '@tanstack/react-table';
-import { Head } from '@inertiajs/react';
+import { Head, usePage } from '@inertiajs/react';
 import { Download } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -87,9 +87,11 @@ export default function AdminActivityLogsIndex({
     exportRowLimit?: number;
 }) {
     const { t } = useTranslation();
+    const { auth } = usePage().props;
     const activityLogs = normalizePaginated(activityLogsProp);
     const users = useMemo(() => usersProp ?? [], [usersProp]);
     const [search, setSearch] = useState(filters.search ?? '');
+    const accountTimeZone = auth.user?.timezone;
 
     useEffect(() => {
         setSearch(filters.search ?? '');
@@ -118,7 +120,8 @@ export default function AdminActivityLogsIndex({
 
     useDebouncedServerSearch(search, filters.search ?? '', onDebouncedSearch);
 
-    const formatDate = (value: string): string => formatDateTime(value);
+    const formatDate = (value: string): string =>
+        formatDateTime(value, undefined, undefined, accountTimeZone);
 
     const eventLabel = useCallback(
         (eventName: string | null | undefined): string => {

@@ -55,22 +55,15 @@ final class SecondFactorChangedNotification extends Notification implements Shou
     }
 
     /**
-     * Shape for the in-app notification centre (`defaultNotificationItem`).
+     * Typed payload for the in-app notification centre. The client maps `change`
+     * to localised labels; never store pre-rendered title/body here.
      *
-     * @return array{title: string, body: string, url: string}
+     * @return array{change: string, url: string}
      */
     public function toArray(object $notifiable): array
     {
-        $locale = is_string(data_get($notifiable, 'locale'))
-            ? (string) data_get($notifiable, 'locale')
-            : (string) config('app.locale', 'en');
-
         return [
-            'title' => __('second_factors.changed.subject', [
-                'app' => app(SettingsRepositoryService::class)->appName(),
-                'email' => (string) data_get($notifiable, 'email', ''),
-            ], $locale),
-            'body' => __('second_factors.changes.'.$this->secondFactorChange->value, [], $locale),
+            'change' => $this->secondFactorChange->value,
             'url' => route('security.edit'),
         ];
     }
