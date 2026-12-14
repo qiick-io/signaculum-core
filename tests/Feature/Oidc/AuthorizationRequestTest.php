@@ -164,6 +164,24 @@ test('the isolated conformance server can test the basic code flow without PKCE 
     expect(redirectQuery($response->headers->get('Location'))['error'])->toBe('invalid_request');
 });
 
+test('public clients still require PKCE and nonce on the isolated conformance server', function () {
+    app()->instance(OidcAuthCodeGrant::CONFORMANCE_BINDING, true);
+    $client = createOidcClient(isConfidential: false);
+    $this->actingAs(User::factory()->create());
+
+    $this->getJson(authorizeUrl($client, $this->pkce['challenge'], [
+        'code_challenge' => null,
+        'code_challenge_method' => null,
+    ]))->assertBadRequest()->assertJsonPath('error', 'invalid_request');
+
+    $response = $this->get(authorizeUrl($client, $this->pkce['challenge'], ['nonce' => null]))->assertRedirect();
+
+    expect(redirectQuery($response->headers->get('Location')))->toMatchArray([
+        'error' => 'invalid_request',
+        'state' => 'state-123',
+    ])->not->toHaveKey('code');
+});
+
 test('an unregistered redirect uri is never redirected to', function () {
     $this->actingAs(User::factory()->create());
 
