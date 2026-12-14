@@ -19,6 +19,7 @@ import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { edit as editSecurity } from '@/routes/instance/security';
 import type { BreadcrumbItem, InstanceSettingsForm } from '@/types';
+import { useFocusFirstInvalid } from '@/hooks/use-focus-first-invalid';
 
 type SecurityInstanceSettings = Pick<
     InstanceSettingsForm,
@@ -126,6 +127,7 @@ export default function InstanceSecuritySettingsPage({
                     noValidate
                 >
                     {({ processing, recentlySuccessful, errors }) => (
+                        <FocusValidationErrors errors={errors} isProcessing={processing} />
                         <>
                             <input
                                 type="hidden"
@@ -465,3 +467,20 @@ export default function InstanceSecuritySettingsPage({
         </AppLayout>
     );
 }
+
+function FocusValidationErrors({
+    errors,
+    isProcessing = false,
+}: {
+    errors: Record<string, unknown>;
+    isProcessing?: boolean;
+}) {
+    const { t } = useTranslation();
+    useFocusFirstInvalid(errors, {
+        summary: t('a11y.fixHighlightedFields'),
+        isProcessing,
+    });
+
+    return null;
+}
+

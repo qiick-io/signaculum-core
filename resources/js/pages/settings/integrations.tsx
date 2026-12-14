@@ -36,6 +36,7 @@ import {
 } from '@/routes/instance/webhooks';
 import { update as updatePrivateUrls } from '@/routes/instance/webhooks/private-urls';
 import type { BreadcrumbItem } from '@/types';
+import { useFocusFirstInvalid } from '@/hooks/use-focus-first-invalid';
 
 type WebhookDeliveryRow = {
     event_id: string;
@@ -328,6 +329,7 @@ export default function InstanceWebhooksPage({
                             className="space-y-4"
                         >
                             {({ errors, processing }) => (
+                        <FocusValidationErrors errors={errors} isProcessing={processing} />
                                 <>
                                     <FieldGroup>
                                         <Field>
@@ -461,3 +463,20 @@ export default function InstanceWebhooksPage({
         </AppLayout>
     );
 }
+
+function FocusValidationErrors({
+    errors,
+    isProcessing = false,
+}: {
+    errors: Record<string, unknown>;
+    isProcessing?: boolean;
+}) {
+    const { t } = useTranslation();
+    useFocusFirstInvalid(errors, {
+        summary: t('a11y.fixHighlightedFields'),
+        isProcessing,
+    });
+
+    return null;
+}
+

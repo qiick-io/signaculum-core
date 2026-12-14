@@ -34,6 +34,7 @@ import { brandPassesAa } from '@/lib/brand-contrast';
 import { applyThemeCss, buildPreviewThemeCss } from '@/lib/theme-css';
 import { edit as editAppearance } from '@/routes/appearance';
 import type {
+import { useFocusFirstInvalid } from '@/hooks/use-focus-first-invalid';
     AppearanceSettings,
     BreadcrumbItem,
     ProjectAppearance,
@@ -138,6 +139,7 @@ export default function Appearance({
                     noValidate
                 >
                     {({ processing, recentlySuccessful, errors }) => (
+                        <FocusValidationErrors errors={errors} isProcessing={processing} />
                         <>
                             <div className="space-y-6">
                                 <Heading
@@ -477,3 +479,20 @@ export default function Appearance({
         </AppLayout>
     );
 }
+
+function FocusValidationErrors({
+    errors,
+    isProcessing = false,
+}: {
+    errors: Record<string, unknown>;
+    isProcessing?: boolean;
+}) {
+    const { t } = useTranslation();
+    useFocusFirstInvalid(errors, {
+        summary: t('a11y.fixHighlightedFields'),
+        isProcessing,
+    });
+
+    return null;
+}
+

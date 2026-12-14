@@ -27,6 +27,7 @@ import {
     show as organisationsShow,
 } from '@/routes/organisations';
 import type { BreadcrumbItem } from '@/types';
+import { useFocusFirstInvalid } from '@/hooks/use-focus-first-invalid';
 
 type OrganisationSettingsProps = {
     organisation: {
@@ -125,6 +126,7 @@ export default function OrganisationSettings({
                             noValidate
                         >
                             {({ processing, errors }) => (
+                        <FocusValidationErrors errors={errors} isProcessing={processing} />
                                 <FieldGroup className="gap-4">
                                     <input
                                         type="hidden"
@@ -245,6 +247,7 @@ export default function OrganisationSettings({
                                 noValidate
                             >
                                 {({ processing, errors }) => (
+                        <FocusValidationErrors errors={errors} isProcessing={processing} />
                                     <FieldGroup className="gap-4">
                                         <Field
                                             data-invalid={
@@ -378,3 +381,20 @@ export default function OrganisationSettings({
         </AppLayout>
     );
 }
+
+function FocusValidationErrors({
+    errors,
+    isProcessing = false,
+}: {
+    errors: Record<string, unknown>;
+    isProcessing?: boolean;
+}) {
+    const { t } = useTranslation();
+    useFocusFirstInvalid(errors, {
+        summary: t('a11y.fixHighlightedFields'),
+        isProcessing,
+    });
+
+    return null;
+}
+

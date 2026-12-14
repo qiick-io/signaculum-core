@@ -28,6 +28,7 @@ import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import type { BreadcrumbItem } from '@/types';
+import { useFocusFirstInvalid } from '@/hooks/use-focus-first-invalid';
 
 const MAIL_HREF = '/settings/mail';
 const MAIL_DELIVERY_HREF = '/settings/mail?tab=delivery';
@@ -208,6 +209,7 @@ export default function MailSettingsPage({
                         noValidate
                     >
                         {({ processing, recentlySuccessful, errors }) => (
+                        <FocusValidationErrors errors={errors} isProcessing={processing} />
                             <>
                                 {TEMPLATE_TYPES.map((type) =>
                                     localeCodes.map((locale) => {
@@ -527,3 +529,20 @@ export default function MailSettingsPage({
         </AppLayout>
     );
 }
+
+function FocusValidationErrors({
+    errors,
+    isProcessing = false,
+}: {
+    errors: Record<string, unknown>;
+    isProcessing?: boolean;
+}) {
+    const { t } = useTranslation();
+    useFocusFirstInvalid(errors, {
+        summary: t('a11y.fixHighlightedFields'),
+        isProcessing,
+    });
+
+    return null;
+}
+

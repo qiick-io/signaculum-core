@@ -29,6 +29,7 @@ import {
     update as updateGroup,
 } from '@/routes/admin/groups';
 import type {
+import { useFocusFirstInvalid } from '@/hooks/use-focus-first-invalid';
     AdminGroupRow,
     AdminRoleOption,
     AdminUserRef,
@@ -71,6 +72,11 @@ export function GroupFormDrawer({
 }: GroupFormDrawerProps) {
     const { t } = useTranslation();
     const form = useForm({ ...EMPTY_GROUP_FORM });
+    useFocusFirstInvalid(form.errors, {
+        summary: t('a11y.fixHighlightedFields'),
+        isProcessing: form.processing,
+    });
+
 
     useEffect(() => {
         if (!open) {

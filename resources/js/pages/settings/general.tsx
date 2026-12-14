@@ -19,6 +19,7 @@ import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { edit as editInstance } from '@/routes/instance';
 import type { BreadcrumbItem, InstanceSettingsForm } from '@/types';
+import { useFocusFirstInvalid } from '@/hooks/use-focus-first-invalid';
 
 type GeneralInstanceSettings = Pick<
     InstanceSettingsForm,
@@ -76,6 +77,7 @@ export default function InstanceSettingsPage({ instance }: Props) {
                     noValidate
                 >
                     {({ processing, recentlySuccessful, errors }) => (
+                        <FocusValidationErrors errors={errors} isProcessing={processing} />
                         <>
                             <div className="space-y-6">
                                 <Heading
@@ -299,3 +301,20 @@ export default function InstanceSettingsPage({ instance }: Props) {
         </AppLayout>
     );
 }
+
+function FocusValidationErrors({
+    errors,
+    isProcessing = false,
+}: {
+    errors: Record<string, unknown>;
+    isProcessing?: boolean;
+}) {
+    const { t } = useTranslation();
+    useFocusFirstInvalid(errors, {
+        summary: t('a11y.fixHighlightedFields'),
+        isProcessing,
+    });
+
+    return null;
+}
+

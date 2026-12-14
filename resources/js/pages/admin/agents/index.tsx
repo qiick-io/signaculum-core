@@ -40,6 +40,7 @@ import {
     store as storeAgent,
 } from '@/routes/admin/agents';
 import type { BreadcrumbItem } from '@/types';
+import { useFocusFirstInvalid } from '@/hooks/use-focus-first-invalid';
 
 type AgentRow = {
     id: string;
@@ -291,6 +292,7 @@ export default function AdminAgentsIndex({
                             className="space-y-4"
                         >
                             {({ errors, processing }) => (
+                        <FocusValidationErrors errors={errors} isProcessing={processing} />
                                 <>
                                     <FieldGroup>
                                         <Field>
@@ -430,3 +432,20 @@ export default function AdminAgentsIndex({
         </AppLayout>
     );
 }
+
+function FocusValidationErrors({
+    errors,
+    isProcessing = false,
+}: {
+    errors: Record<string, unknown>;
+    isProcessing?: boolean;
+}) {
+    const { t } = useTranslation();
+    useFocusFirstInvalid(errors, {
+        summary: t('a11y.fixHighlightedFields'),
+        isProcessing,
+    });
+
+    return null;
+}
+

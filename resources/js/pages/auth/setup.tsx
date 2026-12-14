@@ -15,6 +15,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { store, validate } from '@/routes/setup';
+import { useFocusFirstInvalid } from '@/hooks/use-focus-first-invalid';
 
 /** First-run account form using the Excubia auth setup pattern and a fragment-only link. */
 export default function Setup({
@@ -135,6 +136,7 @@ function FirstOwnerForm({
             noValidate
         >
             {({ errors, processing }) => (
+                        <FocusValidationErrors errors={errors} isProcessing={processing} />
                 <FieldGroup className="gap-6">
                     <p className="text-sm text-muted-foreground">
                         {t('auth.setup.requiredHint')}
@@ -277,3 +279,20 @@ Setup.layout = {
         return i18n.t('auth.setup.title');
     },
 };
+
+function FocusValidationErrors({
+    errors,
+    isProcessing = false,
+}: {
+    errors: Record<string, unknown>;
+    isProcessing?: boolean;
+}) {
+    const { t } = useTranslation();
+    useFocusFirstInvalid(errors, {
+        summary: t('a11y.fixHighlightedFields'),
+        isProcessing,
+    });
+
+    return null;
+}
+

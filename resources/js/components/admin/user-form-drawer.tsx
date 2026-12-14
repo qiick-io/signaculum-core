@@ -25,6 +25,7 @@ import {
     update as updateUser,
 } from '@/routes/admin/users';
 import type { AdminUserRow } from '@/types/admin';
+import { useFocusFirstInvalid } from '@/hooks/use-focus-first-invalid';
 
 const EMPTY_USER_FORM = {
     first_name: '',
@@ -54,6 +55,11 @@ export function UserFormDrawer({
 }: UserFormDrawerProps) {
     const { t } = useTranslation();
     const form = useForm({ ...EMPTY_USER_FORM });
+    useFocusFirstInvalid(form.errors, {
+        summary: t('a11y.fixHighlightedFields'),
+        isProcessing: form.processing,
+    });
+
     const isCreate = editing === null;
 
     useEffect(() => {
