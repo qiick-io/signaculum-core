@@ -9,12 +9,6 @@ on:
     branches: [develop]
   pull_request:
     branches: [develop]
-    paths:
-      - '.github/workflows/oidc-conformance.yml'
-      - 'app/Oidc/**'
-      - 'config/oidc.php'
-      - 'composer.lock'
-      - 'conformance/**'
   schedule:
     - cron: '17 2 * * *'
   workflow_dispatch:
@@ -61,18 +55,15 @@ jobs:
           # The classify step below compares the diff against the base commit.
           fetch-depth: 0
 
-      # The suite is the most expensive job in the repository, and a
-      # documentation commit cannot change OIDC behaviour. The steps below are
-      # gated on this classification instead of a workflow-level "paths:"
-      # filter, so every push to develop reports an oidc-conformance result.
-      # The classification is deliberately one-sided. Only a diff that is
-      # documentation from end to end skips the suite, and anything unexpected
-      # (a new branch, a force push, a base commit that is not in the
-      # checkout, an empty diff) runs it.
+      # Classify inside the job so every PR and develop push reports a result.
+      # PRs run the suite for provider, harness and build changes. Develop
+      # pushes run it for any non-documentation change. An unknown or empty
+      # diff runs the suite, as do scheduled and manual runs.
       - name: Classify the diff
         id: classify
         working-directory: signaculum-core
         env:
+          EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
           HEAD_SHA: ${{ github.sha }}
         run: |
@@ -103,11 +94,19 @@ jobs:
           code_files="$(printf '%s\n' "${changed_files}" \
             | grep -Ev '(^docs/|^\.github/ISSUE_TEMPLATE/|\.md$|^LICENSE$)' || true)"
 
-          if [ -n "${code_files}" ]; then
+          if [ -z "${code_files}" ]; then
+            echo "Documentation-only diff: the conformance suite is not needed."
+          elif [ "${EVENT_NAME}" != "pull_request" ]; then
             run_suite "Changes outside documentation: running the conformance suite."
+          elif grep -Eq \
+            -e '^(app|bootstrap|config|database|routes|resources|public|lang|conformance)/' \
+            -e '^(composer\.(json|lock)|package(-lock)?\.json|tsconfig\.json|vite\.config\.ts|\.env\.example|\.nvmrc)$' \
+            -e '^\.github/workflows/oidc-conformance\.yml$' <<< "${code_files}"; then
+            run_suite "Provider, harness or build changes: running the conformance suite."
+          else
+            echo "No provider, harness or build changes: the conformance suite is not needed."
           fi
 
-          echo "Documentation-only diff: the conformance suite is not needed."
           echo "code=false" >> "$GITHUB_OUTPUT"
 
       - name: Setup PHP

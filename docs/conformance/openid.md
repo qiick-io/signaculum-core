@@ -60,7 +60,7 @@ Prerequisites: Docker, a Flock (or Herd / Valet) site serving this checkout over
 Today's job already runs on standard GitHub-hosted runners (`ubuntu-latest`, free for this public repository), about 18 minutes per run. It is not a required check, and it should stay optional: the suite pulls `selenium/standalone-chromium:latest` and a Maven build, so an upstream change can break it without any change here. The proposal for a follow-up PR (workflow changes go in their own commit):
 
 1. **Add the two plans that pass locally**: `oidcc-config-certification-test-plan` and `oidcc-frontchannel-rp-initiated-logout-certification-test-plan`. Add the front-channel client to `conformance/seed.php` and a `configs/frontchannel.json` / `configs/config.json`, following the existing configs.
-2. **Keep the filtered PR trigger and the develop, nightly and manual runs.** Conformance remains an optional check. A red nightly run opens or updates a `[conformance]` issue instead of blocking merges.
+2. **Keep classifying PR changes and retain the develop, nightly and manual runs.** Conformance remains an optional check. A red nightly run opens or updates a `[conformance]` issue instead of blocking merges.
 3. **Fail on `FAILED` and `WARNING`, not on `REVIEW`**: `check-results.py` already treats `REVIEW` and `SKIPPED` as non-blocking. Count warnings separately, so that a new warning is visible in the job summary.
 4. **Pin the browser image by digest** instead of `latest`, and bump `CONFORMANCE_SUITE_REF` (now `release-v5.1.43`; `release-v5.1.45` exists) in a Dependabot-style PR of its own.
 
