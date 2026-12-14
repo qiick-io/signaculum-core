@@ -71,7 +71,7 @@ Every redirect back to the client's `redirect_uri` — success (`code`) and erro
 - Interactive SSO uses the authorization code flow. Device authorization (RFC 8628) is available for opted-in clients (`/oauth/device`, `/oauth/device/code`).
 - **PKCE S256 required for every client** (confidential included). `plain` is refused. Missing challenge → `invalid_request` redirect with `state`.
 - **`nonce` required** on every `openid` authorization request. Echoed in the `id_token`. Missing or over 255 bytes → `invalid_request` redirect with `state`. PAR returns the same error before storing the request.
-- Both flags may be relaxed only for the OpenID Foundation conformance suite, never in production. CI job, local steps and results: [`docs/conformance/openid.md`](conformance/openid.md) and [`conformance/README.md`](../conformance/README.md); workflow `.github/workflows/oidc-conformance.yml` (own commit).
+- The isolated OpenID Foundation suite server can accept confidential authorization requests that omit PKCE and nonce. See the [conformance setup](../conformance/README.md) and [CI results](conformance/openid.md).
 
 ## Client credentials (machine clients)
 

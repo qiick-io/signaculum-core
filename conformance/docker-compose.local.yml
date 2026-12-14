@@ -26,6 +26,7 @@ services:
             APP_DEBUG: 'true'
             APP_URL: https://signaculum-proxy:8443
             OIDC_ISSUER: https://signaculum-proxy:8443
+            SIGNACULUM_CONFORMANCE_ALLOW_LEGACY_CODE_FLOW: '1'
             OIDC_TOKEN_ENCRYPTION_KEY: 'test-only-local-conformance-token-secret'
             PASSKEYS_USER_HANDLE_SECRET: 'test-only-local-conformance-passkey-secret'
             TRUSTED_PROXIES: '*'

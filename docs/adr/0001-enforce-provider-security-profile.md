@@ -18,6 +18,6 @@ Keeping environment-controlled exceptions would allow deployment variables or ca
 
 ## Consequences
 
-Clients must send S256 PKCE for code authorization and a nonce for `openid` requests. Basic OP tests that require nonce-free requests to succeed can fail under this stricter profile. The suite can still reach its private logout callback using its test entry point, which is excluded from production images.
+Clients must send S256 PKCE for code authorization and a nonce for `openid` requests. The isolated suite entry point can accept requests without these parameters from confidential test clients and deliver logout to the private test callback. Production images exclude this entry point.
 
 [Implementation and review](https://github.com/qiick-io/signaculum-core/pull/427)

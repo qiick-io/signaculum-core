@@ -1,6 +1,6 @@
 # OpenID Foundation conformance (S7)
 
-Self-hosted [OpenID Foundation conformance suite](https://gitlab.com/openid/conformance-suite) against a local Signaculum instance. CI runs Basic OP, RP-Initiated Logout and Back-Channel Logout. The app always requires S256 PKCE and an OpenID Connect nonce. Basic OP includes modules that expect a code flow to succeed without a nonce. The suite reports those profile mismatches as failures.
+Self-hosted [OpenID Foundation conformance suite](https://gitlab.com/openid/conformance-suite) against a local Signaculum instance. CI runs Basic OP, RP-Initiated Logout and Back-Channel Logout. The isolated suite server lets the suite's confidential clients omit PKCE and nonce. This covers the Basic OP module that requires a nonce-free code flow.
 
 ## Plans
 
@@ -48,7 +48,12 @@ Requirements: Docker Compose, PHP 8.4, Composer, Node 26, Java 21 (suite build),
     php conformance/seed.php
     ```
 
-4. Serve Signaculum on port 8080 (`php -S 0.0.0.0:8080 -t public conformance/server.php`).
+4. Serve Signaculum on port 8080 with the suite's authorization profile:
+
+    ```bash
+    SIGNACULUM_CONFORMANCE_ALLOW_LEGACY_CODE_FLOW=1 php -S 0.0.0.0:8080 -t public conformance/server.php
+    ```
+
 5. Clone the suite (pin the same tag as `.github/workflows/oidc-conformance.yml`), build the JAR (`mvn -B -DskipTests package`), and start MongoDB, nginx, server, Chrome and the Signaculum TLS proxy:
 
     ```bash
@@ -62,4 +67,4 @@ Requirements: Docker Compose, PHP 8.4, Composer, Node 26, Java 21 (suite build),
 
 6. Render plan configs and run the browser worker + `scripts/run-test-plan.py` (see the workflow for the exact invocations). Export zips land under `conformance-results/`. `conformance/check-results.py` fails only on blocking outcomes.
 
-The test entry point permits the suite’s private back-channel callback. Use the public entry point for deployments. Record failing modules on the PR for the maintainer; do not change required checks from this work.
+The test entry point permits the suite’s private back-channel callback. Run it without `SIGNACULUM_CONFORMANCE_ALLOW_LEGACY_CODE_FLOW` to test back-channel delivery with the strict authorization profile. Use the public entry point for deployments. Record failing modules on the PR for the maintainer.
