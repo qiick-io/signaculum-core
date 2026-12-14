@@ -1,13 +1,20 @@
 # OpenID Foundation conformance suite (S7 / #33).
 # Own commit on purpose: workflow changes stay reviewable alone.
 # The suite takes several minutes of three containers and a browser, so it runs
-# on every push to develop and once a night (the nightly run also catches drift
-# in the pinned suite's dependencies), not on every pull request.
+# on develop, nightly and on pull requests affecting the OIDC harness or provider.
 name: oidc-conformance
 
 on:
   push:
     branches: [develop]
+  pull_request:
+    branches: [develop]
+    paths:
+      - '.github/workflows/oidc-conformance.yml'
+      - 'app/Oidc/**'
+      - 'config/oidc.php'
+      - 'composer.lock'
+      - 'conformance/**'
   schedule:
     - cron: '17 2 * * *'
   workflow_dispatch:
@@ -162,6 +169,8 @@ jobs:
       - name: Start Signaculum
         if: steps.classify.outputs.code == 'true'
         working-directory: signaculum-core
+        env:
+          SIGNACULUM_CONFORMANCE_ALLOW_LEGACY_CODE_FLOW: '1'
         run: |
           php artisan signaculum:check --no-interaction
           php -S 0.0.0.0:8080 -t public conformance/server.php > ../signaculum-server.log 2>&1 &
