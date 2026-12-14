@@ -208,9 +208,8 @@ export default function MailSettingsPage({
                         className="space-y-12"
                         noValidate
                     >
-                        {({ processing, recentlySuccessful, errors }) => (
-                        <FocusValidationErrors errors={errors} isProcessing={processing} />
-                            <>
+                        {({ processing, recentlySuccessful, errors }) => (                            <>
+                                <FocusValidationErrors errors={errors} isProcessing={processing} />
                                 {TEMPLATE_TYPES.map((type) =>
                                     localeCodes.map((locale) => {
                                         const fields = templates[type][locale];

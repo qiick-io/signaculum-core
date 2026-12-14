@@ -93,9 +93,8 @@ export default function Profile({
                             className="space-y-6"
                             noValidate
                         >
-                            {({ processing, recentlySuccessful, errors }) => (
-                        <FocusValidationErrors errors={errors} isProcessing={processing} />
-                                <>
+                            {({ processing, recentlySuccessful, errors }) => (                                <>
+                                    <FocusValidationErrors errors={errors} isProcessing={processing} />
                                     <FieldGroup className="gap-6">
                                         <Field
                                             data-invalid={

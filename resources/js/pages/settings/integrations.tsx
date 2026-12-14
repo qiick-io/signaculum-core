@@ -328,9 +328,8 @@ export default function InstanceWebhooksPage({
                             }}
                             className="space-y-4"
                         >
-                            {({ errors, processing }) => (
-                        <FocusValidationErrors errors={errors} isProcessing={processing} />
-                                <>
+                            {({ errors, processing }) => (                                <>
+                                    <FocusValidationErrors errors={errors} isProcessing={processing} />
                                     <FieldGroup>
                                         <Field>
                                             <FieldLabel htmlFor="webhook-url">

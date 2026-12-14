@@ -126,9 +126,8 @@ export default function InstanceSecuritySettingsPage({
                     className="space-y-12"
                     noValidate
                 >
-                    {({ processing, recentlySuccessful, errors }) => (
-                        <FocusValidationErrors errors={errors} isProcessing={processing} />
-                        <>
+                    {({ processing, recentlySuccessful, errors }) => (                        <>
+                            <FocusValidationErrors errors={errors} isProcessing={processing} />
                             <input
                                 type="hidden"
                                 name="two_factor_required"

@@ -126,7 +126,8 @@ export default function OrganisationSettings({
                             noValidate
                         >
                             {({ processing, errors }) => (
-                        <FocusValidationErrors errors={errors} isProcessing={processing} />
+                        <>
+                            <FocusValidationErrors errors={errors} isProcessing={processing} />
                                 <FieldGroup className="gap-4">
                                     <input
                                         type="hidden"
@@ -221,6 +222,7 @@ export default function OrganisationSettings({
                                         {t('common.save')}
                                     </Button>
                                 </FieldGroup>
+                            </>
                             )}
                         </Form>
                     ) : null}
@@ -247,8 +249,12 @@ export default function OrganisationSettings({
                                 noValidate
                             >
                                 {({ processing, errors }) => (
-                        <FocusValidationErrors errors={errors} isProcessing={processing} />
-                                    <FieldGroup className="gap-4">
+                                    <>
+                                        <FocusValidationErrors
+                                            errors={errors}
+                                            isProcessing={processing}
+                                        />
+                                        <FieldGroup className="gap-4">
                                         <Field
                                             data-invalid={
                                                 errors.brand_color
@@ -339,6 +345,7 @@ export default function OrganisationSettings({
                                             )}
                                         </Button>
                                     </FieldGroup>
+                                </>
                                 )}
                             </Form>
                         </div>
