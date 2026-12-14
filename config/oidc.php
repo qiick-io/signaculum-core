@@ -5,10 +5,8 @@ declare(strict_types=1);
 /*
  * OpenID Connect provider settings (protocol profile in the Signaculum design note).
  *
- * The strict defaults are the qiick profile: PKCE S256 and `nonce` on every request.
- * The OpenID Foundation conformance suite sends requests without them in some test
- * modules, so the conformance environment may relax the two flags. Never relax them
- * in production.
+ * The qiick profile requires PKCE S256 on authorization code requests and a
+ * nonce when the request uses the openid scope.
  */
 return [
 
@@ -44,16 +42,6 @@ return [
     'refresh_token_ttl' => (string) env('OIDC_REFRESH_TOKEN_TTL', 'P30D'),
 
     /*
-     * Require PKCE with S256 for every client, confidential ones included (RFC 9700 §2.1.1).
-     */
-    'require_pkce' => (bool) env('OIDC_REQUIRE_PKCE', true),
-
-    /*
-     * Require `nonce` on every `openid` authorization request.
-     */
-    'require_nonce' => (bool) env('OIDC_REQUIRE_NONCE', true),
-
-    /*
      * How long a rotated signing key stays in the JWKS, in hours, so id_tokens signed
      * just before a rotation still validate.
      */
@@ -78,8 +66,6 @@ return [
      * HTTP timeout when POSTing a logout_token to a client's back-channel URI.
      */
     'backchannel_logout_timeout' => (int) env('OIDC_BACKCHANNEL_LOGOUT_TIMEOUT', 5),
-
-    'backchannel_logout_allow_private_hosts' => env('OIDC_BACKCHANNEL_LOGOUT_ALLOW_PRIVATE_HOSTS') === true,
 
     /*
      * Queue attempts for each back-channel logout delivery.

@@ -91,18 +91,18 @@ Signaculum is public, has one pre-release (`v1.0.0-beta.1`, 2026-11-22) and no s
 
 The fleet rule is one implementation per concern. An unreleased product adopts the shared packages in beta, and it counts as the "second product" a package needs before its own `1.0.0` (packages checklist item 12). The order below follows the knowledge note `projects/qiick/package-adoption-plan-2026-11.md`.
 
-| Package                     | Gate   | Status  | What Signaculum changes to adopt it                                                                                                                                                |
-| --------------------------- | ------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `qiick/laravel-outbound`    | Beta   | ✅      | Supplies the pinned HTTPS transport and webhook delivery, retry and retention.                                                                                                     |
-| `qiick/laravel-access`      | Beta   | ✅      | Supplies principals, groups and the effective permission and perimeter contracts.                                                                                                  |
-| `qiick/laravel-api-keys`    | Beta   | ✅      | Supplies authentication, key lifecycle and expiry notifications.                                                                                                                   |
-| `qiick/laravel-http-basics` | Beta   | ❌ #221 | Replace `SetSecurityHeaders` and `SetLocale`; throttle headers, `X-Request-Id` and `Idempotency-Key` come from the package (C23–C25); the package's error shape for the Admin API. |
-| `qiick/laravel-audit`       | RC     | ✅      | Owns activity storage, sealing, attribution and erasure. The default floors are 365 days for general logs and 730 days for security logs.                                          |
-| `qiick/laravel-settings`    | RC     | ✅      | Owns typed instance settings, revisions and encrypted secrets. Signaculum declares the keys and uses the package write and erasure contracts.                                      |
-| `qiick/laravel-oidc`        | Stable | ➖ / ❌ | Signaculum is the identity provider, not a client; it keeps the interop tests green. The upstream IdP broker (#70) is built on `qiick/laravel-oidc`, as approved in #134.          |
-| `qiick/laravel-mcp-oauth`   | ➖     | ➖      | Not applicable: Signaculum has no `/mcp` endpoint; its OAuth server is the identity provider itself.                                                                               |
+| Package                     | Gate   | Status  | What Signaculum changes to adopt it                                                                                                                                       |
+| --------------------------- | ------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `qiick/laravel-outbound`    | Beta   | ✅      | Supplies the pinned HTTPS transport and webhook delivery, retry and retention.                                                                                            |
+| `qiick/laravel-access`      | Beta   | ✅      | Supplies principals, groups and the effective permission and perimeter contracts.                                                                                         |
+| `qiick/laravel-api-keys`    | Beta   | ✅      | Supplies authentication, key lifecycle and expiry notifications.                                                                                                          |
+| `qiick/laravel-http-basics` | RC     | Partial | Supplies Admin API pagination links and OIDC rate-limit headers.                                                                                                          |
+| `qiick/laravel-audit`       | RC     | ✅      | Owns activity storage, sealing, attribution and erasure. The default floors are 365 days for general logs and 730 days for security logs.                                 |
+| `qiick/laravel-settings`    | RC     | ✅      | Owns typed instance settings, revisions and encrypted secrets. Signaculum declares the keys and uses the package write and erasure contracts.                             |
+| `qiick/laravel-oidc`        | Stable | ➖ / ❌ | Signaculum is the identity provider, not a client; it keeps the interop tests green. The upstream IdP broker (#70) is built on `qiick/laravel-oidc`, as approved in #134. |
+| `qiick/laravel-mcp-oauth`   | RC     | Locked  | Discovery of this package and its Laravel MCP dependency is disabled because Signaculum owns the Passport routes and has no `/mcp` endpoint.                              |
 
-The audit and settings packages own their create migrations. The pre-RC schema reset starts from an empty database.
+The audit and settings packages own their create migrations. The current develop schema can upgrade in place using the [package RC runbook](./upgrade.md#qiick-package-release-candidates).
 
 ## 8. What is missing for the next Signaculum beta, by priority
 

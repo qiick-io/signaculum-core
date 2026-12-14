@@ -614,7 +614,7 @@ return [
         $bindPassword = DB::table('settings')->where('key', LdapSettingsService::BIND_PASSWORD_KEY)->first();
 
         if ($bindPassword === null || ! is_string($bindPassword->encryption)
-            || ! str_starts_with($bindPassword->encryption, 'v2:')
+            || ! str_starts_with($bindPassword->encryption, 'v3:')
             || str_contains((string) $bindPassword->value, 'ldap-bind-secret')
             || app(LdapSettingsService::class)->decryptedBindPassword() !== 'ldap-bind-secret') {
             throw new RuntimeException('LDAP bind password must be encrypted at rest.');

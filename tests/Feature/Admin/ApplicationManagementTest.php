@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\Client;
 use App\Models\User;
+use App\Rules\BackchannelLogoutUriRule;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Passport\ClientRepository;
 use Qiick\Audit\Models\Activity;
@@ -15,6 +16,16 @@ function instanceAdminForApplications(array $attributes = []): User
 {
     return User::factory()->instanceAdmin()->create($attributes);
 }
+
+test('only the conformance harness may opt in to private back-channel logout destinations', function () {
+    config(['oidc.backchannel_logout_allow_private_hosts' => true]);
+
+    expect(BackchannelLogoutUriRule::urlOptions()->allowPrivateHosts)->toBeFalse();
+
+    app()->instance(BackchannelLogoutUriRule::CONFORMANCE_BINDING, true);
+
+    expect(BackchannelLogoutUriRule::urlOptions()->allowPrivateHosts)->toBeTrue();
+});
 
 /**
  * @return array<string, mixed>
@@ -76,6 +87,7 @@ test('the application form rejects disallowed back-channel logout destinations',
 })->with([
     'http' => 'http://rp.example.test/logout',
     'private DNS' => 'https://internal.example.test/logout',
+    'private literal' => 'https://192.168.10.2/logout',
     'fragment' => 'https://rp.example.test/logout#fragment',
     'nonstandard HTTPS port' => 'https://rp.example.test:22/logout',
 ]);

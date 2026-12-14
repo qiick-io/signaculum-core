@@ -133,16 +133,20 @@ test('authorize refuses a 300 byte nonce before asking for consent', function ()
     ])->not->toHaveKey('code');
 });
 
-test('the nonce and PKCE rules can be relaxed for the conformance suite', function () {
+test('retired configuration cannot relax nonce or PKCE validation', function (array $parameters) {
     config(['oidc.require_pkce' => false, 'oidc.require_nonce' => false]);
     $this->actingAs(User::factory()->create());
 
-    $this->get(authorizeUrl($this->client, $this->pkce['challenge'], [
-        'nonce' => null,
-        'code_challenge' => null,
-        'code_challenge_method' => null,
-    ]))->assertOk();
-});
+    $response = $this->get(authorizeUrl($this->client, $this->pkce['challenge'], $parameters))->assertRedirect();
+
+    expect(redirectQuery($response->headers->get('Location')))->toMatchArray([
+        'error' => 'invalid_request',
+        'state' => 'state-123',
+    ])->not->toHaveKey('code');
+})->with([
+    'missing PKCE' => [['code_challenge' => null, 'code_challenge_method' => null]],
+    'missing nonce' => [['nonce' => null]],
+]);
 
 test('an unregistered redirect uri is never redirected to', function () {
     $this->actingAs(User::factory()->create());

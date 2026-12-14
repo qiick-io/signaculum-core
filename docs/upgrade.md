@@ -27,7 +27,7 @@ Existing accounts keep setup closed. Initialize a newly provisioned empty instan
     php artisan signaculum:upgrade --force
     ```
 
-`signaculum:upgrade` migrates (unless `--no-migrate`), syncs permissions, runs `outbound:check` (webhook config, schedule, and the tables' columns: a schema from an older beta fails it and stops the upgrade; recreate the database with `php artisan migrate:fresh --seed`), runs `access:check`, runs any version-specific data steps, runs `api-keys:check`, clears runtime caches and restarts the queue. It does **not** run Composer or npm.
+`signaculum:upgrade` migrates (unless `--no-migrate`), syncs permissions, runs the outbound, access, audit, settings and API key checks, runs the data upgrade steps, clears runtime caches and restarts the queue. It does **not** run Composer or npm.
 
 The upgrade never trusts a configuration cache left by an earlier build: it clears one first, re-checks before migrating, and resolves the target from CLI `--env` or process `APP_ENV` only — never from a cached environment name. It **does not** rebuild `config:cache` (or route/event/view caches); the deploy pipeline owns that step and must use the same process `APP_ENV` for build, caching and runtime. If Artisan cannot boot on a stale cache, delete it with `php scripts/clear-config-cache.php` and retry. See the [deploy runbook](./runbooks/deploy.md) for the full order and rollback steps.
 
@@ -59,6 +59,25 @@ Preserve `storage/oauth-*.key` and the database (including the `signing_keys` ta
 ## Upgrade notes
 
 Every released version lists **Upgrade notes** under its heading in [CHANGELOG.md](../CHANGELOG.md). Read them before you upgrade.
+
+### qiick package release candidates
+
+The current `develop` schema upgrades in place. The migration widens webhook signing columns while retaining existing endpoints and delivery history. Audit and settings already have the required columns and indexes on this baseline. Back up the database, stop HTTP traffic, workers and the scheduler, and keep the old `APP_KEY` and any `APP_PREVIOUS_KEYS` available. Verify the backup before proceeding.
+
+1. On the old build, run `php artisan audit:verify --json` and save its result with the backup. If it reports a break, or the database contains beta audit erasure proofs, preserve the ledger and resolve the evidence transition before proceeding. The RC can verify neither UUID-only beta erasure proofs nor mixed SHA-256 and HMAC seals.
+2. Resolve legacy webhook receivers and raw secrets before upgrading. Rotate the legacy secret to a `whsec_` key, drain pending legacy deliveries and migrate the receiver to Standard Webhooks. The migration refuses databases with a legacy raw secret flag. Set API key quotas `API_KEYS_DEFAULT_RATE_LIMIT_PER_MINUTE` and `API_KEYS_FAILED_ATTEMPTS_PER_MINUTE` to positive values or leave them unset.
+3. Remove the retired variables in the [Laravel Cloud checklist](./runbooks/deploy.md#laravel-cloud-variables-to-remove), except the MCP OAuth and CIMD switches that carry an opt-out. Clear any old configuration cache with `php scripts/clear-config-cache.php`. Install dependencies and build, then run `php artisan signaculum:upgrade --force` before rebuilding Laravel caches or restarting traffic. With Docker, run the command in a one-off service container with its entrypoint overridden to `php`, passing `artisan signaculum:upgrade --force` as arguments.
+4. The command records the verified old heads and count in a single `audit / legacy_chain_checkpoint` entry, clears only the old seal fields, then seals eligible retained rows with HMAC. The checkpoint joins the keyed chain after the normal five-minute seal delay. The upgrade clears the legacy personal digests and salts, so the recorded old heads cannot be recomputed from the upgraded database. Retain the pre-upgrade backup and its verification output to validate the original seals. It checks and re-encrypts settings to the v3 envelope and re-encrypts any legacy outbound ciphertext. Rerunning the command leaves the existing checkpoint in place. Before resuming workers, remove the remaining MCP environment variables, rebuild caches if used and verify the audit again.
+
+After re-encrypting settings or re-sealing audit rows, rollback to the old code requires the pre-upgrade database backup and its matching key configuration. Record the cutover time with that backup so any writes made after the cutover can be accounted for before a restore.
+
+#### Laravel Cloud variables to remove
+
+Use the [Laravel Cloud checklist](./runbooks/deploy.md#laravel-cloud-variables-to-remove) before installing the release candidates.
+
+Signaculum disables discovery of both MCP packages and keeps the Passport scope registry limited to its OIDC scopes. The relying-party OIDC client package is separate from Signaculum's provider.
+
+### Earlier beta releases
 
 For `1.0.0-beta.1` (first tagged release):
 

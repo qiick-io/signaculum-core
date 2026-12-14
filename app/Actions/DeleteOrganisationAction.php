@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
+use App\Enums\ActivityEventEnum;
 use App\Enums\WebhookEventEnum;
 use App\Models\Organisation;
 use App\Models\OrganisationInvitation;
@@ -17,6 +18,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\Enums\DeactivationReasonEnum;
+use Qiick\Settings\Cache\SettingsGroupMemo;
+use Qiick\Settings\Models\Setting;
 
 /**
  * Offboards an organisation: deleting one is a job, never a database CASCADE (laravel-access
@@ -89,6 +92,8 @@ final class DeleteOrganisationAction
             OrganisationMembership::query()->where('organisation_id', $organisationId)->delete();
             OrganisationInvitation::query()->where('organisation_id', $organisationId)->delete();
 
+            $this->deleteOrganisationSettings($organisation);
+
             $activity = activity()
                 ->performedOn($organisation)
                 ->useLog('organisations')
@@ -133,5 +138,32 @@ final class DeleteOrganisationAction
         }
 
         Storage::disk('local')->deleteDirectory('branding/organisations/'.$organisationId);
+    }
+
+    /**
+     * The settings RC has an organisation partition but no deletion API. Retain
+     * the scope and count in the audit without retaining any removed values.
+     */
+    private function deleteOrganisationSettings(Organisation $organisation): void
+    {
+        $settings = Setting::query()->where('organisation_id', $organisation->getKey());
+        $identities = (clone $settings)->distinct()->get(['scope', 'scope_id']);
+        $deleted = $settings->delete();
+
+        if ($deleted === 0) {
+            return;
+        }
+
+        $memo = app(SettingsGroupMemo::class);
+
+        foreach ($identities as $identity) {
+            $memo->forgetScope($identity->scope, (string) $identity->getAttribute('scope_id'));
+        }
+
+        activity('settings')
+            ->performedOn($organisation)
+            ->event(ActivityEventEnum::OrganisationSettingsDeleted->value)
+            ->withProperties(['deleted_count' => $deleted])
+            ->log('Organisation settings deleted');
     }
 }

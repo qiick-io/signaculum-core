@@ -67,14 +67,14 @@ return [
 
     /*
      * Default per-key rate limit (attempts per minute) for a key whose row and
-     * authorizer set none. 0 disables.
+     * authorizer set none.
      */
     'default_rate_limit_per_minute' => env('API_KEYS_DEFAULT_RATE_LIMIT_PER_MINUTE', 60),
 
     /*
-     * Pre-auth per-IP limit for unknown/invalid tokens. 0 disables.
+     * Pre-auth per-IP limit for unknown/invalid tokens.
      * Recipes should leave this on (20/min). Not cast: anything but digits
-     * fails at boot, so a typo cannot silently switch the limit off.
+     * fails at boot.
      */
     'failed_attempts_per_minute' => env('API_KEYS_FAILED_ATTEMPTS_PER_MINUTE', 20),
 

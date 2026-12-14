@@ -19,9 +19,11 @@ use App\Http\Middleware\ThrottleApiAddressMiddleware;
 use App\Http\Middleware\VerifyCsrfTokenMiddleware;
 use App\Http\Responses\RenderHttpErrorResponse;
 use App\Services\InstallEnvironmentGuardService;
+use App\Services\Upgrade\LegacyMcpOAuthEnvironmentService;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Bootstrap\RegisterProviders;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -33,6 +35,7 @@ use Illuminate\Support\Env;
 use Illuminate\Support\Facades\Route;
 use Qiick\Access\Http\Middleware\EnsureTwoFactorIsEnabledMiddleware;
 use Qiick\Access\Http\Middleware\EnsureUserHasPermissionMiddleware;
+use Symfony\Component\Console\Input\ArgvInput;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
@@ -178,6 +181,13 @@ $application = Application::configure(basePath: dirname(__DIR__))
 $application->instance(
     InstallEnvironmentGuardService::RUNTIME_CONFIGURATION_BINDING,
     $hasRuntimeConfiguration,
+);
+
+$application->afterBootstrapping(
+    RegisterProviders::class,
+    static fn (Application $app) => LegacyMcpOAuthEnvironmentService::guardBoot(
+        $app->runningInConsole() ? (new ArgvInput)->getFirstArgument() : null,
+    ),
 );
 
 return $application;

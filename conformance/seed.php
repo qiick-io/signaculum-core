@@ -7,7 +7,7 @@ declare(strict_types=1);
  * Seeds the OpenID Foundation conformance user and static clients.
  *
  * Fixed UUIDs and secrets must match the workflow env and the rendered plan
- * configs. Relax PKCE/nonce only in that environment.
+ * configs.
  */
 
 use App\Models\Client;

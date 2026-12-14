@@ -36,7 +36,7 @@ it('prints a fragment-only link and renders setup without disclosing the token',
     $state = json_decode(app(SettingsContract::class)
         ->secret('first_owner')->reveal(), true, flags: JSON_THROW_ON_ERROR);
     expect($row->value)->not->toContain($token)
-        ->and($row->encryption)->toStartWith('v2:')
+        ->and($row->encryption)->toStartWith('v3:')
         ->and($state['hash'])->toBe(hash('sha256', $token))
         ->and($state['alg'])->toBe('sha256')
         ->and($state['schema_version'])->toBe(1);

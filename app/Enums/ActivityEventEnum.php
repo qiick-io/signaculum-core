@@ -37,6 +37,7 @@ enum ActivityEventEnum: string
     case OrganisationCreated = 'organisation_created';
     case OrganisationUpdated = 'organisation_updated';
     case OrganisationDeleted = 'organisation_deleted';
+    case OrganisationSettingsDeleted = 'organisation_settings_deleted';
     case OrganisationMemberAdded = 'organisation_member_added';
     case OrganisationMemberRemoved = 'organisation_member_removed';
     case OrganisationMemberRolesUpdated = 'organisation_member_roles_updated';
@@ -53,6 +54,7 @@ enum ActivityEventEnum: string
     case LdapSyncConflict = 'ldap_sync_conflict';
     case ErasureCompleted = 'erasure_completed';
     case ActivityExported = 'activity_exported';
+    case LegacyAuditChainCheckpoint = 'legacy_chain_checkpoint';
 
     /**
      * @return list<string>

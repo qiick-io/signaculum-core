@@ -33,6 +33,10 @@ final class SettingsRepositoryService
 
     public const string GROUP_APP = 'app';
 
+    public const string MCP_OAUTH_ALLOWED = 'is_mcp_oauth_allowed';
+
+    public const string MCP_CIMD_ALLOWED = 'is_mcp_cimd_allowed';
+
     /**
      * Whether every password sign-in also challenges a second factor. It does not: the
      * instance and organisation MFA requirements make a user enrol after the password, so the

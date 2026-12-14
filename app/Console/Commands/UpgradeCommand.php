@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Actions\CheckpointLegacyAuditChainAction;
+use App\Services\Upgrade\LegacyMcpOAuthEnvironmentService;
 use App\Traits\EnsuresFreshConfigurationForUpgradeTrait;
+use DomainException;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -92,8 +95,7 @@ final class UpgradeCommand extends Command
             return $syncCode;
         }
 
-        // F2: qiick/laravel-outbound validates its config, its tables' columns (an older beta's
-        // schema fails it) and its schedule, so a broken webhook setup stops the deploy here.
+        // F2: a broken webhook configuration, schema or schedule stops the deployment here.
         $this->components->info('Checking outbound webhooks…');
         $outboundCode = $this->call('outbound:check');
 
@@ -110,7 +112,11 @@ final class UpgradeCommand extends Command
             return $accessCode;
         }
 
-        $this->runVersionSteps();
+        $versionCode = $this->runVersionSteps();
+
+        if ($versionCode !== self::SUCCESS) {
+            return $versionCode;
+        }
 
         $this->components->info('Checking API keys…');
         $checkCode = $this->call('api-keys:check');
@@ -150,12 +156,30 @@ final class UpgradeCommand extends Command
         return ['force', 'no-migrate'];
     }
 
-    /**
-     * ponytail: no version-specific data steps until the first tagged release;
-     * ceiling: the first upgrade that must transform existing rows;
-     * upgrade: branch on the previously installed version here.
-     */
-    private function runVersionSteps(): void {}
+    private function runVersionSteps(): int
+    {
+        try {
+            if (app(CheckpointLegacyAuditChainAction::class)->execute()) {
+                $this->components->info('Recorded the verified legacy audit chain heads.');
+            }
+        } catch (DomainException $exception) {
+            $this->components->error($exception->getMessage());
+
+            return self::FAILURE;
+        }
+
+        foreach (['audit:check', 'audit:seal', 'audit:verify', 'settings:check', 'settings:reencrypt', 'settings:verify', 'outbound:reencrypt'] as $command) {
+            $result = $this->call($command);
+
+            if ($result !== self::SUCCESS) {
+                return $result;
+            }
+        }
+
+        app(LegacyMcpOAuthEnvironmentService::class)->preserveOptOuts();
+
+        return self::SUCCESS;
+    }
 
     private function syncFromUpstream(string $tag, bool $isDryRun, bool $force): int
     {

@@ -173,7 +173,7 @@ test('bind password is encrypted and never returned or logged', function () {
     $storedSecret = DB::table('settings')->where('key', LdapSettingsService::BIND_PASSWORD_KEY)->sole();
 
     expect($raw)->not->toHaveKey('bind_password')
-        ->and($storedSecret->encryption)->toStartWith('v2:')
+        ->and($storedSecret->encryption)->toStartWith('v3:')
         ->and($storedSecret->value)->not->toContain('super-secret-bind-password')
         ->and(app(LdapSettingsService::class)->decryptedBindPassword())->toBe('super-secret-bind-password')
         ->and($forEdit)->not->toHaveKey('bind_password')

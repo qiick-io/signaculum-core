@@ -309,7 +309,7 @@ final class PushedAuthorizationRequestService
             throw OAuthServerException::invalidRequest('code_challenge_method', 'Code challenge method must be `S256`.');
         }
 
-        if (! $hasCodeChallenge && (bool) config('oidc.require_pkce')) {
+        if (! $hasCodeChallenge) {
             throw OAuthServerException::invalidRequest('code_challenge', 'PKCE is required: send `code_challenge` with `code_challenge_method=S256`.');
         }
     }
@@ -326,7 +326,7 @@ final class PushedAuthorizationRequestService
         $isOpenIdRequest = in_array(OidcScopeEnum::OpenId->value, $requestedScopes, true);
         $nonce = $parameters['nonce'] ?? null;
 
-        if ($isOpenIdRequest && ($nonce === null || $nonce === '') && (bool) config('oidc.require_nonce')) {
+        if ($isOpenIdRequest && ($nonce === null || $nonce === '')) {
             throw OAuthServerException::invalidRequest('nonce', 'A `nonce` is required for OpenID Connect requests.');
         }
 

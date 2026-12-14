@@ -19,9 +19,8 @@
         "docs": "https://github.com/qiick-io/signaculum-core/tree/develop/docs"
     },
     "require": {
-        "php": "^8.4",
-        "ext-ldap": "*",
         "directorytree/ldaprecord-laravel": "^4",
+        "ext-ldap": "*",
         "inertiajs/inertia-laravel": "^3.0",
         "laravel/chisel": "^0.1.0",
         "laravel/fortify": "^1.44",
@@ -29,12 +28,14 @@
         "laravel/passport": "^13.12",
         "laravel/tinker": "^3.0",
         "laravel/wayfinder": "^0.1.14",
-        "qiick/laravel-access": "dev-develop#571cf0f79aefc4aa02968774e264f7a9b0e8dd22 as 0.1.0-beta.4",
-        "qiick/laravel-api-keys": "dev-develop#b11be3641dfc83b7fd1e80f4e1bcbce1e58a6621 as 0.3.0-beta.5",
-        "qiick/laravel-audit": "dev-develop#7157ccae70db7558df8f874329b7e615e50eceb2 as 0.1.0-beta.2",
-        "qiick/laravel-http-basics": "dev-develop#0c14a9573985e76526191d2a811269ee3c312580 as 1.0.0-beta.3",
-        "qiick/laravel-outbound": "dev-develop#b84226fa69faa63f91667a476b6f2a148357ee88 as 0.2.0-beta.5",
-        "qiick/laravel-settings": "dev-develop#fa9060d6ed12dfc93f7a609ac6404692cbbab888 as 0.1.0-beta.2",
+        "php": "^8.4",
+        "qiick/laravel-access": "^1.0@RC",
+        "qiick/laravel-api-keys": "^1.0@RC",
+        "qiick/laravel-audit": "^1.0@RC",
+        "qiick/laravel-http-basics": "^1.0@RC",
+        "qiick/laravel-mcp-oauth": "^1.0@RC",
+        "qiick/laravel-outbound": "^1.0@RC",
+        "qiick/laravel-settings": "^1.0@RC",
         "spatie/laravel-activitylog": "^5.1.3",
         "spatie/laravel-permission": "^8.5"
     },
@@ -117,7 +118,10 @@
     },
     "extra": {
         "laravel": {
-            "dont-discover": [],
+            "dont-discover": [
+                "laravel/mcp",
+                "qiick/laravel-mcp-oauth"
+            ],
             "installer": {
                 "post-create-project": []
             }

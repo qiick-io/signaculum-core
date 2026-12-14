@@ -88,6 +88,34 @@ test('deleting an organisation offboards it and keeps the evidence', function ()
         ->and(Activity::query()->where('event', 'organisation_deleted')->where('subject_id', $organisation->getKey())->exists())->toBeTrue();
 });
 
+test('offboarding deletes only the organisation settings and audits their count', function () {
+    ['organisation' => $organisation, 'owner' => $owner] = offboardingOrganisation();
+    $other = Organisation::factory()->create();
+
+    foreach ([$organisation, $other] as $scopedOrganisation) {
+        DB::table('settings')->insert([
+            'scope' => 'organisation',
+            'scope_id' => $scopedOrganisation->getKey(),
+            'organisation_id' => $scopedOrganisation->getKey(),
+            'group' => 'app',
+            'key' => 'example',
+            'value' => json_encode('private setting value', JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    $this->actingAs($owner)->delete(route('organisations.destroy', $organisation))->assertRedirect();
+
+    $audit = Activity::query()->where('event', 'organisation_settings_deleted')->sole();
+
+    expect(DB::table('settings')->where('organisation_id', $organisation->getKey())->exists())->toBeFalse()
+        ->and(DB::table('settings')->where('organisation_id', $other->getKey())->exists())->toBeTrue()
+        ->and($audit->organisation_id)->toBe($organisation->getKey())
+        ->and($audit->properties?->get('deleted_count'))->toBe(1)
+        ->and($audit->properties?->toJson())->not->toContain('private setting value');
+});
+
 test('deleting an organisation revokes the api keys its principals own', function () {
     ['organisation' => $organisation, 'owner' => $owner] = offboardingOrganisation();
     ['apiKey' => $apiKey] = adminApiKey();

@@ -31,8 +31,8 @@ use Throwable;
 /**
  * Passport's authorization code grant with the qiick OpenID Connect profile on top.
  *
- * Authorization request: PKCE must use S256 and, unless relaxed in `config/oidc.php`,
- * is required for every client (RFC 7636, RFC 9700 §2.1.1); `openid` requests must
+ * Authorization request: PKCE must use S256 for every client (RFC 7636,
+ * RFC 9700 §2.1.1); `openid` requests must
  * carry a `nonce`. The nonce is kept for the code (see PendingAuthorizationService).
  * A `claims` parameter (OIDC Core §5.5, limited: see ClaimsRequestData) adds the scope
  * of each requested claim to the request, so the consent screen names it and userinfo
@@ -86,7 +86,7 @@ final class OidcAuthCodeGrant extends AuthCodeGrant
             throw $this->redirectedInvalidRequest($authorizationRequest, 'Code challenge method must be `S256`.');
         }
 
-        if (! $hasCodeChallenge && (bool) config('oidc.require_pkce')) {
+        if (! $hasCodeChallenge) {
             throw $this->redirectedInvalidRequest($authorizationRequest, 'PKCE is required: send `code_challenge` with `code_challenge_method=S256`.');
         }
 
@@ -96,7 +96,7 @@ final class OidcAuthCodeGrant extends AuthCodeGrant
         $nonce = $this->getQueryStringParameter('nonce', $request);
         $isOpenIdRequest = $this->hasOpenIdScope($authorizationRequest->getScopes());
 
-        if ($isOpenIdRequest && $nonce === null && (bool) config('oidc.require_nonce')) {
+        if ($isOpenIdRequest && $nonce === null) {
             throw $this->redirectedInvalidRequest($authorizationRequest, 'A `nonce` is required for OpenID Connect requests.');
         }
 
