@@ -100,7 +100,7 @@ The fleet rule is one implementation per concern. An unreleased product adopts t
 | `qiick/laravel-audit`       | RC     | ✅      | Owns activity storage, sealing, attribution and erasure. The default floors are 365 days for general logs and 730 days for security logs.                                 |
 | `qiick/laravel-settings`    | RC     | ✅      | Owns typed instance settings, revisions and encrypted secrets. Signaculum declares the keys and uses the package write and erasure contracts.                             |
 | `qiick/laravel-oidc`        | Stable | ➖ / ❌ | Signaculum is the identity provider, not a client; it keeps the interop tests green. The upstream IdP broker (#70) is built on `qiick/laravel-oidc`, as approved in #134. |
-| `qiick/laravel-mcp-oauth`   | RC     | Locked  | Package discovery is disabled because Signaculum owns the Passport routes and has no `/mcp` endpoint.                                                                     |
+| `qiick/laravel-mcp-oauth`   | RC     | Locked  | Discovery of this package and its Laravel MCP dependency is disabled because Signaculum owns the Passport routes and has no `/mcp` endpoint.                              |
 
 The audit and settings packages own their create migrations. The current develop schema can upgrade in place using the [package RC runbook](./upgrade.md#qiick-package-release-candidates).
 

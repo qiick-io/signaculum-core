@@ -26,9 +26,6 @@ services:
             APP_DEBUG: 'true'
             APP_URL: https://signaculum-proxy:8443
             OIDC_ISSUER: https://signaculum-proxy:8443
-            OIDC_REQUIRE_PKCE: 'false'
-            OIDC_REQUIRE_NONCE: 'false'
-            OIDC_BACKCHANNEL_LOGOUT_ALLOW_PRIVATE_HOSTS: 'true'
             OIDC_TOKEN_ENCRYPTION_KEY: 'test-only-local-conformance-token-secret'
             PASSKEYS_USER_HANDLE_SECRET: 'test-only-local-conformance-passkey-secret'
             TRUSTED_PROXIES: '*'
@@ -51,7 +48,7 @@ services:
                 # The suite cert is for localhost. Keep its hostname and the normal HTTPS port.
                 apk add --no-cache socat >/dev/null
                 socat TCP-LISTEN:443,bind=127.0.0.1,fork,reuseaddr TCP:nginx:8443 &
-                php artisan serve --host=0.0.0.0 --port=8080
+                php -S 0.0.0.0:8080 -t public conformance/server.php
         healthcheck:
             test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8080/health/live']
             interval: 5s

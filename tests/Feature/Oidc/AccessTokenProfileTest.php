@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\OidcScopeEnum;
 use App\Exceptions\InvalidIdTokenHintException;
 use App\Models\User;
 use App\Oidc\OidcAccessToken;
@@ -105,6 +106,19 @@ test('client_credentials access tokens use the client id as subject', function (
 
     expect($claims->get('sub'))->toBe($client->getKey())
         ->and($claims->get('client_id'))->toBe($client->getKey());
+});
+
+test('the OIDC issuer exposes only its own scopes and refuses the MCP scope', function () {
+    expect(array_keys(Passport::$scopes))->toBe(array_keys(OidcScopeEnum::descriptions()));
+
+    $client = app(ClientRepository::class)->createClientCredentialsGrantClient('Machine');
+
+    $this->post('/oauth/token', [
+        'grant_type' => 'client_credentials',
+        'client_id' => $client->getKey(),
+        'client_secret' => $client->plainSecret,
+        'scope' => 'mcp:use',
+    ])->assertBadRequest()->assertJsonPath('error', 'invalid_scope');
 });
 
 test('userinfo accepts a re-signed token that keeps the RFC 9068 shape', function () {

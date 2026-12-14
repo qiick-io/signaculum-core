@@ -14,6 +14,8 @@ use Qiick\Outbound\Ssrf\UrlGuardOptions;
 /** Validate the RP's server-side logout endpoint (OIDC Back-Channel Logout §2.2). */
 final readonly class BackchannelLogoutUriRule implements ValidationRule
 {
+    public const string CONFORMANCE_BINDING = 'signaculum.conformance.backchannel';
+
     public function __construct(private RemoteUrlGuard $guard) {}
 
     public function validate(string $attribute, mixed $value, Closure $fail): void
@@ -35,7 +37,7 @@ final readonly class BackchannelLogoutUriRule implements ValidationRule
     {
         return new UrlGuardOptions(
             httpsOnly: true,
-            allowPrivateHosts: (bool) config('oidc.backchannel_logout_allow_private_hosts'),
+            allowPrivateHosts: app()->bound(self::CONFORMANCE_BINDING),
             portPolicy: new class implements PortPolicyContract
             {
                 private const int HTTPS_PORT = 443;

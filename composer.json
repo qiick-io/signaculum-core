@@ -119,6 +119,7 @@
     "extra": {
         "laravel": {
             "dont-discover": [
+                "laravel/mcp",
                 "qiick/laravel-mcp-oauth"
             ],
             "installer": {

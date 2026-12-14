@@ -474,13 +474,16 @@ it('counts requests for missing records against the address throttle', function 
         ->assertJsonPath('error', 'too_many_requests');
 });
 
-it('switches the address throttle off at zero', function (): void {
+it('uses the default address limit when the configured limit is zero', function (): void {
     config(['api.address_rate_limit_per_minute' => 0, 'api-keys.default_rate_limit_per_minute' => 100]);
     ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::UsersRead->value]);
 
-    foreach (range(1, 3) as $request) {
-        $this->withToken($plain)->getJson('/api/v1/users')->assertOk();
-    }
+    RateLimiterFacade::increment('api-address:'.sha1('127.0.0.1'), amount: 59);
+
+    $this->withToken($plain)->getJson('/api/v1/users')->assertOk();
+    $this->withToken($plain)->getJson('/api/v1/users')
+        ->assertTooManyRequests()
+        ->assertHeader('X-RateLimit-Limit', '60');
 });
 
 it('answers 503, never 500, when the rate-limit store is unreachable', function (): void {

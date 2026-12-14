@@ -27,8 +27,8 @@ The drawer also shows the discovery URL and a ready-to-run `oidc:configure` exam
 
 ## Protocol expectations
 
-- **Authorization code + PKCE S256** for interactive SSO (required for every client, including confidential, when `OIDC_REQUIRE_PKCE` is true).
-- **`nonce`** required on every `openid` authorize request when `OIDC_REQUIRE_NONCE` is true. Send at most 255 bytes. Signaculum echoes it in the `id_token`.
+- **Authorization code + PKCE S256** for interactive SSO (required for every client, including confidential).
+- **`nonce`** required on every `openid` authorize request. Send at most 255 bytes. Signaculum echoes it in the `id_token`.
 - **`state`** is passed through; clients must validate it.
 - Scopes: `openid`, `profile`, `email`, `qiick.orgs` (organisations — see [Organisations](./organisations.md)).
 - Logout: register post-logout, back-channel and optional front-channel URIs; Signaculum supports RP-initiated, back-channel and front-channel logout.

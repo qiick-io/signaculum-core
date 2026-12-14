@@ -18,6 +18,7 @@
 /.env.*
 !/.env.example
 /tests
+/conformance
 /phpunit.xml
 *.md
 !README.md

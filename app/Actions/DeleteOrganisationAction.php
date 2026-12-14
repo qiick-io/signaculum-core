@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
+use App\Enums\ActivityEventEnum;
 use App\Enums\WebhookEventEnum;
 use App\Models\Organisation;
 use App\Models\OrganisationInvitation;
@@ -161,7 +162,7 @@ final class DeleteOrganisationAction
 
         activity('settings')
             ->performedOn($organisation)
-            ->event('organisation_settings_deleted')
+            ->event(ActivityEventEnum::OrganisationSettingsDeleted->value)
             ->withProperties(['deleted_count' => $deleted])
             ->log('Organisation settings deleted');
     }

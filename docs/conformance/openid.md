@@ -45,12 +45,12 @@ Two runs: the nightly CI run ([run 45986044504](https://github.com/qiick-io/sign
 
 Prerequisites: Docker, a Flock (or Herd / Valet) site serving this checkout over HTTPS, PHP 8.4. Use your own worktree's database only.
 
-1. In `.env` set `DB_DATABASE` to this checkout's `database/database.sqlite`, plus `OIDC_REQUIRE_PKCE=false`, `OIDC_REQUIRE_NONCE=false`, `TRUSTED_PROXIES=*` and `MAIL_MAILER=array`. Revert these lines afterwards; never relax PKCE or nonce outside a conformance run.
+1. In `.env` set `DB_DATABASE` to this checkout's `database/database.sqlite`, plus `TRUSTED_PROXIES=*` and `MAIL_MAILER=array`. Revert these lines afterwards. The app always requires S256 PKCE and an OpenID Connect nonce.
 2. `php artisan migrate --force && php artisan passport:keys --force`, then seed the user and clients with `CONFORMANCE_ALIAS`, `CONFORMANCE_SUITE_PUBLIC_URL=https://nginx:8443` and `CONFORMANCE_BACKCHANNEL_BASE_URL=https://localhost:8443` exported (`php conformance/seed.php`; the values are in the workflow's `env`). The front-channel plan needs one more client whose `frontchannel_logout_uri` is `https://nginx:8443/test/a/<alias>-frontchannel/frontchannel_logout`.
 3. Clone the suite at the tag in the workflow and build it in a container, with a named volume for the Maven cache:
    `docker run --rm -v oidf-m2:/root/.m2 -v "$PWD":/src -w /src maven:3-eclipse-temurin-21 mvn -B -q -DskipTests package`.
 4. Start `mongodb nginx server chrome` from the suite's `docker-compose-localtest.yml`, plus an overlay that maps the Flock host name to `host-gateway` (`extra_hosts`) in `server`, `nginx`, `chrome` and a `python:3.12-slim` runner service. The runner installs `httpx pyparsing selenium` and runs `conformance/browser-runner.py` with `SIGNACULUM_BASE_URL=https://<site>.test` next to `scripts/run-test-plan.py --export-dir … <plan> <config>`.
-5. Back-channel logout is delivered by the queue. Run `php -d curl.cainfo=<bundle> artisan queue:work`, where `<bundle>` is the system CA bundle plus the suite's self-signed certificate (`openssl s_client -connect 127.0.0.1:8443 -showcerts`). Do not add the certificate to the host trust store.
+5. To test the suite's private back-channel callback, use the [isolated conformance server](../../conformance/README.md#local-run) with synchronous jobs. The regular site and queue worker apply the production destination policy.
 6. Summarise with `python3 conformance/check-results.py --results-dir <export-dir>`.
 
 `conformance/docker-compose.local.yml` is the Docker-only alternative that runs Signaculum in a container instead of Flock.
@@ -69,7 +69,7 @@ Today's job already runs on standard GitHub-hosted runners (`ubuntu-latest`, fre
 Nothing has been registered or paid. What it would take:
 
 - **Run on the hosted suite.** Certification packages are exported with **Publish for certification** on each plan. The documented path is `https://www.certification.openid.net/`, which needs Signaculum on a public HTTPS URL (a dedicated test instance, never production). Whether exports from a self-hosted suite are accepted is not documented: ask `certification@oidf.org` first.
-- **Choose the profiles**: Basic OP, Config OP, RP-Initiated Logout OP, Back-Channel Logout OP and Front-Channel Logout OP. A certification run must use the production settings, so it runs with `OIDC_REQUIRE_PKCE=true` and `OIDC_REQUIRE_NONCE=true`. Check whether the suite's modules that send no PKCE or no nonce still pass when the OP refuses them before submitting.
+- **Choose the profiles**: Basic OP, Config OP, RP-Initiated Logout OP, Back-Channel Logout OP and Front-Channel Logout OP. Use the production profile for certification. Basic OP includes modules that expect a code flow to succeed without a nonce. Resolve that profile mismatch before submitting a certification run.
 - **Review evidence**: check every `REVIEW` screenshot, and fix or explain the `oidcc-scope-profile` warning.
 - **Fee** (OpenID Foundation fee schedule, read 2026-11-27): OpenID Connect certification costs **USD 3,500 per deployment for non-members** and **USD 700 for members**. One payment covers every OpenID Connect profile of that deployment within a calendar year. OP and RP are separate payments. Certifications do not expire, and a different protocol endpoint is a different deployment.
 - **Open-source waiver**: under the Open-Source Project Certification Policy, one fee waiver per project per year covers OP and/or RP. Conditions: the requester is an OpenID Foundation member in good standing, none of the project's primary maintainers are paid for their work on it, and all relevant profiles of the specification are submitted at once. Any further request within a year costs USD 100. Each request is decided case by case.
