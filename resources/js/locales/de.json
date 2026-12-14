@@ -341,8 +341,8 @@
             "disabledDescription": "Wenn Sie die Zwei-Faktor-Authentifizierung aktivieren, werden Sie bei der Anmeldung nach einer sicheren PIN gefragt. Diese PIN rufen Sie in einer TOTP-fähigen App auf Ihrem Telefon ab.",
             "enable": "2FA aktivieren",
             "disable": "2FA deaktivieren",
-            "continueSetup": "Einrichtung fortsetzen",
             "recoveryCodes": {
+                "loadFailed": "Die Wiederherstellungscodes konnten nicht geladen werden.",
                 "title": "2FA-Wiederherstellungscodes",
                 "description": "Mit Wiederherstellungscodes erhalten Sie wieder Zugriff, wenn Sie Ihr 2FA-Gerät verlieren. Bewahren Sie sie in einem sicheren Passwortmanager auf.",
                 "view": "Wiederherstellungscodes anzeigen",
@@ -353,6 +353,9 @@
                 "regenerateHint": "Jeder Wiederherstellungscode kann einmal für den Zugriff auf Ihr Konto verwendet werden und wird danach entfernt. Wenn Sie weitere benötigen, klicken Sie oben auf <bold>Codes neu erzeugen</bold>."
             },
             "setup": {
+                "loadFailed": "Die Zwei-Faktor-Einrichtung konnte nicht geladen werden. Wählen Sie „2FA aktivieren“, um es erneut zu versuchen.",
+                "setupKey": "Einrichtungsschlüssel für die Authenticator-App",
+                "authenticationCode": "Authentifizierungscode",
                 "manualEntry": "oder geben Sie den Code manuell ein",
                 "enabledTitle": "Zwei-Faktor-Authentifizierung aktiviert",
                 "enabledDescription": "Die Zwei-Faktor-Authentifizierung ist jetzt aktiviert. Scannen Sie den QR-Code oder geben Sie den Einrichtungsschlüssel in Ihrer Authenticator-App ein.",
@@ -914,9 +917,6 @@
         "exportCsv": "CSV herunterladen"
     },
     "errors": {
-        "dashboard": "Zurück zum Dashboard",
-        "signIn": "Anmelden",
-        "requestId": "Referenz: {{id}}",
         "403": {
             "head": "Nicht erlaubt",
             "title": "Keine Berechtigung",
@@ -937,6 +937,9 @@
             "title": "Vorübergehend nicht verfügbar",
             "description": "Signaculum ist kurz nicht erreichbar. Bitte versuchen Sie es bald erneut."
         },
+        "dashboard": "Zurück zum Dashboard",
+        "signIn": "Anmelden",
+        "requestId": "Referenz: {{id}}",
         "forbidden": {
             "head": "Nicht erlaubt",
             "title": "Keine Berechtigung",
@@ -1298,15 +1301,41 @@
     },
     "notifications": {
         "title": "Benachrichtigungen",
-        "description": "Was passiert ist, während Sie weg waren.",
-        "loading": "Wird geladen…",
+        "description": "Neuigkeiten für Sie, die neuesten zuerst.",
+        "loading": "Laden…",
         "empty": "Noch keine Benachrichtigungen.",
-        "loadFailed": "Benachrichtigungen konnten nicht geladen werden.",
-        "updateFailed": "Benachrichtigungen konnten nicht aktualisiert werden.",
+        "emptyTitle": "Sie sind auf dem Laufenden",
+        "emptyUnread": "Keine ungelesenen Benachrichtigungen",
+        "unreadPageEmpty": "Laden Sie weitere Benachrichtigungen, um ältere ungelesene Einträge zu finden.",
+        "showAll": "Alle anzeigen",
+        "filter": "Benachrichtigungen filtern",
+        "all": "Alle",
+        "unread": "Ungelesen",
+        "today": "Heute",
+        "yesterday": "Gestern",
+        "earlier": "Früher",
+        "loadMore": "Mehr laden",
+        "loadFailed": "Die Benachrichtigungen konnten nicht geladen werden. Versuchen Sie es erneut.",
+        "updateFailed": "Die Benachrichtigung konnte nicht aktualisiert werden.",
         "untitled": "Benachrichtigung",
         "markAllRead": "Alle als gelesen markieren",
         "markRead": "Als gelesen markieren",
-        "markUnread": "Als ungelesen markieren"
+        "markUnread": "Als ungelesen markieren",
+        "secondFactor": {
+            "changed": "Ein Anmeldefaktor Ihres {{app}}-Kontos wurde geändert",
+            "changes": {
+                "two_factor_enabled": "Die Einrichtung der Zwei-Faktor-Authentifizierung wurde gestartet: Ein neues Authenticator-Geheimnis wurde erstellt.",
+                "two_factor_confirmed": "Eine Authenticator-App wurde als zweiter Faktor bestätigt.",
+                "two_factor_disabled": "Die Zwei-Faktor-Authentifizierung per Authenticator-App wurde deaktiviert.",
+                "recovery_codes_regenerated": "Neue Wiederherstellungscodes wurden erstellt. Die bisherigen Codes funktionieren nicht mehr.",
+                "passkey_registered": "Ein Passkey wurde hinzugefügt.",
+                "passkey_deleted": "Ein Passkey wurde entfernt."
+            }
+        },
+        "apiKeyExpiring": {
+            "subject": "Ihr API-Schlüssel {{name}} läuft bald ab",
+            "intro": "Der API-Schlüssel {{name}} ({{prefix}}) auf {{app}} läuft am {{date}} ab."
+        }
     },
     "passwordInput": {
         "show": "Passwort anzeigen",

@@ -341,8 +341,8 @@
             "disabledDescription": "When you enable two-factor authentication, you will be prompted for a secure pin during login. This pin can be retrieved from a TOTP-supported application on your phone.",
             "enable": "Enable 2FA",
             "disable": "Disable 2FA",
-            "continueSetup": "Continue setup",
             "recoveryCodes": {
+                "loadFailed": "Could not load recovery codes.",
                 "title": "2FA recovery codes",
                 "description": "Recovery codes let you regain access if you lose your 2FA device. Store them in a secure password manager.",
                 "view": "View recovery codes",
@@ -353,6 +353,9 @@
                 "regenerateHint": "Each recovery code can be used once to access your account and will be removed after use. If you need more, click <bold>Regenerate codes</bold> above."
             },
             "setup": {
+                "loadFailed": "Could not load two-factor setup. Choose Enable 2FA to try again.",
+                "setupKey": "Authenticator setup key",
+                "authenticationCode": "Authentication code",
                 "manualEntry": "or, enter the code manually",
                 "enabledTitle": "Two-factor authentication enabled",
                 "enabledDescription": "Two-factor authentication is now enabled. Scan the QR code or enter the setup key in your authenticator app.",
@@ -914,9 +917,6 @@
         "exportCsv": "Download CSV"
     },
     "errors": {
-        "dashboard": "Back to dashboard",
-        "signIn": "Sign in",
-        "requestId": "Reference: {{id}}",
         "403": {
             "head": "Forbidden",
             "title": "You do not have permission",
@@ -937,6 +937,9 @@
             "title": "Temporarily unavailable",
             "description": "Signaculum is briefly unavailable. Please try again soon."
         },
+        "dashboard": "Back to dashboard",
+        "signIn": "Sign in",
+        "requestId": "Reference: {{id}}",
         "forbidden": {
             "head": "Forbidden",
             "title": "You do not have permission",
@@ -1298,15 +1301,41 @@
     },
     "notifications": {
         "title": "Notifications",
-        "description": "What happened while you were away.",
+        "description": "Updates for you, newest first.",
         "loading": "Loading…",
         "empty": "No notifications yet.",
-        "loadFailed": "Could not load notifications.",
-        "updateFailed": "Could not update notifications.",
+        "emptyTitle": "You’re all caught up",
+        "emptyUnread": "No unread notifications",
+        "unreadPageEmpty": "Load more to look for older unread notifications.",
+        "showAll": "Show all",
+        "filter": "Filter notifications",
+        "all": "All",
+        "unread": "Unread",
+        "today": "Today",
+        "yesterday": "Yesterday",
+        "earlier": "Earlier",
+        "loadMore": "Load more",
+        "loadFailed": "The notifications could not be loaded. Try again.",
+        "updateFailed": "The notification could not be updated.",
         "untitled": "Notification",
         "markAllRead": "Mark all as read",
         "markRead": "Mark as read",
-        "markUnread": "Mark as unread"
+        "markUnread": "Mark as unread",
+        "secondFactor": {
+            "changed": "A sign-in factor of your {{app}} account changed",
+            "changes": {
+                "two_factor_enabled": "Two-factor authentication setup was started: a new authenticator secret was created.",
+                "two_factor_confirmed": "An authenticator app was confirmed as a second factor.",
+                "two_factor_disabled": "Two-factor authentication with an authenticator app was turned off.",
+                "recovery_codes_regenerated": "New recovery codes were generated. The previous codes no longer work.",
+                "passkey_registered": "A passkey was added.",
+                "passkey_deleted": "A passkey was removed."
+            }
+        },
+        "apiKeyExpiring": {
+            "subject": "Your API key {{name}} expires soon",
+            "intro": "The API key {{name}} ({{prefix}}) on {{app}} expires on {{date}}."
+        }
     },
     "passwordInput": {
         "show": "Show password",

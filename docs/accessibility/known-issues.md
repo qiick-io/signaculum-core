@@ -20,6 +20,7 @@ See [acr-vpat-int.md](./acr-vpat-int.md) for the full conformance report. Do not
 
 ## Already mitigated (not open gaps)
 
+- During two-factor setup, **Enable 2FA** shows a spinner and exposes its busy state. **Cancel** is available while Signaculum reads the QR code and manual key. Focus returns to **Enable 2FA** after cancellation, after a read fails while **Cancel** has focus, or when Escape dismisses the setup dialog. Pest Browser covers keyboard dismissal in light and dark and verifies that a late response after cancellation cannot reopen the dialog.
 - Skip link and single main landmark: `resources/js/components/skip-to-content.tsx`, `resources/js/layouts/app/app-sidebar-layout.tsx`, `resources/js/layouts/auth/auth-simple-layout.tsx`.
 - Focus after Inertia navigation: `resources/js/hooks/use-focus-after-navigation.ts` / `focus-after-navigation.tsx` (wired in `resources/js/app.tsx`).
 - Live announcements for toasts / shared status: `resources/js/lib/live-announcer.ts`, settings save bar (`settings-form-actions.tsx`).

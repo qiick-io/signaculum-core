@@ -23,7 +23,7 @@ import { dashboard } from '@/routes';
  */
 export function AppSidebar() {
     const { t } = useTranslation();
-    const { notifications } = usePage().props;
+    const { notifications, auth } = usePage().props;
     const { platformNavItems, adminNavItems } = useAppNavItems();
     const unreadCount =
         typeof notifications?.unread_count === 'number'
@@ -61,6 +61,7 @@ export function AppSidebar() {
                     <NotificationsBell
                         source={notificationsSource}
                         unreadCount={unreadCount}
+                        timeZone={auth.user?.timezone}
                     />
                     <AppNavUser />
                 </SidebarFooter>

@@ -1,77 +1,36 @@
 import { useHttp } from '@inertiajs/react';
 import { useCallback, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { qrCode, recoveryCodes, secretKey } from '@/routes/two-factor';
 
-export type UseTwoFactorAuthReturn = {
-    qrCodeSvg: string | null;
-    manualSetupKey: string | null;
-    recoveryCodesList: string[];
-    hasSetupData: boolean;
-    errors: string[];
-    clearErrors: () => void;
-    clearSetupData: () => void;
-    clearTwoFactorAuthData: () => void;
-    fetchQrCode: () => Promise<void>;
-    fetchSetupKey: () => Promise<void>;
-    fetchSetupData: () => Promise<void>;
-    fetchRecoveryCodes: () => Promise<void>;
+export type TwoFactorSetupData = {
+    qrCodeSvg: string;
+    manualSetupKey: string;
 };
+
+type SetupLoadResult = 'loaded' | 'failed' | 'cancelled' | 'password-required';
 
 export const OTP_MAX_LENGTH = 6;
 
-export const useTwoFactorAuth = (): UseTwoFactorAuthReturn => {
-    const { submit } = useHttp();
+const PASSWORD_CONFIRMATION_REQUIRED = 423;
 
-    const [qrCodeSvg, setQrCodeSvg] = useState<string | null>(null);
-    const [manualSetupKey, setManualSetupKey] = useState<string | null>(null);
+/** Holds setup credentials together in component state, outside Inertia's HTTP state. */
+export const useTwoFactorAuth = () => {
+    const { t } = useTranslation();
+    const { submit } = useHttp();
+    const [setupData, setSetupData] = useState<TwoFactorSetupData | null>(null);
     const [recoveryCodesList, setRecoveryCodesList] = useState<string[]>([]);
     const [errors, setErrors] = useState<string[]>([]);
 
-    const hasSetupData = qrCodeSvg !== null && manualSetupKey !== null;
-
-    const clearErrors = useCallback((): void => {
-        setErrors([]);
-    }, []);
-
     const clearSetupData = useCallback((): void => {
-        setManualSetupKey(null);
-        setQrCodeSvg(null);
-        setErrors([]);
+        setSetupData(null);
     }, []);
 
     const clearTwoFactorAuthData = useCallback((): void => {
-        setManualSetupKey(null);
-        setQrCodeSvg(null);
+        clearSetupData();
         setErrors([]);
         setRecoveryCodesList([]);
-    }, []);
-
-    const fetchQrCode = useCallback(async (): Promise<void> => {
-        try {
-            const { svg } = (await submit(qrCode())) as {
-                svg: string;
-                url: string;
-            };
-
-            setQrCodeSvg(svg);
-        } catch {
-            setErrors((prev) => [...prev, 'Failed to fetch QR code']);
-            setQrCodeSvg(null);
-        }
-    }, [submit]);
-
-    const fetchSetupKey = useCallback(async (): Promise<void> => {
-        try {
-            const { secretKey: key } = (await submit(secretKey())) as {
-                secretKey: string;
-            };
-
-            setManualSetupKey(key);
-        } catch {
-            setErrors((prev) => [...prev, 'Failed to fetch a setup key']);
-            setManualSetupKey(null);
-        }
-    }, [submit]);
+    }, [clearSetupData]);
 
     const fetchRecoveryCodes = useCallback(async (): Promise<void> => {
         try {
@@ -79,32 +38,89 @@ export const useTwoFactorAuth = (): UseTwoFactorAuthReturn => {
             const codes = (await submit(recoveryCodes())) as string[];
             setRecoveryCodesList(codes);
         } catch {
-            setErrors((prev) => [...prev, 'Failed to fetch recovery codes']);
+            setErrors([t('settings.twoFactor.recoveryCodes.loadFailed')]);
             setRecoveryCodesList([]);
         }
-    }, [submit]);
+    }, [submit, t]);
 
-    const fetchSetupData = useCallback(async (): Promise<void> => {
+    const fetchSetupData = async (
+        signal: AbortSignal,
+    ): Promise<SetupLoadResult> => {
+        const options = {
+            headers: { Accept: 'application/json' },
+            cache: 'no-store',
+            signal,
+        } as const;
+
         try {
-            setErrors([]);
-            await Promise.all([fetchQrCode(), fetchSetupKey()]);
+            const qrResponse = await fetch(qrCode.url(), options);
+            signal.throwIfAborted();
+
+            if (qrResponse.status === PASSWORD_CONFIRMATION_REQUIRED) {
+                return 'password-required';
+            }
+
+            if (!qrResponse.ok) {
+                return 'failed';
+            }
+
+            const qrPayload = (await qrResponse.json()) as {
+                svg?: string;
+                url?: string;
+            } | null;
+            signal.throwIfAborted();
+
+            if (
+                typeof qrPayload?.svg !== 'string' ||
+                !qrPayload.svg ||
+                typeof qrPayload.url !== 'string'
+            ) {
+                return 'failed';
+            }
+
+            const keyResponse = await fetch(secretKey.url(), options);
+            signal.throwIfAborted();
+
+            if (keyResponse.status === PASSWORD_CONFIRMATION_REQUIRED) {
+                return 'password-required';
+            }
+
+            if (!keyResponse.ok) {
+                return 'failed';
+            }
+
+            const keyPayload = (await keyResponse.json()) as {
+                secretKey?: string;
+            } | null;
+            signal.throwIfAborted();
+
+            // Another tab can replace the pending enrollment between reads.
+            if (
+                typeof keyPayload?.secretKey !== 'string' ||
+                !keyPayload.secretKey ||
+                new URL(qrPayload.url).searchParams.get('secret') !==
+                    keyPayload.secretKey
+            ) {
+                return 'failed';
+            }
+
+            setSetupData({
+                qrCodeSvg: qrPayload.svg,
+                manualSetupKey: keyPayload.secretKey,
+            });
+
+            return 'loaded';
         } catch {
-            setQrCodeSvg(null);
-            setManualSetupKey(null);
+            return signal.aborted ? 'cancelled' : 'failed';
         }
-    }, [fetchQrCode, fetchSetupKey]);
+    };
 
     return {
-        qrCodeSvg,
-        manualSetupKey,
+        setupData,
         recoveryCodesList,
-        hasSetupData,
         errors,
-        clearErrors,
         clearSetupData,
         clearTwoFactorAuthData,
-        fetchQrCode,
-        fetchSetupKey,
         fetchSetupData,
         fetchRecoveryCodes,
     };
