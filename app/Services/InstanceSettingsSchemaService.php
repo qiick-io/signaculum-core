@@ -29,6 +29,8 @@ final readonly class InstanceSettingsSchemaService implements SettingsSchemaCont
 
         return [
             ...$definitions,
+            Definition::bool(SettingsRepositoryService::MCP_OAUTH_ALLOWED)->default(true),
+            Definition::bool(SettingsRepositoryService::MCP_CIMD_ALLOWED)->default(true),
             Definition::string(LdapSettingsService::BIND_PASSWORD_KEY)->secret(),
             Definition::string(SetupTokenService::SETTING_KEY)->in(SetupTokenService::SETTINGS_GROUP)->secret(),
         ];

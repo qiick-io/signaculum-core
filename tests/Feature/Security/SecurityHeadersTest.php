@@ -57,7 +57,7 @@ test('an existing Content-Security-Policy header is not overwritten', function (
         ->and($out->headers->get('X-Frame-Options'))->toBe('DENY');
 });
 
-test('SECURITY_CSP override is returned verbatim', function (): void {
+test('The configured CSP override is returned verbatim', function (): void {
     config(['security.csp' => "  default-src 'none'  "]);
 
     expect(securityHeadersForWebPage()->get('Content-Security-Policy'))->toBe("default-src 'none'");
@@ -68,4 +68,14 @@ test('security headers have no off switch', function (): void {
 
     expect(securityHeadersForWebPage()->get('X-Frame-Options'))->toBe('DENY')
         ->and(require config_path('security.php'))->not->toHaveKey('enabled');
+});
+
+test('browser headers ignore retired environment overrides', function (): void {
+    $_ENV['SECURITY_CSP'] = 'default-src *';
+
+    try {
+        expect(require config_path('security.php'))->toHaveKey('csp', null);
+    } finally {
+        unset($_ENV['SECURITY_CSP']);
+    }
 });

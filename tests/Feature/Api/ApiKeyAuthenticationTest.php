@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter as RateLimiterFacade;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Qiick\ApiKeys\Laravel\ApiKeysServiceProvider;
 use Spatie\Activitylog\Models\Activity;
 
 /**
@@ -440,13 +441,11 @@ it('treats a stored rate limit of zero as the default, never as unlimited', func
         ->assertHeader('X-RateLimit-Limit', '1');
 });
 
-it('keeps answering when the default per-key limit is switched off', function (): void {
+it('rejects a deployment that switches off the default per-key limit', function (): void {
     config(['api-keys.default_rate_limit_per_minute' => 0]);
-    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::UsersRead->value]);
 
-    foreach (range(1, 3) as $request) {
-        $this->withToken($plain)->getJson('/api/v1/users')->assertOk();
-    }
+    expect(fn () => (new ApiKeysServiceProvider(app()))->validateConfiguration())
+        ->toThrow(InvalidArgumentException::class, 'API_KEYS_DEFAULT_RATE_LIMIT_PER_MINUTE');
 });
 
 it('throttles an address on its own setting, before the key is checked', function (): void {

@@ -24,6 +24,6 @@ test('the upgrade stops on a webhook schema from an older outbound beta', functi
 
     $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true])
         ->expectsOutputToContain('webhook_deliveries.subject_public_id is missing')
-        ->expectsOutputToContain('response_excerpt was dropped; run the migrations and see UPGRADING.md if the problem persists.')
+        ->expectsOutputToContain('response_excerpt was dropped; see UPGRADING.md#upgrading-from-a-beta')
         ->assertFailed();
 });

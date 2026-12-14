@@ -76,6 +76,7 @@ test('the application form rejects disallowed back-channel logout destinations',
 })->with([
     'http' => 'http://rp.example.test/logout',
     'private DNS' => 'https://internal.example.test/logout',
+    'private literal' => 'https://192.168.10.2/logout',
     'fragment' => 'https://rp.example.test/logout#fragment',
     'nonstandard HTTPS port' => 'https://rp.example.test:22/logout',
 ]);

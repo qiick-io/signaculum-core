@@ -35,8 +35,9 @@ rotation and expiry notices are the fleet's, and Signaculum adds its owner rule 
    scopes."). The per-key rate limit is `429` (`too_many_requests`, with `Retry-After` and
    `X-RateLimit-*`), and so is
    more than `API_ADDRESS_RATE_LIMIT_PER_MINUTE` (60) requests from one address in a minute,
-   counted before the key is checked; `0` switches that address limit off, as
-   `API_KEYS_DEFAULT_RATE_LIMIT_PER_MINUTE=0` switches off the default per-key limit only.
+   counted before the key is checked. Set its value to `0` to switch off only the address limit.
+   `API_KEYS_DEFAULT_RATE_LIMIT_PER_MINUTE` and `API_KEYS_FAILED_ATTEMPTS_PER_MINUTE` require
+   positive values.
    After `API_KEYS_FAILED_ATTEMPTS_PER_MINUTE` (20) failed attempts from one address in a minute,
    every key from that address, the right one included, is `429` until the minute ends.
    The counters use Laravel's rate limiter on the default cache store (`database` by default,

@@ -55,7 +55,7 @@ final class SetSecurityHeadersMiddleware
     }
 
     /**
-     * Build the default CSP, or return the SECURITY_CSP override verbatim.
+     * Build the default CSP, or return the configured CSP override verbatim.
      *
      * `frame-src` is omitted globally (browsers fall back to `default-src 'self'`).
      * Only the front-channel logout interstitial sets
