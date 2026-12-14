@@ -17,7 +17,8 @@
         "search": "Cerca",
         "unreadCount_one": "{{count}} non letto",
         "unreadCount_many": "{{count}} non letti",
-        "unreadCount_other": "{{count}} non letti"
+        "unreadCount_other": "{{count}} non letti",
+        "fixHighlightedFields": "Correggi i campi evidenziati"
     },
     "ai": {
         "fabDescription": "Drawer rapido dell'assistente. Apri la pagina completa per la cronologia.",

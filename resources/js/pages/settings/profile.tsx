@@ -1,3 +1,4 @@
+import { FormValidationFocus } from '@/hooks/use-focus-first-invalid';
 import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { Download } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -94,6 +95,11 @@ export default function Profile({
                         >
                             {({ processing, recentlySuccessful, errors }) => (
                                 <>
+                                    <FormValidationFocus
+                                        summary={t('a11y.fixHighlightedFields')}
+                                        errors={errors}
+                                        isProcessing={processing}
+                                    />
                                     <FieldGroup className="gap-6">
                                         <Field
                                             data-invalid={

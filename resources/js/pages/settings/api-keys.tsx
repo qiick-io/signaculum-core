@@ -1,3 +1,4 @@
+import { FormValidationFocus } from '@/hooks/use-focus-first-invalid';
 import type { InertiaFormProps } from '@inertiajs/react';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { KeyRound } from 'lucide-react';
@@ -551,6 +552,11 @@ function CreateApiKeyDialogContent({
                         />
                     }
                 >
+                    <FormValidationFocus
+                        errors={form.errors}
+                        isProcessing={form.processing}
+                        summary={t('a11y.fixHighlightedFields')}
+                    />
                     <OrganisationField
                         organisations={organisations}
                         hasInstanceAccess={hasInstanceAccess}

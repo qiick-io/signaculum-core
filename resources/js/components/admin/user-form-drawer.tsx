@@ -1,3 +1,4 @@
+import { FormValidationFocus } from '@/hooks/use-focus-first-invalid';
 import { useForm } from '@inertiajs/react';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -54,6 +55,7 @@ export function UserFormDrawer({
 }: UserFormDrawerProps) {
     const { t } = useTranslation();
     const form = useForm({ ...EMPTY_USER_FORM });
+
     const isCreate = editing === null;
 
     useEffect(() => {
@@ -125,6 +127,7 @@ export function UserFormDrawer({
                     }
                 }}
             >
+<FormValidationFocus errors={form.errors} isProcessing={form.processing} summary={t('a11y.fixHighlightedFields')} />
                 <DrawerBody>
                     <p className="mb-4 text-sm text-muted-foreground">
                         {t('admin.users.form.requiredHint')}

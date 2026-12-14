@@ -15,7 +15,8 @@
         "scrollableTable": "Scrollable table",
         "search": "Search",
         "unreadCount_one": "{{count}} unread",
-        "unreadCount_other": "{{count}} unread"
+        "unreadCount_other": "{{count}} unread",
+        "fixHighlightedFields": "Fix the highlighted fields"
     },
     "ai": {
         "fabDescription": "Quick assistant drawer. Open the full page for history.",

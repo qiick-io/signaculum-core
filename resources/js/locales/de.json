@@ -15,7 +15,8 @@
         "scrollableTable": "Scrollbare Tabelle",
         "search": "Suchen",
         "unreadCount_one": "{{count}} ungelesen",
-        "unreadCount_other": "{{count}} ungelesen"
+        "unreadCount_other": "{{count}} ungelesen",
+        "fixHighlightedFields": "Markierte Felder korrigieren"
     },
     "ai": {
         "fabDescription": "Schnelle Assistenten-Schublade. Öffnen Sie die Vollseite für den Verlauf.",

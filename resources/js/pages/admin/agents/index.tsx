@@ -1,3 +1,4 @@
+import { FormValidationFocus } from '@/hooks/use-focus-first-invalid';
 import { Form, Head, router } from '@inertiajs/react';
 import { Ban, Bot, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -292,6 +293,11 @@ export default function AdminAgentsIndex({
                         >
                             {({ errors, processing }) => (
                                 <>
+                                    <FormValidationFocus
+                                        summary={t('a11y.fixHighlightedFields')}
+                                        errors={errors}
+                                        isProcessing={processing}
+                                    />
                                     <FieldGroup>
                                         <Field>
                                             <FieldLabel htmlFor="agent-name">

@@ -1,3 +1,4 @@
+import { FormValidationFocus } from '@/hooks/use-focus-first-invalid';
 import { Form, Head, router } from '@inertiajs/react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -125,100 +126,113 @@ export default function OrganisationSettings({
                             noValidate
                         >
                             {({ processing, errors }) => (
-                                <FieldGroup className="gap-4">
-                                    <input
-                                        type="hidden"
-                                        name="is_mfa_required"
-                                        value={isMfaRequired ? '1' : '0'}
+                                <>
+                                    <FormValidationFocus
+                                        summary={t('a11y.fixHighlightedFields')}
+                                        errors={errors}
+                                        isProcessing={processing}
                                     />
-
-                                    <Field
-                                        data-invalid={
-                                            errors.name ? true : undefined
-                                        }
-                                    >
-                                        <FieldLabel htmlFor="name">
-                                            {t('common.name')}
-                                        </FieldLabel>
-                                        <Input
-                                            id="name"
-                                            name="name"
-                                            defaultValue={organisation.name}
-                                            required
+                                    <FieldGroup className="gap-4">
+                                        <input
+                                            type="hidden"
+                                            name="is_mfa_required"
+                                            value={isMfaRequired ? '1' : '0'}
                                         />
-                                        <FieldError>{errors.name}</FieldError>
-                                    </Field>
 
-                                    <Field
-                                        data-invalid={
-                                            errors.slug ? true : undefined
-                                        }
-                                    >
-                                        <FieldLabel htmlFor="slug">
-                                            {t('organisations.slug')}
-                                        </FieldLabel>
-                                        <Input
-                                            id="slug"
-                                            name="slug"
-                                            defaultValue={organisation.slug}
-                                            required
-                                        />
-                                        <FieldError>{errors.slug}</FieldError>
-                                    </Field>
-
-                                    <Field
-                                        data-invalid={
-                                            errors.is_mfa_required
-                                                ? true
-                                                : undefined
-                                        }
-                                    >
-                                        <div className="flex items-center gap-3">
-                                            <Checkbox
-                                                id="is_mfa_required"
-                                                checked={isMfaRequired}
-                                                onCheckedChange={(checked) =>
-                                                    setIsMfaRequired(
-                                                        checked === true,
-                                                    )
-                                                }
-                                                aria-describedby="is-mfa-required-hint is-mfa-required-revocation-hint"
-                                            />
-                                            <FieldLabel htmlFor="is_mfa_required">
-                                                {t(
-                                                    'organisations.settings.requireMfa',
-                                                )}
+                                        <Field
+                                            data-invalid={
+                                                errors.name ? true : undefined
+                                            }
+                                        >
+                                            <FieldLabel htmlFor="name">
+                                                {t('common.name')}
                                             </FieldLabel>
-                                        </div>
-                                        <FieldDescription
-                                            id="is-mfa-required-hint"
-                                            className="pl-8"
-                                        >
-                                            {t(
-                                                'organisations.settings.requireMfaHint',
-                                            )}
-                                        </FieldDescription>
-                                        <FieldDescription
-                                            id="is-mfa-required-revocation-hint"
-                                            className="pl-8"
-                                        >
-                                            {t(
-                                                'organisations.settings.requireMfaRevokesTokens',
-                                            )}
-                                        </FieldDescription>
-                                        <FieldError>
-                                            {errors.is_mfa_required}
-                                        </FieldError>
-                                    </Field>
+                                            <Input
+                                                id="name"
+                                                name="name"
+                                                defaultValue={organisation.name}
+                                                required
+                                            />
+                                            <FieldError>
+                                                {errors.name}
+                                            </FieldError>
+                                        </Field>
 
-                                    <Button
-                                        type="submit"
-                                        disabled={processing}
-                                        className="w-fit"
-                                    >
-                                        {t('common.save')}
-                                    </Button>
-                                </FieldGroup>
+                                        <Field
+                                            data-invalid={
+                                                errors.slug ? true : undefined
+                                            }
+                                        >
+                                            <FieldLabel htmlFor="slug">
+                                                {t('organisations.slug')}
+                                            </FieldLabel>
+                                            <Input
+                                                id="slug"
+                                                name="slug"
+                                                defaultValue={organisation.slug}
+                                                required
+                                            />
+                                            <FieldError>
+                                                {errors.slug}
+                                            </FieldError>
+                                        </Field>
+
+                                        <Field
+                                            data-invalid={
+                                                errors.is_mfa_required
+                                                    ? true
+                                                    : undefined
+                                            }
+                                        >
+                                            <div className="flex items-center gap-3">
+                                                <Checkbox
+                                                    id="is_mfa_required"
+                                                    checked={isMfaRequired}
+                                                    onCheckedChange={(
+                                                        checked,
+                                                    ) =>
+                                                        setIsMfaRequired(
+                                                            checked === true,
+                                                        )
+                                                    }
+                                                    aria-describedby="is-mfa-required-hint is-mfa-required-revocation-hint"
+                                                />
+                                                <FieldLabel htmlFor="is_mfa_required">
+                                                    {t(
+                                                        'organisations.settings.requireMfa',
+                                                    )}
+                                                </FieldLabel>
+                                            </div>
+                                            <FieldDescription
+                                                id="is-mfa-required-hint"
+                                                className="pl-8"
+                                            >
+                                                {t(
+                                                    'organisations.settings.requireMfaHint',
+                                                )}
+                                            </FieldDescription>
+                                            <FieldDescription
+                                                id="is-mfa-required-revocation-hint"
+                                                className="pl-8"
+                                            >
+                                                {t(
+                                                    'organisations.settings.requireMfaRevokesTokens',
+                                                )}
+                                            </FieldDescription>
+                                            <FieldError>
+                                                {errors.is_mfa_required}
+                                            </FieldError>
+                                        </Field>
+
+                                        <Button
+                                            type="submit"
+                                            disabled={processing}
+                                            className="w-fit"
+                                        >
+                                            {t('common.save')}
+                                        </Button>
+                                    </FieldGroup>
+                                </>
                             )}
                         </Form>
                     ) : null}
@@ -245,97 +259,106 @@ export default function OrganisationSettings({
                                 noValidate
                             >
                                 {({ processing, errors }) => (
-                                    <FieldGroup className="gap-4">
-                                        <Field
-                                            data-invalid={
-                                                errors.brand_color
-                                                    ? true
-                                                    : undefined
-                                            }
-                                        >
-                                            <FieldLabel htmlFor="brand_color">
-                                                {t(
-                                                    'organisations.settings.brandColor',
-                                                )}
-                                            </FieldLabel>
-                                            <Input
-                                                id="brand_color"
-                                                name="brand_color"
-                                                type="text"
-                                                placeholder={t(
-                                                    'organisations.settings.brandColorPlaceholder',
-                                                )}
-                                                defaultValue={
-                                                    organisation.brand_color ??
-                                                    ''
-                                                }
-                                            />
-                                            <FieldError>
-                                                {errors.brand_color}
-                                            </FieldError>
-                                        </Field>
-
-                                        <Field
-                                            data-invalid={
-                                                errors.brand_color_dark
-                                                    ? true
-                                                    : undefined
-                                            }
-                                        >
-                                            <FieldLabel htmlFor="brand_color_dark">
-                                                {t(
-                                                    'organisations.settings.brandColorDark',
-                                                )}
-                                            </FieldLabel>
-                                            <Input
-                                                id="brand_color_dark"
-                                                name="brand_color_dark"
-                                                type="text"
-                                                placeholder={t(
-                                                    'organisations.settings.brandColorDarkPlaceholder',
-                                                )}
-                                                defaultValue={
-                                                    organisation.brand_color_dark ??
-                                                    ''
-                                                }
-                                            />
-                                            <FieldError>
-                                                {errors.brand_color_dark}
-                                            </FieldError>
-                                        </Field>
-
-                                        <BrandingFileField
-                                            name="logo"
-                                            label={t(
-                                                'organisations.settings.logo',
+                                    <>
+                                        <FormValidationFocus
+                                            summary={t(
+                                                'a11y.fixHighlightedFields',
                                             )}
-                                            accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                                            savedUrl={organisation.logo_url}
-                                            error={errors.logo}
+                                            errors={errors}
+                                            isProcessing={processing}
                                         />
+                                        <FieldGroup className="gap-4">
+                                            <Field
+                                                data-invalid={
+                                                    errors.brand_color
+                                                        ? true
+                                                        : undefined
+                                                }
+                                            >
+                                                <FieldLabel htmlFor="brand_color">
+                                                    {t(
+                                                        'organisations.settings.brandColor',
+                                                    )}
+                                                </FieldLabel>
+                                                <Input
+                                                    id="brand_color"
+                                                    name="brand_color"
+                                                    type="text"
+                                                    placeholder={t(
+                                                        'organisations.settings.brandColorPlaceholder',
+                                                    )}
+                                                    defaultValue={
+                                                        organisation.brand_color ??
+                                                        ''
+                                                    }
+                                                />
+                                                <FieldError>
+                                                    {errors.brand_color}
+                                                </FieldError>
+                                            </Field>
 
-                                        <BrandingFileField
-                                            name="logo_dark"
-                                            label={t(
-                                                'organisations.settings.logoDark',
-                                            )}
-                                            accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                                            savedUrl={
-                                                organisation.logo_dark_url
-                                            }
-                                            error={errors.logo_dark}
-                                        />
+                                            <Field
+                                                data-invalid={
+                                                    errors.brand_color_dark
+                                                        ? true
+                                                        : undefined
+                                                }
+                                            >
+                                                <FieldLabel htmlFor="brand_color_dark">
+                                                    {t(
+                                                        'organisations.settings.brandColorDark',
+                                                    )}
+                                                </FieldLabel>
+                                                <Input
+                                                    id="brand_color_dark"
+                                                    name="brand_color_dark"
+                                                    type="text"
+                                                    placeholder={t(
+                                                        'organisations.settings.brandColorDarkPlaceholder',
+                                                    )}
+                                                    defaultValue={
+                                                        organisation.brand_color_dark ??
+                                                        ''
+                                                    }
+                                                />
+                                                <FieldError>
+                                                    {errors.brand_color_dark}
+                                                </FieldError>
+                                            </Field>
 
-                                        <Button
-                                            type="submit"
-                                            disabled={processing}
-                                            className="w-fit"
-                                        >
-                                            {t(
-                                                'organisations.settings.saveBranding',
-                                            )}
-                                        </Button>
-                                    </FieldGroup>
+                                            <BrandingFileField
+                                                name="logo"
+                                                label={t(
+                                                    'organisations.settings.logo',
+                                                )}
+                                                accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                                                savedUrl={organisation.logo_url}
+                                                error={errors.logo}
+                                            />
+
+                                            <BrandingFileField
+                                                name="logo_dark"
+                                                label={t(
+                                                    'organisations.settings.logoDark',
+                                                )}
+                                                accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                                                savedUrl={
+                                                    organisation.logo_dark_url
+                                                }
+                                                error={errors.logo_dark}
+                                            />
+
+                                            <Button
+                                                type="submit"
+                                                disabled={processing}
+                                                className="w-fit"
+                                            >
+                                                {t(
+                                                    'organisations.settings.saveBranding',
+                                                )}
+                                            </Button>
+                                        </FieldGroup>
+                                    </>
                                 )}
                             </Form>
                         </div>

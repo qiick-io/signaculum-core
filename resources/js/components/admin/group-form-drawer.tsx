@@ -1,3 +1,4 @@
+import { FormValidationFocus } from '@/hooks/use-focus-first-invalid';
 import { useForm } from '@inertiajs/react';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -71,6 +72,7 @@ export function GroupFormDrawer({
 }: GroupFormDrawerProps) {
     const { t } = useTranslation();
     const form = useForm({ ...EMPTY_GROUP_FORM });
+
 
     useEffect(() => {
         if (!open) {
@@ -154,6 +156,7 @@ export function GroupFormDrawer({
                     }
                 }}
             >
+<FormValidationFocus errors={form.errors} isProcessing={form.processing} summary={t('a11y.fixHighlightedFields')} />
                 <DrawerBody>
                     <FieldGroup className="gap-4">
                         {!editing && (
