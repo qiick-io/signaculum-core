@@ -1,3 +1,4 @@
+import { FormValidationFocus } from '@/hooks/use-focus-first-invalid';
 import { Form, Head, router } from '@inertiajs/react';
 import { Ban, Bot, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -40,7 +41,6 @@ import {
     store as storeAgent,
 } from '@/routes/admin/agents';
 import type { BreadcrumbItem } from '@/types';
-import { useFocusFirstInvalid } from '@/hooks/use-focus-first-invalid';
 
 type AgentRow = {
     id: string;
@@ -291,8 +291,13 @@ export default function AdminAgentsIndex({
                             onSuccess={() => handleCreateOpenChange(false)}
                             className="space-y-4"
                         >
-                            {({ errors, processing }) => (                                <>
-                                    <FocusValidationErrors errors={errors} isProcessing={processing} />
+                            {({ errors, processing }) => (
+                                <>
+                                    <FormValidationFocus
+                                        summary={t('a11y.fixHighlightedFields')}
+                                        errors={errors}
+                                        isProcessing={processing}
+                                    />
                                     <FieldGroup>
                                         <Field>
                                             <FieldLabel htmlFor="agent-name">
@@ -431,20 +436,3 @@ export default function AdminAgentsIndex({
         </AppLayout>
     );
 }
-
-function FocusValidationErrors({
-    errors,
-    isProcessing = false,
-}: {
-    errors: Record<string, unknown>;
-    isProcessing?: boolean;
-}) {
-    const { t } = useTranslation();
-    useFocusFirstInvalid(errors, {
-        summary: t('a11y.fixHighlightedFields'),
-        isProcessing,
-    });
-
-    return null;
-}
-

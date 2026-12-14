@@ -1,3 +1,4 @@
+import { FormValidationFocus } from '@/hooks/use-focus-first-invalid';
 import { router, useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -31,7 +32,6 @@ import {
 } from '@/routes/admin/applications';
 import { update as updateApplicationSecret } from '@/routes/admin/applications/secret';
 import type { AdminApplicationRow } from '@/types/admin';
-import { useFocusFirstInvalid } from '@/hooks/use-focus-first-invalid';
 
 const EMPTY_APPLICATION_FORM = {
     name: '',
@@ -70,10 +70,6 @@ export function ApplicationFormDrawer({
 }: ApplicationFormDrawerProps) {
     const { t } = useTranslation();
     const form = useForm({ ...EMPTY_APPLICATION_FORM });
-    useFocusFirstInvalid(form.errors, {
-        summary: t('a11y.fixHighlightedFields'),
-        isProcessing: form.processing,
-    });
 
     const isCreate = editing === null;
     const [, copy] = useClipboard();
@@ -202,6 +198,7 @@ export function ApplicationFormDrawer({
                     }
                 }}
             >
+<FormValidationFocus errors={form.errors} isProcessing={form.processing} summary={t('a11y.fixHighlightedFields')} />
                 <DrawerBody className="overflow-y-auto">
                     <FieldGroup>
                         <p className="text-sm text-muted-foreground">

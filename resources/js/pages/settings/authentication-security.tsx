@@ -1,3 +1,4 @@
+import { FormValidationFocus } from '@/hooks/use-focus-first-invalid';
 import { Form, Head } from '@inertiajs/react';
 import { TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
@@ -19,7 +20,6 @@ import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { edit as editSecurity } from '@/routes/instance/security';
 import type { BreadcrumbItem, InstanceSettingsForm } from '@/types';
-import { useFocusFirstInvalid } from '@/hooks/use-focus-first-invalid';
 
 type SecurityInstanceSettings = Pick<
     InstanceSettingsForm,
@@ -126,8 +126,13 @@ export default function InstanceSecuritySettingsPage({
                     className="space-y-12"
                     noValidate
                 >
-                    {({ processing, recentlySuccessful, errors }) => (                        <>
-                            <FocusValidationErrors errors={errors} isProcessing={processing} />
+                    {({ processing, recentlySuccessful, errors }) => (
+                        <>
+                            <FormValidationFocus
+                                summary={t('a11y.fixHighlightedFields')}
+                                errors={errors}
+                                isProcessing={processing}
+                            />
                             <input
                                 type="hidden"
                                 name="two_factor_required"
@@ -466,20 +471,3 @@ export default function InstanceSecuritySettingsPage({
         </AppLayout>
     );
 }
-
-function FocusValidationErrors({
-    errors,
-    isProcessing = false,
-}: {
-    errors: Record<string, unknown>;
-    isProcessing?: boolean;
-}) {
-    const { t } = useTranslation();
-    useFocusFirstInvalid(errors, {
-        summary: t('a11y.fixHighlightedFields'),
-        isProcessing,
-    });
-
-    return null;
-}
-

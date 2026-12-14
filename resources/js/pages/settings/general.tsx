@@ -1,3 +1,4 @@
+import { FormValidationFocus } from '@/hooks/use-focus-first-invalid';
 import { Form, Head } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -19,7 +20,6 @@ import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { edit as editInstance } from '@/routes/instance';
 import type { BreadcrumbItem, InstanceSettingsForm } from '@/types';
-import { useFocusFirstInvalid } from '@/hooks/use-focus-first-invalid';
 
 type GeneralInstanceSettings = Pick<
     InstanceSettingsForm,
@@ -76,8 +76,13 @@ export default function InstanceSettingsPage({ instance }: Props) {
                     className="space-y-12"
                     noValidate
                 >
-                    {({ processing, recentlySuccessful, errors }) => (                        <>
-                            <FocusValidationErrors errors={errors} isProcessing={processing} />
+                    {({ processing, recentlySuccessful, errors }) => (
+                        <>
+                            <FormValidationFocus
+                                summary={t('a11y.fixHighlightedFields')}
+                                errors={errors}
+                                isProcessing={processing}
+                            />
                             <div className="space-y-6">
                                 <Heading
                                     variant="small"
@@ -300,20 +305,3 @@ export default function InstanceSettingsPage({ instance }: Props) {
         </AppLayout>
     );
 }
-
-function FocusValidationErrors({
-    errors,
-    isProcessing = false,
-}: {
-    errors: Record<string, unknown>;
-    isProcessing?: boolean;
-}) {
-    const { t } = useTranslation();
-    useFocusFirstInvalid(errors, {
-        summary: t('a11y.fixHighlightedFields'),
-        isProcessing,
-    });
-
-    return null;
-}
-

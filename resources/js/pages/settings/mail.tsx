@@ -28,7 +28,7 @@ import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import type { BreadcrumbItem } from '@/types';
-import { useFocusFirstInvalid } from '@/hooks/use-focus-first-invalid';
+import { FormValidationFocus } from '@/hooks/use-focus-first-invalid';
 
 const MAIL_HREF = '/settings/mail';
 const MAIL_DELIVERY_HREF = '/settings/mail?tab=delivery';
@@ -207,9 +207,32 @@ export default function MailSettingsPage({
                         options={{ preserveScroll: true }}
                         className="space-y-12"
                         noValidate
+                        onError={(errors) => {
+                            for (const key of Object.keys(errors)) {
+                                const [group, type, locale] = key.split('.');
+                                const templateType = TEMPLATE_TYPES.find(
+                                    (candidate) => candidate === type,
+                                );
+
+                                if (
+                                    group === 'templates' &&
+                                    templateType &&
+                                    localeCodes.includes(locale)
+                                ) {
+                                    setActiveType(templateType);
+                                    setActiveLocale(locale);
+                                    break;
+                                }
+                            }
+                        }}
                     >
-                        {({ processing, recentlySuccessful, errors }) => (                            <>
-                                <FocusValidationErrors errors={errors} isProcessing={processing} />
+                        {({ processing, recentlySuccessful, errors }) => (
+                            <>
+                                <FormValidationFocus
+                                    summary={t('a11y.fixHighlightedFields')}
+                                    errors={errors}
+                                    isProcessing={processing}
+                                />
                                 {TEMPLATE_TYPES.map((type) =>
                                     localeCodes.map((locale) => {
                                         const fields = templates[type][locale];
@@ -354,8 +377,18 @@ export default function MailSettingsPage({
                                                             ? true
                                                             : undefined
                                                     }
+                                                    aria-describedby={
+                                                        errors[
+                                                            `templates.${activeType}.${activeLocale}.subject`
+                                                        ]
+                                                            ? 'email-template-subject-error'
+                                                            : undefined
+                                                    }
                                                 />
-                                                <FieldError>
+                                                <FieldError
+                                                    id="email-template-subject-error"
+                                                    role="none"
+                                                >
                                                     {
                                                         errors[
                                                             `templates.${activeType}.${activeLocale}.subject`
@@ -395,6 +428,13 @@ export default function MailSettingsPage({
                                                             ? true
                                                             : undefined
                                                     }
+                                                    aria-describedby={
+                                                        errors[
+                                                            `templates.${activeType}.${activeLocale}.body`
+                                                        ]
+                                                            ? 'email-template-body-error'
+                                                            : undefined
+                                                    }
                                                 />
                                                 <FieldDescription>
                                                     {t(
@@ -412,7 +452,10 @@ export default function MailSettingsPage({
                                                         },
                                                     )}
                                                 </FieldDescription>
-                                                <FieldError>
+                                                <FieldError
+                                                    id="email-template-body-error"
+                                                    role="none"
+                                                >
                                                     {
                                                         errors[
                                                             `templates.${activeType}.${activeLocale}.body`
@@ -451,8 +494,18 @@ export default function MailSettingsPage({
                                                             ? true
                                                             : undefined
                                                     }
+                                                    aria-describedby={
+                                                        errors[
+                                                            `templates.${activeType}.${activeLocale}.action_label`
+                                                        ]
+                                                            ? 'email-template-action-error'
+                                                            : undefined
+                                                    }
                                                 />
-                                                <FieldError>
+                                                <FieldError
+                                                    id="email-template-action-error"
+                                                    role="none"
+                                                >
                                                     {
                                                         errors[
                                                             `templates.${activeType}.${activeLocale}.action_label`
@@ -528,20 +581,3 @@ export default function MailSettingsPage({
         </AppLayout>
     );
 }
-
-function FocusValidationErrors({
-    errors,
-    isProcessing = false,
-}: {
-    errors: Record<string, unknown>;
-    isProcessing?: boolean;
-}) {
-    const { t } = useTranslation();
-    useFocusFirstInvalid(errors, {
-        summary: t('a11y.fixHighlightedFields'),
-        isProcessing,
-    });
-
-    return null;
-}
-

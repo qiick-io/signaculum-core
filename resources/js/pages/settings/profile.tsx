@@ -1,3 +1,4 @@
+import { FormValidationFocus } from '@/hooks/use-focus-first-invalid';
 import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { Download } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -31,7 +32,6 @@ import SettingsLayout from '@/layouts/settings/layout';
 import { edit, exportMethod } from '@/routes/profile';
 import { send } from '@/routes/verification';
 import type { BreadcrumbItem } from '@/types';
-import { useFocusFirstInvalid } from '@/hooks/use-focus-first-invalid';
 
 const themeModes = ['system', 'light', 'dark'] as const;
 
@@ -93,8 +93,13 @@ export default function Profile({
                             className="space-y-6"
                             noValidate
                         >
-                            {({ processing, recentlySuccessful, errors }) => (                                <>
-                                    <FocusValidationErrors errors={errors} isProcessing={processing} />
+                            {({ processing, recentlySuccessful, errors }) => (
+                                <>
+                                    <FormValidationFocus
+                                        summary={t('a11y.fixHighlightedFields')}
+                                        errors={errors}
+                                        isProcessing={processing}
+                                    />
                                     <FieldGroup className="gap-6">
                                         <Field
                                             data-invalid={
@@ -432,20 +437,3 @@ function AccountDataExport() {
         </div>
     );
 }
-
-function FocusValidationErrors({
-    errors,
-    isProcessing = false,
-}: {
-    errors: Record<string, unknown>;
-    isProcessing?: boolean;
-}) {
-    const { t } = useTranslation();
-    useFocusFirstInvalid(errors, {
-        summary: t('a11y.fixHighlightedFields'),
-        isProcessing,
-    });
-
-    return null;
-}
-

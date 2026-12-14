@@ -72,6 +72,21 @@ it('has no critical or serious axe issues on email templates and exposes a named
     }
 });
 
+it('returns to the rejected mail template and focuses its subject', function (string $mode): void {
+    $this->actingAs(instanceAdmin());
+
+    visitA11y('/settings/mail', $mode)
+        ->resize(390, 600)
+        ->click('#email-template-type-reset')
+        ->fill('#email-template-subject', str_repeat('x', 201))
+        ->click('#email-template-type-verification')
+        ->click('[data-test="instance-email-templates-save"]')
+        ->assertAttribute('#email-template-type-reset', 'aria-checked', 'true')
+        ->assertAttribute('#email-template-subject', 'aria-describedby', 'email-template-subject-error')
+        ->assertPresent('#email-template-subject[aria-invalid="true"]:focus')
+        ->assertNoJavaScriptErrors();
+})->with(['light', 'dark']);
+
 it('names the light brand colour hex field on appearance', function () {
     $this->actingAs(instanceAdmin());
 
