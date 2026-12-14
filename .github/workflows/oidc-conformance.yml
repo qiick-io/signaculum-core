@@ -139,9 +139,6 @@ jobs:
             echo 'APP_DEBUG=true'
             echo 'APP_URL=https://signaculum-proxy:8443'
             echo 'OIDC_ISSUER=https://signaculum-proxy:8443'
-            echo 'OIDC_REQUIRE_PKCE=false'
-            echo 'OIDC_REQUIRE_NONCE=false'
-            echo 'OIDC_BACKCHANNEL_LOGOUT_ALLOW_PRIVATE_HOSTS=true'
             echo "OIDC_TOKEN_ENCRYPTION_KEY=$(openssl rand -hex 32)"
             echo "PASSKEYS_USER_HANDLE_SECRET=$(openssl rand -hex 32)"
             echo 'TRUSTED_PROXIES=*'
@@ -167,7 +164,7 @@ jobs:
         working-directory: signaculum-core
         run: |
           php artisan signaculum:check --no-interaction
-          php artisan serve --host=0.0.0.0 --port=8080 > ../signaculum-server.log 2>&1 &
+          php -S 0.0.0.0:8080 -t public conformance/server.php > ../signaculum-server.log 2>&1 &
           echo $! > ../signaculum-server.pid
           for attempt in $(seq 1 60); do
             if curl --fail --silent http://127.0.0.1:8080/health/ready > /dev/null; then
