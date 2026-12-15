@@ -15,6 +15,7 @@ return new class extends Migration
 
         foreach ([
             'oidc_auth_code_resources' => 'oauth_auth_codes',
+            'oidc_device_code_resources' => 'oauth_device_codes',
             'oidc_access_token_resources' => 'oauth_access_tokens',
             'oidc_refresh_token_resources' => 'oauth_refresh_tokens',
         ] as $tableName => $passportTable) {
@@ -25,9 +26,10 @@ return new class extends Migration
             });
         }
 
-        $schema->create('oidc_client_scope_limits', function (Blueprint $table): void {
+        $schema->create('oidc_client_registrations', function (Blueprint $table): void {
             $table->uuid('client_id')->primary();
-            $table->json('scopes');
+            $table->char('initial_access_token_id', 64)->index();
+            $table->json('scopes')->nullable();
             $table->foreign('client_id')->references('id')->on('oauth_clients')->cascadeOnDelete();
         });
     }

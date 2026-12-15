@@ -78,7 +78,7 @@ final class PushedAuthorizationRequestService
     {
         $parameters = $this->authorizationParametersFrom($request);
         $this->assertClientIdMatches($authenticatedClient, $parameters);
-        app(ResourceIndicatorService::class)->requestedResource($request->request->all(), $request->getContent());
+        app(ResourceIndicatorService::class)->requestedResource($request->request->all(), $request->getContent(), $authenticatedClient->getKey());
         $this->assertNoForbiddenParameters($parameters);
         $this->assertValidAuthorizationRequest($authenticatedClient, $parameters);
 

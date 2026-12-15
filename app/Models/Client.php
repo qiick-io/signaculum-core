@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Oidc\OidcAccessToken;
+use App\Services\ResourceIndicatorService;
 use App\Traits\LogsApplicationActivityTrait;
 use App\Traits\RejectsInvalidUuidRouteKeysTrait;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -65,7 +67,9 @@ class Client extends PassportClient
      */
     public function skipsAuthorization(Authenticatable $user, array $scopes): bool
     {
-        return (bool) $this->is_first_party;
+        $resource = request()->attributes->get(ResourceIndicatorService::AUTHORIZATION_ATTRIBUTE);
+
+        return $this->is_first_party && ($resource === null || $resource === OidcAccessToken::defaultAudience());
     }
 
     /**
@@ -80,19 +84,19 @@ class Client extends PassportClient
     /** Enforce the registration's scope ceiling when Passport finalizes a grant. */
     public function hasScope(string $scope): bool
     {
-        if (! $this->relationLoaded('registrationScopeLimit')) {
-            $this->setRelation('registrationScopeLimit', $this->registrationScopeLimit()->first());
+        if (! $this->relationLoaded('dynamicRegistration')) {
+            $this->setRelation('dynamicRegistration', $this->dynamicRegistration()->first());
         }
 
-        $scopeLimit = $this->getRelation('registrationScopeLimit');
+        $registration = $this->getRelation('dynamicRegistration');
 
-        return parent::hasScope($scope) && (! $scopeLimit instanceof ClientScopeLimit || in_array($scope, $scopeLimit->scopes, true));
+        return parent::hasScope($scope) && (! $registration instanceof ClientRegistration || $registration->scopes === null || in_array($scope, $registration->scopes, true));
     }
 
-    /** @return HasOne<ClientScopeLimit, $this> */
-    public function registrationScopeLimit(): HasOne
+    /** @return HasOne<ClientRegistration, $this> */
+    public function dynamicRegistration(): HasOne
     {
-        return $this->hasOne(ClientScopeLimit::class);
+        return $this->hasOne(ClientRegistration::class);
     }
 
     /**

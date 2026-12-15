@@ -8,13 +8,13 @@ use Illuminate\Database\Eloquent\Model;
 use Laravel\Passport\Passport;
 
 /**
- * Scope ceiling an application negotiated through dynamic client registration.
+ * Origin and optional scope ceiling of a dynamically registered OAuth client.
  *
- * @property list<string> $scopes
+ * @property list<string>|null $scopes
  */
-final class ClientScopeLimit extends Model
+final class ClientRegistration extends Model
 {
-    protected $table = 'oidc_client_scope_limits';
+    protected $table = 'oidc_client_registrations';
 
     protected $primaryKey = 'client_id';
 

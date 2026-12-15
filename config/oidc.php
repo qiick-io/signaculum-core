@@ -92,6 +92,7 @@ return [
     ],
 
     'resource_indicators' => explode(' ', (string) env('OIDC_RESOURCE_INDICATORS', '')),
+    'client_resource_indicators' => (array) json_decode((string) env('OIDC_CLIENT_RESOURCE_INDICATORS', '{}'), true),
 
     /*
      * Named rate limiters (S6). Values are attempts per minute; tests may lower them.

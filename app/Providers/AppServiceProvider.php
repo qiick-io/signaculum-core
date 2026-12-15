@@ -8,6 +8,7 @@ use App\Enums\EmailTemplateTypeEnum;
 use App\Enums\OidcScopeEnum;
 use App\Enums\WebhookEventEnum;
 use App\Http\Controllers\Oidc\AuthorizationEndpointPostController;
+use App\Http\Controllers\Oidc\ResourceAuthorizationController;
 use App\Http\Middleware\AddIssuerToAuthorizationResponseMiddleware;
 use App\Http\Middleware\ConsumeOidcConsentMiddleware;
 use App\Http\Middleware\EnforceMaximumAuthenticationAgeMiddleware;
@@ -65,6 +66,7 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Events\CommandStarting;
+use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
@@ -86,6 +88,7 @@ use Laravel\Passport\Bridge\AccessTokenRepository;
 use Laravel\Passport\Bridge\AuthCodeRepository;
 use Laravel\Passport\Bridge\DeviceCodeRepository;
 use Laravel\Passport\Bridge\RefreshTokenRepository;
+use Laravel\Passport\Http\Controllers\AuthorizationController as PassportAuthorizationController;
 use Laravel\Passport\Passport;
 use Laravel\Passport\Scope;
 use League\OAuth2\Server\AuthorizationServer;
@@ -142,6 +145,9 @@ class AppServiceProvider extends ServiceProvider
         // Device authorization (RFC 8628) is enabled; Passport registers the grant and routes.
         Passport::$deviceCodeGrantEnabled = true;
 
+        $this->app->bind(PassportAuthorizationController::class, ResourceAuthorizationController::class);
+        $this->app->when(ResourceAuthorizationController::class)->needs(StatefulGuard::class)
+            ->give(fn () => Auth::guard(config('passport.guard')));
         $this->app->bind(AuthCodeRepository::class, OidcAuthCodeRepository::class);
         $this->app->bind(DeviceCodeRepository::class, OidcDeviceCodeRepository::class);
         $this->app->bind(RefreshTokenRepository::class, OidcRefreshTokenRepository::class);
@@ -735,8 +741,15 @@ class AppServiceProvider extends ServiceProvider
                 'resource' => request()->attributes->get(ResourceIndicatorService::AUTHORIZATION_ATTRIBUTE),
             ]);
 
+            $client = $parameters['client'];
+            $isDynamicallyRegistered = $client instanceof Client && $client->dynamicRegistration()->exists();
+            $redirectUri = $isDynamicallyRegistered ? request()->input('redirect_uri', $client->redirect_uris[0] ?? null) : null;
+
             return Inertia::render('oauth/authorize', [
-                'clientName' => $parameters['client']->name,
+                'clientName' => $client->name,
+                'isDynamicallyRegistered' => $isDynamicallyRegistered,
+                'redirectHost' => is_string($redirectUri) ? parse_url($redirectUri, PHP_URL_HOST) : null,
+                'resource' => request()->attributes->get(ResourceIndicatorService::AUTHORIZATION_ATTRIBUTE),
                 'scopes' => array_map(fn (Scope $scope): array => [
                     'id' => $scope->id,
                     'description' => $scope->description,
@@ -760,6 +773,7 @@ class AppServiceProvider extends ServiceProvider
 
             return Inertia::render('oauth/device/authorize', [
                 'clientName' => $parameters['client']->name,
+                'resource' => request()->attributes->get(ResourceIndicatorService::AUTHORIZATION_ATTRIBUTE),
                 'scopes' => array_map(fn (Scope $scope): array => [
                     'id' => $scope->id,
                     'description' => $scope->description,

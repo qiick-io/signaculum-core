@@ -113,7 +113,7 @@ final class OidcAuthCodeGrant extends AuthCodeGrant
         }
 
         try {
-            $resource = $this->resourceIndicators->requestedResource($request->getQueryParams(), $request->getUri()->getQuery());
+            $resource = $this->resourceIndicators->requestedResource($request->getQueryParams(), $request->getUri()->getQuery(), $authorizationRequest->getClient()->getIdentifier());
         } catch (OAuthServerException) {
             $redirectUri = $authorizationRequest->getRedirectUri() ?? $this->getClientRedirectUri($authorizationRequest->getClient());
 
@@ -195,7 +195,7 @@ final class OidcAuthCodeGrant extends AuthCodeGrant
         }
 
         $grantedResource = $this->resourceIndicators->resourceFor(ResourceIndicatorService::AUTHORIZATION_CODES, $this->redeemingAuthCodeId);
-        $resource = $this->resourceIndicators->forExistingGrant($this->requestedResource, $grantedResource);
+        $resource = $this->resourceIndicators->forExistingGrant($client->getIdentifier(), $this->requestedResource, $grantedResource);
         $accessToken = parent::issueAccessToken($accessTokenTTL, $client, $userIdentifier, $scopes);
 
         $this->resourceIndicators->bindAccessToken($accessToken, $resource);

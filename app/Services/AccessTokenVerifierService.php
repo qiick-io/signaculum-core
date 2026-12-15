@@ -91,7 +91,8 @@ final class AccessTokenVerifierService
             return null;
         }
 
-        if ($isExpiryChecked && ($record->expires_at === null || $record->expires_at->isPast())) {
+        if ($isExpiryChecked && ($record->expires_at === null || $record->expires_at->isPast()
+            || ! $this->resourceIndicators->isAllowedForClient($audience, $record->client_id))) {
             return null;
         }
 

@@ -194,11 +194,11 @@ When the operator enables registration and configures the initial access token d
 
 ## Resource indicators
 
-Set `OIDC_RESOURCE_INDICATORS` to a space-separated list of exact HTTPS resource URLs. The userinfo endpoint remains available as the default. Signaculum permits one `resource` parameter per request and returns `invalid_target` for repeated, unknown, malformed or mismatched values. [RFC 8707 §2](https://www.rfc-editor.org/rfc/rfc8707.html#section-2)
+Set `OIDC_RESOURCE_INDICATORS` to a space-separated list of exact HTTPS resource URLs and `OIDC_CLIENT_RESOURCE_INDICATORS` to a JSON object mapping each permitted client ID to its resource URLs. An external target must appear in both lists. The userinfo endpoint remains available as the default. Signaculum permits one `resource` per request and returns `invalid_target` for repeated, unavailable, malformed or mismatched values. [RFC 8707 §2](https://www.rfc-editor.org/rfc/rfc8707.html#section-2)
 
-- Include `resource` at authorization or PAR for authorization-code grants. Code exchange and refresh inherit the grant's audience. A request that repeats the resource must match the granted URI exactly.
-- Client-credentials and device-code token requests can select an approved resource at initial issuance. Device refreshes remain bound to that resource.
-- Resource-targeted access tokens carry the selected URI as their single audience. Introspection reports it. The userinfo endpoint accepts its own audience.
+- Include `resource` at authorization or PAR for authorization-code grants. The consent screen shows the exact resource. An active access token can supply existing consent for the same client, resource, and scopes. Code exchange and refresh inherit the grant's audience. A request that repeats the resource must match the granted URI exactly.
+- Include `resource` when requesting the device code. The decision screen shows the target and token exchange and refresh inherit it. Client-credentials requests select their target at the token endpoint.
+- Resource-targeted access tokens carry the selected URI as their single audience. Introspection reports it while that target is allowed for the client. Removing a target from either allowlist makes introspection inactive and prevents refresh tokens from minting access for that target. The userinfo endpoint accepts its own audience.
 
 ## Token lifetimes
 

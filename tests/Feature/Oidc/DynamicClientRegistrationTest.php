@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\Client;
+use App\Models\ClientRegistration;
 use App\Models\User;
 use App\Policies\DynamicClientRegistrationPolicy;
 use Illuminate\Support\Facades\Hash;
@@ -65,7 +66,10 @@ test('protected registration creates a public authorization-code client that can
 
     $this->withoutHeader('Authorization')->actingAs(User::factory()->create());
     $pkce = pkcePair();
-    $code = approveAuthorization($client, $pkce['challenge'])['code'];
+    $this->get(authorizeUrl($client, $pkce['challenge']))->assertOk()
+        ->assertInertia(fn ($page) => $page->where('isDynamicallyRegistered', true)->where('redirectHost', 'client.example.test'));
+    $approval = $this->post('/oauth/authorize', ['auth_token' => session('authToken')]);
+    $code = redirectQuery($approval->headers->get('Location'))['code'];
     $tokens = redeemCode($client, $code, $pkce['verifier'])->assertOk()
         ->assertJsonStructure(['access_token', 'id_token'])
         ->assertJsonPath('scope', 'openid')
@@ -92,7 +96,20 @@ test('confidential registration returns its secret once and stores a hash', func
         ->and(Hash::check($registered->json('client_secret'), $client->secret))->toBeTrue();
 });
 
-test('registration refuses unsafe redirect URIs and non-interactive grants', function (array $metadata, string $error) {
+test('clients remain traceable to the initial access token after rotation', function () {
+    enableDynamicRegistration();
+    $metadata = ['redirect_uris' => [TEST_REDIRECT_URI]];
+    $first = $this->withToken(REGISTRATION_TOKEN)->postJson('/oauth/register', $metadata)->assertCreated();
+    $firstTokenId = app(DynamicClientRegistrationPolicy::class)->initialAccessTokenId();
+
+    config(['oidc.registration.initial_access_token_hash' => hash('sha256', 'rotated-fixture-token')]);
+    $second = $this->withToken('rotated-fixture-token')->postJson('/oauth/register', $metadata)->assertCreated();
+
+    expect(ClientRegistration::query()->where('initial_access_token_id', $firstTokenId)->sole()->getKey())
+        ->toBe($first->json('client_id'))->not->toBe($second->json('client_id'));
+});
+
+test('registration refuses unsafe redirect URIs and unsupported client metadata', function (array $metadata, string $error) {
     enableDynamicRegistration();
 
     $this->withToken(REGISTRATION_TOKEN)->postJson('/oauth/register', [
@@ -105,6 +122,11 @@ test('registration refuses unsafe redirect URIs and non-interactive grants', fun
     'fragment in redirect' => [['redirect_uris' => ['https://client.example.test/callback#fragment']], 'invalid_redirect_uri'],
     'unknown scope' => [['scope' => 'unknown-scope'], 'invalid_client_metadata'],
     'client credentials' => [['grant_types' => ['authorization_code', 'client_credentials']], 'invalid_client_metadata'],
+    'software statement' => [['software_statement' => 'statement'], 'invalid_client_metadata'],
+    'key URL' => [['jwks_uri' => 'https://client.example.test/keys'], 'invalid_client_metadata'],
+    'logo URL' => [['logo_uri' => 'https://client.example.test/logo'], 'invalid_client_metadata'],
+    'client URL' => [['client_uri' => 'https://client.example.test/'], 'invalid_client_metadata'],
+    'misleading name formatting' => [['client_name' => "Client\u{202E}name"], 'invalid_client_metadata'],
 ]);
 
 test('registration throttles failed initial access token attempts', function () {

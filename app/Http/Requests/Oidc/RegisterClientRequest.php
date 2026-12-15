@@ -44,7 +44,12 @@ final class RegisterClientRequest extends FormRequest
         }
 
         return [
-            'client_name' => ['sometimes', 'required', 'string', 'max:255'],
+            'client_name' => ['sometimes', 'required', 'string', 'max:255', 'not_regex:/[\p{Cc}\p{Cf}]/u'],
+            'software_statement' => ['missing'],
+            'jwks' => ['missing'],
+            'jwks_uri' => ['missing'],
+            'logo_uri' => ['missing'],
+            'client_uri' => ['missing'],
             'redirect_uris' => ['required', 'array', 'list', 'min:1', 'max:20'],
             'redirect_uris.*' => ['bail', 'required', 'string', 'max:2048', new RedirectUriRule],
             'token_endpoint_auth_method' => ['sometimes', 'required', 'string', Rule::in(['none', 'client_secret_basic', 'client_secret_post'])],

@@ -19,6 +19,7 @@ use League\OAuth2\Server\Exception\OAuthServerException;
 use League\OAuth2\Server\Grant\DeviceCodeGrant;
 use League\OAuth2\Server\Repositories\DeviceCodeRepositoryInterface;
 use League\OAuth2\Server\Repositories\RefreshTokenRepositoryInterface;
+use League\OAuth2\Server\ResponseTypes\DeviceCodeResponse;
 use League\OAuth2\Server\ResponseTypes\ResponseTypeInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -51,6 +52,8 @@ final class OidcDeviceCodeGrant extends DeviceCodeGrant
 
     private ?string $resourceIndicator = null;
 
+    private ?ServerRequestInterface $deviceAuthorizationRequest = null;
+
     public function __construct(
         DeviceCodeRepositoryInterface $deviceCodeRepository,
         RefreshTokenRepositoryInterface $refreshTokenRepository,
@@ -67,6 +70,35 @@ final class OidcDeviceCodeGrant extends DeviceCodeGrant
             $verificationUri,
             $retryInterval,
         );
+    }
+
+    /** RFC 8707 §2.1: store the target before asking the user to approve the device. */
+    public function respondToDeviceAuthorizationRequest(ServerRequestInterface $request): DeviceCodeResponse
+    {
+        $this->deviceAuthorizationRequest = $request;
+
+        try {
+            return Passport::deviceCode()->getConnection()
+                ->transaction(fn (): DeviceCodeResponse => parent::respondToDeviceAuthorizationRequest($request));
+        } finally {
+            $this->deviceAuthorizationRequest = null;
+        }
+    }
+
+    /** @param array<ScopeEntityInterface> $scopes */
+    protected function issueDeviceCode(
+        DateInterval $deviceCodeTTL,
+        ClientEntityInterface $client,
+        string $verificationUri,
+        array $scopes = [],
+    ): DeviceCodeEntityInterface {
+        $resource = $this->deviceAuthorizationRequest === null
+            ? null
+            : $this->resourceIndicators->fromTokenRequest($this->deviceAuthorizationRequest, $client->getIdentifier());
+        $deviceCode = parent::issueDeviceCode($deviceCodeTTL, $client, $verificationUri, $scopes);
+        $this->resourceIndicators->remember(ResourceIndicatorService::DEVICE_CODES, $deviceCode->getIdentifier(), $resource);
+
+        return $deviceCode;
     }
 
     /**
@@ -118,7 +150,11 @@ final class OidcDeviceCodeGrant extends DeviceCodeGrant
     {
         $deviceCode = parent::validateDeviceCode($request, $client);
         $this->redeemingDeviceCodeId = $deviceCode->getIdentifier();
-        $this->resourceIndicator = $this->resourceIndicators->fromTokenRequest($request);
+        $this->resourceIndicator = $this->resourceIndicators->forExistingGrant(
+            $client->getIdentifier(),
+            $this->resourceIndicators->fromTokenRequest($request),
+            $this->resourceIndicators->resourceFor(ResourceIndicatorService::DEVICE_CODES, $deviceCode->getIdentifier()),
+        );
 
         return $deviceCode;
     }

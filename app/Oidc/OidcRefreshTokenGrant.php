@@ -108,7 +108,7 @@ final class OidcRefreshTokenGrant extends RefreshTokenGrant
         }
 
         $grantedResource = $this->resourceIndicators->resourceFor(ResourceIndicatorService::REFRESH_TOKENS, $refreshTokenData['refresh_token_id']);
-        $this->resourceIndicator = $this->resourceIndicators->forExistingGrant($this->resourceIndicators->fromTokenRequest($request), $grantedResource);
+        $this->resourceIndicator = $this->resourceIndicators->forExistingGrant($clientId, $this->resourceIndicators->fromTokenRequest($request), $grantedResource);
 
         return $refreshTokenData;
     }

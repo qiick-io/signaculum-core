@@ -26,6 +26,8 @@ final class ResourceIndicatorService
 
     public const string AUTHORIZATION_CODES = 'oidc_auth_code_resources';
 
+    public const string DEVICE_CODES = 'oidc_device_code_resources';
+
     public const string ACCESS_TOKENS = 'oidc_access_token_resources';
 
     public const string REFRESH_TOKENS = 'oidc_refresh_token_resources';
@@ -35,7 +37,7 @@ final class ResourceIndicatorService
      *
      * @throws OAuthServerException for ambiguous, malformed or unknown resources
      */
-    public function requestedResource(array $parameters, string $encodedParameters = ''): ?string
+    public function requestedResource(array $parameters, string $encodedParameters = '', ?string $clientIdentifier = null): ?string
     {
         if (! array_key_exists('resource', $parameters)) {
             return null;
@@ -44,6 +46,10 @@ final class ResourceIndicatorService
         $resource = $parameters['resource'];
 
         if (! is_string($resource) || self::hasAmbiguousResourceParameters($encodedParameters) || ! $this->isAllowed($resource)) {
+            throw self::invalidTarget();
+        }
+
+        if ($clientIdentifier !== null && ! $this->isAllowedForClient($resource, $clientIdentifier)) {
             throw self::invalidTarget();
         }
 
@@ -75,26 +81,26 @@ final class ResourceIndicatorService
     }
 
     /** RFC 8707 §2.2 places the access-token resource in the form body. */
-    public function fromTokenRequest(ServerRequestInterface $request): ?string
+    public function fromTokenRequest(ServerRequestInterface $request, ?string $clientIdentifier = null): ?string
     {
         $parameters = $request->getParsedBody();
 
-        return $this->requestedResource(is_array($parameters) ? $parameters : [], (string) $request->getBody());
+        return $this->requestedResource(is_array($parameters) ? $parameters : [], (string) $request->getBody(), $clientIdentifier);
     }
 
     /**
      * Omission inherits the approved target. An old code or refresh token with no
      * stored resource was approved for userinfo only.
      */
-    public function forExistingGrant(?string $requestedResource, mixed $grantedResource): ?string
+    public function forExistingGrant(string $clientIdentifier, ?string $requestedResource, ?string $grantedResource): ?string
     {
-        $resource = is_string($grantedResource) ? $grantedResource : OidcAccessToken::defaultAudience();
+        $resource = $grantedResource ?? OidcAccessToken::defaultAudience();
 
-        if (! $this->isAllowed($resource) || ($requestedResource !== null && $requestedResource !== $resource)) {
+        if (! $this->isAllowedForClient($resource, $clientIdentifier) || ($requestedResource !== null && $requestedResource !== $resource)) {
             throw self::invalidTarget();
         }
 
-        return is_string($grantedResource) ? $grantedResource : null;
+        return $grantedResource;
     }
 
     /**
@@ -138,6 +144,18 @@ final class ResourceIndicatorService
     public static function invalidTarget(?string $redirectUri = null): OAuthServerException
     {
         return new OAuthServerException('The resource indicator is invalid or unavailable for this grant.', 0, 'invalid_target', redirectUri: $redirectUri);
+    }
+
+    /** Both the deployment and the registered client must be allowed to use an external audience. */
+    public function isAllowedForClient(string $resource, string $clientIdentifier): bool
+    {
+        if ($resource === OidcAccessToken::defaultAudience()) {
+            return true;
+        }
+
+        $clientResources = config()->array('oidc.client_resource_indicators')[$clientIdentifier] ?? [];
+
+        return $this->isAllowed($resource) && is_array($clientResources) && in_array($resource, $clientResources, true);
     }
 
     private function isAllowed(string $resource): bool

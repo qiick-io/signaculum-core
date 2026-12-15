@@ -68,7 +68,7 @@ final class OidcClientCredentialsGrant extends ClientCredentialsGrant
             throw OAuthServerException::invalidClient($request);
         }
 
-        $this->resourceIndicator = $this->resourceIndicators->fromTokenRequest($request);
+        $this->resourceIndicator = $this->resourceIndicators->fromTokenRequest($request, $client->getIdentifier());
 
         return $client;
     }

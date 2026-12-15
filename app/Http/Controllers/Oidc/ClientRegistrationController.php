@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Oidc;
 
 use App\Actions\CreateApplicationAction;
 use App\Http\Requests\Oidc\RegisterClientRequest;
+use App\Policies\DynamicClientRegistrationPolicy;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -13,10 +14,10 @@ use Illuminate\Http\JsonResponse;
  */
 final class ClientRegistrationController
 {
-    public function __invoke(RegisterClientRequest $request, CreateApplicationAction $createApplication): JsonResponse
+    public function __invoke(RegisterClientRequest $request, CreateApplicationAction $createApplication, DynamicClientRegistrationPolicy $policy): JsonResponse
     {
         $scopes = $request->scopes();
-        $client = $createApplication->execute($request->toData(), $request->grantTypes(), $scopes);
+        $client = $createApplication->execute($request->toData(), $request->grantTypes(), $scopes, $policy->initialAccessTokenId());
 
         return response()->json([
             'client_id' => $client->getKey(),
