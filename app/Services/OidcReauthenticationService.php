@@ -20,6 +20,8 @@ final class OidcReauthenticationService
 
     public const string PRESERVED_SID_SESSION_KEY = 'oidc.preserved_session_id';
 
+    private const string ORGANISATION_MFA_SESSION_KEY = 'oidc.organisation_mfa_step_up';
+
     public function __construct(
         private readonly OidcSessionService $oidcSessionService,
     ) {}
@@ -57,18 +59,27 @@ final class OidcReauthenticationService
      * After session invalidate/regenerate, put the flag and preserved `sid` back
      * so the next login can restore them.
      */
-    public function restoreAfterSessionRotation(?string $preservedSid): void
+    public function restoreAfterSessionRotation(?string $preservedSid, bool $isOrganisationMfaRequired = false): void
     {
         if (! request()->hasSession()) {
             return;
         }
 
         $session = request()->session();
-        $session->put(self::FLAG_SESSION_KEY, true);
+        $session->put([
+            self::FLAG_SESSION_KEY => true,
+            self::ORGANISATION_MFA_SESSION_KEY => $isOrganisationMfaRequired,
+        ]);
 
         if (is_string($preservedSid) && $preservedSid !== '') {
             $session->put(self::PRESERVED_SID_SESSION_KEY, $preservedSid);
         }
+    }
+
+    /** Organisation step-up needs a sign-in method capable of proving MFA. */
+    public function isOrganisationMfaRequired(): bool
+    {
+        return request()->hasSession() && request()->session()->get(self::ORGANISATION_MFA_SESSION_KEY) === true;
     }
 
     public function preservedOidcSessionId(): ?string
@@ -93,7 +104,7 @@ final class OidcReauthenticationService
 
         $preservedSid = $this->preservedOidcSessionId();
         $session = request()->session();
-        $session->forget([self::FLAG_SESSION_KEY, self::PRESERVED_SID_SESSION_KEY]);
+        $session->forget([self::FLAG_SESSION_KEY, self::PRESERVED_SID_SESSION_KEY, self::ORGANISATION_MFA_SESSION_KEY]);
 
         if ($preservedSid === null) {
             $this->oidcSessionService->regenerate($user);

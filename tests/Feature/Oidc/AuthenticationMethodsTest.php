@@ -13,9 +13,13 @@ use Laravel\Fortify\Events\ValidTwoFactorAuthenticationCodeProvided;
 use Laravel\Fortify\Features;
 use Laravel\Passkeys\Actions\VerifyPasskey;
 use Laravel\Passkeys\Events\PasskeyVerified;
+use Laravel\Passkeys\Http\Requests\PasskeyVerificationRequest;
 use Laravel\Passkeys\Passkey;
+use Laravel\Passkeys\Passkeys;
+use Laravel\Passkeys\Support\WebAuthn;
 use ParagonIE\ConstantTime\Base64UrlSafe;
 use PragmaRX\Google2FA\Google2FA;
+use Webauthn\PublicKeyCredential;
 
 beforeEach(function () {
     config(['oidc.provider_issuer' => 'https://id.example.test']);
@@ -69,7 +73,12 @@ test('totp challenge records pwd otp and mfa in the id_token', function () {
         'two_factor_secret' => encrypt($secret),
     ]);
 
-    $this->post('/login', ['email' => 'mfa@example.test', 'password' => 'password'])
+    $this->withSession([
+        AuthenticationContextService::SUBJECT_SESSION_KEY => (string) $user->getKey(),
+        AuthenticationContextService::SESSION_KEY => ['email_code'],
+        'login.id' => $user->getKey(),
+        'login.remember' => false,
+    ])->post('/login', ['email' => 'mfa@example.test', 'password' => 'password'])
         ->assertRedirect(route('two-factor.login'));
 
     $this->post('/two-factor-challenge', [
@@ -93,6 +102,20 @@ test('totp challenge records pwd otp and mfa in the id_token', function () {
         AuthenticationMethodEnum::OneTimePassword->value,
         AuthenticationMethodEnum::MultipleFactors->value,
     ]);
+});
+
+test('a failed password sign-in clears the previous email code challenge with its methods', function () {
+    $user = User::factory()->withTwoFactor()->create();
+
+    $this->withSession([
+        AuthenticationContextService::SUBJECT_SESSION_KEY => (string) $user->getKey(),
+        AuthenticationContextService::SESSION_KEY => ['email_code'],
+        'login.id' => $user->getKey(),
+        'login.remember' => false,
+    ])->post(route('login.store'), ['email' => $user->email, 'password' => 'incorrect'])
+        ->assertSessionHasErrors('email')
+        ->assertSessionMissing(AuthenticationContextService::SESSION_KEY)
+        ->assertSessionMissing('login.id');
 });
 
 test('a hardware passkey records hwk without pwd', function () {
@@ -160,6 +183,38 @@ test('passkey sign-in uses the current assertion user verification flag for assu
     'platform with user verification' => ['internal', "\x05", ['swk', 'mfa'], 'urn:qiick:loa:mfa'],
     'hardware with user presence only' => ['usb', "\x01", ['hwk'], 'urn:qiick:loa:pwd'],
 ]);
+
+test('the passkey login hook discards stale MFA for an assertion with user presence only', function () {
+    $this->actingAs($this->user);
+    $this->withSession([
+        AuthenticationContextService::SUBJECT_SESSION_KEY => (string) $this->user->getKey(),
+        AuthenticationContextService::SESSION_KEY => ['pwd', 'otp', 'mfa'],
+    ])->get(route('dashboard'))->assertOk();
+
+    $credentialIdentifier = Base64UrlSafe::encodeUnpadded('presence-only');
+    $credential = WebAuthn::fromJson(json_encode([
+        'id' => $credentialIdentifier,
+        'rawId' => $credentialIdentifier,
+        'type' => 'public-key',
+        'response' => [
+            'clientDataJSON' => Base64UrlSafe::encodeUnpadded(json_encode([
+                'type' => 'webauthn.get',
+                'challenge' => Base64UrlSafe::encodeUnpadded(random_bytes(32)),
+                'origin' => config('app.url'),
+            ], JSON_THROW_ON_ERROR)),
+            'authenticatorData' => Base64UrlSafe::encodeUnpadded(str_repeat("\0", 32)."\x01".str_repeat("\0", 4)),
+            'signature' => Base64UrlSafe::encodeUnpadded('signature'),
+        ],
+    ], JSON_THROW_ON_ERROR), PublicKeyCredential::class);
+    $request = $this->mock(PasskeyVerificationRequest::class);
+    $request->shouldReceive('credential')->once()->andReturn($credential);
+    $passkey = new Passkey(['credential' => ['transports' => ['internal'], 'uvInitialized' => true]]);
+    $passkey->setRelation('user', $this->user);
+
+    expect(Passkeys::allowsLogin($request, $passkey))->toBeTrue()
+        ->and(app(AuthenticationContextService::class)->currentMethods())->toBe(['swk'])
+        ->and(app(AuthenticationContextService::class)->sessionSatisfiesOrganisationMfa())->toBeFalse();
+});
 
 test('an authorization code saved with legacy email-code methods emits password-level assurance', function (array $storedMethods, array $emittedMethods) {
     $this->actingAs($this->user);

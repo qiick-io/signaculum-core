@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\AuthenticationMethodEnum;
+use App\Enums\OrganisationRoleEnum;
 use App\Jobs\DeliverSignInCodeJob;
 use App\Models\EmailLoginCode;
 use App\Models\User;
@@ -250,6 +251,60 @@ test('a user with two-factor enabled is challenged after a valid email code', fu
 
     expect($claims->get('amr'))->toBe(['otp'])
         ->and($claims->get('acr'))->toBe('urn:qiick:loa:pwd');
+});
+
+test('an organisation member can step up from email code and TOTP to password and TOTP', function () {
+    $this->skipUnlessFortifyHas(Features::twoFactorAuthentication());
+    Notification::fake();
+    config(['oidc.provider_issuer' => 'https://id.example.test']);
+
+    // Both challenges use real TOTP verification on consecutive timesteps.
+    $timeStep = 100_000;
+    $authenticator = $this->partialMock(Google2FA::class);
+    $authenticator->shouldReceive('getTimestamp')->andReturnUsing(function () use (&$timeStep): int {
+        return $timeStep;
+    });
+    $secret = $authenticator->generateSecretKey();
+    $user = User::factory()->withTwoFactor()->create(['two_factor_secret' => encrypt($secret)]);
+    $organisation = createOrganisationWithOwner(User::factory()->create(), ['is_mfa_required' => true]);
+    organisationMembershipFixture([
+        'organisation_id' => $organisation->getKey(),
+        'user_id' => $user->getKey(),
+        'roles' => [OrganisationRoleEnum::Member->value],
+    ]);
+
+    $this->post(route('login.email-code.store'), ['email' => $user->email])->assertRedirect();
+    $emailCode = Notification::sent($user, EmailLoginCodeNotification::class)->sole()->plainCode;
+    $this->post(route('login.email-code.verify'), ['email' => $user->email, 'code' => $emailCode])
+        ->assertRedirect(route('two-factor.login'));
+    $this->post('/two-factor-challenge', ['code' => $authenticator->getCurrentOtp($secret)])->assertRedirect();
+    $this->assertAuthenticatedAs($user);
+
+    $client = createOidcClient();
+    $pkce = pkcePair();
+    $authorization = authorizeUrl($client, $pkce['challenge'], ['acr_values' => 'urn:qiick:loa:mfa']);
+    $this->get($authorization)->assertRedirect(route('login'))
+        ->assertInertiaFlash('toast.message', __('auth.organisation_mfa_step_up'));
+    $this->assertGuest();
+    $returnUrl = session('url.intended');
+    $this->get(route('login'))->assertInertia(fn (Assert $page) => $page->where('canEmailCodeLogin', false));
+    $this->post(route('login.email-code.store'), ['email' => $user->email])->assertRedirect(route('login'));
+    $this->post(route('login.email-code.verify'), ['email' => $user->email, 'code' => $emailCode])
+        ->assertRedirect(route('login'));
+
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
+        ->assertRedirect(route('two-factor.login'));
+    $timeStep++;
+    $this->post('/two-factor-challenge', ['code' => $authenticator->getCurrentOtp($secret)])
+        ->assertRedirect($returnUrl);
+
+    $this->get($returnUrl)->assertOk();
+    $approval = $this->post('/oauth/authorize', ['auth_token' => session('authToken')]);
+    $code = redirectQuery($approval->headers->get('Location'))['code'];
+    $claims = verifiedIdToken(redeemCode($client, $code, $pkce['verifier'])->json('id_token'))->claims();
+
+    expect($claims->get('amr'))->toBe(['pwd', 'otp', 'mfa'])
+        ->and($claims->get('acr'))->toBe('urn:qiick:loa:mfa');
 });
 
 test('a successful email code login regenerates the session id', function () {

@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\AuthenticationContextService;
 use App\Services\LdapBindAuthenticationService;
 use App\Services\LoginLockoutService;
+use App\Services\OidcReauthenticationService;
 use App\Services\SettingsRepositoryService;
 use App\Services\SetupTokenService;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -79,6 +80,10 @@ class FortifyServiceProvider extends ServiceProvider
     private function configureAuthentication(): void
     {
         Fortify::authenticateUsing(function (Request $request): ?User {
+            // A new password attempt supersedes any challenge staged by email sign-in.
+            app(AuthenticationContextService::class)->reset();
+            $request->session()->forget(['login.id', 'login.remember']);
+
             $loginLockoutService = app(LoginLockoutService::class);
             $user = User::query()->where('email', $request->input(Fortify::username()))->first();
 
@@ -197,7 +202,8 @@ class FortifyServiceProvider extends ServiceProvider
 
             return Inertia::render('auth/login', [
                 'canResetPassword' => Features::enabled(Features::resetPasswords()),
-                'canEmailCodeLogin' => $settings->isEmailCodeLoginEnabled(),
+                'canEmailCodeLogin' => $settings->isEmailCodeLoginEnabled()
+                    && ! app(OidcReauthenticationService::class)->isOrganisationMfaRequired(),
                 'status' => $request->session()->get('status'),
             ]);
         });

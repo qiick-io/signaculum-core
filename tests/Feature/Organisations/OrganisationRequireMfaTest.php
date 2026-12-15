@@ -441,7 +441,7 @@ test('organisation MFA step-up shows that a second factor is required', function
         ->assertInertiaFlash('toast.type', 'error')
         ->assertInertiaFlash(
             'toast.message',
-            __('An organisation you belong to requires a second factor. Sign in with your authenticator or a passkey.'),
+            __('auth.organisation_mfa_step_up'),
         );
 });
 

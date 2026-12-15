@@ -173,7 +173,7 @@ A remember-me **recaller** login (session restored from the cookie, `Auth::viaRe
 An organisation owner/admin may set **Members must use two-factor authentication** (`organisations.is_mfa_required`). Before `/oauth/authorize` or an RFC 8628 device approval can complete, a member of such an organisation must:
 
 1. **Enrol** [TOTP](./two-factor-setup.md) or a passkey (otherwise redirect to Settings → Security, intended URL preserved).
-2. **Prove MFA in this session's `amr`** (RFC 8176) with `mfa`. Single-factor sessions step up through local reauthentication with the same `sid`, then resume authorization. The login page explains the MFA requirement.
+2. **Prove MFA in this session's `amr`** (RFC 8176) with `mfa`. Single-factor sessions step up through local reauthentication with the same `sid`, then resume authorization. During step-up, sign in with a password and authenticator or a passkey with user verification. The login page explains why an email code cannot satisfy the requirement.
 
 Both the consent screen and the approving request are checked, so a requirement switched on while a consent screen is open still applies. Denying is never gated.
 
