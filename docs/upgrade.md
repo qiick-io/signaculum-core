@@ -91,9 +91,9 @@ Clients that read the legacy `scopes` array from access tokens should use the RF
 
 ### Dynamic registration and resource indicators
 
-Run the standard upgrade to add the nullable columns for OAuth resources and client scope limits. Existing grants retain the userinfo audience. Leave both features unconfigured to keep existing request behaviour. See [client setup](clients.md#dynamic-client-registration) for the registration switch and token, and the [OIDC profile](oidc-profile.md#resource-indicators) for enabling audiences.
+Run the standard upgrade to create the OAuth resource and client scope metadata tables. Existing grants retain the userinfo audience. Leave both features unconfigured to keep existing request behaviour. See [client setup](clients.md#dynamic-client-registration) for the registration switch and token, and the [OIDC profile](oidc-profile.md#resource-indicators) for enabling audiences.
 
-If you roll back after issuing resource-bound grants, revoke those grants before serving token requests on the earlier version. Keep the new database columns in place.
+If you roll back after issuing resource-bound grants, revoke those grants before serving token requests on the earlier version. Keep the new metadata tables in place.
 
 ### Earlier beta releases
 

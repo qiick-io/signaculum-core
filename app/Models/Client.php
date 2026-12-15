@@ -9,6 +9,7 @@ use App\Traits\RejectsInvalidUuidRouteKeysTrait;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Laravel\Passport\Client as PassportClient;
 use Laravel\Passport\Scope;
 use Spatie\Activitylog\Support\LogOptions;
@@ -74,6 +75,24 @@ class Client extends PassportClient
     public function requiresPushedAuthorizationRequests(): bool
     {
         return (bool) $this->is_pushed_authorization_required;
+    }
+
+    /** Enforce the registration's scope ceiling when Passport finalizes a grant. */
+    public function hasScope(string $scope): bool
+    {
+        if (! $this->relationLoaded('registrationScopeLimit')) {
+            $this->setRelation('registrationScopeLimit', $this->registrationScopeLimit()->first());
+        }
+
+        $scopeLimit = $this->getRelation('registrationScopeLimit');
+
+        return parent::hasScope($scope) && (! $scopeLimit instanceof ClientScopeLimit || in_array($scope, $scopeLimit->scopes, true));
+    }
+
+    /** @return HasOne<ClientScopeLimit, $this> */
+    public function registrationScopeLimit(): HasOne
+    {
+        return $this->hasOne(ClientScopeLimit::class);
     }
 
     /**

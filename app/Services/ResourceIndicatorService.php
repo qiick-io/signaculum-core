@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Oidc\OidcAccessToken;
+use Illuminate\Database\Query\Builder;
 use Laravel\Passport\Passport;
 use League\OAuth2\Server\Entities\AccessTokenEntityInterface;
 use League\OAuth2\Server\Exception\OAuthServerException;
@@ -22,6 +23,12 @@ final class ResourceIndicatorService
     public const string CONSENT_SESSION_KEY = 'oidc.consent_resource';
 
     public const int MAX_LENGTH = 2048;
+
+    public const string AUTHORIZATION_CODES = 'oidc_auth_code_resources';
+
+    public const string ACCESS_TOKENS = 'oidc_access_token_resources';
+
+    public const string REFRESH_TOKENS = 'oidc_refresh_token_resources';
 
     /**
      * @param  array<array-key, mixed>  $parameters
@@ -104,8 +111,28 @@ final class ResourceIndicatorService
             throw new LogicException('Resource indicators require the OIDC access token entity.');
         }
 
-        Passport::token()->newQuery()->whereKey($token->getIdentifier())->update(['resource_indicator' => $resource]);
+        $this->remember(self::ACCESS_TOKENS, $token->getIdentifier(), $resource);
         $token->setResourceIndicator($resource);
+    }
+
+    /** Store only explicit targets. The foreign key retires the metadata with its Passport row. */
+    public function remember(string $table, string $identifier, ?string $resource): void
+    {
+        if ($resource !== null) {
+            $this->query($table)->insert(['passport_id' => $identifier, 'resource' => $resource]);
+        }
+    }
+
+    public function resourceFor(string $table, ?string $identifier): ?string
+    {
+        $resource = $this->query($table)->where('passport_id', $identifier)->value('resource');
+
+        return is_string($resource) ? $resource : null;
+    }
+
+    public function query(string $table): Builder
+    {
+        return Passport::token()->getConnection()->table($table);
     }
 
     public static function invalidTarget(?string $redirectUri = null): OAuthServerException

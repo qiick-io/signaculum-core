@@ -63,13 +63,16 @@ final class CreateApplicationAction
             'is_first_party' => $applicationData->isFirstParty,
             'is_pushed_authorization_required' => $applicationData->isPushedAuthorizationRequired,
             'grant_types' => $grantTypes ?? $applicationData->grantTypes(),
-            ...($scopes === null ? [] : ['scopes' => $scopes]),
             'post_logout_redirect_uris' => $applicationData->postLogoutRedirectUris ?: null,
             'frontchannel_logout_uri' => $applicationData->frontchannelLogoutUri ?: null,
             'is_frontchannel_logout_session_required' => $applicationData->isFrontchannelLogoutSessionRequired ?? false,
             'backchannel_logout_uri' => $applicationData->backchannelLogoutUri ?: null,
             'is_backchannel_logout_session_required' => $applicationData->isBackchannelLogoutSessionRequired ?? false,
         ])->save();
+
+        if ($scopes !== null) {
+            $client->registrationScopeLimit()->forceCreate(['scopes' => $scopes]);
+        }
 
         $client->plainSecret = $plainSecret;
 

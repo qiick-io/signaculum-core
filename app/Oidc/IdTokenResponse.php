@@ -7,7 +7,7 @@ namespace App\Oidc;
 use App\Data\AuthorizationContextData;
 use App\Data\IdTokenRequestData;
 use App\Enums\OidcScopeEnum;
-use App\Models\Client;
+use App\Models\ClientScopeLimit;
 use App\Models\User;
 use App\Services\IdTokenService;
 use League\OAuth2\Server\Entities\AccessTokenEntityInterface;
@@ -43,7 +43,7 @@ final class IdTokenResponse extends BearerTokenResponse
         );
 
         // OAuth 2.0 §5.1 requires the effective scope when client metadata limits it.
-        $response = Client::query()->whereKey($accessToken->getClient()->getIdentifier())->whereNotNull('scopes')->exists()
+        $response = ClientScopeLimit::query()->whereKey($accessToken->getClient()->getIdentifier())->exists()
             ? ['scope' => implode(' ', $scopes)]
             : [];
         $userIdentifier = $accessToken->getUserIdentifier();

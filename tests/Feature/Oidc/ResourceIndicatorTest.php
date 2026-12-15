@@ -55,7 +55,9 @@ test('an authorized resource binds access and refresh without being accepted by 
     $this->withoutHeader('Authorization');
 
     // Access tokens may be pruned before their refresh tokens expire.
-    DB::table('oauth_access_tokens')->where('client_id', $this->client->getKey())->delete();
+    $accessTokenId = DB::table('oauth_access_tokens')->where('client_id', $this->client->getKey())->value('id');
+    DB::table('oauth_access_tokens')->where('id', $accessTokenId)->delete();
+    expect(DB::table('oidc_access_token_resources')->where('passport_id', $accessTokenId)->exists())->toBeFalse();
     $refreshed = refreshTokens($this, $tokens->json('refresh_token'))->assertOk();
 
     expect(resourceTokenAudience($refreshed))->toBe([RESOURCE_API])

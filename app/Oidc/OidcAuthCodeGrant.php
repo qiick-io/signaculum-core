@@ -194,7 +194,7 @@ final class OidcAuthCodeGrant extends AuthCodeGrant
             throw OAuthServerException::invalidGrant('Authorization code has been revoked');
         }
 
-        $grantedResource = Passport::authCode()->newQuery()->whereKey($this->redeemingAuthCodeId)->value('resource_indicator');
+        $grantedResource = $this->resourceIndicators->resourceFor(ResourceIndicatorService::AUTHORIZATION_CODES, $this->redeemingAuthCodeId);
         $resource = $this->resourceIndicators->forExistingGrant($this->requestedResource, $grantedResource);
         $accessToken = parent::issueAccessToken($accessTokenTTL, $client, $userIdentifier, $scopes);
 

@@ -47,6 +47,7 @@ final class AccessTokenVerifierService
 
     public function __construct(
         private readonly AccessTokenKeyService $accessTokenKeyService,
+        private readonly ResourceIndicatorService $resourceIndicators,
     ) {}
 
     public function verify(string $jwt, bool $isExpiryChecked = true): ?Token
@@ -187,8 +188,10 @@ final class AccessTokenVerifierService
             return null;
         }
 
-        /** @var Token|null $record */
-        $record = Passport::token()->newQuery()->whereKey($tokenId)->first();
+        $passportToken = Passport::token();
+        $resource = $this->resourceIndicators->query(ResourceIndicatorService::ACCESS_TOKENS)
+            ->select('resource')->whereColumn('passport_id', $passportToken->qualifyColumn('id'));
+        $record = $passportToken->newQuery()->addSelect(['resource_indicator' => $resource])->whereKey($tokenId)->first();
 
         return $record !== null && hash_equals((string) $record->client_id, $clientId) ? $record : null;
     }

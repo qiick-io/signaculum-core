@@ -23,6 +23,7 @@ final class OidcAuthCodeRepository extends AuthCodeRepository
 {
     public function __construct(
         private readonly PendingAuthorizationService $pendingAuthorizationService,
+        private readonly ResourceIndicatorService $resourceIndicators,
     ) {}
 
     public function persistNewAuthCode(AuthCodeEntityInterface $authCodeEntity): void
@@ -49,8 +50,10 @@ final class OidcAuthCodeRepository extends AuthCodeRepository
             'authentication_methods' => json_encode($authorizationContext->authenticationMethods),
             'is_acr_requested' => $authorizationContext->isAcrRequested,
             'id_token_claims' => json_encode($authorizationContext->idTokenClaims),
-            'resource_indicator' => request()->attributes->get(ResourceIndicatorService::AUTHORIZATION_ATTRIBUTE),
         ])->save();
+
+        $resource = request()->attributes->get(ResourceIndicatorService::AUTHORIZATION_ATTRIBUTE);
+        $this->resourceIndicators->remember(ResourceIndicatorService::AUTHORIZATION_CODES, $authCodeEntity->getIdentifier(), is_string($resource) ? $resource : null);
 
         $user = User::query()->find($userId);
         $application = Client::query()->find($clientId);

@@ -107,7 +107,7 @@ final class OidcRefreshTokenGrant extends RefreshTokenGrant
             throw OAuthServerException::invalidRefreshToken('Token has been revoked');
         }
 
-        $grantedResource = Passport::refreshToken()->newQuery()->whereKey($refreshTokenData['refresh_token_id'])->value('resource_indicator');
+        $grantedResource = $this->resourceIndicators->resourceFor(ResourceIndicatorService::REFRESH_TOKENS, $refreshTokenData['refresh_token_id']);
         $this->resourceIndicator = $this->resourceIndicators->forExistingGrant($this->resourceIndicators->fromTokenRequest($request), $grantedResource);
 
         return $refreshTokenData;

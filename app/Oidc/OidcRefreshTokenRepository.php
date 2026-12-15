@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace App\Oidc;
 
+use App\Services\ResourceIndicatorService;
+use Illuminate\Contracts\Events\Dispatcher;
 use Laravel\Passport\Bridge\RefreshTokenRepository;
-use Laravel\Passport\Passport;
 use League\OAuth2\Server\Entities\RefreshTokenEntityInterface;
 
 /**
@@ -14,6 +15,11 @@ use League\OAuth2\Server\Entities\RefreshTokenEntityInterface;
  */
 final class OidcRefreshTokenRepository extends RefreshTokenRepository
 {
+    public function __construct(Dispatcher $events, private readonly ResourceIndicatorService $resourceIndicators)
+    {
+        parent::__construct($events);
+    }
+
     public function persistNewRefreshToken(RefreshTokenEntityInterface $refreshTokenEntity): void
     {
         parent::persistNewRefreshToken($refreshTokenEntity);
@@ -21,9 +27,6 @@ final class OidcRefreshTokenRepository extends RefreshTokenRepository
         $accessToken = $refreshTokenEntity->getAccessToken();
         $resource = $accessToken instanceof OidcAccessToken ? $accessToken->resourceIndicator() : null;
 
-        if ($resource !== null) {
-            Passport::refreshToken()->newQuery()->whereKey($refreshTokenEntity->getIdentifier())
-                ->update(['resource_indicator' => $resource]);
-        }
+        $this->resourceIndicators->remember(ResourceIndicatorService::REFRESH_TOKENS, $refreshTokenEntity->getIdentifier(), $resource);
     }
 }
