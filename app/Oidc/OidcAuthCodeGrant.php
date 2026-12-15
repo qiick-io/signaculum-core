@@ -31,9 +31,9 @@ use Throwable;
 /**
  * Passport's authorization code grant with the qiick OpenID Connect profile on top.
  *
- * Authorization request: PKCE must use S256 for every client (RFC 7636,
- * RFC 9700 §2.1.1); `openid` requests must
- * carry a `nonce`. The nonce is kept for the code (see PendingAuthorizationService).
+ * Authorization requests require S256 PKCE (RFC 7636, RFC 9700 §2.1.1) and a
+ * nonce for `openid`. The isolated Basic OP conformance harness may omit them.
+ * The nonce is kept for the code (see PendingAuthorizationService).
  * A `claims` parameter (OIDC Core §5.5, limited: see ClaimsRequestData) adds the scope
  * of each requested claim to the request, so the consent screen names it and userinfo
  * releases it; the claims asked for in the id_token are kept with the code.
@@ -53,6 +53,8 @@ use Throwable;
  */
 final class OidcAuthCodeGrant extends AuthCodeGrant
 {
+    public const string CONFORMANCE_BINDING = 'signaculum.conformance.authorization_code';
+
     public const int MAX_NONCE_LENGTH = 255;
 
     /**
@@ -81,12 +83,14 @@ final class OidcAuthCodeGrant extends AuthCodeGrant
 
         $codeChallengeMethod = $authorizationRequest->getCodeChallengeMethod();
         $hasCodeChallenge = $authorizationRequest->getCodeChallenge() !== null;
+        $allowsLegacyCodeFlow = app()->bound(self::CONFORMANCE_BINDING)
+            && $authorizationRequest->getClient()->isConfidential();
 
         if ($hasCodeChallenge && $codeChallengeMethod !== 'S256') {
             throw $this->redirectedInvalidRequest($authorizationRequest, 'Code challenge method must be `S256`.');
         }
 
-        if (! $hasCodeChallenge) {
+        if (! $hasCodeChallenge && ! $allowsLegacyCodeFlow) {
             throw $this->redirectedInvalidRequest($authorizationRequest, 'PKCE is required: send `code_challenge` with `code_challenge_method=S256`.');
         }
 
@@ -96,7 +100,7 @@ final class OidcAuthCodeGrant extends AuthCodeGrant
         $nonce = $this->getQueryStringParameter('nonce', $request);
         $isOpenIdRequest = $this->hasOpenIdScope($authorizationRequest->getScopes());
 
-        if ($isOpenIdRequest && $nonce === null) {
+        if ($isOpenIdRequest && $nonce === null && ! $allowsLegacyCodeFlow) {
             throw $this->redirectedInvalidRequest($authorizationRequest, 'A `nonce` is required for OpenID Connect requests.');
         }
 

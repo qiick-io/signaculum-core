@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use App\Oidc\OidcAuthCodeGrant;
 use Illuminate\Support\Facades\Cache;
 
 beforeEach(function () {
@@ -147,6 +148,39 @@ test('retired configuration cannot relax nonce or PKCE validation', function (ar
     'missing PKCE' => [['code_challenge' => null, 'code_challenge_method' => null]],
     'missing nonce' => [['nonce' => null]],
 ]);
+
+test('the isolated conformance server can test the basic code flow without PKCE or nonce', function () {
+    app()->instance(OidcAuthCodeGrant::CONFORMANCE_BINDING, true);
+    $this->actingAs(User::factory()->create());
+
+    $this->get(authorizeUrl($this->client, $this->pkce['challenge'], [
+        'code_challenge' => null,
+        'code_challenge_method' => null,
+        'nonce' => null,
+    ]))->assertOk()->assertInertia(fn ($page) => $page->component('oauth/authorize'));
+
+    $response = $this->get(authorizeUrl($this->client, $this->pkce['verifier'], ['code_challenge_method' => 'plain']));
+
+    expect(redirectQuery($response->headers->get('Location'))['error'])->toBe('invalid_request');
+});
+
+test('public clients still require PKCE and nonce on the isolated conformance server', function () {
+    app()->instance(OidcAuthCodeGrant::CONFORMANCE_BINDING, true);
+    $client = createOidcClient(isConfidential: false);
+    $this->actingAs(User::factory()->create());
+
+    $this->getJson(authorizeUrl($client, $this->pkce['challenge'], [
+        'code_challenge' => null,
+        'code_challenge_method' => null,
+    ]))->assertBadRequest()->assertJsonPath('error', 'invalid_request');
+
+    $response = $this->get(authorizeUrl($client, $this->pkce['challenge'], ['nonce' => null]))->assertRedirect();
+
+    expect(redirectQuery($response->headers->get('Location')))->toMatchArray([
+        'error' => 'invalid_request',
+        'state' => 'state-123',
+    ])->not->toHaveKey('code');
+});
 
 test('an unregistered redirect uri is never redirected to', function () {
     $this->actingAs(User::factory()->create());
