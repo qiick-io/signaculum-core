@@ -15,6 +15,7 @@ use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SetLocaleMiddleware;
 use App\Http\Middleware\SetSecurityHeadersMiddleware;
+use App\Http\Middleware\SetStrictTransportSecurityMiddleware;
 use App\Http\Middleware\ThrottleApiAddressMiddleware;
 use App\Http\Middleware\VerifyCsrfTokenMiddleware;
 use App\Http\Responses\RenderHttpErrorResponse;
@@ -61,6 +62,8 @@ $application = Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->prepend(SetStrictTransportSecurityMiddleware::class);
+
         $middleware->alias([
             'permission' => EnsureUserHasPermissionMiddleware::class,
         ]);
