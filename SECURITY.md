@@ -21,7 +21,7 @@ Signaculum has **no telemetry**. The optional “reject breached passwords” se
 
 ## Hardening expectations (operators)
 
-- Keep `OIDC_REQUIRE_PKCE` and `OIDC_REQUIRE_NONCE` at their defaults (`true`) in production.
+- Signaculum always requires S256 PKCE for authorization-code requests and a nonce for requests with the `openid` scope in production. Remove the retired `OIDC_REQUIRE_PKCE` and `OIDC_REQUIRE_NONCE` variables from deployments. See the [deployment checklist](./docs/runbooks/deploy.md#laravel-cloud-variables-to-remove).
 - Serve the issuer over HTTPS; set `APP_URL` / `OIDC_ISSUER` without a trailing slash and keep them stable.
 - Back up `APP_KEY`, Passport keys and the database — see [Key rotation and backup](./docs/key-rotation-and-backup.md).
 - Register redirect and post-logout URIs with exact match only; never wildcards.
