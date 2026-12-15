@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Services\ResourceIndicatorService;
 use Closure;
 use Illuminate\Cache\DatabaseStore;
 use Illuminate\Http\Request;
@@ -40,9 +41,16 @@ final class ConsumeOidcConsentMiddleware
             || ! $claimStore instanceof DatabaseStore
             || $claimStore->lock('oidc:consent:'.hash('sha256', $authToken), $expiresAt - $now)->get() !== true
             || $expiresAt <= now()->getTimestamp()) {
-            $session->forget(['authToken', 'authRequest']);
+            $session->forget(['authToken', 'authRequest', ResourceIndicatorService::CONSENT_SESSION_KEY]);
 
             throw InvalidAuthTokenException::different();
+        }
+
+        $resourceConsent = $session->pull(ResourceIndicatorService::CONSENT_SESSION_KEY);
+
+        if (is_array($resourceConsent) && ($resourceConsent['auth_token'] ?? null) === $authToken
+            && is_string($resourceConsent['resource'] ?? null)) {
+            $request->attributes->set(ResourceIndicatorService::AUTHORIZATION_ATTRIBUTE, $resourceConsent['resource']);
         }
 
         return $next($request);

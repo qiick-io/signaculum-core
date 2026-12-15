@@ -7,6 +7,7 @@ namespace App\Oidc;
 use App\Data\AuthorizationContextData;
 use App\Data\TokenFamilyData;
 use App\Enums\TokenFamilyRootEnum;
+use App\Services\ResourceIndicatorService;
 use App\Services\TokenFamilyService;
 use DateInterval;
 use Laravel\Passport\Passport;
@@ -18,6 +19,7 @@ use League\OAuth2\Server\Exception\OAuthServerException;
 use League\OAuth2\Server\Grant\DeviceCodeGrant;
 use League\OAuth2\Server\Repositories\DeviceCodeRepositoryInterface;
 use League\OAuth2\Server\Repositories\RefreshTokenRepositoryInterface;
+use League\OAuth2\Server\ResponseTypes\DeviceCodeResponse;
 use League\OAuth2\Server\ResponseTypes\ResponseTypeInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -48,12 +50,17 @@ final class OidcDeviceCodeGrant extends DeviceCodeGrant
      */
     private ?string $redeemingDeviceCodeId = null;
 
+    private ?string $resourceIndicator = null;
+
+    private ?ServerRequestInterface $deviceAuthorizationRequest = null;
+
     public function __construct(
         DeviceCodeRepositoryInterface $deviceCodeRepository,
         RefreshTokenRepositoryInterface $refreshTokenRepository,
         DateInterval $deviceCodeTTL,
         string $verificationUri,
         private readonly TokenFamilyService $tokenFamilyService,
+        private readonly ResourceIndicatorService $resourceIndicators,
         int $retryInterval = 5,
     ) {
         parent::__construct(
@@ -63,6 +70,35 @@ final class OidcDeviceCodeGrant extends DeviceCodeGrant
             $verificationUri,
             $retryInterval,
         );
+    }
+
+    /** RFC 8707 §2.1: store the target before asking the user to approve the device. */
+    public function respondToDeviceAuthorizationRequest(ServerRequestInterface $request): DeviceCodeResponse
+    {
+        $this->deviceAuthorizationRequest = $request;
+
+        try {
+            return Passport::deviceCode()->getConnection()
+                ->transaction(fn (): DeviceCodeResponse => parent::respondToDeviceAuthorizationRequest($request));
+        } finally {
+            $this->deviceAuthorizationRequest = null;
+        }
+    }
+
+    /** @param array<ScopeEntityInterface> $scopes */
+    protected function issueDeviceCode(
+        DateInterval $deviceCodeTTL,
+        ClientEntityInterface $client,
+        string $verificationUri,
+        array $scopes = [],
+    ): DeviceCodeEntityInterface {
+        $resource = $this->deviceAuthorizationRequest === null
+            ? null
+            : $this->resourceIndicators->fromTokenRequest($this->deviceAuthorizationRequest, $client->getIdentifier());
+        $deviceCode = parent::issueDeviceCode($deviceCodeTTL, $client, $verificationUri, $scopes);
+        $this->resourceIndicators->remember(ResourceIndicatorService::DEVICE_CODES, $deviceCode->getIdentifier(), $resource);
+
+        return $deviceCode;
     }
 
     /**
@@ -75,6 +111,7 @@ final class OidcDeviceCodeGrant extends DeviceCodeGrant
         DateInterval $accessTokenTTL,
     ): ResponseTypeInterface {
         $this->redeemingDeviceCodeId = null;
+        $this->resourceIndicator = null;
         $deviceCodeId = (string) $this->getRequestParameter('device_code', $request);
 
         try {
@@ -113,6 +150,11 @@ final class OidcDeviceCodeGrant extends DeviceCodeGrant
     {
         $deviceCode = parent::validateDeviceCode($request, $client);
         $this->redeemingDeviceCodeId = $deviceCode->getIdentifier();
+        $this->resourceIndicator = $this->resourceIndicators->forExistingGrant(
+            $client->getIdentifier(),
+            $this->resourceIndicators->fromTokenRequest($request),
+            $this->resourceIndicators->resourceFor(ResourceIndicatorService::DEVICE_CODES, $deviceCode->getIdentifier()),
+        );
 
         return $deviceCode;
     }
@@ -127,6 +169,7 @@ final class OidcDeviceCodeGrant extends DeviceCodeGrant
         array $scopes = [],
     ): AccessTokenEntityInterface {
         $accessToken = parent::issueAccessToken($accessTokenTTL, $client, $userIdentifier, $scopes);
+        $this->resourceIndicators->bindAccessToken($accessToken, $this->resourceIndicator);
 
         if ($this->redeemingDeviceCodeId !== null) {
             $this->tokenFamilyService->tag(

@@ -8,6 +8,7 @@ use App\Enums\EmailTemplateTypeEnum;
 use App\Enums\OidcScopeEnum;
 use App\Enums\WebhookEventEnum;
 use App\Http\Controllers\Oidc\AuthorizationEndpointPostController;
+use App\Http\Controllers\Oidc\ResourceAuthorizationController;
 use App\Http\Middleware\AddIssuerToAuthorizationResponseMiddleware;
 use App\Http\Middleware\ConsumeOidcConsentMiddleware;
 use App\Http\Middleware\EnforceMaximumAuthenticationAgeMiddleware;
@@ -25,8 +26,10 @@ use App\Oidc\OidcClientCredentialsGrant;
 use App\Oidc\OidcDeviceCodeGrant;
 use App\Oidc\OidcDeviceCodeRepository;
 use App\Oidc\OidcRefreshTokenGrant;
+use App\Oidc\OidcRefreshTokenRepository;
 use App\Policies\ActivityPolicy;
 use App\Policies\ApplicationPolicy;
+use App\Policies\DynamicClientRegistrationPolicy;
 use App\Services\Access\AccessActiveUsersService;
 use App\Services\Access\AccessAuthorizationResponderService;
 use App\Services\Access\AccessRoleCatalogService;
@@ -47,6 +50,7 @@ use App\Services\EmailTemplateService;
 use App\Services\InstanceAdminDemotionService;
 use App\Services\InstanceSettingsSchemaService;
 use App\Services\PendingAuthorizationService;
+use App\Services\ResourceIndicatorService;
 use App\Services\SettingsActorService;
 use App\Services\SettingsRepositoryService;
 use App\Services\TokenFamilyService;
@@ -62,6 +66,7 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Events\CommandStarting;
+use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
@@ -83,6 +88,7 @@ use Laravel\Passport\Bridge\AccessTokenRepository;
 use Laravel\Passport\Bridge\AuthCodeRepository;
 use Laravel\Passport\Bridge\DeviceCodeRepository;
 use Laravel\Passport\Bridge\RefreshTokenRepository;
+use Laravel\Passport\Http\Controllers\AuthorizationController as PassportAuthorizationController;
 use Laravel\Passport\Passport;
 use Laravel\Passport\Scope;
 use League\OAuth2\Server\AuthorizationServer;
@@ -139,8 +145,12 @@ class AppServiceProvider extends ServiceProvider
         // Device authorization (RFC 8628) is enabled; Passport registers the grant and routes.
         Passport::$deviceCodeGrantEnabled = true;
 
+        $this->app->bind(PassportAuthorizationController::class, ResourceAuthorizationController::class);
+        $this->app->when(ResourceAuthorizationController::class)->needs(StatefulGuard::class)
+            ->give(fn () => Auth::guard(config('passport.guard')));
         $this->app->bind(AuthCodeRepository::class, OidcAuthCodeRepository::class);
         $this->app->bind(DeviceCodeRepository::class, OidcDeviceCodeRepository::class);
+        $this->app->bind(RefreshTokenRepository::class, OidcRefreshTokenRepository::class);
         $this->app->scoped(SettingsRepositoryService::class);
         $this->app->tag(InstanceSettingsSchemaService::class, [SettingsSchemaContract::class]);
         $this->app->bind(SettingsActorResolverContract::class, SettingsActorService::class);
@@ -327,6 +337,9 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute((int) config('oidc.rate_limits.token_per_minute', 60))
                 ->by((string) $request->ip());
         });
+
+        RateLimiter::for('oidc-registration', fn (Request $request): Limit => Limit::perMinute(DynamicClientRegistrationPolicy::ATTEMPTS_PER_MINUTE)
+            ->by((string) $request->ip()));
 
         RateLimiter::for('oidc-authorize', function (Request $request) {
             return Limit::perMinute((int) config('oidc.rate_limits.authorize_per_minute', 60))
@@ -668,6 +681,7 @@ class AppServiceProvider extends ServiceProvider
                 new DateInterval('PT10M'),
                 $this->app->make(PendingAuthorizationService::class),
                 $this->app->make(TokenFamilyService::class),
+                $this->app->make(ResourceIndicatorService::class),
             );
             $authCodeGrant->setRefreshTokenTTL(Passport::refreshTokensExpireIn());
 
@@ -676,6 +690,7 @@ class AppServiceProvider extends ServiceProvider
             $refreshTokenGrant = new OidcRefreshTokenGrant(
                 $this->app->make(RefreshTokenRepository::class),
                 $this->app->make(TokenFamilyService::class),
+                $this->app->make(ResourceIndicatorService::class),
             );
             $refreshTokenGrant->setRefreshTokenTTL(Passport::refreshTokensExpireIn());
 
@@ -686,6 +701,7 @@ class AppServiceProvider extends ServiceProvider
                 new OidcClientCredentialsGrant(
                     $this->app->make(PrincipalDirectoryContract::class),
                     new DateInterval((string) config('oidc.agent_access_token_ttl', 'PT15M')),
+                    $this->app->make(ResourceIndicatorService::class),
                 ),
                 Passport::clientCredentialsTokensExpireIn(),
             );
@@ -697,6 +713,7 @@ class AppServiceProvider extends ServiceProvider
                     new DateInterval('PT10M'),
                     route('passport.device'),
                     $this->app->make(TokenFamilyService::class),
+                    $this->app->make(ResourceIndicatorService::class),
                     5,
                 );
                 $deviceCodeGrant->setRefreshTokenTTL(Passport::refreshTokensExpireIn());
@@ -717,8 +734,22 @@ class AppServiceProvider extends ServiceProvider
                 now()->addMinutes(config()->integer('session.lifetime'))->getTimestamp(),
             );
 
+            // Passport only deserializes its own authorization request class. Tie
+            // our extension to the same single-use consent token in the session.
+            request()->session()->put(ResourceIndicatorService::CONSENT_SESSION_KEY, [
+                'auth_token' => $parameters['authToken'],
+                'resource' => request()->attributes->get(ResourceIndicatorService::AUTHORIZATION_ATTRIBUTE),
+            ]);
+
+            $client = $parameters['client'];
+            $isDynamicallyRegistered = $client instanceof Client && $client->dynamicRegistration()->exists();
+            $redirectUri = $isDynamicallyRegistered ? request()->input('redirect_uri', $client->redirect_uris[0] ?? null) : null;
+
             return Inertia::render('oauth/authorize', [
-                'clientName' => $parameters['client']->name,
+                'clientName' => $client->name,
+                'isDynamicallyRegistered' => $isDynamicallyRegistered,
+                'redirectHost' => is_string($redirectUri) ? parse_url($redirectUri, PHP_URL_HOST) : null,
+                'resource' => request()->attributes->get(ResourceIndicatorService::AUTHORIZATION_ATTRIBUTE),
                 'scopes' => array_map(fn (Scope $scope): array => [
                     'id' => $scope->id,
                     'description' => $scope->description,
@@ -742,6 +773,7 @@ class AppServiceProvider extends ServiceProvider
 
             return Inertia::render('oauth/device/authorize', [
                 'clientName' => $parameters['client']->name,
+                'resource' => request()->attributes->get(ResourceIndicatorService::AUTHORIZATION_ATTRIBUTE),
                 'scopes' => array_map(fn (Scope $scope): array => [
                     'id' => $scope->id,
                     'description' => $scope->description,

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Oidc;
 
 use App\Services\PendingAuthorizationService;
+use App\Services\ResourceIndicatorService;
 use Illuminate\Support\Facades\Date;
 use Laravel\Passport\Bridge\DeviceCodeRepository;
 use Laravel\Passport\Passport;
@@ -23,7 +24,21 @@ final class OidcDeviceCodeRepository extends DeviceCodeRepository
 {
     public function __construct(
         private readonly PendingAuthorizationService $pendingAuthorizationService,
+        private readonly ResourceIndicatorService $resourceIndicators,
     ) {}
+
+    /** Pass the matched code's resource to the device consent page. */
+    public function getDeviceCodeEntityByUserCode(string $userCode): ?DeviceCodeEntityInterface
+    {
+        $deviceCode = parent::getDeviceCodeEntityByUserCode($userCode);
+
+        if ($deviceCode !== null) {
+            request()->attributes->set(ResourceIndicatorService::AUTHORIZATION_ATTRIBUTE,
+                $this->resourceIndicators->resourceFor(ResourceIndicatorService::DEVICE_CODES, $deviceCode->getIdentifier()));
+        }
+
+        return $deviceCode;
+    }
 
     /**
      * @throws OAuthServerException when the code was already approved or denied: a

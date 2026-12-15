@@ -23,8 +23,7 @@ use SensitiveParameter;
  *
  * - header `typ` is `at+jwt` (RFC 9068 §2.1);
  * - `iss`, `exp`, `aud`, `sub`, `client_id`, `iat` and `jti` are present (§2.2);
- * - `aud` is {@see self::defaultAudience()}: Signaculum supports no RFC 8707 `resource`
- *   parameter, so every token is for its own userinfo endpoint (§3, default resource);
+ * - `aud` is the RFC 8707 resource approved for the grant or the userinfo endpoint (§3);
  * - `sub` is the user's public `subject`, the one id_tokens carry, never the primary key;
  *   for client_credentials it is the client id (§2.2);
  * - `scope` is space-separated and omitted when no scope was granted (§2.2.3). `scopes`
@@ -39,14 +38,26 @@ final class OidcAccessToken extends AccessToken
 
     private CryptKeyInterface $signingKey;
 
+    private ?string $resourceIndicator = null;
+
     /**
-     * The resource every access token is issued for (RFC 9068 §3): the userinfo endpoint.
+     * The resource for a grant without an explicit RFC 8707 target (RFC 9068 §3).
      *
      * @return non-empty-string
      */
     public static function defaultAudience(): string
     {
         return config()->string('oidc.provider_issuer').'/oauth/userinfo';
+    }
+
+    public function setResourceIndicator(string $resource): void
+    {
+        $this->resourceIndicator = $resource;
+    }
+
+    public function resourceIndicator(): ?string
+    {
+        return $this->resourceIndicator;
     }
 
     public function setPrivateKey(#[SensitiveParameter] CryptKeyInterface $privateKey): void
@@ -77,7 +88,7 @@ final class OidcAccessToken extends AccessToken
             ->withHeader('typ', self::TYPE)
             ->withHeader('kid', AccessTokenKeyService::kidFor($privateKeyContents, $this->signingKey->getPassPhrase() ?? ''))
             ->issuedBy($this->nonEmpty((string) config('oidc.provider_issuer')))
-            ->permittedFor(self::defaultAudience())
+            ->permittedFor($this->nonEmpty($this->resourceIndicator ?? self::defaultAudience()))
             ->relatedTo($this->nonEmpty($this->subject($clientId)))
             ->identifiedBy($this->getIdentifier())
             ->issuedAt($issuedAt)

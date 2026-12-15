@@ -6,6 +6,8 @@ namespace App\Services;
 
 use App\Enums\OidcScopeEnum;
 use App\Enums\SigningAlgorithmEnum;
+use App\Policies\DynamicClientRegistrationPolicy;
+use Illuminate\Support\Facades\Route;
 
 /**
  * The OpenID Provider metadata (OpenID Connect Discovery 1.0 §3).
@@ -19,6 +21,7 @@ final class DiscoveryDocumentService
 {
     public function __construct(
         private readonly SigningKeyService $signingKeyService,
+        private readonly DynamicClientRegistrationPolicy $dynamicClientRegistrationPolicy,
     ) {}
 
     /**
@@ -33,6 +36,9 @@ final class DiscoveryDocumentService
             'authorization_endpoint' => $issuer.'/oauth/authorize',
             'device_authorization_endpoint' => $issuer.'/oauth/device/code',
             'token_endpoint' => $issuer.'/oauth/token',
+            ...($this->dynamicClientRegistrationPolicy->isEnabled() && Route::has('oidc.register')
+                ? ['registration_endpoint' => $issuer.'/oauth/register']
+                : []),
             'userinfo_endpoint' => $issuer.'/oauth/userinfo',
             'introspection_endpoint' => $issuer.'/oauth/introspect',
             'revocation_endpoint' => $issuer.'/oauth/revoke',

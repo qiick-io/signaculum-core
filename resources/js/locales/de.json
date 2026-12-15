@@ -489,6 +489,9 @@
             "title": "Anwendung autorisieren",
             "description": "Prüfen Sie, worauf diese Anwendung zugreifen kann.",
             "requestingAccess": "fordert Zugriff auf Ihr Konto an.",
+            "dynamicClient": "Diese Anwendung wurde automatisch registriert.",
+            "redirectHost": "Die Anmeldung kehrt zurück zu",
+            "resourceAccess": "Diese Anwendung fordert Zugriff an auf",
             "permissionsLabel": "Angeforderte Berechtigungen",
             "approve": "Autorisieren"
         },
@@ -671,6 +674,8 @@
             "title": "Anwendungen",
             "newApplication": "Neue Anwendung",
             "searchPlaceholder": "Anwendungen suchen…",
+            "registrationOrigin": "Registrierungsursprung",
+            "currentRegistrationOrigin": "Aktuelles initiales Zugriffstoken ({{id}})",
             "sortBy": "Sortieren nach",
             "redirectUriCount_one": "{{count}} Redirect-URI",
             "redirectUriCount_other": "{{count}} Redirect-URIs",

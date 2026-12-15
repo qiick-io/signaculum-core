@@ -22,10 +22,12 @@ final class ApplicationResource extends JsonResource
     {
         /** @var Client $application */
         $application = $this->resource;
+        $application->loadMissing('dynamicRegistration');
 
         return [
             'id' => (string) $application->getKey(),
             'name' => $application->name,
+            'registration_origin' => $application->dynamicRegistration?->initial_access_token_id,
             'redirect_uris' => $application->redirect_uris ?? [],
             'post_logout_redirect_uris' => $application->post_logout_redirect_uris ?? [],
             'is_confidential' => $application->confidential(),

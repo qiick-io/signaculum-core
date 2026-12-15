@@ -6,6 +6,8 @@ namespace App\Services;
 
 use App\Data\ApplicationFilterData;
 use App\Models\Client;
+use App\Models\ClientRegistration;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 /**
@@ -23,12 +25,11 @@ final class ApplicationQueryService
      */
     public function paginate(ApplicationFilterData $filters): LengthAwarePaginator
     {
-        // Agent and service clients (#317) have their own list. Passport's personal
-        // access clients issue personal tokens and are not registered applications.
-        $query = Client::query()
-            ->where('revoked', false)
-            ->whereNull('principal_id')
-            ->whereJsonDoesntContain('grant_types', 'personal_access');
+        $query = $this->applicationsQuery()->with('dynamicRegistration');
+
+        if ($filters->registrationOrigin !== null) {
+            $query->whereRelation('dynamicRegistration', 'initial_access_token_id', $filters->registrationOrigin);
+        }
 
         if ($filters->search !== '') {
             $term = '%'.$filters->search.'%';
@@ -43,5 +44,34 @@ final class ApplicationQueryService
             ->orderByDesc('id')
             ->paginate($filters->perPage)
             ->withQueryString();
+    }
+
+    /**
+     * Origins with at least one application still available to revoke.
+     *
+     * @return list<string>
+     */
+    public function registrationOrigins(): array
+    {
+        $registrations = ClientRegistration::query()
+            ->whereIn('client_id', $this->applicationsQuery()->select('id'))
+            ->distinct()
+            ->orderBy('initial_access_token_id')
+            ->get(['initial_access_token_id']);
+
+        return array_values($registrations
+            ->map(static fn (ClientRegistration $registration): string => $registration->initial_access_token_id)
+            ->all());
+    }
+
+    /** @return Builder<Client> */
+    private function applicationsQuery(): Builder
+    {
+        // Agent and service clients have their own list. Passport's personal
+        // access clients issue personal tokens and are not registered applications.
+        return Client::query()
+            ->where('revoked', false)
+            ->whereNull('principal_id')
+            ->whereJsonDoesntContain('grant_types', 'personal_access');
     }
 }

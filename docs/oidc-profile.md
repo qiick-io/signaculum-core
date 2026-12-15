@@ -20,6 +20,7 @@ The `acr` vocabulary includes `urn:qiick:loa:pwd` and `urn:qiick:loa:mfa`. Futur
 | `/.well-known/openid-configuration` | `GET`                   | Discovery (`DiscoveryController`)                                                                                                                                                |
 | `/.well-known/jwks.json`            | `GET`                   | Public signing keys (`JwksController`), `Cache-Control: public, max-age=300`                                                                                                     |
 | `/oauth/authorize`                  | `GET`, `POST`           | Authorization request (GET or form-encoded POST, OIDC Core §3.1.2.1) + consent approve (`POST` with `auth_token`) / deny (`DELETE`); UI `resources/js/pages/oauth/authorize.tsx` |
+| `/oauth/register`                   | `POST`                  | RFC 7591 client registration when enabled                                                                                                                                        |
 | `/oauth/device`                     | `GET`                   | RFC 8628 user-code entry (`resources/js/pages/oauth/device/user-code.tsx`)                                                                                                       |
 | `/oauth/device/code`                | `POST`                  | RFC 8628 device authorization endpoint (`device_authorization_endpoint`)                                                                                                         |
 | `/oauth/device/authorize`           | `GET`, `POST`, `DELETE` | Device consent UI (`resources/js/pages/oauth/device/authorize.tsx`)                                                                                                              |
@@ -40,6 +41,7 @@ Known limitation (`/oauth/authorize` form POST): session cookies use `SameSite=L
 Returned by `DiscoveryDocumentService` (cached one hour at the HTTP layer):
 
 - `issuer`, `authorization_endpoint`, `device_authorization_endpoint`, `token_endpoint`, `userinfo_endpoint`, `introspection_endpoint`, `revocation_endpoint`, `pushed_authorization_request_endpoint`, `end_session_endpoint`, `jwks_uri`
+- `registration_endpoint` when dynamic registration is enabled and an initial access token digest is configured.
 - `introspection_endpoint_auth_methods_supported`: `client_secret_basic`, `client_secret_post` (no `none`)
 - `scopes_supported`: `openid`, `profile`, `email`, `qiick.orgs`
 - `response_types_supported`: `code`
@@ -192,6 +194,18 @@ Emitted **only** when the authorization request includes a non-empty `acr_values
 
 Person names follow OIDC Core 5.1 (approved 2026-11-06). Clients with `first_name` / `last_name` columns use `given_name` / `family_name` when present (`PersonNameData` in `qiick/laravel-oidc`).
 
+## Dynamic client registration
+
+When the operator enables registration and configures the initial access token digest, discovery advertises `registration_endpoint`. Send an initial bearer token and JSON to `POST /oauth/register`. The endpoint accepts `client_name`, `redirect_uris`, `token_endpoint_auth_method`, `grant_types`, `response_types` and `scope`. The default client uses `client_secret_basic` and `authorization_code`. Public clients request `none`. Use `grant_types: ["authorization_code", "refresh_token"]` to enable refresh. Registered clients use PKCE S256 and can request a subset of the provider's [standard scopes](#claims-per-scope). See [client setup](clients.md#dynamic-client-registration). [RFC 7591 §§2–3](https://www.rfc-editor.org/rfc/rfc7591.html#section-2)
+
+## Resource indicators
+
+Set `OIDC_RESOURCE_INDICATORS` to a space-separated list of exact HTTPS resource URLs and `OIDC_CLIENT_RESOURCE_INDICATORS` to a JSON object mapping each permitted client ID to its resource URLs. An external target must appear in both lists. The userinfo endpoint remains available as the default. Signaculum permits one `resource` per request and returns `invalid_target` for repeated, unavailable, malformed or mismatched values. [RFC 8707 §2](https://www.rfc-editor.org/rfc/rfc8707.html#section-2)
+
+- Include `resource` at authorization or PAR for authorization-code grants. The consent screen shows the exact resource. An active access token can supply existing consent for the same client, resource, and scopes. Code exchange and refresh inherit the grant's audience. A request that repeats the resource must match the granted URI exactly.
+- Include `resource` when requesting the device code. The decision screen shows the target and token exchange and refresh inherit it. Client-credentials requests select their target at the token endpoint.
+- Resource-targeted access tokens carry the selected URI as their single audience. Introspection reports it while that target is allowed for the client. Removing a target from either allowlist makes introspection inactive and prevents refresh tokens from minting access for that target. The userinfo endpoint accepts its own audience.
+
 ## Token lifetimes
 
 | Token           | Config / env                                        | Default          | Notes                                                                                                             |
@@ -231,8 +245,8 @@ Access token (RFC 9068 JWT profile, signed RS256 with the Passport key):
 - Header `typ=at+jwt` (§2.1) and `kid` = the RFC 7638 thumbprint of the Passport public key, which the JWKS publishes
 - Claims (§2.2): `iss`, `aud` = `<issuer>/oauth/userinfo`, `sub` (the same public subject UUID as the `id_token`; the client id for client credentials), `client_id`, `scope` (space-separated, omitted when no scope was granted, §2.2.3), `iat`, `nbf`, `exp`, `jti`. The legacy `scopes` JSON array is deprecated under the [stability policy](#stability)
 - Subject namespaces: user subjects and client ids are both UUIDs from separate tables. Issuance refuses a token when a client id is also a user subject, soft-deleted users included (or the reverse), so a consumer keying by (`iss`, `sub`) never confuses a person with a machine, even after an import with explicit ids
-- `aud` is always the userinfo endpoint, Signaculum's only resource: RFC 8707 resource indicators are not supported, so a `resource` parameter has no effect. `auth_time`, `acr` and `amr` are not in the access token (they are in the `id_token`)
-- Every endpoint that accepts an access token (userinfo, introspection, revocation) verifies it first, on the JSON as signed (`aud` a string or an array of strings, NumericDate `exp` / `iat` / `nbf`) (`AccessTokenVerifierService`): `typ` `at+jwt` or `application/at+jwt` (case-insensitive), the Passport RS256 signature, `iss`, `aud` (a list of strings containing the userinfo endpoint), `exp` (required), `iat`, `sub` and `client_id`. The `jti` row must belong to the signed `client_id`, and `sub` must be that row's user subject (or the client id). Userinfo also refuses a revoked row or an expired row (§4)
+- `aud` is the [resource indicator](#resource-indicators) chosen for the grant. Grants without an explicit resource retain the userinfo endpoint as their audience. `auth_time`, `acr` and `amr` are ID token claims.
+- Every endpoint that accepts an access token (userinfo, introspection, revocation) verifies it first, on the JSON as signed (`aud` a string or an array of strings, NumericDate `exp` / `iat` / `nbf`) (`AccessTokenVerifierService`): `typ` `at+jwt` or `application/at+jwt` (case-insensitive), the Passport RS256 signature, `iss`, [`aud`](#resource-indicators) (compared with the audience stored for the token), `exp` (required), `iat`, `sub` and `client_id`. The `jti` row must belong to the signed `client_id`, and `sub` must be that row's user subject (or the client id). Userinfo also refuses a revoked row or an expired row (§4)
 - **Upgrade:** access tokens issued before this change (Passport's `typ=JWT`, `aud` = client id, `sub` = internal user id) stop working at userinfo and introspect as `{"active": false}`. Clients get a new token by refreshing (refresh tokens are unchanged). Revoking an old token still works when it has exactly the old shape (`typ` `JWT`, `aud` the client id as one string, no `iss` or `client_id`): it is verified by its Passport signature and its `aud`, and revokes the access and refresh token pair. After a Passport key rotation, revoke through the refresh token
 
 Client credentials exchange:

@@ -89,6 +89,40 @@ it('refuses a key scoped to another resource on the applications read endpoints'
         ->assertJsonPath('scope', 'applications:read');
 });
 
+it('lists applications by an exact registration origin and keeps the filter on the next page', function (): void {
+    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::ApplicationsRead->value]);
+    $origin = str_repeat('a', 64);
+    $first = namedOidcClient('Alpha registered app');
+    $second = namedOidcClient('Beta registered app');
+    $other = namedOidcClient('A different origin');
+    $manual = namedOidcClient('A manual application');
+
+    foreach ([$first, $second] as $client) {
+        $client->dynamicRegistration()->forceCreate(['initial_access_token_id' => $origin]);
+    }
+
+    $other->dynamicRegistration()->forceCreate(['initial_access_token_id' => str_repeat('b', 64)]);
+
+    $url = '/api/v1/applications?sort=name&direction=asc&per_page=1&registration_origin='.$origin;
+    $response = $this->withToken($plain)->getJson($url)
+        ->assertOk()
+        ->assertJsonPath('meta.total', 2)
+        ->assertJsonPath('data.0.id', $first->getKey())
+        ->assertJsonPath('data.0.registration_origin', $origin);
+
+    expect($response->headers->get('Link'))->toContain('registration_origin='.$origin, 'rel="next"');
+
+    $this->getJson($url.'&page=2')
+        ->assertOk()
+        ->assertJsonPath('data.0.id', $second->getKey());
+    $this->getJson('/api/v1/applications/'.$manual->getKey())
+        ->assertOk()
+        ->assertJsonPath('data.registration_origin', null);
+    $this->getJson('/api/v1/applications?registration_origin=invalid')
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('registration_origin');
+});
+
 it('refuses a malformed create payload field by field', function (array $payload, array $invalidFields): void {
     ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::ApplicationsWrite->value]);
 

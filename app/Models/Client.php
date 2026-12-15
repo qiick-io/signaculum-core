@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Oidc\OidcAccessToken;
+use App\Services\ResourceIndicatorService;
 use App\Traits\LogsApplicationActivityTrait;
 use App\Traits\RejectsInvalidUuidRouteKeysTrait;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Laravel\Passport\Client as PassportClient;
 use Laravel\Passport\Scope;
 use Spatie\Activitylog\Support\LogOptions;
@@ -67,7 +70,9 @@ class Client extends PassportClient
      */
     public function skipsAuthorization(Authenticatable $user, array $scopes): bool
     {
-        return (bool) $this->is_first_party;
+        $resource = request()->attributes->get(ResourceIndicatorService::AUTHORIZATION_ATTRIBUTE);
+
+        return $this->is_first_party && ($resource === null || $resource === OidcAccessToken::defaultAudience());
     }
 
     /**
@@ -77,6 +82,24 @@ class Client extends PassportClient
     public function requiresPushedAuthorizationRequests(): bool
     {
         return (bool) $this->is_pushed_authorization_required;
+    }
+
+    /** Enforce the registration's scope ceiling when Passport finalizes a grant. */
+    public function hasScope(string $scope): bool
+    {
+        if (! $this->relationLoaded('dynamicRegistration')) {
+            $this->setRelation('dynamicRegistration', $this->dynamicRegistration()->first());
+        }
+
+        $registration = $this->getRelation('dynamicRegistration');
+
+        return parent::hasScope($scope) && (! $registration instanceof ClientRegistration || $registration->scopes === null || in_array($scope, $registration->scopes, true));
+    }
+
+    /** @return HasOne<ClientRegistration, $this> */
+    public function dynamicRegistration(): HasOne
+    {
+        return $this->hasOne(ClientRegistration::class);
     }
 
     /**

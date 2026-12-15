@@ -22,6 +22,7 @@ final class ApplicationResource extends JsonResource
      * @return array{
      *     id: string,
      *     name: string,
+     *     registration_origin: string|null,
      *     redirect_uris: list<string>,
      *     post_logout_redirect_uris: list<string>,
      *     is_confidential: bool,
@@ -52,6 +53,7 @@ final class ApplicationResource extends JsonResource
         return [
             'id' => $clientId,
             'name' => $application->name,
+            'registration_origin' => $application->dynamicRegistration?->initial_access_token_id,
             'redirect_uris' => $application->redirect_uris ?? [],
             'post_logout_redirect_uris' => $application->post_logout_redirect_uris ?? [],
             'is_confidential' => $application->confidential(),

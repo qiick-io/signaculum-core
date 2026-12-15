@@ -36,7 +36,8 @@ final class OidcAccessTokenValidator implements AuthorizationValidatorInterface
 
         $record = $this->accessTokenVerifierService->verify($jwt);
 
-        if ($record === null || $record->revoked) {
+        if ($record === null || $record->revoked
+            || ! in_array($record->getAttribute('resource_indicator'), [null, OidcAccessToken::defaultAudience()], true)) {
             throw OAuthServerException::accessDenied('Access token could not be verified');
         }
 

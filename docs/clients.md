@@ -25,6 +25,14 @@ On create, Signaculum shows the **client id** and **client secret** once. Store 
 
 The drawer also shows the discovery URL and a ready-to-run `oidc:configure` example for [`qiick/laravel-oidc`](https://github.com/qiick-io/laravel-oidc).
 
+## Dynamic client registration
+
+An operator can enable RFC 7591 registration with `OIDC_DYNAMIC_CLIENT_REGISTRATION_ENABLED=true`. Generate a random initial access token with at least 256 bits of entropy. Give the token only to clients authorized to register, and set `OIDC_INITIAL_ACCESS_TOKEN_SHA256` to the lowercase SHA-256 digest of the exact token bytes. Rebuild cached configuration and routes after changing these settings.
+
+Authorized clients send the initial token as `Authorization: Bearer …` to the `registration_endpoint` from discovery. Successful and failed requests share a limit of ten requests per minute per address. Lifetime registrations are unrestricted. The response includes a new client ID and, for confidential applications, the client secret. Store the secret before closing the response. See the [registration profile](oidc-profile.md#dynamic-client-registration) for the available metadata.
+
+For incident response, open **Admin → Applications → Filters → Registration origin**. The credential currently configured is labelled **Current initial access token**. Record its origin fingerprint from an application before rotating the credential. After rotation, select the same origin and revoke the affected applications. The Admin API includes the fingerprint as `registration_origin` and accepts that field as an exact-match list filter. If you retained only the former token digest, recover its fingerprint locally by taking the lowercase SHA-256 of `signaculum-dcr:` followed by that digest. Consent identifies automatically registered clients and shows their redirect host.
+
 ## Protocol expectations
 
 - **Authorization code + PKCE S256** for interactive SSO (required for every client, including confidential).

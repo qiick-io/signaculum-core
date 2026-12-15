@@ -99,6 +99,7 @@ divergence from the app-ui baseline: the identity provider gates its own resourc
 - `POST /api/v1/applications/{id}/rotate-secret`
 
 Lists accept `page`, `per_page` (max 100), and where noted `search` / `sort` / `direction`.
+`GET /api/v1/applications` accepts `registration_origin` as an exact-match filter for the 64-character lowercase hexadecimal fingerprint returned in application responses. Manually registered applications have a `null` fingerprint.
 The paginated lists (users, organisations, applications) also send an RFC 8288 `Link` header
 (`first`, `prev`, `next`, `last`) with the same pages as the body's `links`. Its URLs are built on
 `APP_URL`, never on the request's host, and keep only the list's own filters and `per_page`.
