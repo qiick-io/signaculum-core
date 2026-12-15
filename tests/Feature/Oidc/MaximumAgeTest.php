@@ -64,12 +64,11 @@ test('prompt=login with max_age=0 accepts the login for this authorization after
     'guest' => false,
 ]);
 
-test('a different authorization request still enforces max_age after the login redirect', function () {
+test('a different authorization request still requires a fresh login after the previous login redirect', function (array $parameters) {
     Date::setTestNow('2026-11-05 10:00:00');
     $credentials = ['email' => 'ada@example.test', 'password' => 'password'];
     $this->post('/login', $credentials)->assertRedirect();
 
-    $parameters = ['prompt' => 'login', 'max_age' => '0'];
     $this->get(authorizeUrl($this->client, $this->pkce['challenge'], $parameters))->assertRedirect('/login');
     $this->post('/login', $credentials)->assertRedirect();
 
@@ -78,7 +77,10 @@ test('a different authorization request still enforces max_age after the login r
         ->assertRedirect('/login');
 
     $this->assertGuest();
-});
+})->with([
+    'prompt with max_age' => [['prompt' => 'login', 'max_age' => '0']],
+    'prompt alone' => [['prompt' => 'login']],
+]);
 
 test('prompt=login re-authentication does not fan out back-channel logout', function () {
     Queue::fake();

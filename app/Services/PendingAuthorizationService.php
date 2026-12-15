@@ -123,7 +123,8 @@ final class PendingAuthorizationService
 
     /**
      * Record `auth_time` and let the immediate authorization redirect use the
-     * interactive login that Passport requested (OIDC Core §3.1.2.1).
+     * interactive login that the pending request required, including organisation
+     * MFA step-up (OIDC Core §3.1.2.1).
      */
     public function recordAuthentication(bool $isInteractive): void
     {
@@ -138,7 +139,6 @@ final class PendingAuthorizationService
 
         if (
             $isInteractive
-            && $session->get('promptedForLogin') === true
             && is_string($intendedUrl)
             && str_starts_with($intendedUrl, url('/oauth/authorize').'?')
         ) {
