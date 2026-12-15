@@ -46,7 +46,7 @@ final class AddIssuerToAuthorizationResponseMiddleware
 
         $locationWithIssuer = $this->locationWithIssuer(
             $location,
-            (string) config('oidc.issuer'),
+            (string) config('oidc.provider_issuer'),
         );
 
         if ($locationWithIssuer !== $location) {

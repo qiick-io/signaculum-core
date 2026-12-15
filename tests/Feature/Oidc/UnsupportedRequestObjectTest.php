@@ -32,7 +32,7 @@ test('an authorization request with request is rejected as request_not_supported
 
     expect($query['error'])->toBe('request_not_supported')
         ->and($query['state'])->toBe('state-123')
-        ->and($query['iss'])->toBe((string) config('oidc.issuer'))
+        ->and($query['iss'])->toBe((string) config('oidc.provider_issuer'))
         ->and($query)->not->toHaveKey('code');
 });
 
@@ -47,7 +47,7 @@ test('an authorization request with request_uri is rejected as request_uri_not_s
 
     expect($query['error'])->toBe('request_uri_not_supported')
         ->and($query['state'])->toBe('state-123')
-        ->and($query['iss'])->toBe((string) config('oidc.issuer'))
+        ->and($query['iss'])->toBe((string) config('oidc.provider_issuer'))
         ->and($query)->not->toHaveKey('code');
 });
 
@@ -62,7 +62,7 @@ test('a matched loopback error redirect uses the requested port and returns stat
     expect(redirectQuery($response->headers->get('Location'), $redirectUri.'&'))->toMatchArray([
         'error' => 'request_uri_not_supported',
         'state' => 'state-123',
-        'iss' => (string) config('oidc.issuer'),
+        'iss' => (string) config('oidc.provider_issuer'),
     ]);
 });
 

@@ -57,7 +57,7 @@ final class AccessTokenVerifierService
             return null;
         }
 
-        $issuer = (string) config('oidc.issuer');
+        $issuer = (string) config('oidc.provider_issuer');
 
         if ($issuer === '') {
             throw new LogicException('The OIDC issuer must be configured.');

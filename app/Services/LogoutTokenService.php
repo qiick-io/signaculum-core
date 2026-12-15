@@ -45,7 +45,7 @@ final class LogoutTokenService
         $tokenBuilder = $jwtConfiguration->builder(ChainedFormatter::withUnixTimestampDates())
             ->withHeader('kid', $signingKey->kid)
             ->withHeader('typ', self::TOKEN_TYPE)
-            ->issuedBy($this->nonEmpty((string) config('oidc.issuer')))
+            ->issuedBy($this->nonEmpty((string) config('oidc.provider_issuer')))
             ->permittedFor($this->nonEmpty($logoutTokenRequest->clientId))
             ->issuedAt($issuedAt)
             ->expiresAt($issuedAt->modify('+'.$ttl.' seconds'))

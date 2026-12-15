@@ -12,7 +12,7 @@ use Lcobucci\JWT\Encoding\JoseEncoder;
 use Lcobucci\JWT\Token\Parser;
 
 beforeEach(function () {
-    config(['oidc.issuer' => 'https://id.example.test']);
+    config(['oidc.provider_issuer' => 'https://id.example.test']);
 
     $this->user = User::factory()->create(['email' => 'ada@example.test']);
     $this->client = createOidcClient();
@@ -68,7 +68,7 @@ test('the logout_token carries the required claims and typ', function () {
         $claims = $token->claims();
         $rawPayload = json_decode(base64_decode(strtr(explode('.', $logoutToken)[1], '-_', '+/')), true);
 
-        expect($token->headers()->get('typ'))->toBe(LogoutTokenService::TOKEN_TYPE)
+        expect($token->headers()->get('typ'))->toBe('logout+jwt')
             ->and($token->headers()->get('alg'))->toBe('RS256')
             ->and($claims->get('iss'))->toBe('https://id.example.test')
             ->and($claims->get('aud'))->toBe([$this->client->getKey()])

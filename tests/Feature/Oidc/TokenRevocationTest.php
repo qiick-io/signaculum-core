@@ -8,7 +8,7 @@ use Laravel\Passport\ClientRepository;
 use Laravel\Passport\Passport;
 
 beforeEach(function () {
-    config(['oidc.issuer' => 'https://id.example.test']);
+    config(['oidc.provider_issuer' => 'https://id.example.test']);
 
     $this->user = User::factory()->create(['email' => 'ada@example.test']);
     $this->client = createOidcClient();

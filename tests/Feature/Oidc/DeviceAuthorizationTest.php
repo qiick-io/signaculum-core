@@ -17,7 +17,7 @@ use Laravel\Passport\Passport;
  * RFC 8628 device authorization grant (#64).
  */
 test('discovery advertises the device authorization endpoint and grant', function () {
-    config(['oidc.issuer' => 'https://id.example.test']);
+    config(['oidc.provider_issuer' => 'https://id.example.test']);
 
     $this->get('/.well-known/openid-configuration')
         ->assertOk()
@@ -115,7 +115,7 @@ test('admin can opt an application into device authorization', function () {
 });
 
 test('approved device grant with openid returns an id_token from the approving session', function () {
-    config(['oidc.issuer' => 'https://id.example.test']);
+    config(['oidc.provider_issuer' => 'https://id.example.test']);
 
     $client = deviceAuthorizationClient();
     $user = User::factory()->create(['email' => 'device@example.test']);

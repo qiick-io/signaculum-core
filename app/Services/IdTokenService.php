@@ -53,7 +53,7 @@ final class IdTokenService
 
         $tokenBuilder = $jwtConfiguration->builder(ChainedFormatter::withUnixTimestampDates())
             ->withHeader('kid', $signingKey->kid)
-            ->issuedBy($this->nonEmpty((string) config('oidc.issuer')))
+            ->issuedBy($this->nonEmpty((string) config('oidc.provider_issuer')))
             ->relatedTo($this->nonEmpty($idTokenRequest->user->subject))
             ->permittedFor($this->nonEmpty($idTokenRequest->clientId))
             ->issuedAt($issuedAt)

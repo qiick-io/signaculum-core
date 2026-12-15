@@ -22,7 +22,7 @@ use Spatie\Activitylog\Models\Activity;
  * suspended at once with every token, also when their owner is offboarded or erased.
  */
 beforeEach(function (): void {
-    config(['oidc.issuer' => 'https://id.example.test']);
+    config(['oidc.provider_issuer' => 'https://id.example.test']);
 });
 
 /**

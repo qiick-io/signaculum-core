@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Route;
  * carries `iss`, identical to discovery's `issuer`.
  */
 beforeEach(function (): void {
-    config(['oidc.issuer' => 'https://id.example.test']);
+    config(['oidc.provider_issuer' => 'https://id.example.test']);
 
     $this->client = createOidcClient();
     $this->pkce = pkcePair();

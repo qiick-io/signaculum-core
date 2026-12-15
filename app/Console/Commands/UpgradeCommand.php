@@ -168,7 +168,7 @@ final class UpgradeCommand extends Command
             return self::FAILURE;
         }
 
-        foreach (['audit:check', 'audit:seal', 'audit:verify', 'settings:check', 'settings:reencrypt', 'settings:verify', 'outbound:reencrypt'] as $command) {
+        foreach (['audit:check', 'audit:seal', 'audit:verify', 'settings:check', 'settings:reencrypt', 'settings:verify', 'outbound:reencrypt', 'oidc:check'] as $command) {
             $result = $this->call($command);
 
             if ($result !== self::SUCCESS) {

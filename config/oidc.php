@@ -14,7 +14,16 @@ return [
      * Issuer identifier (OIDC Core §2, Discovery §3): an https URL without a trailing
      * slash. It must stay stable: clients key their user identities on (iss, sub).
      */
-    'issuer' => rtrim((string) env('OIDC_ISSUER', env('APP_URL', 'http://localhost')), '/'),
+    'provider_issuer' => rtrim((string) env('OIDC_ISSUER', env('APP_URL', 'http://localhost')), '/'),
+
+    // The relying-party package owns these keys. Its routes stay off until
+    // the upstream broker can configure a provider and manage account links.
+    'issuer' => null,
+    'client_id' => null,
+    'client_secret' => null,
+    'routes' => ['enabled' => false],
+    'migrations' => ['load' => true],
+    'users' => ['active_column' => 'is_active'],
 
     /*
      * Lifetime of an id_token in seconds. Clients validate it once, at login.

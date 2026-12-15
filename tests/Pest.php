@@ -385,7 +385,7 @@ function mintSignedHint(User $user, string $audience, array $claimOverrides = []
 
     $issuedAt = new DateTimeImmutable('@'.time());
     $claims = array_merge([
-        'iss' => (string) config('oidc.issuer', 'https://id.example.test'),
+        'iss' => (string) config('oidc.provider_issuer', 'https://id.example.test'),
         'sub' => $user->subject,
         'aud' => $audience,
         'exp' => $issuedAt->modify('+120 seconds'),

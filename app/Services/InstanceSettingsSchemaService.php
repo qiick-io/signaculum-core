@@ -33,6 +33,16 @@ final readonly class InstanceSettingsSchemaService implements SettingsSchemaCont
             Definition::bool(SettingsRepositoryService::MCP_CIMD_ALLOWED)->default(true),
             Definition::string(LdapSettingsService::BIND_PASSWORD_KEY)->secret(),
             Definition::string(SetupTokenService::SETTING_KEY)->in(SetupTokenService::SETTINGS_GROUP)->secret(),
+            ...array_map(
+                static fn (string $key): Definition => Definition::bool($key)->in(UpstreamOidcSettingsService::GROUP)->default(false),
+                [
+                    UpstreamOidcSettingsService::ENABLED,
+                    UpstreamOidcSettingsService::PROVISION_USERS,
+                    UpstreamOidcSettingsService::AUTO_LINK,
+                    UpstreamOidcSettingsService::SSO_ONLY,
+                    UpstreamOidcSettingsService::FRONT_CHANNEL_LOGOUT,
+                ],
+            ),
         ];
     }
 }

@@ -8,11 +8,14 @@ use App\Models\OrganisationMembership;
 use App\Models\User;
 use App\Services\Access\OrganisationPerimeterService;
 use Illuminate\Support\Facades\Date;
+use Qiick\Oidc\Export\OidcExporter;
 
 /**
  * Build a GDPR-style JSON export of the signed-in user's account data.
  *
  * Never includes password hashes, remember tokens, or two-factor secrets.
+ *
+ * @phpstan-import-type ExportStore from OidcExporter
  */
 final class AccountExportService
 {
@@ -20,6 +23,7 @@ final class AccountExportService
         private readonly BrowserSessionService $browserSessionService,
         private readonly ConnectedApplicationService $connectedApplicationService,
         private readonly OrganisationPerimeterService $perimeter,
+        private readonly OidcExporter $oidcExporter,
     ) {}
 
     /**
@@ -28,7 +32,8 @@ final class AccountExportService
      *     profile: array{subject: string|null, email: string|null, email_verified_at: string|null, first_name: string|null, last_name: string|null, locale: string|null, is_instance_admin: bool, created_at: string|null},
      *     organisations: list<array{id: string, name: string, slug: string, roles: list<string>}>,
      *     sessions: list<array{public_id: string, ip_address: string|null, browser: string, platform: string, is_current_device: bool, last_active_at: string}>,
-     *     connected_applications: list<array{client_id: string, name: string, scopes: list<string>, first_authorized_at: string, last_authorized_at: string}>
+     *     connected_applications: list<array{client_id: string, name: string, scopes: list<string>, first_authorized_at: string, last_authorized_at: string}>,
+     *     upstream_oidc: array{user_identities: ExportStore, oidc_logout_revocations: ExportStore}
      * }
      */
     public function exportFor(User $user, string $currentSessionId): array
@@ -99,6 +104,7 @@ final class AccountExportService
             'organisations' => $organisations,
             'sessions' => $sessions,
             'connected_applications' => $connectedApplications,
+            'upstream_oidc' => $this->oidcExporter->export((string) $user->getKey(), $user->subject),
         ];
     }
 }

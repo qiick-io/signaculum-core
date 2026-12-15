@@ -39,7 +39,7 @@ final class ResolveFrontChannelLogoutUrlsAction
         }
 
         $iframeUrls = [];
-        $issuer = rtrim((string) config('oidc.issuer'), '/');
+        $issuer = rtrim((string) config('oidc.provider_issuer'), '/');
 
         foreach ($query->get() as $clientSession) {
             $client = $clientSession->client;

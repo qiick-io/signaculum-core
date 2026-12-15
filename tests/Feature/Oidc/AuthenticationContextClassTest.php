@@ -14,7 +14,7 @@ use PragmaRX\Google2FA\Google2FA;
  * OIDC `acr` is emitted only when requested, as urn:qiick:loa:pwd or urn:qiick:loa:mfa.
  */
 beforeEach(function (): void {
-    config(['oidc.issuer' => 'https://id.example.test']);
+    config(['oidc.provider_issuer' => 'https://id.example.test']);
 
     $this->user = User::factory()->create(['email' => 'ada@example.test']);
     $this->client = createOidcClient();

@@ -69,7 +69,7 @@ test('approving after a form post authorization request returns a code and state
 
     expect($query)->toHaveKey('code')
         ->and($query['state'])->toBe('state-123')
-        ->and($query['iss'])->toBe((string) config('oidc.issuer'));
+        ->and($query['iss'])->toBe((string) config('oidc.provider_issuer'));
 });
 
 test('consent approval after get authorize still returns a code', function () {
