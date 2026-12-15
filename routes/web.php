@@ -16,6 +16,7 @@ use App\Http\Controllers\OrganisationInvitationController;
 use App\Http\Controllers\OrganisationMemberController;
 use App\Http\Controllers\OrganisationSettingsController;
 use App\Http\Controllers\StopImpersonationController;
+use App\Http\Middleware\RedirectEmailCodeDuringOrganisationStepUpMiddleware;
 use App\Services\OrganisationBrandingService;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Support\Facades\Route;
@@ -32,7 +33,7 @@ Route::prefix('setup')->name('setup.')->middleware('throttle:first-run-setup')->
     Route::post('/', [SetupController::class, 'store'])->name('store');
 });
 
-Route::middleware('guest')->group(function (): void {
+Route::middleware(['guest', RedirectEmailCodeDuringOrganisationStepUpMiddleware::class])->group(function (): void {
     Route::get('login/email-code', [EmailLoginCodeController::class, 'create'])
         ->name('login.email-code.show');
     Route::post('login/email-code', [EmailLoginCodeController::class, 'store'])

@@ -201,7 +201,7 @@ test('web logout renders front-channel iframes when registered', function () {
     Queue::assertPushed(SendBackChannelLogoutJob::class, 1);
 });
 
-test('an instance admin can persist front-channel logout fields on an application', function () {
+test('new applications default to front-channel session identifiers and can opt out', function (array $metadata, bool $isSessionRequired) {
     $admin = User::factory()->instanceAdmin()->create();
 
     $this->actingAs($admin)
@@ -214,15 +214,19 @@ test('an instance admin can persist front-channel logout fields on an applicatio
             'is_device_authorization_enabled' => false,
             'is_pushed_authorization_required' => false,
             'frontchannel_logout_uri' => 'https://rp.example.test/frontchannel-logout',
-            'is_frontchannel_logout_session_required' => true,
+            ...$metadata,
         ])
         ->assertRedirect(route('admin.applications.index'));
 
     $client = Client::query()->where('name', 'Frontchannel App')->sole();
 
     expect($client->frontchannel_logout_uri)->toBe('https://rp.example.test/frontchannel-logout')
-        ->and($client->is_frontchannel_logout_session_required)->toBeTrue();
-});
+        ->and($client->is_frontchannel_logout_session_required)->toBe($isSessionRequired)
+        ->and($this->client->refresh()->is_frontchannel_logout_session_required)->toBeFalse();
+})->with([
+    'omitted flag' => [[], true],
+    'explicit opt-out' => [['is_frontchannel_logout_session_required' => false], false],
+]);
 
 test('front-channel logout uri must be https without a fragment', function () {
     $admin = User::factory()->instanceAdmin()->create();

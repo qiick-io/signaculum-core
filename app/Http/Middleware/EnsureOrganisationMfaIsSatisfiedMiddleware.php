@@ -24,11 +24,9 @@ use Symfony\Component\HttpFoundation\Response;
  * second factor, before finishing `/oauth/authorize` (#131) or the RFC 8628 device
  * approval flow (`/oauth/device`, `/oauth/device/authorize`) (#64).
  *
- * Enrolment alone is not enough: email-code-only (`otp`) or password-only (`pwd`)
- * sessions of enrolled users are stepped up like OIDC Core §3.1.2.1 `max_age` /
- * `prompt=login` (local re-auth, same `sid`, no back-channel fan-out). Session
- * satisfaction is `mfa`, or a passkey method (`hwk` / `swk`); `acr` stays truthful
- * and is not invented here.
+ * Sessions without `mfa` step up with a password and authenticator or a user-verified
+ * passkey. Like OIDC Core §3.1.2.1 `max_age` / `prompt=login`, this reauthenticates
+ * locally while preserving `sid` and connected sessions.
  *
  * With `prompt=none` (OIDC Core §3.1.2.1 / §3.1.2.6), an unsatisfied organisation MFA
  * requirement returns `interaction_required` to the client's redirect URI with `state`
@@ -188,7 +186,7 @@ final class EnsureOrganisationMfaIsSatisfiedMiddleware
      * Clear the local web login for a fresh second-factor proof without ending SSO
      * (same pattern as {@see EnforceMaximumAuthenticationAgeMiddleware}).
      *
-     * Flashes a toast so the login page explains why email-code alone loops (org MFA).
+     * The login page explains the MFA requirement and offers the eligible sign-in methods.
      */
     private function startOrganisationMfaStepUp(Request $request): void
     {
@@ -200,13 +198,13 @@ final class EnsureOrganisationMfaIsSatisfiedMiddleware
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        $this->oidcReauthenticationService->restoreAfterSessionRotation($preservedSid);
+        $this->oidcReauthenticationService->restoreAfterSessionRotation($preservedSid, isOrganisationMfaRequired: true);
 
         $request->session()->put('url.intended', $this->authorizationRequestUrl($request));
 
         Inertia::flash('toast', [
             'type' => 'error',
-            'message' => __('An organisation you belong to requires a second factor. Sign in with your authenticator or a passkey.'),
+            'message' => __('auth.organisation_mfa_step_up'),
         ]);
     }
 

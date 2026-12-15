@@ -199,7 +199,8 @@ jobs:
           sudo sh -c 'echo "127.0.0.1 signaculum-proxy" >> /etc/hosts'
           sudo sh -c 'echo "127.0.0.1 chrome" >> /etc/hosts'
           cd conformance-suite
-          mvn -B -DskipTests package
+          # Maven Central can rate-limit cold dependency downloads on shared runners.
+          mvn -B -DskipTests -Daether.connector.http.retryHandler.count=5 package
           docker compose \
             -f docker-compose-localtest.yml \
             -f "${SIGNACULUM_CONFORMANCE_DIR}/docker-compose.ci.yml" \

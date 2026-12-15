@@ -11,9 +11,15 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Laravel\Fortify\Events\ValidTwoFactorAuthenticationCodeProvided;
 use Laravel\Fortify\Features;
+use Laravel\Passkeys\Actions\VerifyPasskey;
 use Laravel\Passkeys\Events\PasskeyVerified;
+use Laravel\Passkeys\Http\Requests\PasskeyVerificationRequest;
 use Laravel\Passkeys\Passkey;
+use Laravel\Passkeys\Passkeys;
+use Laravel\Passkeys\Support\WebAuthn;
+use ParagonIE\ConstantTime\Base64UrlSafe;
 use PragmaRX\Google2FA\Google2FA;
+use Webauthn\PublicKeyCredential;
 
 beforeEach(function () {
     config(['oidc.provider_issuer' => 'https://id.example.test']);
@@ -67,7 +73,12 @@ test('totp challenge records pwd otp and mfa in the id_token', function () {
         'two_factor_secret' => encrypt($secret),
     ]);
 
-    $this->post('/login', ['email' => 'mfa@example.test', 'password' => 'password'])
+    $this->withSession([
+        AuthenticationContextService::SUBJECT_SESSION_KEY => (string) $user->getKey(),
+        AuthenticationContextService::SESSION_KEY => ['email_code'],
+        'login.id' => $user->getKey(),
+        'login.remember' => false,
+    ])->post('/login', ['email' => 'mfa@example.test', 'password' => 'password'])
         ->assertRedirect(route('two-factor.login'));
 
     $this->post('/two-factor-challenge', [
@@ -93,6 +104,20 @@ test('totp challenge records pwd otp and mfa in the id_token', function () {
     ]);
 });
 
+test('a failed password sign-in clears the previous email code challenge with its methods', function () {
+    $user = User::factory()->withTwoFactor()->create();
+
+    $this->withSession([
+        AuthenticationContextService::SUBJECT_SESSION_KEY => (string) $user->getKey(),
+        AuthenticationContextService::SESSION_KEY => ['email_code'],
+        'login.id' => $user->getKey(),
+        'login.remember' => false,
+    ])->post(route('login.store'), ['email' => $user->email, 'password' => 'incorrect'])
+        ->assertSessionHasErrors('email')
+        ->assertSessionMissing(AuthenticationContextService::SESSION_KEY)
+        ->assertSessionMissing('login.id');
+});
+
 test('a hardware passkey records hwk without pwd', function () {
     $this->get('/login')->assertOk();
 
@@ -115,6 +140,95 @@ test('a hardware passkey records hwk without pwd', function () {
 
     expect($claims->get('amr'))->toBe([AuthenticationMethodEnum::HardwareKey->value]);
 });
+
+test('passkey sign-in uses the current assertion user verification flag for assurance', function (string $transport, string $flags, array $methods, string $assurance) {
+    $credentialIdentifier = Base64UrlSafe::encodeUnpadded('sign-in-key');
+    $passkey = new Passkey([
+        'name' => 'Sign-in key',
+        'credential_id' => $credentialIdentifier,
+        // Enrollment metadata is deliberately independent of the current assertion.
+        'credential' => ['transports' => [$transport], 'uvInitialized' => true],
+    ]);
+    $passkey->setRelation('user', $this->user);
+
+    $this->mock(VerifyPasskey::class)->shouldReceive('__invoke')->once()->andReturn($passkey);
+    $this->getJson(route('passkey.login-options'))->assertOk();
+    $this->withSession([
+        AuthenticationContextService::SUBJECT_SESSION_KEY => (string) $this->user->getKey(),
+        AuthenticationContextService::SESSION_KEY => ['pwd', 'otp', 'mfa'],
+    ]);
+    $this->postJson(route('passkey.login'), ['credential' => [
+        'id' => $credentialIdentifier,
+        'rawId' => $credentialIdentifier,
+        'type' => 'public-key',
+        'response' => [
+            'clientDataJSON' => Base64UrlSafe::encodeUnpadded(json_encode([
+                'type' => 'webauthn.get',
+                'challenge' => Base64UrlSafe::encodeUnpadded(random_bytes(32)),
+                'origin' => config('app.url'),
+            ], JSON_THROW_ON_ERROR)),
+            'authenticatorData' => Base64UrlSafe::encodeUnpadded(str_repeat("\0", 32).$flags.str_repeat("\0", 4)),
+            'signature' => Base64UrlSafe::encodeUnpadded('signature'),
+        ],
+    ]])->assertSuccessful();
+    $this->assertAuthenticatedAs($this->user);
+
+    $code = approveAuthorization($this->client, $this->pkce['challenge'], ['acr_values' => 'urn:qiick:loa:mfa'])['code'];
+    $claims = verifiedIdToken(redeemCode($this->client, $code, $this->pkce['verifier'])->json('id_token'))->claims();
+
+    expect($claims->get('amr'))->toBe($methods)
+        ->and($claims->get('acr'))->toBe($assurance);
+})->with([
+    'hardware with user verification' => ['usb', "\x05", ['hwk', 'mfa'], 'urn:qiick:loa:mfa'],
+    'platform with user verification' => ['internal', "\x05", ['swk', 'mfa'], 'urn:qiick:loa:mfa'],
+    'hardware with user presence only' => ['usb', "\x01", ['hwk'], 'urn:qiick:loa:pwd'],
+]);
+
+test('the passkey login hook discards stale MFA for an assertion with user presence only', function () {
+    $this->actingAs($this->user);
+    $this->withSession([
+        AuthenticationContextService::SUBJECT_SESSION_KEY => (string) $this->user->getKey(),
+        AuthenticationContextService::SESSION_KEY => ['pwd', 'otp', 'mfa'],
+    ])->get(route('dashboard'))->assertOk();
+
+    $credentialIdentifier = Base64UrlSafe::encodeUnpadded('presence-only');
+    $credential = WebAuthn::fromJson(json_encode([
+        'id' => $credentialIdentifier,
+        'rawId' => $credentialIdentifier,
+        'type' => 'public-key',
+        'response' => [
+            'clientDataJSON' => Base64UrlSafe::encodeUnpadded(json_encode([
+                'type' => 'webauthn.get',
+                'challenge' => Base64UrlSafe::encodeUnpadded(random_bytes(32)),
+                'origin' => config('app.url'),
+            ], JSON_THROW_ON_ERROR)),
+            'authenticatorData' => Base64UrlSafe::encodeUnpadded(str_repeat("\0", 32)."\x01".str_repeat("\0", 4)),
+            'signature' => Base64UrlSafe::encodeUnpadded('signature'),
+        ],
+    ], JSON_THROW_ON_ERROR), PublicKeyCredential::class);
+    $request = $this->mock(PasskeyVerificationRequest::class);
+    $request->shouldReceive('credential')->once()->andReturn($credential);
+    $passkey = new Passkey(['credential' => ['transports' => ['internal'], 'uvInitialized' => true]]);
+    $passkey->setRelation('user', $this->user);
+
+    expect(Passkeys::allowsLogin($request, $passkey))->toBeTrue()
+        ->and(app(AuthenticationContextService::class)->currentMethods())->toBe(['swk'])
+        ->and(app(AuthenticationContextService::class)->sessionSatisfiesOrganisationMfa())->toBeFalse();
+});
+
+test('an authorization code saved with legacy email-code methods emits password-level assurance', function (array $storedMethods, array $emittedMethods) {
+    $this->actingAs($this->user);
+    $code = approveAuthorization($this->client, $this->pkce['challenge'], ['acr_values' => 'urn:qiick:loa:mfa'])['code'];
+
+    DB::table('oauth_auth_codes')->update(['authentication_methods' => json_encode($storedMethods, JSON_THROW_ON_ERROR)]);
+    $claims = verifiedIdToken(redeemCode($this->client, $code, $this->pkce['verifier'])->json('id_token'))->claims();
+
+    expect($claims->get('amr'))->toBe($emittedMethods)
+        ->and($claims->get('acr'))->toBe('urn:qiick:loa:pwd');
+})->with([
+    'email code only' => [['otp'], ['pwd']],
+    'email code and Fortify challenge' => [['otp', 'mfa'], ['otp']],
+]);
 
 test('methods proven for another account are not reused by a later login', function () {
     $this->get('/login')->assertOk();

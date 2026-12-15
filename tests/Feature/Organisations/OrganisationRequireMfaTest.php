@@ -251,7 +251,7 @@ test('a password plus TOTP session can finish authorization when the org require
     }
 });
 
-test('a hardware passkey session satisfies organisation MFA without inventing mfa in amr', function () {
+test('a hardware passkey session satisfies organisation MFA with user verification', function () {
     config(['oidc.provider_issuer' => 'https://id.example.test']);
 
     $owner = User::factory()->create();
@@ -276,18 +276,17 @@ test('a hardware passkey session satisfies organisation MFA without inventing mf
     $passkey->save();
 
     $this->actingAs($member);
-    session(['oidc.authentication_subject' => (string) $member->getKey(), 'oidc.authentication_methods' => [AuthenticationMethodEnum::HardwareKey->value]]);
+    session(['oidc.authentication_subject' => (string) $member->getKey(), 'oidc.authentication_methods' => [AuthenticationMethodEnum::HardwareKey->value, AuthenticationMethodEnum::MultipleFactors->value]]);
 
     $client = createOidcClient();
     $pkce = pkcePair();
     $code = approveAuthorization($client, $pkce['challenge'])['code'];
     $claims = verifiedIdToken(redeemCode($client, $code, $pkce['verifier'])->json('id_token'))->claims();
 
-    expect($claims->get('amr'))->toBe([AuthenticationMethodEnum::HardwareKey->value])
-        ->and($claims->get('amr'))->not->toContain(AuthenticationMethodEnum::MultipleFactors->value);
+    expect($claims->get('amr'))->toBe([AuthenticationMethodEnum::HardwareKey->value, AuthenticationMethodEnum::MultipleFactors->value]);
 });
 
-test('a platform passkey session satisfies organisation MFA', function () {
+test('a platform passkey session with user presence only requires organisation step-up', function () {
     $owner = User::factory()->create();
     $member = User::factory()->create();
     $organisation = createOrganisationWithOwner($owner, [
@@ -314,15 +313,7 @@ test('a platform passkey session satisfies organisation MFA', function () {
     $this->actingAs($member);
     session(['oidc.authentication_subject' => (string) $member->getKey(), 'oidc.authentication_methods' => [AuthenticationMethodEnum::SoftwareKey->value]]);
 
-    $authorization = $this->get(authorizeUrl($client, pkcePair()['challenge']));
-
-    expect(in_array($authorization->status(), [200, 302], true))->toBeTrue();
-
-    if ($authorization->status() === 302) {
-        expect($authorization->headers->get('Location'))->not->toEndWith('/login');
-    } else {
-        $authorization->assertInertia(fn (Assert $page) => $page->component('oauth/authorize'));
-    }
+    $this->get(authorizeUrl($client, pkcePair()['challenge']))->assertRedirect('/login');
 });
 
 test('organisation MFA step-up does not fan out back-channel logout', function () {
@@ -450,7 +441,7 @@ test('organisation MFA step-up shows that a second factor is required', function
         ->assertInertiaFlash('toast.type', 'error')
         ->assertInertiaFlash(
             'toast.message',
-            __('An organisation you belong to requires a second factor. Sign in with your authenticator or a passkey.'),
+            __('auth.organisation_mfa_step_up'),
         );
 });
 

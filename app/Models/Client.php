@@ -43,6 +43,9 @@ class Client extends PassportClient
     use LogsApplicationActivityTrait;
     use RejectsInvalidUuidRouteKeysTrait;
 
+    /** @var array<string, mixed> New relying parties receive the OIDC logout session identifiers. */
+    protected $attributes = ['is_frontchannel_logout_session_required' => true];
+
     /**
      * @var array<string, string>
      */

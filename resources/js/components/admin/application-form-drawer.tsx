@@ -43,7 +43,7 @@ const EMPTY_APPLICATION_FORM = {
     is_device_authorization_enabled: false,
     is_pushed_authorization_required: false,
     frontchannel_logout_uri: '',
-    is_frontchannel_logout_session_required: false,
+    is_frontchannel_logout_session_required: true,
     backchannel_logout_uri: '',
     is_backchannel_logout_session_required: false,
 };

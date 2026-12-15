@@ -41,8 +41,7 @@ final class AuthenticationContextService
 
     /**
      * Append an authentication method. When two concrete factors are present, also
-     * append `mfa` (RFC 8176). `MultipleFactors` may also be recorded directly when
-     * two proofs share one `amr` value (email OTP + TOTP are both `otp`).
+     * append `mfa` (RFC 8176). A passkey with user verification supplies both factors.
      *
      * Methods recorded for a different user are discarded first.
      */
@@ -79,9 +78,13 @@ final class AuthenticationContextService
      * External authenticators (USB / NFC / BLE / smart-card) are hardware keys; platform
      * and hybrid authenticators are software keys when no hardware transport is present.
      */
-    public function recordPasskey(Passkey $passkey, int|string $userIdentifier): void
+    public function recordPasskey(Passkey $passkey, int|string $userIdentifier, bool $isUserVerified = false): void
     {
         $this->record($this->methodForPasskey($passkey), $userIdentifier);
+
+        if ($isUserVerified) {
+            $this->record(AuthenticationMethodEnum::MultipleFactors, $userIdentifier);
+        }
     }
 
     /**
@@ -96,7 +99,7 @@ final class AuthenticationContextService
 
     /**
      * Every recorded method, whoever proved it. Private on purpose: callers read
-     * through {@see methodsFor()} or {@see amrValues()}, which check the subject.
+     * through {@see methodsFor()}, which checks the subject.
      *
      * @return list<string>
      */
@@ -136,44 +139,50 @@ final class AuthenticationContextService
             return [];
         }
 
-        return $this->storedMethodsIgnoringSubject();
+        return $this->normalizeEmailCodeMethods($this->storedMethodsIgnoringSubject());
     }
 
     /**
-     * Values for the `amr` claim: the methods recorded for the signed-in web user, or
-     * `pwd` when none were recorded for them (no login listener ran, e.g. `actingAs`,
-     * or the session's methods belong to another subject). The `pwd` floor never
-     * satisfies organisation MFA, so a missing or foreign binding fails closed.
+     * The browser's subject-bound methods, including internal markers needed at token issuance.
      *
      * @return list<string>
      */
-    public function amrValues(): array
+    public function currentMethods(): array
     {
         $userIdentifier = Auth::guard('web')->id();
 
-        $authenticationMethods = is_int($userIdentifier) || is_string($userIdentifier)
+        return is_int($userIdentifier) || is_string($userIdentifier)
             ? $this->methodsFor($userIdentifier)
             : [];
-
-        if ($authenticationMethods === []) {
-            return [AuthenticationMethodEnum::Password->value];
-        }
-
-        return $authenticationMethods;
     }
 
     /**
-     * `acr` value for the given (or current) methods when the client requested one (OIDC Core §2).
+     * Emit only verified methods, with `pwd` as the existing single-factor fallback.
+     * Codes approved before the upgrade can still carry the old email-code markers.
      *
-     * MFA (`urn:qiick:loa:mfa`) when `amr` includes `mfa`; otherwise password-only.
+     * @param  list<string>  $authenticationMethods
+     * @return list<string>
+     */
+    public function amrValues(array $authenticationMethods): array
+    {
+        $methods = array_values(array_filter(
+            $this->normalizeEmailCodeMethods($authenticationMethods),
+            fn (string $method): bool => $method !== AuthenticationMethodEnum::EmailCode->value,
+        ));
+
+        return $methods === [] ? [AuthenticationMethodEnum::Password->value] : $methods;
+    }
+
+    /**
+     * `acr` value for the emitted methods when the client requested one (OIDC Core §2).
+     *
+     * MFA (`urn:qiick:loa:mfa`) when `amr` includes `mfa`; otherwise the single-factor level.
      *
      * @param  list<string>  $authenticationMethods
      */
-    public function authenticationContextClass(array $authenticationMethods = []): AuthenticationContextClassEnum
+    public function authenticationContextClass(array $authenticationMethods): AuthenticationContextClassEnum
     {
-        $methods = $authenticationMethods !== [] ? $authenticationMethods : $this->amrValues();
-
-        if (in_array(AuthenticationMethodEnum::MultipleFactors->value, $methods, true)) {
+        if (in_array(AuthenticationMethodEnum::MultipleFactors->value, $authenticationMethods, true)) {
             return AuthenticationContextClassEnum::MultipleFactors;
         }
 
@@ -181,24 +190,34 @@ final class AuthenticationContextService
     }
 
     /**
-     * Whether this session's `amr` satisfies an organisation MFA requirement (#131).
-     *
-     * True when `amr` includes RFC 8176 `mfa`, or a passkey method (`hwk` / `swk`).
-     * Passkey-only sign-in never invents `mfa` in `amr` (so `acr` stays
-     * `urn:qiick:loa:pwd` unless two concrete factors were used), but the org gate
-     * still accepts it because enrolment treats a passkey as the second factor.
-     * Email-code-only (`otp`) and password-only (`pwd`) do not satisfy.
+     * Organisation MFA requires the same evidence as the OIDC MFA assurance class.
      */
     public function sessionSatisfiesOrganisationMfa(): bool
     {
-        $authenticationMethods = $this->amrValues();
+        return in_array(AuthenticationMethodEnum::MultipleFactors->value, $this->currentMethods(), true);
+    }
 
-        if (in_array(AuthenticationMethodEnum::MultipleFactors->value, $authenticationMethods, true)) {
-            return true;
+    /**
+     * Older email sessions began with `otp`. Only an immediately following `mfa`
+     * represented the completed Fortify challenge, whose `otp` can still be emitted.
+     *
+     * @param  list<string>  $methods
+     * @return list<string>
+     */
+    private function normalizeEmailCodeMethods(array $methods): array
+    {
+        if (($methods[0] ?? null) !== AuthenticationMethodEnum::OneTimePassword->value) {
+            return $methods;
         }
 
-        return in_array(AuthenticationMethodEnum::HardwareKey->value, $authenticationMethods, true)
-            || in_array(AuthenticationMethodEnum::SoftwareKey->value, $authenticationMethods, true);
+        $didCompleteFortifyChallenge = ($methods[1] ?? null) === AuthenticationMethodEnum::MultipleFactors->value;
+        $remainingMethods = array_values(array_diff(array_slice($methods, 1), [AuthenticationMethodEnum::MultipleFactors->value]));
+
+        return [
+            AuthenticationMethodEnum::EmailCode->value,
+            ...($didCompleteFortifyChallenge ? [AuthenticationMethodEnum::OneTimePassword->value] : []),
+            ...$remainingMethods,
+        ];
     }
 
     private function methodForPasskey(Passkey $passkey): AuthenticationMethodEnum

@@ -8,6 +8,8 @@ Issuer = `APP_URL` / `OIDC_ISSUER` without a trailing slash (`config/oidc.php`).
 
 The claim names, JSON types, and token formats documented in this profile are frozen. Changes are additive. A removal requires at least one minor release of overlap and an announcement in both the [CHANGELOG](../CHANGELOG.md) and the [upgrade guide](upgrade.md).
 
+The `acr` vocabulary includes `urn:qiick:loa:pwd` and `urn:qiick:loa:mfa`. Future assurance levels may add values. Existing values retain their meaning.
+
 - **Pending removal:** The access token's legacy `scopes` JSON array is deprecated and still emitted during the overlap. Clients reading scopes from the token should move to the RFC 9068 `scope` string, which contains space-separated scopes. The removal release has yet to be scheduled.
 - **Planned:** The OIDC `picture` claim will be an optional URL string under the `profile` scope. Signaculum currently omits it.
 
@@ -154,13 +156,17 @@ OIDC Core §5.5, in a limited form (`ClaimsRequestData`):
 
 Always emitted on the `id_token` from methods recorded at login (`AuthenticationContextService`, session key `oidc.authentication_methods`, copied onto the auth code):
 
-| Value | When                                                                                                                 |
-| ----- | -------------------------------------------------------------------------------------------------------------------- |
-| `pwd` | Password authentication (also the fallback when a signed-in session has no recorded method)                          |
-| `otp` | Fortify TOTP / recovery-code challenge, or passwordless email one-time code (instance setting; never alone as `mfa`) |
-| `hwk` | Passkey whose credential transports include a hardware channel (`usb` / `nfc` / `ble` / `smart-card`)                |
-| `swk` | Passkey without a hardware transport (platform / hybrid)                                                             |
-| `mfa` | Two or more of the concrete factors above were used in the same authentication                                       |
+| Value | When                                                                                                  |
+| ----- | ----------------------------------------------------------------------------------------------------- |
+| `pwd` | Password authentication (also the fallback when a signed-in session has no recorded method)           |
+| `otp` | Fortify TOTP or recovery-code challenge                                                               |
+| `hwk` | Passkey whose credential transports include a hardware channel (`usb` / `nfc` / `ble` / `smart-card`) |
+| `swk` | Passkey without a hardware transport (platform / hybrid)                                              |
+| `mfa` | Two independent factors, including a passkey with user verification                                   |
+
+An email sign-in code uses the `pwd` fallback and stays at single-factor assurance. A subsequent Fortify TOTP or recovery-code challenge contributes `otp` and the session retains `urn:qiick:loa:pwd`. [NIST SP 800-63B-4 §3.1.3.1](https://pages.nist.gov/800-63-4/sp800-63b.html#out-of-band-verifiers)
+
+A passkey sign-in with user verification emits `hwk` or `swk` plus `mfa`. The verification evidence comes from the signed WebAuthn assertion for this sign-in. An assertion with user presence alone contributes only `hwk` or `swk`. The current sign-in options request required user verification. [WebAuthn §7.2](https://www.w3.org/TR/webauthn-3/#sctn-verifying-assertion)
 
 A remember-me **recaller** login (session restored from the cookie, `Auth::viaRemember()`) does **not** record a fresh `pwd`: the user did not type a password on that request. Interactive password login with the "remember me" checkbox still records `pwd` as usual. When the recaller leaves the session without recorded methods, `amr` falls back to `pwd` as for any other unsigned method list.
 
@@ -169,22 +175,22 @@ A remember-me **recaller** login (session restored from the cookie, `Auth::viaRe
 An organisation owner/admin may set **Members must use two-factor authentication** (`organisations.is_mfa_required`). Before `/oauth/authorize` or an RFC 8628 device approval can complete, a member of such an organisation must:
 
 1. **Enrol** [TOTP](./two-factor-setup.md) or a passkey (otherwise redirect to Settings → Security, intended URL preserved).
-2. **Prove a second factor in this session's `amr`** (RFC 8176): `mfa`, or a passkey method (`hwk` / `swk`). Email-code-only (`otp`) or password-only (`pwd`) sessions are stepped up like `max_age` / `prompt=login` (local re-auth, same `sid`, no back-channel fan-out; login toast explains that a second factor is required), then resume authorization.
+2. **Prove MFA in this session's `amr`** (RFC 8176) with `mfa`. Single-factor sessions step up through local reauthentication with the same `sid`, then resume authorization. During step-up, sign in with a password and authenticator or a passkey with user verification. The login page explains why an email code cannot satisfy the requirement.
 
 Both the consent screen and the approving request are checked, so a requirement switched on while a consent screen is open still applies. Denying is never gated.
 
 With `prompt=none` (OIDC Core §3.1.2.1 / §3.1.2.6), an unsatisfied organisation MFA requirement returns `interaction_required` (with `state` and `iss`) **without** ending the Signaculum session or showing UI. The device flow has no `prompt` parameter, so a device approval always gets the interactive path: the code is left pending (the device keeps polling `authorization_pending`) and the user goes to enrolment or step-up and then back to `/oauth/device` code entry.
 
-Passkey-only sign-in satisfies the org gate via `hwk`/`swk` without inventing `mfa` in `amr`. `acr` stays as decided elsewhere (`urn:qiick:loa:mfa` only when `amr` includes `mfa`). Instance-wide `two_factor_required` remains a separate setting.
+User-verified passkey sign-in satisfies organisation MFA. Instance-wide `two_factor_required` remains a separate setting.
 
 #### `acr` (OIDC Core §2 / §5.1)
 
-Emitted **only** when the authorization request includes a non-empty `acr_values` parameter or a `claims` JSON object that asks for `id_token.acr`. Discovery lists `acr_values_supported`. Values (Decision 2026-11-13):
+Emitted **only** when the authorization request includes a non-empty `acr_values` parameter or a `claims` JSON object that asks for `id_token.acr`. Discovery lists `acr_values_supported`.
 
-| Value               | When                                               |
-| ------------------- | -------------------------------------------------- |
-| `urn:qiick:loa:pwd` | Password-only authentication (`amr` without `mfa`) |
-| `urn:qiick:loa:mfa` | MFA satisfied (`amr` includes `mfa`)               |
+| Value               | When                                                                                                               |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `urn:qiick:loa:pwd` | Single-factor assurance, including password or email-code sign-in and a passkey assertion with user presence alone |
+| `urn:qiick:loa:mfa` | Multi-factor assurance, including passkey sign-in with user verification (`amr` includes `mfa`)                    |
 
 Person names follow OIDC Core 5.1 (approved 2026-11-06). Clients with `first_name` / `last_name` columns use `given_name` / `family_name` when present (`PersonNameData` in `qiick/laravel-oidc`).
 
@@ -281,7 +287,7 @@ On `oauth_clients` (beside Passport's columns):
 - `backchannel_logout_uri` (nullable string): absolute HTTPS endpoint without credentials or a fragment. The outbound URL guard checks it at registration and again at delivery. Private destinations require an operator opt-in. Delivery pins the resolved address and never follows redirects.
 - `is_backchannel_logout_session_required` (boolean, default `true`): when true, the `logout_token` always carries `sid`
 - `frontchannel_logout_uri` (nullable string): absolute https URL (http only for localhost); exact value; no fragment, no user name or password. An update that leaves it (or the flag below) out keeps the stored value; only an explicit empty value clears it
-- `is_frontchannel_logout_session_required` (boolean, default `false`): when true, the iframe URL includes `iss` and `sid` (Front-Channel Logout 1.0 §2–§3)
+- `is_frontchannel_logout_session_required` (boolean, default `true` for new clients): when true, the iframe URL includes `iss` and `sid` (Front-Channel Logout 1.0 §2–§3). Existing clients keep their saved setting.
 
 ### RP-initiated logout
 

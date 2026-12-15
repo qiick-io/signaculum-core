@@ -60,6 +60,12 @@ Preserve `storage/oauth-*.key` and the database (including the `signing_keys` ta
 
 Every released version lists **Upgrade notes** under its heading in [CHANGELOG.md](../CHANGELOG.md). Read them before you upgrade.
 
+### OIDC assurance and front-channel logout
+
+Email-code sign-in now has single-factor assurance. Existing email-only sessions and pending codes use the `pwd` fallback at the next token issuance. A completed Fortify TOTP or recovery-code challenge still supplies `otp`. If an organisation requires MFA, users with single-factor sessions will be asked to sign in again using a user-verified passkey or a password with Fortify's challenge.
+
+New client registrations include `iss` and `sid` in front-channel logout by default. Existing applications keep their stored choice. For existing `qiick/laravel-oidc` applications with a front-channel logout URI, enable **Front-channel session** if it is currently off.
+
 ### qiick package release candidates
 
 The current `develop` schema upgrades in place. The migration widens webhook signing columns while retaining existing endpoints and delivery history. Audit and settings already have the required columns and indexes on this baseline. Back up the database, stop HTTP traffic, workers and the scheduler, and keep the old `APP_KEY` and any `APP_PREVIOUS_KEYS` available. Verify the backup before proceeding.
