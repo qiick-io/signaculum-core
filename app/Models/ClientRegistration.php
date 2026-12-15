@@ -10,6 +10,7 @@ use Laravel\Passport\Passport;
 /**
  * Origin and optional scope ceiling of a dynamically registered OAuth client.
  *
+ * @property string $initial_access_token_id
  * @property list<string>|null $scopes
  */
 final class ClientRegistration extends Model

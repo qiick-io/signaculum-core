@@ -33,11 +33,13 @@ final class ApplicationController extends Controller
      *
      * @var list<string>
      */
-    private const array LIST_QUERY_PARAMETERS = ['search', 'sort', 'direction', 'per_page'];
+    private const array LIST_QUERY_PARAMETERS = ['search', 'sort', 'direction', 'per_page', 'registration_origin'];
 
     public function index(Request $request, ApplicationQueryService $applicationQueryService): Response
     {
         Gate::authorize('viewAny', Client::class);
+
+        $validated = $request->validate(['registration_origin' => ApplicationFilterData::REGISTRATION_ORIGIN_RULES]);
 
         $perPage = min(
             max(1, (int) $request->integer('per_page', (int) config('api.default_per_page', 25))),
@@ -51,6 +53,7 @@ final class ApplicationController extends Controller
                 : 'created_at',
             direction: $request->query('direction') === 'asc' ? 'asc' : 'desc',
             perPage: $perPage,
+            registrationOrigin: $validated['registration_origin'] ?? null,
         );
 
         $applications = $applicationQueryService->paginate($filters);

@@ -679,6 +679,8 @@
             "title": "Applicazioni",
             "newApplication": "Nuova applicazione",
             "searchPlaceholder": "Cerca applicazioni…",
+            "registrationOrigin": "Origine della registrazione",
+            "currentRegistrationOrigin": "Token di accesso iniziale attuale ({{id}})",
             "sortBy": "Ordina per",
             "redirectUriCount_one": "{{count}} URI di redirect",
             "redirectUriCount_many": "{{count}} URI di redirect",

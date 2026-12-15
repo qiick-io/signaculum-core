@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use App\Policies\DynamicClientRegistrationPolicy;
 
 require_once __DIR__.'/BrowserSeedHelpers.php';
 
@@ -66,6 +67,35 @@ it('uses a closed mobile navigation drawer and returns focus to its toggle', fun
     $page->assertPathIs('/admin/applications');
     $browserPage->locator('[data-mobile="true"]')->waitFor(['state' => 'detached']);
     $page->assertNoJavaScriptErrors();
+})->with(['light', 'dark']);
+
+it('filters applications by registration origin and clears the filter', function (string $mode) {
+    $this->actingAs(instanceAdmin());
+    config(['oidc.registration.initial_access_token_hash' => hash('sha256', 'browser-fixture')]);
+    $origin = app(DynamicClientRegistrationPolicy::class)->initialAccessTokenId();
+    $application = createOidcClient();
+    $application->forceFill(['name' => 'Dynamically registered application'])->save();
+    $application->dynamicRegistration()->forceCreate(['initial_access_token_id' => $origin]);
+    createOidcClient();
+
+    $page = visitA11y('/admin/applications', $mode);
+    $browserPage = $page->page();
+    $browserPage->getByRole('button', ['name' => 'Filters', 'exact' => true])->press('Enter');
+    $browserPage->getByRole('option', ['name' => 'Registration origin', 'exact' => true])->press('Enter');
+    $browserPage->getByRole('option', [
+        'name' => 'Current initial access token ('.substr($origin, 0, 16).')',
+        'exact' => true,
+    ])->press('Enter');
+
+    $browserPage->getByText('Example app', exact: true)->waitFor(['state' => 'detached']);
+    $page->assertSee('Dynamically registered application')
+        ->assertQueryStringHas('registration_origin', $origin);
+
+    $browserPage->getByRole('button', [
+        'name' => 'Remove filter Registration origin: Current initial access token ('.substr($origin, 0, 16).')',
+        'exact' => true,
+    ])->press('Enter');
+    $page->assertSee('Example app')->assertNoJavaScriptErrors();
 })->with(['light', 'dark']);
 
 it('shows the current page and total pages on the narrow users list', function (string $mode, string $locale, string $label) {

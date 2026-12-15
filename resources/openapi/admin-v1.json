@@ -141,6 +141,11 @@
                         "type": "string",
                         "format": "uuid"
                     },
+                    "registration_origin": {
+                        "type": ["string", "null"],
+                        "pattern": "^[0-9a-f]{64}$",
+                        "description": "Non-secret registration origin fingerprint. Null for manually registered applications."
+                    },
                     "created_at": {
                         "type": ["string", "null"],
                         "format": "date-time"
@@ -419,6 +424,17 @@
         "/api/v1/applications": {
             "get": {
                 "summary": "List applications",
+                "parameters": [
+                    {
+                        "name": "registration_origin",
+                        "in": "query",
+                        "description": "Return applications with this exact registration origin fingerprint.",
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$"
+                        }
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "Paginated applications",

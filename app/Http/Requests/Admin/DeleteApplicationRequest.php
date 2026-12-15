@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Admin;
 
+use App\Data\ApplicationFilterData;
 use App\Models\Client;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -30,6 +31,7 @@ final class DeleteApplicationRequest extends FormRequest
     {
         return [
             'confirmation' => ['required', 'string'],
+            'registration_origin' => ApplicationFilterData::REGISTRATION_ORIGIN_RULES,
         ];
     }
 

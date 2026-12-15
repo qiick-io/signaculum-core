@@ -21,6 +21,7 @@ import { Input } from '@/components/ui/input';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search';
 import { useFilterBarVisit } from '@/hooks/use-filter-bar-visit';
+import type { FilterDefinition } from '@/lib/filter-bar';
 import AppLayout from '@/layouts/app-layout';
 import { listPerPageQuery } from '@/lib/list-per-page';
 import { normalizePaginated } from '@/lib/pagination';
@@ -43,6 +44,7 @@ function isApplicationSortField(value: string): value is ApplicationSortField {
 
 type Filters = {
     search?: string;
+    registration_origin?: string | null;
     sort?: ApplicationSortField;
     direction?: ApplicationSortDirection;
 };
@@ -54,18 +56,24 @@ type Filters = {
 export default function AdminApplicationsIndex({
     applications: applicationsProp,
     filters = {},
+    registrationOrigins,
+    currentRegistrationOrigin,
     plainTextSecret = null,
 }: {
     applications:
         | LaravelPaginated<AdminApplicationRow>
         | Paginated<AdminApplicationRow>;
     filters?: Filters;
+    registrationOrigins: string[];
+    currentRegistrationOrigin: string;
     plainTextSecret?: string | null;
 }) {
     const applications = normalizePaginated(applicationsProp);
     const { t } = useTranslation();
     const { canManageApplications } = usePage().props.auth;
     const [, copy] = useClipboard();
+    const registrationOrigin = filters.registration_origin ?? undefined;
+    const registrationOriginLabel = t('admin.applications.registrationOrigin');
 
     const [search, setSearch] = useState(filters.search ?? '');
     const [sort, setSort] = useState<ApplicationSortField>(
@@ -117,6 +125,7 @@ export default function AdminApplicationsIndex({
                 applicationsIndex.url({
                     query: {
                         search: nextSearch || undefined,
+                        registration_origin: registrationOrigin,
                         sort: nextSort,
                         direction: nextDirection,
                         per_page: listPerPageQuery(applications.per_page),
@@ -126,7 +135,7 @@ export default function AdminApplicationsIndex({
                 { preserveState: true, preserveScroll: true },
             );
         },
-        [applications.per_page, direction, search, sort],
+        [applications.per_page, direction, registrationOrigin, search, sort],
     );
 
     const openCreate = (): void => {
@@ -154,9 +163,30 @@ export default function AdminApplicationsIndex({
         setEditing(null);
     };
 
-    const hasActiveFilters = search.trim() !== '';
+    const filterDefinitions: FilterDefinition[] = [
+        {
+            key: 'registration_origin',
+            label: registrationOriginLabel,
+            type: 'select',
+            options: registrationOrigins.map((id) => ({
+                value: id,
+                label:
+                    id === currentRegistrationOrigin
+                        ? t('admin.applications.currentRegistrationOrigin', {
+                              id: id.slice(0, 16),
+                          })
+                        : id.slice(0, 16),
+            })),
+        },
+    ];
+
+    const clearFilters = (): void => {
+        setSearch('');
+        visitFilters({ search: null, registration_origin: null });
+    };
+
+    const hasActiveFilters = search.trim() !== '' || !!registrationOrigin;
     const isListEmpty = applications.data.length === 0;
-    // Empty with no search: no application yet, so the search cannot change the result.
     const isFirstUse = isListEmpty && !hasActiveFilters;
 
     const changeSort = (nextSort: DataTableSort): void => {
@@ -210,6 +240,14 @@ export default function AdminApplicationsIndex({
                         count: row.original.redirect_uris.length,
                     })}
                 />
+            ),
+        },
+        {
+            accessorKey: 'registration_origin',
+            header: registrationOriginLabel,
+            meta: { cellClassName: 'max-w-[14rem] font-mono' },
+            cell: ({ row }) => (
+                <TruncatedText text={row.original.registration_origin ?? '—'} />
             ),
         },
         {
@@ -269,6 +307,18 @@ export default function AdminApplicationsIndex({
                             searchPlaceholder={t(
                                 'admin.applications.searchPlaceholder',
                             )}
+                            filters={filterDefinitions}
+                            values={{ registration_origin: registrationOrigin }}
+                            onValuesChange={(values) =>
+                                visitFilters({
+                                    registration_origin:
+                                        typeof values.registration_origin ===
+                                        'string'
+                                            ? values.registration_origin
+                                            : null,
+                                })
+                            }
+                            onClearAll={clearFilters}
                         />
                     }
                 >
@@ -304,12 +354,7 @@ export default function AdminApplicationsIndex({
                     ) : null}
 
                     {isListEmpty && hasActiveFilters ? (
-                        <FilterBarNoResults
-                            onClearAll={() => {
-                                setSearch('');
-                                visitFilters({ search: null });
-                            }}
-                        />
+                        <FilterBarNoResults onClearAll={clearFilters} />
                     ) : isListEmpty ? (
                         <PageEmptyState
                             icon={AppWindow}
@@ -346,6 +391,7 @@ export default function AdminApplicationsIndex({
 
                 <ApplicationFormDrawer
                     editing={editing}
+                    registrationOrigin={registrationOrigin}
                     open={drawerOpen}
                     readOnly={
                         editing ? !editing.can_update : !canManageApplications

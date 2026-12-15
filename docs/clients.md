@@ -31,7 +31,7 @@ An operator can enable RFC 7591 registration with `OIDC_DYNAMIC_CLIENT_REGISTRAT
 
 Authorized clients send the initial token as `Authorization: Bearer …` to the `registration_endpoint` from discovery. Successful and failed requests share a limit of ten requests per minute per address. Lifetime registrations are unrestricted. The response includes a new client ID and, for confidential applications, the client secret. Store the secret before closing the response. See the [registration profile](oidc-profile.md#dynamic-client-registration) for the available metadata.
 
-For incident response, use `oidc_client_registrations.initial_access_token_id` to list the client IDs registered by the credential. The ID is the lowercase SHA-256 of `signaculum-dcr:` followed by the configured lowercase SHA-256 initial token digest. Rotate the initial token and revoke affected applications through **Admin → Applications**. Consent identifies automatically registered clients and shows their redirect host.
+For incident response, open **Admin → Applications → Filters → Registration origin**. The credential currently configured is labelled **Current initial access token**. Record its origin fingerprint from an application before rotating the credential. After rotation, select the same origin and revoke the affected applications. The Admin API includes the fingerprint as `registration_origin` and accepts that field as an exact-match list filter. If you retained only the former token digest, recover its fingerprint locally by taking the lowercase SHA-256 of `signaculum-dcr:` followed by that digest. Consent identifies automatically registered clients and shows their redirect host.
 
 ## Protocol expectations
 

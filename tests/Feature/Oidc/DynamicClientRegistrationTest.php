@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Policies\DynamicClientRegistrationPolicy;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
+use Inertia\Testing\AssertableInertia as Assert;
 use Lcobucci\JWT\Encoding\JoseEncoder;
 use Lcobucci\JWT\Token\Parser;
 
@@ -107,6 +108,34 @@ test('clients remain traceable to the initial access token after rotation', func
 
     expect(ClientRegistration::query()->where('initial_access_token_id', $firstTokenId)->sole()->getKey())
         ->toBe($first->json('client_id'))->not->toBe($second->json('client_id'));
+
+    createOidcClient();
+    $secondTokenId = app(DynamicClientRegistrationPolicy::class)->initialAccessTokenId();
+    $originFilter = ['registration_origin' => $firstTokenId];
+
+    $this->withoutHeader('Authorization')->actingAs(instanceAdmin())
+        ->get(route('admin.applications.index', $originFilter))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('applications.data', 1)
+            ->where('applications.data.0.id', $first->json('client_id'))
+            ->where('applications.data.0.registration_origin', $firstTokenId)
+            ->where('filters.registration_origin', $firstTokenId)
+            ->where('currentRegistrationOrigin', $secondTokenId)
+            ->where('registrationOrigins', collect([$firstTokenId, $secondTokenId])->sort()->values()->all()));
+
+    $client = Client::query()->findOrFail($first->json('client_id'));
+    $this->delete(route('admin.applications.destroy', $client), [
+        'confirmation' => $client->name,
+        ...$originFilter,
+    ])->assertRedirect(route('admin.applications.index', $originFilter));
+
+    $this->get(route('admin.applications.index', $originFilter))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('applications.data', 0)
+            ->where('registrationOrigins', [$secondTokenId]));
+
+    expect($client->refresh()->revoked)->toBeTrue()
+        ->and(Client::query()->findOrFail($second->json('client_id'))->revoked)->toBeFalse();
 });
 
 test('registration refuses unsafe redirect URIs and unsupported client metadata', function (array $metadata, string $error) {
