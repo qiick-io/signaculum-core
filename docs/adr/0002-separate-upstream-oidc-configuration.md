@@ -18,4 +18,4 @@ Sharing the issuer key would send Signaculum's own issuer to the client package,
 
 Existing clients continue to see the same issuer. The tables and data lifecycle hooks are available for the [upstream IdP broker](https://github.com/qiick-io/signaculum-core/issues/70). Existing databases apply the schema changes with `signaculum:upgrade`.
 
-[Package release](https://github.com/qiick-io/laravel-oidc/releases/tag/v1.0.0-rc.2)
+[Implementation and review](https://github.com/qiick-io/signaculum-core/pull/429) · [Package release](https://github.com/qiick-io/laravel-oidc/releases/tag/v1.0.0-rc.2)
