@@ -6,17 +6,17 @@ Format: [MADR-light](https://github.com/adr/madr/blob/main/docs/madr-light/templ
 
 ## Index
 
-| # | Title | Date | Status |
-|---|-------|------|--------|
-| 0001 | Enforce the provider security profile | 2026-12-14 | Accepted |
-| 0002 | Separate upstream OIDC configuration | 2026-12-14 | Accepted |
-| 0003 | Send HSTS on production HTTPS | 2026-12-15 | Accepted |
+| #    | Title                                            | Date       | Status   |
+| ---- | ------------------------------------------------ | ---------- | -------- |
+| 0001 | Enforce the provider security profile            | 2026-12-14 | Accepted |
+| 0002 | Separate upstream OIDC configuration             | 2026-12-14 | Accepted |
+| 0003 | Send HSTS on production HTTPS                    | 2026-12-15 | Accepted |
 | 0004 | IdP in signaculum-core; clients use laravel-oidc | 2026-11-05 | Accepted |
-| 0005 | Instance service principal for Admin API keys | 2026-11-22 | Accepted |
+| 0005 | Instance service principal for Admin API keys    | 2026-11-22 | Accepted |
 | 0006 | LDAP owns lifecycle of directory-linked accounts | 2026-11-22 | Accepted |
-| 0007 | Local users are IdP subjects | 2026-11-22 | Accepted |
-| 0008 | Access tokens use RFC 9068 JWT profile | 2026-12-10 | Accepted |
-| 0009 | Full IdP programme before first stable | 2026-11-18 | Accepted |
+| 0007 | Local users are IdP subjects                     | 2026-11-22 | Accepted |
+| 0008 | Access tokens use RFC 9068 JWT profile           | 2026-12-10 | Accepted |
+| 0009 | Full IdP programme before first stable           | 2026-11-18 | Accepted |
 
 ## Fleet decisions implemented here
 
