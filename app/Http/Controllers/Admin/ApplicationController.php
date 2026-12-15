@@ -14,6 +14,7 @@ use App\Http\Requests\Admin\StoreApplicationRequest;
 use App\Http\Requests\Admin\UpdateApplicationRequest;
 use App\Http\Resources\ApplicationResource;
 use App\Models\Client;
+use App\Policies\DynamicClientRegistrationPolicy;
 use App\Services\ApplicationQueryService;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -28,15 +29,21 @@ final class ApplicationController extends Controller
     /**
      * Lists non-revoked applications with search, sort and pagination.
      */
-    public function index(ListApplicationsRequest $request, ApplicationQueryService $applicationQueryService): Response
-    {
+    public function index(
+        ListApplicationsRequest $request,
+        ApplicationQueryService $applicationQueryService,
+        DynamicClientRegistrationPolicy $registrationPolicy,
+    ): Response {
         $filters = $request->filters();
         $applications = $applicationQueryService->paginate($filters);
 
         return Inertia::render('admin/applications/index', [
             'applications' => ApplicationResource::collection($applications),
+            'registrationOrigins' => $applicationQueryService->registrationOrigins(...),
+            'currentRegistrationOrigin' => $registrationPolicy->initialAccessTokenId(),
             'filters' => [
                 'search' => $filters->search,
+                'registration_origin' => $filters->registrationOrigin,
                 'sort' => $filters->sort,
                 'direction' => $filters->direction,
             ],
@@ -87,6 +94,8 @@ final class ApplicationController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Application deleted.')]);
 
-        return to_route('admin.applications.index');
+        return to_route('admin.applications.index', [
+            'registration_origin' => $request->validated('registration_origin'),
+        ]);
     }
 }

@@ -89,6 +89,12 @@ Signaculum keeps the upstream client issuer and credentials separate from its pr
 
 Clients that read the legacy `scopes` array from access tokens should use the RFC 9068 `scope` string. Its values are space-separated, and the claim is omitted when no scope was granted. The array remains during the [OIDC wire-contract overlap](oidc-profile.md#stability). The removal release has yet to be scheduled.
 
+### Dynamic registration and resource indicators
+
+Run the standard upgrade to create the OAuth resource and client scope metadata tables. Existing grants retain the userinfo audience. Leave both features unconfigured to keep existing request behaviour. See [client setup](clients.md#dynamic-client-registration) for the registration switch and token, and the [OIDC profile](oidc-profile.md#resource-indicators) for enabling audiences.
+
+If you roll back after issuing resource-bound grants, revoke those grants before serving token requests on the earlier version. Keep the new metadata tables in place.
+
 ### Earlier beta releases
 
 For `1.0.0-beta.1` (first tagged release):

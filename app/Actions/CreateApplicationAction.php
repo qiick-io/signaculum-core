@@ -24,7 +24,29 @@ final class CreateApplicationAction
         private readonly WebhookDispatcherService $webhookDispatcher,
     ) {}
 
-    public function execute(ApplicationData $applicationData): Client
+    /**
+     * @param  list<string>|null  $grantTypes  Narrower grants negotiated at the registration endpoint.
+     * @param  list<string>|null  $scopes  Requested scope ceiling, or null for the provider's default.
+     */
+    public function execute(ApplicationData $applicationData, ?array $grantTypes = null, ?array $scopes = null, ?string $initialAccessTokenId = null): Client
+    {
+        $client = (new Client)->getConnection()->transaction(fn (): Client => $this->store($applicationData, $grantTypes, $scopes, $initialAccessTokenId));
+
+        $this->webhookDispatcher->dispatch(WebhookEventEnum::ApplicationCreated, [
+            'id' => $client->getKey(),
+            'name' => $client->name,
+        ]);
+
+        return $client;
+    }
+
+    /**
+     * Persist the client and its negotiated restrictions together.
+     *
+     * @param  list<string>|null  $grantTypes
+     * @param  list<string>|null  $scopes
+     */
+    private function store(ApplicationData $applicationData, ?array $grantTypes, ?array $scopes, ?string $initialAccessTokenId): Client
     {
         /** @var Client $client */
         $client = $this->clientRepository->createAuthorizationCodeGrantClient(
@@ -40,7 +62,7 @@ final class CreateApplicationAction
         $client->forceFill([
             'is_first_party' => $applicationData->isFirstParty,
             'is_pushed_authorization_required' => $applicationData->isPushedAuthorizationRequired,
-            'grant_types' => $applicationData->grantTypes(),
+            'grant_types' => $grantTypes ?? $applicationData->grantTypes(),
             'post_logout_redirect_uris' => $applicationData->postLogoutRedirectUris ?: null,
             'frontchannel_logout_uri' => $applicationData->frontchannelLogoutUri ?: null,
             'is_frontchannel_logout_session_required' => $applicationData->isFrontchannelLogoutSessionRequired ?? false,
@@ -48,12 +70,14 @@ final class CreateApplicationAction
             'is_backchannel_logout_session_required' => $applicationData->isBackchannelLogoutSessionRequired ?? false,
         ])->save();
 
-        $client->plainSecret = $plainSecret;
+        if ($initialAccessTokenId !== null) {
+            $client->dynamicRegistration()->forceCreate([
+                'initial_access_token_id' => $initialAccessTokenId,
+                'scopes' => $scopes,
+            ]);
+        }
 
-        $this->webhookDispatcher->dispatch(WebhookEventEnum::ApplicationCreated, [
-            'id' => $client->getKey(),
-            'name' => $client->name,
-        ]);
+        $client->plainSecret = $plainSecret;
 
         return $client;
     }

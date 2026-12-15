@@ -197,6 +197,7 @@ final class TokenIntrospectionService
 
         $verifiedUser = $accessToken->getRelationValue('user');
         $user = $verifiedUser instanceof User ? $verifiedUser : $this->userClaims($accessToken->user_id);
+        $resource = $accessToken->getAttribute('resource_indicator');
 
         $claims = [
             'active' => true,
@@ -207,7 +208,7 @@ final class TokenIntrospectionService
             'iat' => ($accessToken->created_at ?? Date::now())->getTimestamp(),
             'sub' => $user->subject ?? (string) $accessToken->client_id,
             // The audience the JWT carries (RFC 9068 §3); the client is `client_id`.
-            'aud' => OidcAccessToken::defaultAudience(),
+            'aud' => is_string($resource) ? $resource : OidcAccessToken::defaultAudience(),
             'iss' => (string) config('oidc.provider_issuer'),
         ];
 

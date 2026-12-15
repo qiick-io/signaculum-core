@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Oidc;
 
 use App\Http\Controllers\Controller;
+use App\Services\ResourceIndicatorService;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -107,6 +108,16 @@ final class AuthorizationEndpointPostController extends Controller
      */
     private function promoteFormBodyToQuery(Request $request): void
     {
+        $query = $request->server->get('QUERY_STRING');
+        $body = $request->getContent();
+        $hasResourceInBothBags = $request->query->has('resource') && $request->request->has('resource');
+
+        if ($hasResourceInBothBags || ($request->request->has('resource') && ResourceIndicatorService::hasAmbiguousResourceParameters($body))
+            || (is_string($query) && ResourceIndicatorService::hasAmbiguousResourceParameters($query))) {
+            // Preserve a malformed indicator for the grant to reject after redirect validation.
+            $request->query->set('resource', []);
+        }
+
         foreach ($request->request->all() as $name => $value) {
             if ($request->query->has($name)) {
                 continue;

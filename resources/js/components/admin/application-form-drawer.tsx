@@ -50,6 +50,7 @@ const EMPTY_APPLICATION_FORM = {
 
 export type ApplicationFormDrawerProps = {
     editing: AdminApplicationRow | null;
+    registrationOrigin?: string;
     readOnly?: boolean;
     open?: boolean;
     onCancel?: () => void;
@@ -63,6 +64,7 @@ export type ApplicationFormDrawerProps = {
  */
 export function ApplicationFormDrawer({
     editing,
+    registrationOrigin,
     readOnly = false,
     open = true,
     onCancel,
@@ -160,7 +162,10 @@ export function ApplicationFormDrawer({
 
         setIsBusy(true);
         router.delete(destroyApplication.url(editing.id), {
-            data: { confirmation: editing.name },
+            data: {
+                confirmation: editing.name,
+                registration_origin: registrationOrigin,
+            },
             preserveScroll: true,
             onFinish: () => {
                 setIsBusy(false);

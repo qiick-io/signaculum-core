@@ -23,7 +23,13 @@ Before the first stable release, Signaculum builds the full intended IdP program
 
 ## Consequences
 
-Features previously deferred in early positioning can land before 1.0 when implemented and documented. Dynamic client registration and resource indicators also unblock optional Signaculum-backed MCP authorization for apps that choose it.
+Features previously deferred in early positioning can land before 1.0 when implemented and documented. Dynamic client registration and resource indicators also support optional Signaculum-backed MCP authorization for apps that choose it.
+
+## 2026-12-15 registration and resource decision
+
+Enable RFC 7591 dynamic registration only when the operator opts in and provisions an initial access token. Apply the existing redirect-URI policy and authorization-code safeguards. Limit registration requests per address. Open registration would give any caller the ability to create an application on an instance. Keep a non-secret registration origin fingerprint on each dynamically registered client. The admin list and API can filter by that fingerprint, so operators can revoke the affected clients after rotating the credential.
+
+For RFC 8707, let the operator allowlist exact resource URLs and bind one resource per grant through code redemption and refresh. Arbitrary targets would extend where a token can be used without the operator's approval. A grant that begins without a resource indicator keeps the userinfo audience. [OIDC profile](../oidc-profile.md#resource-indicators) · [Implementation pull request](https://github.com/qiick-io/signaculum-core/pulls?q=is%3Apr+head%3Afeat%2F59-oidc-registration-resources)
 
 ## Links
 

@@ -30,7 +30,7 @@ final class ListApplicationsRequest extends FormRequest
      */
     public function rules(): array
     {
-        return [];
+        return ['registration_origin' => ApplicationFilterData::REGISTRATION_ORIGIN_RULES];
     }
 
     public function filters(): ApplicationFilterData
@@ -44,6 +44,7 @@ final class ListApplicationsRequest extends FormRequest
             sort: $sort,
             direction: $direction,
             perPage: $this->validatedListPerPage($this),
+            registrationOrigin: $this->validated('registration_origin'),
         );
     }
 }

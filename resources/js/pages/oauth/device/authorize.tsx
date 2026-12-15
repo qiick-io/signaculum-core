@@ -2,6 +2,7 @@ import { Head } from '@inertiajs/react';
 import i18n from 'i18next';
 import { Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { ConsentResource } from '@/components/oauth/consent-resource';
 import { Button } from '@/components/ui/button';
 
 type ConsentScope = {
@@ -11,6 +12,7 @@ type ConsentScope = {
 
 type DeviceAuthorizeProps = {
     clientName: string;
+    resource?: string | null;
     scopes: ConsentScope[];
     authToken: string;
     csrfToken: string;
@@ -22,6 +24,7 @@ type DeviceAuthorizeProps = {
  */
 export default function DeviceAuthorize({
     clientName,
+    resource,
     scopes,
     authToken,
     csrfToken,
@@ -39,6 +42,8 @@ export default function DeviceAuthorize({
                     </span>{' '}
                     {t('oauth.device.requestingAccess')}
                 </p>
+
+                <ConsentResource resource={resource} />
 
                 {scopes.length > 0 ? (
                     <ul

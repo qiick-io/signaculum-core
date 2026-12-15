@@ -82,6 +82,7 @@ export type AdminRoleOption = {
 export type AdminApplicationRow = {
     id: string;
     name: string;
+    registration_origin: string | null;
     redirect_uris: string[];
     post_logout_redirect_uris: string[];
     is_confidential: boolean;
