@@ -33,6 +33,30 @@ test('defense headers are set on web HTML responses', function (): void {
         ->and($response->headers->get('Content-Security-Policy'))->toContain("frame-ancestors 'none'");
 });
 
+test('HSTS is sent only over production HTTPS and can be disabled', function (): void {
+    $this->app['env'] = 'production';
+
+    $response = $this->get('https://id.example.test/login');
+    $response->assertOk();
+    expect($response->headers->all('Strict-Transport-Security'))->toBe(['max-age=31536000']);
+
+    config(['oidc.provider_issuer' => 'https://id.example.test']);
+    $this->getJson('https://id.example.test/.well-known/openid-configuration')
+        ->assertOk()
+        ->assertHeader('Strict-Transport-Security', 'max-age=31536000');
+
+    $this->get('http://id.example.test/login')
+        ->assertOk()
+        ->assertHeaderMissing('Strict-Transport-Security');
+
+    $this->app['env'] = 'local';
+    $this->get('https://id.example.test/login')->assertHeaderMissing('Strict-Transport-Security');
+
+    $this->app['env'] = 'production';
+    config(['security.hsts_max_age_seconds' => 0]);
+    $this->get('https://id.example.test/login')->assertHeaderMissing('Strict-Transport-Security');
+});
+
 test('defense headers are not applied to oidc discovery json', function (): void {
     config(['oidc.provider_issuer' => 'https://id.example.test']);
 

@@ -15,7 +15,7 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * Copied from externa-core's SetSecurityHeadersMiddleware (app-ui
  * `security-headers.md`); branding assets are same-origin so no files-disk
- * origin is required. HSTS stays on the reverse proxy.
+ * origin is required.
  */
 final class SetSecurityHeadersMiddleware
 {
