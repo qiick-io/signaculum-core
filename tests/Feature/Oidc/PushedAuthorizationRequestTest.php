@@ -545,7 +545,7 @@ test('a pushed request spent by one browser cannot be redeemed by another', func
         ->assertJsonPath('error', 'invalid_request');
 });
 
-test('max_age inside a pushed request forces re-authentication and then finishes the request', function () {
+test('max_age inside a pushed request forces re-authentication and then finishes the request', function (array $parameters) {
     requirePushedAuthorization($this->client);
     User::factory()->create(['email' => 'ada@example.test']);
     $clientId = (string) $this->client->getKey();
@@ -554,7 +554,7 @@ test('max_age inside a pushed request forces re-authentication and then finishes
     $this->post('/login', ['email' => 'ada@example.test', 'password' => 'password'])->assertRedirect();
 
     Date::setTestNow('2026-11-18 10:10:00');
-    $requestUri = $this->post('/oauth/par', parPayload(['max_age' => '60']))->json('request_uri');
+    $requestUri = $this->post('/oauth/par', parPayload($parameters))->json('request_uri');
     $pushedUrl = url(pushedAuthorizeUrl($clientId, $requestUri));
 
     $this->get(pushedAuthorizeUrl($clientId, $requestUri))->assertRedirect('/login');
@@ -565,8 +565,12 @@ test('max_age inside a pushed request forces re-authentication and then finishes
     $this->post('/login', ['email' => 'ada@example.test', 'password' => 'password'])
         ->assertRedirect($pushedUrl);
 
+    Date::setTestNow('2026-11-18 10:10:01');
     expect(approvePushedAuthorization($clientId, $requestUri))->toHaveKey('code');
-});
+})->with([
+    'expired session' => [['max_age' => '60']],
+    'forced login' => [['prompt' => 'login', 'max_age' => '0']],
+]);
 
 test('a public client that requires PAR is refused a plain request and gets a code through PAR', function () {
     $publicClient = requirePushedAuthorization(createOidcClient(isConfidential: false));

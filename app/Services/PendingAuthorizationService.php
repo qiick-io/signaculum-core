@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Data\AuthorizationContextData;
 use App\Models\User;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 
 /**
@@ -22,6 +23,8 @@ final class PendingAuthorizationService
     private const string PENDING_SESSION_KEY = 'oidc.pending_authorization';
 
     private const string AUTH_TIME_SESSION_KEY = 'oidc.auth_time';
+
+    private const string AUTHENTICATED_REQUEST_SESSION_KEY = 'oidc.authenticated_request';
 
     private const string MAX_AGE_REQUESTED_SESSION_KEY = 'oidc.max_age_requested';
 
@@ -119,13 +122,38 @@ final class PendingAuthorizationService
     }
 
     /**
-     * Record when the user authenticated (OIDC Core `auth_time`).
+     * Record `auth_time` and let the immediate authorization redirect use the
+     * interactive login that the pending request required, including organisation
+     * MFA step-up (OIDC Core §3.1.2.1).
      */
-    public function recordAuthentication(): void
+    public function recordAuthentication(bool $isInteractive): void
     {
-        if (request()->hasSession()) {
-            request()->session()->put(self::AUTH_TIME_SESSION_KEY, Date::now()->getTimestamp());
+        if (! request()->hasSession()) {
+            return;
         }
+
+        $session = request()->session();
+        $session->put(self::AUTH_TIME_SESSION_KEY, Date::now()->getTimestamp());
+        $session->forget(self::AUTHENTICATED_REQUEST_SESSION_KEY);
+        $intendedUrl = $session->get('url.intended');
+
+        if (
+            $isInteractive
+            && is_string($intendedUrl)
+            && str_starts_with($intendedUrl, url('/oauth/authorize').'?')
+        ) {
+            $session->flash(self::AUTHENTICATED_REQUEST_SESSION_KEY, Request::create($intendedUrl)->fullUrl());
+        }
+    }
+
+    /**
+     * Consume the login's GET redirect, including the query that identifies the authorization request.
+     * PAR keeps its request URI in the browser URL even after expanding the pushed parameters.
+     */
+    public function hasAuthenticationForRequest(Request $request): bool
+    {
+        return $request->isMethod('GET')
+            && $request->session()->pull(self::AUTHENTICATED_REQUEST_SESSION_KEY) === $request->fullUrl();
     }
 
     /**

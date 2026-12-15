@@ -25,6 +25,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class EnforceMaximumAuthenticationAgeMiddleware
 {
+    private const string PASSPORT_LOGIN_PROMPT_SESSION_KEY = 'promptedForLogin';
+
     public function __construct(
         private readonly PendingAuthorizationService $pendingAuthorizationService,
         private readonly OidcReauthenticationService $oidcReauthenticationService,
@@ -42,19 +44,44 @@ final class EnforceMaximumAuthenticationAgeMiddleware
             return $next($request);
         }
 
+        // Passport's flag applies only while a matching authorization reaches its controller.
+        $session = $request->session();
+        $session->forget(self::PASSPORT_LOGIN_PROMPT_SESSION_KEY);
+
+        try {
+            return $this->authorize($request, $next);
+        } finally {
+            $session->forget(self::PASSPORT_LOGIN_PROMPT_SESSION_KEY);
+        }
+    }
+
+    /**
+     * @param  Closure(Request): Response  $next
+     *
+     * @throws AuthenticationException when interactive re-authentication is required
+     */
+    private function authorize(Request $request, Closure $next): Response
+    {
+        if (Auth::guard('web')->guest()) {
+            return $next($request);
+        }
+
         $promptValues = $this->promptValues($request);
         $isPromptNone = in_array('none', $promptValues, true);
-        $webGuard = Auth::guard('web');
+        $authenticationTime = $this->pendingAuthorizationService->authenticationTime();
+        // A login completed for this request can cross a clock tick on the redirect.
+        $hasAuthenticatedForRequest = $authenticationTime !== null
+            && ! $isPromptNone
+            && $this->pendingAuthorizationService->hasAuthenticationForRequest($request);
 
-        if (
-            ! $isPromptNone
-            && in_array('login', $promptValues, true)
-            && ! $webGuard->guest()
-            && ! $request->session()->get('promptedForLogin', false)
-        ) {
-            $this->startInteractiveReauthentication($request);
+        if (! $isPromptNone && in_array('login', $promptValues, true)) {
+            if (! $hasAuthenticatedForRequest) {
+                $this->startInteractiveReauthentication($request);
 
-            throw new AuthenticationException(guards: ['web']);
+                throw new AuthenticationException(guards: ['web']);
+            }
+
+            $request->session()->put(self::PASSPORT_LOGIN_PROMPT_SESSION_KEY, true);
         }
 
         $maxAgeParameter = $request->input('max_age');
@@ -63,16 +90,11 @@ final class EnforceMaximumAuthenticationAgeMiddleware
             return $next($request);
         }
 
-        if ($webGuard->guest()) {
-            return $next($request);
-        }
-
-        $authenticationTime = $this->pendingAuthorizationService->authenticationTime();
         $elapsedSeconds = $authenticationTime === null
             ? PHP_INT_MAX
             : Date::now()->getTimestamp() - $authenticationTime;
 
-        if ($elapsedSeconds <= (int) $maxAgeParameter) {
+        if ($hasAuthenticatedForRequest || $elapsedSeconds <= (int) $maxAgeParameter) {
             // OIDC Core §3.1.2.1: when max_age was used, the id_token must carry auth_time.
             $this->pendingAuthorizationService->rememberMaxAgeRequested();
 
@@ -140,8 +162,6 @@ final class EnforceMaximumAuthenticationAgeMiddleware
 
         $this->oidcReauthenticationService->restoreAfterSessionRotation($preservedSid);
 
-        // So Passport does not run its own logout again after the user returns.
-        $request->session()->put('promptedForLogin', true);
         $request->session()->put('url.intended', $this->authorizationRequestUrl($request));
     }
 

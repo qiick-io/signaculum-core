@@ -7,6 +7,7 @@ use App\Enums\OrganisationRoleEnum;
 use App\Http\Middleware\EnsureOrganisationMfaIsSatisfiedMiddleware;
 use App\Models\User;
 use App\Services\OidcSessionService;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -185,6 +186,35 @@ test('an enrolled member with password-only amr is stepped up before authorizing
 
     expect(auth()->check())->toBeFalse();
 });
+
+test('organisation MFA step-up satisfies max_age=0 on the authorization redirect', function (array $parameters) {
+    Date::setTestNow('2026-11-05 10:00:00');
+    $member = User::factory()->withTwoFactor()->create();
+    createOrganisationWithOwner($member, ['is_mfa_required' => true]);
+    $authorizeUrl = authorizeUrl(createOidcClient(), pkcePair()['challenge'], $parameters);
+
+    $this->actingAs($member);
+    session([
+        'oidc.authentication_subject' => (string) $member->getKey(),
+        'oidc.authentication_methods' => [AuthenticationMethodEnum::Password->value],
+    ]);
+
+    $this->get($authorizeUrl)->assertRedirect('/login');
+    $this->post('/login', ['email' => $member->email, 'password' => 'password'])
+        ->assertRedirect(route('two-factor.login'));
+
+    Date::setTestNow('2026-11-05 10:00:10');
+    $loginResponse = $this->post('/two-factor-challenge', ['recovery_code' => 'recovery-code-1'])
+        ->assertRedirect();
+
+    Date::setTestNow('2026-11-05 10:00:11');
+    $this->get((string) $loginResponse->headers->get('Location'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('oauth/authorize'));
+})->with([
+    'max_age alone' => [['max_age' => '0']],
+    'max_age with prompt' => [['max_age' => '0', 'prompt' => 'login']],
+]);
 
 test('a password plus TOTP session can finish authorization when the org requires MFA', function () {
     $owner = User::factory()->create();

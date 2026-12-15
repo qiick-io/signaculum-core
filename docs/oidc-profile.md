@@ -4,6 +4,13 @@ Wire contract for Signaculum as an OpenID Connect provider and for clients such 
 
 Issuer = `APP_URL` / `OIDC_ISSUER` without a trailing slash (`config/oidc.php`).
 
+## Stability
+
+The claim names, JSON types, and token formats documented in this profile are frozen. Changes are additive. A removal requires at least one minor release of overlap and an announcement in both the [CHANGELOG](../CHANGELOG.md) and the [upgrade guide](upgrade.md).
+
+- **Pending removal:** The access token's legacy `scopes` JSON array is deprecated and still emitted during the overlap. Clients reading scopes from the token should move to the RFC 9068 `scope` string, which contains space-separated scopes. The removal release has yet to be scheduled.
+- **Planned:** The OIDC `picture` claim will be an optional URL string under the `profile` scope. Signaculum currently omits it.
+
 ## Endpoints
 
 | Path                                | Methods                 | Notes                                                                                                                                                                            |
@@ -111,7 +118,7 @@ Device `id_token` rules (OIDC Core §2 / §3.1.3.6; RFC 8628 has no authorizatio
 ## `prompt` and `max_age`
 
 - **`prompt`**: `none` returns `login_required` / `consent_required` without interaction; `login` forces a fresh Signaculum credential check; `consent` always shows the consent screen. Space-separated values are accepted; `none` wins over the others.
-- **`max_age`** (OIDC Core §3.1.2.1, `EnforceMaximumAuthenticationAgeMiddleware`): when the elapsed seconds since session `auth_time` exceed `max_age` (or `auth_time` is unknown), the user must re-authenticate. With `prompt=none` the client receives `login_required` (with `state` and `iss`) **without** ending the Signaculum session. Otherwise the browser is sent to login with the authorize URL as `url.intended`. When `max_age` was sent, the `id_token` always includes `auth_time`.
+- **`max_age`** (OIDC Core §3.1.2.1, `EnforceMaximumAuthenticationAgeMiddleware`): when the elapsed seconds since session `auth_time` exceed `max_age` (or `auth_time` is unknown), the user must re-authenticate. With `prompt=none` the client receives `login_required` (with `state` and `iss`) **without** ending the Signaculum session. Otherwise the browser is sent to login with the authorize URL as `url.intended`. An interactive login satisfies `max_age` on the redirect back to that authorization request, including `max_age=0`. When `max_age` was sent, the `id_token` always includes `auth_time`.
 - **Re-authentication ≠ SSO logout.** `max_age` and `prompt=login` clear only the local web login (`oidc.reauthenticating`): no back-channel fan-out, same `sid`. A real Signaculum logout still ends SSO sessions.
 
 ## Claims per scope
@@ -127,7 +134,7 @@ User claims come from `OidcClaimsService` (same values wherever they appear). Em
 | `email`      | `email`, `email_verified`                                                                                                                                                                                                                                                                                 |
 | `qiick.orgs` | `orgs`: `[{ id, slug, roles }]` (roles `owner` / `admin` / `member` / `billing`; empty list when the user has no memberships; sorted by `slug`)                                                                                                                                                           |
 
-**Supported `profile` claims.** Signaculum releases only the `profile` claims it stores: `name`, `given_name`, `family_name`, `preferred_username`, `locale`, `updated_at`. `middle_name`, `nickname`, `profile`, `picture`, `website`, `gender`, `birthdate` and `zoneinfo` are never released: Signaculum holds no such data, and OIDC Core §5.4 asks for claims only when available. The conformance suite's `oidcc-scope-profile` warns about the missing ones; that warning is accepted.
+**Supported `profile` claims.** Signaculum releases only the `profile` claims it stores: `name`, `given_name`, `family_name`, `preferred_username`, `locale`, `updated_at`. Signaculum currently omits `middle_name`, `nickname`, `profile`, `picture`, `website`, `gender`, `birthdate` and `zoneinfo` because it holds no such data, and OIDC Core §5.4 asks for claims only when available. The conformance suite's `oidcc-scope-profile` warns about the missing ones.
 
 ### The `claims` parameter
 
@@ -179,10 +186,6 @@ Emitted **only** when the authorization request includes a non-empty `acr_values
 
 Person names follow OIDC Core 5.1 (approved 2026-11-06). Clients with `first_name` / `last_name` columns use `given_name` / `family_name` when present (`PersonNameData` in `qiick/laravel-oidc`).
 
-### Still planned (not on this branch)
-
-- `picture`
-
 ## Token lifetimes
 
 | Token           | Config / env                                        | Default          | Notes                                                                                                             |
@@ -220,7 +223,7 @@ Authorization code exchange (Passport + `IdTokenResponse`):
 Access token (RFC 9068 JWT profile, signed RS256 with the Passport key):
 
 - Header `typ=at+jwt` (§2.1) and `kid` = the RFC 7638 thumbprint of the Passport public key, which the JWKS publishes
-- Claims (§2.2): `iss`, `aud` = `<issuer>/oauth/userinfo`, `sub` (the same public subject UUID as the `id_token`; the client id for client credentials), `client_id`, `scope` (space-separated, omitted when no scope was granted, §2.2.3), `iat`, `nbf`, `exp`, `jti`. `scopes` (JSON array) stays for one release for readers of the previous shape
+- Claims (§2.2): `iss`, `aud` = `<issuer>/oauth/userinfo`, `sub` (the same public subject UUID as the `id_token`; the client id for client credentials), `client_id`, `scope` (space-separated, omitted when no scope was granted, §2.2.3), `iat`, `nbf`, `exp`, `jti`. The legacy `scopes` JSON array is deprecated under the [stability policy](#stability)
 - Subject namespaces: user subjects and client ids are both UUIDs from separate tables. Issuance refuses a token when a client id is also a user subject, soft-deleted users included (or the reverse), so a consumer keying by (`iss`, `sub`) never confuses a person with a machine, even after an import with explicit ids
 - `aud` is always the userinfo endpoint, Signaculum's only resource: RFC 8707 resource indicators are not supported, so a `resource` parameter has no effect. `auth_time`, `acr` and `amr` are not in the access token (they are in the `id_token`)
 - Every endpoint that accepts an access token (userinfo, introspection, revocation) verifies it first, on the JSON as signed (`aud` a string or an array of strings, NumericDate `exp` / `iat` / `nbf`) (`AccessTokenVerifierService`): `typ` `at+jwt` or `application/at+jwt` (case-insensitive), the Passport RS256 signature, `iss`, `aud` (a list of strings containing the userinfo endpoint), `exp` (required), `iat`, `sub` and `client_id`. The `jti` row must belong to the signed `client_id`, and `sub` must be that row's user subject (or the client id). Userinfo also refuses a revoked row or an expired row (§4)

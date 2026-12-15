@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **OIDC wire-contract stability.** The [OIDC profile](docs/oidc-profile.md#stability) freezes documented claim names, types, and token formats. Removals require one minor release of overlap and notices in the changelog and upgrade guide.
 - **Provider security profile.** Passport serves only Signaculum's OIDC scopes. Authorization-code requests always require S256 PKCE, and `openid` requests always require a nonce. The private back-channel logout exception is confined to the conformance server. A non-positive Admin API address quota uses the default of 60 requests per minute.
 - **qiick packages 1.0 RC.** Upgrades Access, API Keys, Audit, HTTP Basics, Outbound and Settings to `1.0.0-rc.1` and locks the MCP OAuth RC with provider discovery disabled. Current develop databases upgrade in place. The upgrade verifies and checkpoints beta audit heads before HMAC sealing, re-encrypts settings, preserves retired MCP OAuth and CIMD opt-outs and audits removal of an organisation's settings. See [the upgrade instructions](docs/upgrade.md#qiick-package-release-candidates) for the environment and rollback steps.
 - **laravel-http-basics at its merged item 250 commit** (`0c14a95`, qiick-io/laravel-http-basics#110). That release removes its security-header off switches (`HTTP_BASICS_SECURITY_ENABLED`, `HTTP_BASICS_CSP_MODE`, `HTTP_BASICS_BASELINE_ON_API_ROUTES` and the CSP `off` mode). Signaculum uses only the package's `Link` and `RateLimit` helpers and keeps its own security-header middleware, so nothing changes at runtime and no variable needs removing.
@@ -37,11 +38,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **OIDC step-up login.** A login completed for the current authorization request satisfies `max_age` on the redirect back to that request, including after organisation MFA. Clients sending `prompt=login&max_age=0` can proceed when the redirect crosses a second boundary. A new request with `prompt=login` requires fresh authentication.
 - Forms: adopt `@qiick/use-focus-first-invalid` on long drawers and settings forms so server validation errors scroll into view and receive focus (WCAG 3.3.1; app-ui #459).
 - **A malformed stored API key IP allowlist is now reported.** Signaculum drops a key refused by its IP allowlist before qiick/laravel-api-keys sees it, so the package's diagnostic for a stored `ip_allowlist` that is not valid JSON, is JSON `null` or is not a list never fired. `ApiKey::allowsIp()` now reports that diagnostic itself, in the package’s words, after the response and at most once per key per hour, and still refuses the key at once (`401` `invalid_token`, as for an unknown key).
 - **Dates follow the user's regional locale; example placeholders read “e.g. …”** (Team Leader item 248). The `@qiick` registry pin moves to app-ui#447. It re-pulls `format`, `date-picker`, `filter-bar`, `data-table` and `api-key-scope-picker`, and merges the `apiKeys.*` and `datePicker.*` keys, including the shared section and help labels the form was missing. An English UI in a British browser now types and shows 24/11/2026. The IP allowlist, webhook URL, organisation brand colours, email code and sign-in email placeholders are translated “e.g. …” keys (“es. …”, “z. B. …”).
 - **Device code placeholder reads “e.g. ABCD-EFGH”** (Team Leader item 248). The bare code looked like a filled value; the fleet rule (app-ui `docs/forms.md#placeholders`) prefixes example placeholders, translated as “es. …” and “z. B. …”.
 - **The filter bar never disappears on an empty list** (#337, qiick-io/app-ui#333): applications, users and groups no longer hide the bar while the list is empty, so nothing jumps when the first record arrives and the status and trash filters stay reachable. A search or filter that matches nothing keeps every control enabled and shows "No results for these filters" with **Clear all filters**. Before the first application the search stays in place, disabled (`aria-disabled`). The `@qiick` registry pin moves to app-ui#333.
+
+### Deprecated
+
+- **OIDC access-token `scopes`.** Consumers of the legacy JSON array should switch to the RFC 9068 `scope` string during the compatibility overlap. See the [upgrade notes](docs/upgrade.md#oidc-access-token-scopes).
 
 ### Added
 
