@@ -7,6 +7,7 @@ namespace App\Oidc;
 use App\Data\AuthorizationContextData;
 use App\Data\TokenFamilyData;
 use App\Enums\TokenFamilyRootEnum;
+use App\Services\ResourceIndicatorService;
 use App\Services\TokenFamilyService;
 use DateInterval;
 use Laravel\Passport\Passport;
@@ -48,12 +49,15 @@ final class OidcDeviceCodeGrant extends DeviceCodeGrant
      */
     private ?string $redeemingDeviceCodeId = null;
 
+    private ?string $resourceIndicator = null;
+
     public function __construct(
         DeviceCodeRepositoryInterface $deviceCodeRepository,
         RefreshTokenRepositoryInterface $refreshTokenRepository,
         DateInterval $deviceCodeTTL,
         string $verificationUri,
         private readonly TokenFamilyService $tokenFamilyService,
+        private readonly ResourceIndicatorService $resourceIndicators,
         int $retryInterval = 5,
     ) {
         parent::__construct(
@@ -75,6 +79,7 @@ final class OidcDeviceCodeGrant extends DeviceCodeGrant
         DateInterval $accessTokenTTL,
     ): ResponseTypeInterface {
         $this->redeemingDeviceCodeId = null;
+        $this->resourceIndicator = null;
         $deviceCodeId = (string) $this->getRequestParameter('device_code', $request);
 
         try {
@@ -113,6 +118,7 @@ final class OidcDeviceCodeGrant extends DeviceCodeGrant
     {
         $deviceCode = parent::validateDeviceCode($request, $client);
         $this->redeemingDeviceCodeId = $deviceCode->getIdentifier();
+        $this->resourceIndicator = $this->resourceIndicators->fromTokenRequest($request);
 
         return $deviceCode;
     }
@@ -127,6 +133,7 @@ final class OidcDeviceCodeGrant extends DeviceCodeGrant
         array $scopes = [],
     ): AccessTokenEntityInterface {
         $accessToken = parent::issueAccessToken($accessTokenTTL, $client, $userIdentifier, $scopes);
+        $this->resourceIndicators->bindAccessToken($accessToken, $this->resourceIndicator);
 
         if ($this->redeemingDeviceCodeId !== null) {
             $this->tokenFamilyService->tag(

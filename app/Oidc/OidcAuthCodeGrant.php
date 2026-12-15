@@ -11,6 +11,7 @@ use App\Enums\OidcScopeEnum;
 use App\Enums\TokenFamilyRootEnum;
 use App\Services\OAuthRedirectUriService;
 use App\Services\PendingAuthorizationService;
+use App\Services\ResourceIndicatorService;
 use App\Services\TokenFamilyService;
 use DateInterval;
 use Illuminate\Support\Facades\DB;
@@ -63,12 +64,15 @@ final class OidcAuthCodeGrant extends AuthCodeGrant
      */
     private ?string $redeemingAuthCodeId = null;
 
+    private ?string $requestedResource = null;
+
     public function __construct(
         AuthCodeRepositoryInterface $authCodeRepository,
         RefreshTokenRepositoryInterface $refreshTokenRepository,
         DateInterval $authCodeTTL,
         private readonly PendingAuthorizationService $pendingAuthorizationService,
         private readonly TokenFamilyService $tokenFamilyService,
+        private readonly ResourceIndicatorService $resourceIndicators,
     ) {
         parent::__construct($authCodeRepository, $refreshTokenRepository, $authCodeTTL);
     }
@@ -108,12 +112,22 @@ final class OidcAuthCodeGrant extends AuthCodeGrant
             throw $this->redirectedInvalidRequest($authorizationRequest, 'The `nonce` must not exceed 255 bytes.');
         }
 
+        try {
+            $resource = $this->resourceIndicators->requestedResource($request->getQueryParams(), $request->getUri()->getQuery());
+        } catch (OAuthServerException) {
+            $redirectUri = $authorizationRequest->getRedirectUri() ?? $this->getClientRedirectUri($authorizationRequest->getClient());
+
+            throw ResourceIndicatorService::invalidTarget($this->makeRedirectUri($redirectUri, ['state' => $authorizationRequest->getState()]));
+        }
+
         $this->pendingAuthorizationService->remember(
             $authorizationRequest->getClient()->getIdentifier(),
             $isOpenIdRequest ? $nonce : null,
             is_string($this->getQueryStringParameter('acr_values', $request)) || $claimsRequest->isAcrRequested(),
             $claimsRequest->idTokenClaims,
         );
+
+        request()->attributes->set(ResourceIndicatorService::AUTHORIZATION_ATTRIBUTE, $resource);
 
         return $authorizationRequest;
     }
@@ -140,6 +154,7 @@ final class OidcAuthCodeGrant extends AuthCodeGrant
         $this->redeemingAuthCodeId = $this->authCodeIdFrom($request);
 
         try {
+            $this->requestedResource = $this->resourceIndicators->fromTokenRequest($request);
             $responseType = DB::transaction(
                 fn (): ResponseTypeInterface => parent::respondToAccessTokenRequest($request, $responseType, $accessTokenTTL),
             );
@@ -179,8 +194,11 @@ final class OidcAuthCodeGrant extends AuthCodeGrant
             throw OAuthServerException::invalidGrant('Authorization code has been revoked');
         }
 
+        $grantedResource = Passport::authCode()->newQuery()->whereKey($this->redeemingAuthCodeId)->value('resource_indicator');
+        $resource = $this->resourceIndicators->forExistingGrant($this->requestedResource, $grantedResource);
         $accessToken = parent::issueAccessToken($accessTokenTTL, $client, $userIdentifier, $scopes);
 
+        $this->resourceIndicators->bindAccessToken($accessToken, $resource);
         $this->tokenFamilyService->tag($accessToken->getIdentifier(), $this->redeemingFamily());
 
         return $accessToken;

@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace App\Oidc;
 
 use App\Models\Client;
+use App\Services\ResourceIndicatorService;
 use DateInterval;
 use DateTimeImmutable;
+use Illuminate\Support\Facades\DB;
 use League\OAuth2\Server\Entities\AccessTokenEntityInterface;
 use League\OAuth2\Server\Entities\ClientEntityInterface;
 use League\OAuth2\Server\Exception\OAuthServerException;
 use League\OAuth2\Server\Grant\ClientCredentialsGrant;
 use League\OAuth2\Server\RequestEvent;
+use League\OAuth2\Server\ResponseTypes\ResponseTypeInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Qiick\Access\Contracts\PrincipalDirectoryContract;
 
@@ -33,10 +36,23 @@ use Qiick\Access\Contracts\PrincipalDirectoryContract;
  */
 final class OidcClientCredentialsGrant extends ClientCredentialsGrant
 {
+    private ?string $resourceIndicator = null;
+
     public function __construct(
         private readonly PrincipalDirectoryContract $principalDirectory,
         private readonly DateInterval $principalAccessTokenTtl,
+        private readonly ResourceIndicatorService $resourceIndicators,
     ) {}
+
+    public function respondToAccessTokenRequest(
+        ServerRequestInterface $request,
+        ResponseTypeInterface $responseType,
+        DateInterval $accessTokenTTL,
+    ): ResponseTypeInterface {
+        $this->resourceIndicator = null;
+
+        return DB::transaction(fn (): ResponseTypeInterface => parent::respondToAccessTokenRequest($request, $responseType, $accessTokenTTL));
+    }
 
     /**
      * @throws OAuthServerException `invalid_client` when the client's principal is not active
@@ -52,6 +68,8 @@ final class OidcClientCredentialsGrant extends ClientCredentialsGrant
             throw OAuthServerException::invalidClient($request);
         }
 
+        $this->resourceIndicator = $this->resourceIndicators->fromTokenRequest($request);
+
         return $client;
     }
 
@@ -65,7 +83,10 @@ final class OidcClientCredentialsGrant extends ClientCredentialsGrant
             $accessTokenTTL = $this->shorterOf($accessTokenTTL, $this->principalAccessTokenTtl);
         }
 
-        return parent::issueAccessToken($accessTokenTTL, $client, $userIdentifier, $scopes);
+        $accessToken = parent::issueAccessToken($accessTokenTTL, $client, $userIdentifier, $scopes);
+        $this->resourceIndicators->bindAccessToken($accessToken, $this->resourceIndicator);
+
+        return $accessToken;
     }
 
     private function principalIdOf(ClientEntityInterface $client): ?string

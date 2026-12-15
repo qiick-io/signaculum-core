@@ -86,6 +86,13 @@ return [
      */
     'par_expires_in' => (int) env('OIDC_PAR_EXPIRES_IN', 60),
 
+    'registration' => [
+        'enabled' => env('OIDC_DYNAMIC_CLIENT_REGISTRATION_ENABLED', false) === true,
+        'initial_access_token_hash' => (string) env('OIDC_INITIAL_ACCESS_TOKEN_SHA256', ''),
+    ],
+
+    'resource_indicators' => explode(' ', (string) env('OIDC_RESOURCE_INDICATORS', '')),
+
     /*
      * Named rate limiters (S6). Values are attempts per minute; tests may lower them.
      */

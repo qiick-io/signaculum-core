@@ -63,7 +63,7 @@ final class AccessTokenVerifierService
             throw new LogicException('The OIDC issuer must be configured.');
         }
 
-        $constraints = [new IssuedBy($issuer), new PermittedFor(OidcAccessToken::defaultAudience())];
+        $constraints = [new IssuedBy($issuer)];
 
         if ($isExpiryChecked) {
             $constraints[] = new PermissiveValidAt($this->wallClock());
@@ -80,6 +80,13 @@ final class AccessTokenVerifierService
         $record = $this->record($claims->get('jti'), $clientId);
 
         if ($record === null || ! is_string($subject) || $subject !== $this->expectedSubject($record)) {
+            return null;
+        }
+
+        $resource = $record->getAttribute('resource_indicator');
+        $audience = is_string($resource) && $resource !== '' ? $resource : OidcAccessToken::defaultAudience();
+
+        if (! (new Validator)->validate($token, new PermittedFor($audience))) {
             return null;
         }
 

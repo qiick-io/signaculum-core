@@ -77,8 +77,8 @@ final class PushedAuthorizationRequestService
     public function store(Client $authenticatedClient, Request $request): PushedAuthorizationRequestData
     {
         $parameters = $this->authorizationParametersFrom($request);
-
         $this->assertClientIdMatches($authenticatedClient, $parameters);
+        app(ResourceIndicatorService::class)->requestedResource($request->request->all(), $request->getContent());
         $this->assertNoForbiddenParameters($parameters);
         $this->assertValidAuthorizationRequest($authenticatedClient, $parameters);
 

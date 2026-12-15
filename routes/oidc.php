@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Oidc\ClientRegistrationController;
 use App\Http\Controllers\Oidc\DiscoveryController;
 use App\Http\Controllers\Oidc\IntrospectionController;
 use App\Http\Controllers\Oidc\JwksController;
@@ -9,6 +10,7 @@ use App\Http\Controllers\Oidc\PushedAuthorizationRequestController;
 use App\Http\Controllers\Oidc\RevokeTokenController;
 use App\Http\Controllers\Oidc\UserinfoController;
 use App\Http\Middleware\AcceptFormBodyAccessTokenMiddleware;
+use App\Policies\DynamicClientRegistrationPolicy;
 use Illuminate\Support\Facades\Route;
 use Qiick\HttpBasics\Http\ThrottleRequestsWithRateLimitHeadersMiddleware;
 
@@ -18,6 +20,12 @@ use Qiick\HttpBasics\Http\ThrottleRequestsWithRateLimitHeadersMiddleware;
  */
 Route::get('.well-known/openid-configuration', DiscoveryController::class)->name('oidc.discovery');
 Route::get('.well-known/jwks.json', JwksController::class)->name('oidc.jwks');
+
+if (app(DynamicClientRegistrationPolicy::class)->isEnabled()) {
+    Route::post('oauth/register', ClientRegistrationController::class)
+        ->middleware(ThrottleRequestsWithRateLimitHeadersMiddleware::using('oidc-registration'))
+        ->name('oidc.register');
+}
 
 Route::match(['get', 'post'], 'oauth/userinfo', UserinfoController::class)
     ->middleware([AcceptFormBodyAccessTokenMiddleware::class, 'auth:api'])

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Oidc;
 
 use App\Data\TokenFamilyData;
+use App\Services\ResourceIndicatorService;
 use App\Services\TokenFamilyService;
 use DateInterval;
 use Illuminate\Support\Facades\DB;
@@ -49,9 +50,12 @@ final class OidcRefreshTokenGrant extends RefreshTokenGrant
      */
     private ?TokenFamilyData $family = null;
 
+    private ?string $resourceIndicator = null;
+
     public function __construct(
         RefreshTokenRepositoryInterface $refreshTokenRepository,
         private readonly TokenFamilyService $tokenFamilyService,
+        private readonly ResourceIndicatorService $resourceIndicators,
     ) {
         parent::__construct($refreshTokenRepository);
     }
@@ -66,6 +70,7 @@ final class OidcRefreshTokenGrant extends RefreshTokenGrant
         DateInterval $accessTokenTTL,
     ): ResponseTypeInterface {
         $this->family = null;
+        $this->resourceIndicator = null;
 
         try {
             return DB::transaction(
@@ -102,6 +107,9 @@ final class OidcRefreshTokenGrant extends RefreshTokenGrant
             throw OAuthServerException::invalidRefreshToken('Token has been revoked');
         }
 
+        $grantedResource = Passport::refreshToken()->newQuery()->whereKey($refreshTokenData['refresh_token_id'])->value('resource_indicator');
+        $this->resourceIndicator = $this->resourceIndicators->forExistingGrant($this->resourceIndicators->fromTokenRequest($request), $grantedResource);
+
         return $refreshTokenData;
     }
 
@@ -115,6 +123,7 @@ final class OidcRefreshTokenGrant extends RefreshTokenGrant
         array $scopes = [],
     ): AccessTokenEntityInterface {
         $accessToken = parent::issueAccessToken($accessTokenTTL, $client, $userIdentifier, $scopes);
+        $this->resourceIndicators->bindAccessToken($accessToken, $this->resourceIndicator);
 
         if ($this->family !== null) {
             $this->tokenFamilyService->tag($accessToken->getIdentifier(), $this->family);

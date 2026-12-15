@@ -1,0 +1,118 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Models\Client;
+use App\Models\User;
+use App\Policies\DynamicClientRegistrationPolicy;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Route;
+use Lcobucci\JWT\Encoding\JoseEncoder;
+use Lcobucci\JWT\Token\Parser;
+
+const REGISTRATION_TOKEN = 'fixture-registration-token';
+
+function enableDynamicRegistration(): void
+{
+    config([
+        'oidc.provider_issuer' => 'https://id.example.test',
+        'oidc.registration.enabled' => true,
+        'oidc.registration.initial_access_token_hash' => hash('sha256', REGISTRATION_TOKEN),
+    ]);
+
+    // Register the routes with the operator switch enabled, as bootstrap/app.php does.
+    Route::middleware('api')->group(base_path('routes/oidc.php'));
+    Route::getRoutes()->refreshNameLookups();
+}
+
+test('disabled registration has neither an endpoint nor discovery metadata', function () {
+    $this->postJson('/oauth/register')->assertNotFound();
+    $this->getJson('/.well-known/openid-configuration')->assertOk()->assertJsonMissingPath('registration_endpoint');
+});
+
+test('registration requires both the operator opt-in and a valid initial access token', function () {
+    enableDynamicRegistration();
+
+    $this->getJson('/.well-known/openid-configuration')
+        ->assertOk()->assertJsonPath('registration_endpoint', 'https://id.example.test/oauth/register');
+
+    $this->postJson('/oauth/register', ['redirect_uris' => [TEST_REDIRECT_URI]])
+        ->assertUnauthorized()->assertJsonPath('error', 'invalid_token');
+    $this->withToken('wrong-token')->postJson('/oauth/register', ['redirect_uris' => [TEST_REDIRECT_URI]])
+        ->assertUnauthorized()->assertJsonPath('error', 'invalid_token');
+
+    expect(Client::query()->count())->toBe(0);
+});
+
+test('protected registration creates a public authorization-code client that can sign in', function () {
+    enableDynamicRegistration();
+
+    $registered = $this->withToken(REGISTRATION_TOKEN)->postJson('/oauth/register', [
+        'client_name' => 'Registered agent',
+        'redirect_uris' => [TEST_REDIRECT_URI],
+        'token_endpoint_auth_method' => 'none',
+        'scope' => 'openid',
+        'is_first_party' => true,
+    ])->assertCreated()
+        ->assertJsonPath('token_endpoint_auth_method', 'none')
+        ->assertJsonPath('grant_types', ['authorization_code'])
+        ->assertJsonPath('scope', 'openid')
+        ->assertJsonMissingPath('client_secret');
+
+    $client = Client::query()->findOrFail($registered->json('client_id'));
+    expect($client->is_first_party)->toBeFalse()
+        ->and($client->secret)->toBeNull();
+
+    $this->withoutHeader('Authorization')->actingAs(User::factory()->create());
+    $pkce = pkcePair();
+    $code = approveAuthorization($client, $pkce['challenge'])['code'];
+    $tokens = redeemCode($client, $code, $pkce['verifier'])->assertOk()
+        ->assertJsonStructure(['access_token', 'id_token'])
+        ->assertJsonPath('scope', 'openid')
+        ->assertJsonMissingPath('refresh_token');
+    expect((new Parser(new JoseEncoder))->parse($tokens->json('access_token'))->claims()->get('scope'))
+        ->toBe('openid');
+});
+
+test('confidential registration returns its secret once and stores a hash', function () {
+    enableDynamicRegistration();
+
+    $registered = $this->withToken(REGISTRATION_TOKEN)->postJson('/oauth/register', [
+        'redirect_uris' => [TEST_REDIRECT_URI],
+        'grant_types' => ['authorization_code', 'refresh_token'],
+    ])->assertCreated()
+        ->assertHeader('Pragma', 'no-cache')
+        ->assertJsonPath('token_endpoint_auth_method', 'client_secret_basic')
+        ->assertJsonPath('client_secret_expires_at', 0)
+        ->assertJsonPath('grant_types', ['authorization_code', 'refresh_token']);
+
+    $client = Client::query()->findOrFail($registered->json('client_id'));
+    expect($registered->headers->get('Cache-Control'))->toContain('no-store')
+        ->and($client->plainSecret)->toBeNull()
+        ->and(Hash::check($registered->json('client_secret'), $client->secret))->toBeTrue();
+});
+
+test('registration refuses unsafe redirect URIs and non-interactive grants', function (array $metadata, string $error) {
+    enableDynamicRegistration();
+
+    $this->withToken(REGISTRATION_TOKEN)->postJson('/oauth/register', [
+        'redirect_uris' => [TEST_REDIRECT_URI],
+        ...$metadata,
+    ])->assertBadRequest()->assertJsonPath('error', $error);
+
+    expect(Client::query()->count())->toBe(0);
+})->with([
+    'fragment in redirect' => [['redirect_uris' => ['https://client.example.test/callback#fragment']], 'invalid_redirect_uri'],
+    'unknown scope' => [['scope' => 'unknown-scope'], 'invalid_client_metadata'],
+    'client credentials' => [['grant_types' => ['authorization_code', 'client_credentials']], 'invalid_client_metadata'],
+]);
+
+test('registration throttles failed initial access token attempts', function () {
+    enableDynamicRegistration();
+
+    for ($attempt = 0; $attempt < DynamicClientRegistrationPolicy::ATTEMPTS_PER_MINUTE; $attempt++) {
+        $this->postJson('/oauth/register')->assertUnauthorized();
+    }
+
+    $this->withToken(REGISTRATION_TOKEN)->postJson('/oauth/register')->assertStatus(429);
+});

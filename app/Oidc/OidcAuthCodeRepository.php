@@ -7,6 +7,7 @@ namespace App\Oidc;
 use App\Models\Client;
 use App\Models\User;
 use App\Services\PendingAuthorizationService;
+use App\Services\ResourceIndicatorService;
 use Laravel\Passport\Bridge\AuthCodeRepository;
 use Laravel\Passport\Passport;
 use League\OAuth2\Server\Entities\AuthCodeEntityInterface;
@@ -48,6 +49,7 @@ final class OidcAuthCodeRepository extends AuthCodeRepository
             'authentication_methods' => json_encode($authorizationContext->authenticationMethods),
             'is_acr_requested' => $authorizationContext->isAcrRequested,
             'id_token_claims' => json_encode($authorizationContext->idTokenClaims),
+            'resource_indicator' => request()->attributes->get(ResourceIndicatorService::AUTHORIZATION_ATTRIBUTE),
         ])->save();
 
         $user = User::query()->find($userId);

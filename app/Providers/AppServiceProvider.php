@@ -25,8 +25,10 @@ use App\Oidc\OidcClientCredentialsGrant;
 use App\Oidc\OidcDeviceCodeGrant;
 use App\Oidc\OidcDeviceCodeRepository;
 use App\Oidc\OidcRefreshTokenGrant;
+use App\Oidc\OidcRefreshTokenRepository;
 use App\Policies\ActivityPolicy;
 use App\Policies\ApplicationPolicy;
+use App\Policies\DynamicClientRegistrationPolicy;
 use App\Services\Access\AccessActiveUsersService;
 use App\Services\Access\AccessAuthorizationResponderService;
 use App\Services\Access\AccessRoleCatalogService;
@@ -47,6 +49,7 @@ use App\Services\EmailTemplateService;
 use App\Services\InstanceAdminDemotionService;
 use App\Services\InstanceSettingsSchemaService;
 use App\Services\PendingAuthorizationService;
+use App\Services\ResourceIndicatorService;
 use App\Services\SettingsActorService;
 use App\Services\SettingsRepositoryService;
 use App\Services\TokenFamilyService;
@@ -141,6 +144,7 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->bind(AuthCodeRepository::class, OidcAuthCodeRepository::class);
         $this->app->bind(DeviceCodeRepository::class, OidcDeviceCodeRepository::class);
+        $this->app->bind(RefreshTokenRepository::class, OidcRefreshTokenRepository::class);
         $this->app->scoped(SettingsRepositoryService::class);
         $this->app->tag(InstanceSettingsSchemaService::class, [SettingsSchemaContract::class]);
         $this->app->bind(SettingsActorResolverContract::class, SettingsActorService::class);
@@ -327,6 +331,9 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute((int) config('oidc.rate_limits.token_per_minute', 60))
                 ->by((string) $request->ip());
         });
+
+        RateLimiter::for('oidc-registration', fn (Request $request): Limit => Limit::perMinute(DynamicClientRegistrationPolicy::ATTEMPTS_PER_MINUTE)
+            ->by((string) $request->ip()));
 
         RateLimiter::for('oidc-authorize', function (Request $request) {
             return Limit::perMinute((int) config('oidc.rate_limits.authorize_per_minute', 60))
@@ -668,6 +675,7 @@ class AppServiceProvider extends ServiceProvider
                 new DateInterval('PT10M'),
                 $this->app->make(PendingAuthorizationService::class),
                 $this->app->make(TokenFamilyService::class),
+                $this->app->make(ResourceIndicatorService::class),
             );
             $authCodeGrant->setRefreshTokenTTL(Passport::refreshTokensExpireIn());
 
@@ -676,6 +684,7 @@ class AppServiceProvider extends ServiceProvider
             $refreshTokenGrant = new OidcRefreshTokenGrant(
                 $this->app->make(RefreshTokenRepository::class),
                 $this->app->make(TokenFamilyService::class),
+                $this->app->make(ResourceIndicatorService::class),
             );
             $refreshTokenGrant->setRefreshTokenTTL(Passport::refreshTokensExpireIn());
 
@@ -686,6 +695,7 @@ class AppServiceProvider extends ServiceProvider
                 new OidcClientCredentialsGrant(
                     $this->app->make(PrincipalDirectoryContract::class),
                     new DateInterval((string) config('oidc.agent_access_token_ttl', 'PT15M')),
+                    $this->app->make(ResourceIndicatorService::class),
                 ),
                 Passport::clientCredentialsTokensExpireIn(),
             );
@@ -697,6 +707,7 @@ class AppServiceProvider extends ServiceProvider
                     new DateInterval('PT10M'),
                     route('passport.device'),
                     $this->app->make(TokenFamilyService::class),
+                    $this->app->make(ResourceIndicatorService::class),
                     5,
                 );
                 $deviceCodeGrant->setRefreshTokenTTL(Passport::refreshTokensExpireIn());
@@ -716,6 +727,13 @@ class AppServiceProvider extends ServiceProvider
                 ConsumeOidcConsentMiddleware::EXPIRES_AT_SESSION_KEY,
                 now()->addMinutes(config()->integer('session.lifetime'))->getTimestamp(),
             );
+
+            // Passport only deserializes its own authorization request class. Tie
+            // our extension to the same single-use consent token in the session.
+            request()->session()->put(ResourceIndicatorService::CONSENT_SESSION_KEY, [
+                'auth_token' => $parameters['authToken'],
+                'resource' => request()->attributes->get(ResourceIndicatorService::AUTHORIZATION_ATTRIBUTE),
+            ]);
 
             return Inertia::render('oauth/authorize', [
                 'clientName' => $parameters['client']->name,
