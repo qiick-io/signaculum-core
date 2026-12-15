@@ -78,13 +78,13 @@ describe('organisation MFA gate', function () {
             ->assertRedirect(route('security.edit'));
     });
 
-    test('a passkey session satisfies the requirement when TOTP is off', function () {
+    test('a user-verified passkey session satisfies the requirement when TOTP is off', function () {
         enableSecondFactorFeatures(isTotpEnabled: false, isPasskeysEnabled: true);
         $member = memberOfMfaRequiredOrganisation(User::factory()->create());
         registerPasskeyFor($member, 'passkey-totp-off', ['internal']);
 
         $this->actingAs($member);
-        recordSessionMethods($member, [AuthenticationMethodEnum::SoftwareKey]);
+        recordSessionMethods($member, [AuthenticationMethodEnum::SoftwareKey, AuthenticationMethodEnum::MultipleFactors]);
 
         $client = createOidcClient();
         $pkce = pkcePair();

@@ -43,7 +43,7 @@ final class CreateApplicationAction
             'grant_types' => $applicationData->grantTypes(),
             'post_logout_redirect_uris' => $applicationData->postLogoutRedirectUris ?: null,
             'frontchannel_logout_uri' => $applicationData->frontchannelLogoutUri ?: null,
-            'is_frontchannel_logout_session_required' => $applicationData->isFrontchannelLogoutSessionRequired ?? false,
+            'is_frontchannel_logout_session_required' => $applicationData->isFrontchannelLogoutSessionRequired ?? $client->is_frontchannel_logout_session_required,
             'backchannel_logout_uri' => $applicationData->backchannelLogoutUri ?: null,
             'is_backchannel_logout_session_required' => $applicationData->isBackchannelLogoutSessionRequired ?? false,
         ])->save();

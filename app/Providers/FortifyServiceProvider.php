@@ -9,6 +9,7 @@ use App\Actions\Fortify\ResetUserPassword;
 use App\Http\Requests\Auth\ValidateSetupLinkRequest;
 use App\Http\Responses\LogoutResponse;
 use App\Models\User;
+use App\Services\AuthenticationContextService;
 use App\Services\LdapBindAuthenticationService;
 use App\Services\LoginLockoutService;
 use App\Services\SettingsRepositoryService;
@@ -26,8 +27,11 @@ use Laravel\Fortify\Contracts\LogoutResponse as LogoutResponseContract;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
 use Laravel\Passkeys\Contracts\PasskeyUser;
+use Laravel\Passkeys\Http\Requests\PasskeyVerificationRequest;
+use Laravel\Passkeys\Passkey;
 use Laravel\Passkeys\Passkeys;
 use RuntimeException;
+use Webauthn\AuthenticatorAssertionResponse;
 
 /**
  * Fortify views, actions and rate limiters. Public self-registration is off: users join through
@@ -163,11 +167,24 @@ class FortifyServiceProvider extends ServiceProvider
 
         // passkey.login is guest-only (first factor). LDAP users must bind first;
         // passkey.confirm (auth middleware) remains available as a second factor.
-        Passkeys::authorizeLoginUsing(
-            fn (Request $request, PasskeyUser $user): bool => $user instanceof User
-                && $user->is_active
-                && ! $user->isLdapSourced(),
-        );
+        Passkeys::authorizeLoginUsing(function (Request $request, PasskeyUser $user, Passkey $passkey): bool {
+            if (! $user instanceof User || ! $user->is_active || $user->isLdapSourced()) {
+                return false;
+            }
+
+            // Laravel calls this hook only after verifying the assertion's signature.
+            // The verification flag must come from this assertion rather than enrollment.
+            $assertion = $request instanceof PasskeyVerificationRequest ? $request->credential()->response : null;
+            $authenticationContext = app(AuthenticationContextService::class);
+            $authenticationContext->reset();
+            $authenticationContext->recordPasskey(
+                $passkey,
+                $user->getKey(),
+                $assertion instanceof AuthenticatorAssertionResponse && $assertion->authenticatorData->isUserVerified(),
+            );
+
+            return true;
+        });
     }
 
     /**

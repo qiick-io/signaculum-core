@@ -6,7 +6,6 @@ namespace App\Services;
 
 use App\Actions\RecordClientSessionAction;
 use App\Data\IdTokenRequestData;
-use App\Enums\AuthenticationMethodEnum;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\Date;
 use Lcobucci\JWT\Encoding\ChainedFormatter;
@@ -45,11 +44,7 @@ final class IdTokenService
         // Laravel's clock so tests can freezeTime(); wire still uses unix seconds via the formatter.
         $issuedAt = new DateTimeImmutable('@'.Date::now()->getTimestamp());
         $userClaims = $this->oidcClaimsService->claimsFor($idTokenRequest->user, $idTokenRequest->scopes);
-        $authenticationMethods = $idTokenRequest->context->authenticationMethods;
-
-        if ($authenticationMethods === []) {
-            $authenticationMethods = [AuthenticationMethodEnum::Password->value];
-        }
+        $authenticationMethods = $this->authenticationContextService->amrValues($idTokenRequest->context->authenticationMethods);
 
         $tokenBuilder = $jwtConfiguration->builder(ChainedFormatter::withUnixTimestampDates())
             ->withHeader('kid', $signingKey->kid)

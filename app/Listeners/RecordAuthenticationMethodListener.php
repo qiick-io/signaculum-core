@@ -19,8 +19,7 @@ use Laravel\Passkeys\Events\PasskeyVerified;
  * - Remember-me recaller → record nothing: the cookie restored the session, the
  *   user did not type a password on this request (Auth::viaRemember()).
  * - Fortify TOTP / recovery after password → `pwd` + `otp` (+ `mfa`).
- * - Fortify TOTP after email-code login → keep prior `otp`, add `mfa` (both proofs
- *   are `otp` in RFC 8176, so `mfa` is forced).
+ * - Fortify TOTP after email-code login → `otp` only on the wire, with single-factor assurance.
  * - Passkey verification → `hwk` or `swk` from the credential transports.
  * - Methods proven for another user in this session are never reused (#131).
  */
@@ -35,26 +34,22 @@ final class RecordAuthenticationMethodListener
         $userIdentifier = $event->user->getAuthIdentifier();
 
         if ($event instanceof PasskeyVerified) {
-            $this->authenticationContextService->recordPasskey($event->passkey, $userIdentifier);
+            // Guest sign-in records the assertion after the account passes its login policy.
+            if (! request()->routeIs('passkey.login')) {
+                $this->authenticationContextService->recordPasskey($event->passkey, $userIdentifier);
+            }
 
             return;
         }
 
         if ($event instanceof ValidTwoFactorAuthenticationCodeProvided) {
-            // Password login leaves methods empty until this event. Email-code login
-            // already recorded `otp` before staging the Fortify challenge.
-            $hadPriorFactor = $this->authenticationContextService->methodsFor($userIdentifier) !== [];
-
-            if (! $hadPriorFactor) {
+            // Password login leaves methods empty until this event. Email code login
+            // has an internal marker so Fortify's challenge does not imply a password.
+            if ($this->authenticationContextService->methodsFor($userIdentifier) === []) {
                 $this->authenticationContextService->record(AuthenticationMethodEnum::Password, $userIdentifier);
             }
 
             $this->authenticationContextService->record(AuthenticationMethodEnum::OneTimePassword, $userIdentifier);
-
-            // Email OTP + TOTP both map to `otp`; still two proofs → force `mfa`.
-            if ($hadPriorFactor) {
-                $this->authenticationContextService->record(AuthenticationMethodEnum::MultipleFactors, $userIdentifier);
-            }
 
             return;
         }

@@ -90,7 +90,7 @@ final class PendingAuthorizationService
                 nonce: null,
                 authTime: null,
                 oidcSessionId: null,
-                authenticationMethods: $this->authenticationContextService->amrValues(),
+                authenticationMethods: $this->authenticationContextService->currentMethods(),
                 isAcrRequested: false,
             );
         }
@@ -115,7 +115,7 @@ final class PendingAuthorizationService
             nonce: $isSameClient ? ($pendingAuthorization['nonce'] ?? null) : null,
             authTime: $authTime,
             oidcSessionId: $oidcSessionId,
-            authenticationMethods: $this->authenticationContextService->amrValues(),
+            authenticationMethods: $this->authenticationContextService->currentMethods(),
             isAcrRequested: $isSameClient && (bool) ($pendingAuthorization['is_acr_requested'] ?? false),
             idTokenClaims: $isSameClient ? ($pendingAuthorization['id_token_claims'] ?? []) : [],
         );
@@ -174,7 +174,7 @@ final class PendingAuthorizationService
             nonce: null,
             authTime: $this->authenticationTime(),
             oidcSessionId: $oidcSessionId,
-            authenticationMethods: $this->authenticationContextService->amrValues(),
+            authenticationMethods: $this->authenticationContextService->currentMethods(),
             isAcrRequested: false,
         );
     }

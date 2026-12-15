@@ -33,7 +33,7 @@ test('email code login is hidden when the instance setting is off', function () 
         ->assertForbidden();
 });
 
-test('a signed-in user receives a one-time email code that logs them in with amr otp only', function () {
+test('a one-time email code signs the user in at the password assurance level', function () {
     Notification::fake();
     config(['oidc.provider_issuer' => 'https://id.example.test']);
 
@@ -63,7 +63,15 @@ test('a signed-in user receives a one-time email code that logs them in with amr
     $this->assertAuthenticatedAs($user);
 
     expect(app(AuthenticationContextService::class)->methodsFor($user->getKey()))
-        ->toBe([AuthenticationMethodEnum::OneTimePassword->value]);
+        ->toBe([AuthenticationMethodEnum::EmailCode->value]);
+
+    $client = createOidcClient();
+    $pkce = pkcePair();
+    $code = approveAuthorization($client, $pkce['challenge'], ['acr_values' => 'urn:qiick:loa:mfa'])['code'];
+    $claims = verifiedIdToken(redeemCode($client, $code, $pkce['verifier'])->json('id_token'))->claims();
+
+    expect($claims->get('amr'))->toBe(['pwd'])
+        ->and($claims->get('acr'))->toBe('urn:qiick:loa:pwd');
 
     expect($row->refresh()->consumed_at)->not->toBeNull();
 
@@ -189,6 +197,7 @@ test('a user with two-factor enabled is challenged after a valid email code', fu
     ]);
 
     Notification::fake();
+    config(['oidc.provider_issuer' => 'https://id.example.test']);
 
     $google2fa = app(Google2FA::class);
     $secret = $google2fa->generateSecretKey();
@@ -220,7 +229,7 @@ test('a user with two-factor enabled is challenged after a valid email code', fu
     $this->assertGuest();
 
     expect(app(AuthenticationContextService::class)->methodsFor($user->getKey()))
-        ->toBe([AuthenticationMethodEnum::OneTimePassword->value]);
+        ->toBe([AuthenticationMethodEnum::EmailCode->value]);
 
     $this->post('/two-factor-challenge', [
         'code' => $google2fa->getCurrentOtp($secret),
@@ -230,9 +239,17 @@ test('a user with two-factor enabled is challenged after a valid email code', fu
 
     expect(app(AuthenticationContextService::class)->methodsFor($user->getKey()))
         ->toBe([
+            AuthenticationMethodEnum::EmailCode->value,
             AuthenticationMethodEnum::OneTimePassword->value,
-            AuthenticationMethodEnum::MultipleFactors->value,
         ]);
+
+    $client = createOidcClient();
+    $pkce = pkcePair();
+    $code = approveAuthorization($client, $pkce['challenge'], ['acr_values' => 'urn:qiick:loa:mfa'])['code'];
+    $claims = verifiedIdToken(redeemCode($client, $code, $pkce['verifier'])->json('id_token'))->claims();
+
+    expect($claims->get('amr'))->toBe(['otp'])
+        ->and($claims->get('acr'))->toBe('urn:qiick:loa:pwd');
 });
 
 test('a successful email code login regenerates the session id', function () {

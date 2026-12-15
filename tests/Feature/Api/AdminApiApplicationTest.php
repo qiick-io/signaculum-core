@@ -360,14 +360,14 @@ it('accepts the front-channel logout settings on create and reads them back', fu
         ->assertJsonPath('data.is_frontchannel_logout_session_required', true);
 });
 
-it('defaults the front-channel logout settings to unset when the fields are omitted', function (): void {
+it('defaults to sending front-channel session identifiers when the flag is omitted', function (): void {
     ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::ApplicationsWrite->value]);
 
     $this->withToken($plain)
         ->postJson('/api/v1/applications', applicationApiPayload(['name' => 'No front channel app']))
         ->assertCreated()
         ->assertJsonPath('data.frontchannel_logout_uri', null)
-        ->assertJsonPath('data.is_frontchannel_logout_session_required', false);
+        ->assertJsonPath('data.is_frontchannel_logout_session_required', true);
 });
 
 it('refuses a front-channel logout URI the admin form would also refuse', function (string $uri): void {

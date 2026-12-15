@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Enums;
 
 /**
- * RFC 8176 Authentication Method Reference values Signaculum records and emits as `amr`.
+ * Recorded authentication methods, including the internal marker for email code sign-in.
  *
- * `MultipleFactors` is a meta-value added when two or more concrete factors were used
- * in the same authentication.
+ * `EmailCode` is never emitted as `amr` or counted as a factor. `MultipleFactors`
+ * represents two independent factors, including a passkey with user verification.
  */
 enum AuthenticationMethodEnum: string
 {
@@ -17,12 +17,13 @@ enum AuthenticationMethodEnum: string
     case HardwareKey = 'hwk';
     case SoftwareKey = 'swk';
     case MultipleFactors = 'mfa';
+    case EmailCode = 'email_code';
 
     /**
-     * Concrete factors (everything except the `mfa` meta-value).
+     * Methods that count towards multi-factor authentication.
      */
     public function isFactor(): bool
     {
-        return $this !== self::MultipleFactors;
+        return $this !== self::MultipleFactors && $this !== self::EmailCode;
     }
 }
