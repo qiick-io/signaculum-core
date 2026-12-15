@@ -44,7 +44,7 @@ final class AuthorizationErrorRedirectService
 
         $query = [
             'error' => $error,
-            'iss' => (string) config('oidc.issuer'),
+            'iss' => (string) config('oidc.provider_issuer'),
         ];
 
         $state = $request->input('state');

@@ -35,7 +35,7 @@ test('email code login is hidden when the instance setting is off', function () 
 
 test('a signed-in user receives a one-time email code that logs them in with amr otp only', function () {
     Notification::fake();
-    config(['oidc.issuer' => 'https://id.example.test']);
+    config(['oidc.provider_issuer' => 'https://id.example.test']);
 
     $user = User::factory()->create(['email' => 'otp@example.test']);
 

@@ -144,7 +144,7 @@ describe('organisation MFA gate', function () {
     ]);
 
     test('with no second-factor method enabled prompt=none returns access_denied to the client', function () {
-        config(['oidc.issuer' => 'https://id.example.test']);
+        config(['oidc.provider_issuer' => 'https://id.example.test']);
         enableSecondFactorFeatures(isTotpEnabled: false, isPasskeysEnabled: false);
         $member = memberOfMfaRequiredOrganisation(User::factory()->create());
 

@@ -17,7 +17,7 @@ use Laravel\Passport\Client;
  * Self-deletion must tear down live credentials before soft-delete (#213 re-review).
  */
 beforeEach(function (): void {
-    config(['oidc.issuer' => 'https://id.example.test']);
+    config(['oidc.provider_issuer' => 'https://id.example.test']);
 
     // Keep a second super-admin so the target can be deleted.
     User::factory()->instanceAdmin()->create();

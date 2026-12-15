@@ -45,7 +45,7 @@ final class ApplicationResource extends JsonResource
     {
         /** @var Client $application */
         $application = $this->resource;
-        $issuer = rtrim((string) config('oidc.issuer'), '/');
+        $issuer = rtrim((string) config('oidc.provider_issuer'), '/');
         $discoveryUrl = $issuer.'/.well-known/openid-configuration';
         $clientId = (string) $application->getKey();
 

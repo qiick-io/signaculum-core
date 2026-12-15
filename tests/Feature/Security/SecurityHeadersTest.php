@@ -34,7 +34,7 @@ test('defense headers are set on web HTML responses', function (): void {
 });
 
 test('defense headers are not applied to oidc discovery json', function (): void {
-    config(['oidc.issuer' => 'https://id.example.test']);
+    config(['oidc.provider_issuer' => 'https://id.example.test']);
 
     $response = $this->getJson('/.well-known/openid-configuration');
 

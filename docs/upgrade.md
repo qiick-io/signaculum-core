@@ -27,7 +27,7 @@ Existing accounts keep setup closed. Initialize a newly provisioned empty instan
     php artisan signaculum:upgrade --force
     ```
 
-`signaculum:upgrade` migrates (unless `--no-migrate`), syncs permissions, runs the outbound, access, audit, settings and API key checks, runs the data upgrade steps, clears runtime caches and restarts the queue. It does **not** run Composer or npm.
+`signaculum:upgrade` migrates (unless `--no-migrate`), syncs permissions, runs the outbound, access, audit, settings, API key and upstream OIDC checks, runs the data upgrade steps, clears runtime caches and restarts the queue. It does **not** run Composer or npm.
 
 The upgrade never trusts a configuration cache left by an earlier build: it clears one first, re-checks before migrating, and resolves the target from CLI `--env` or process `APP_ENV` only — never from a cached environment name. It **does not** rebuild `config:cache` (or route/event/view caches); the deploy pipeline owns that step and must use the same process `APP_ENV` for build, caching and runtime. If Artisan cannot boot on a stale cache, delete it with `php scripts/clear-config-cache.php` and retry. See the [deploy runbook](./runbooks/deploy.md) for the full order and rollback steps.
 
@@ -75,7 +75,15 @@ After re-encrypting settings or re-sealing audit rows, rollback to the old code 
 
 Use the [Laravel Cloud checklist](./runbooks/deploy.md#laravel-cloud-variables-to-remove) before installing the release candidates.
 
-Signaculum disables discovery of both MCP packages and keeps the Passport scope registry limited to its OIDC scopes. The relying-party OIDC client package is separate from Signaculum's provider.
+Signaculum disables discovery of both MCP packages and keeps the Passport scope registry limited to its OIDC scopes.
+
+### Upstream OIDC (laravel-oidc 1.0.0-rc.2)
+
+Remove the retired names in the [Laravel Cloud checklist](./runbooks/deploy.md#laravel-cloud-variables-to-remove) before starting Artisan or building a config cache. Keep `OIDC_ISSUER` at its existing value. It identifies Signaculum to its clients.
+
+Run `php artisan signaculum:upgrade`. The two package migrations create `user_identities` and `oidc_logout_revocations`. Existing Signaculum databases have neither table and do not need a reset or legacy-subject import. `oidc:check` checks the resulting schema and reports that upstream OIDC is disabled. A code rollback can leave both new tables in place.
+
+Signaculum keeps the upstream client issuer and credentials separate from its provider issuer. The upstream client's feature switches are audited instance settings and default to off. The upstream sign-in and logout routes stay disabled pending the [upstream IdP broker](https://github.com/qiick-io/signaculum-core/issues/70). Use `oidc:configure` without `--write-env` to check a candidate upstream configuration.
 
 ### Earlier beta releases
 

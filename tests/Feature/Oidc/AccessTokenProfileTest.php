@@ -23,7 +23,7 @@ use Lcobucci\JWT\Validation\Validator;
  * server accepts (§4), plus explicit typing of id_token_hint (RFC 8725 §3.11).
  */
 beforeEach(function () {
-    config(['oidc.issuer' => 'https://id.example.test']);
+    config(['oidc.provider_issuer' => 'https://id.example.test']);
     $this->user = User::factory()->create();
     $this->client = createOidcClient();
     $this->pkce = pkcePair();

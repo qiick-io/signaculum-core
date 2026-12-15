@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Queue;
 const TEST_POST_LOGOUT_URI = 'https://client.example.test/logged-out';
 
 beforeEach(function () {
-    config(['oidc.issuer' => 'https://id.example.test']);
+    config(['oidc.provider_issuer' => 'https://id.example.test']);
     Queue::fake();
 
     $this->user = User::factory()->create(['email' => 'ada@example.test']);

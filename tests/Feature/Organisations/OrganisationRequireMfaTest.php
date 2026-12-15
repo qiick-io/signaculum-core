@@ -222,7 +222,7 @@ test('a password plus TOTP session can finish authorization when the org require
 });
 
 test('a hardware passkey session satisfies organisation MFA without inventing mfa in amr', function () {
-    config(['oidc.issuer' => 'https://id.example.test']);
+    config(['oidc.provider_issuer' => 'https://id.example.test']);
 
     $owner = User::factory()->create();
     $member = User::factory()->create(['email' => 'passkey-mfa@example.test']);
@@ -324,7 +324,7 @@ test('organisation MFA step-up does not fan out back-channel logout', function (
 });
 
 test('prompt=none when organisation MFA is unsatisfied returns interaction_required and keeps the session', function () {
-    config(['oidc.issuer' => 'https://id.example.test']);
+    config(['oidc.provider_issuer' => 'https://id.example.test']);
     Queue::fake();
 
     $owner = User::factory()->create();
@@ -441,7 +441,7 @@ test('authorization is not blocked by org MFA when the user has no membership in
 });
 
 test('password plus TOTP org MFA authorization keeps truthful amr', function () {
-    config(['oidc.issuer' => 'https://id.example.test']);
+    config(['oidc.provider_issuer' => 'https://id.example.test']);
 
     $owner = User::factory()->create();
     $member = User::factory()->withTwoFactor()->create([

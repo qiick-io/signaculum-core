@@ -20,7 +20,7 @@ use Spatie\Activitylog\Models\Activity;
  * each member's browser; Signaculum's own web session for the acting owner stays intact.
  */
 beforeEach(function () {
-    config(['oidc.issuer' => 'https://id.example.test']);
+    config(['oidc.provider_issuer' => 'https://id.example.test']);
 
     $this->owner = User::factory()->create();
     $this->member = User::factory()->create();

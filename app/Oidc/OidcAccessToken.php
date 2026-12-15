@@ -46,7 +46,7 @@ final class OidcAccessToken extends AccessToken
      */
     public static function defaultAudience(): string
     {
-        return config()->string('oidc.issuer').'/oauth/userinfo';
+        return config()->string('oidc.provider_issuer').'/oauth/userinfo';
     }
 
     public function setPrivateKey(#[SensitiveParameter] CryptKeyInterface $privateKey): void
@@ -76,7 +76,7 @@ final class OidcAccessToken extends AccessToken
         $builder = $configuration->builder(ChainedFormatter::withUnixTimestampDates())
             ->withHeader('typ', self::TYPE)
             ->withHeader('kid', AccessTokenKeyService::kidFor($privateKeyContents, $this->signingKey->getPassPhrase() ?? ''))
-            ->issuedBy($this->nonEmpty((string) config('oidc.issuer')))
+            ->issuedBy($this->nonEmpty((string) config('oidc.provider_issuer')))
             ->permittedFor(self::defaultAudience())
             ->relatedTo($this->nonEmpty($this->subject($clientId)))
             ->identifiedBy($this->getIdentifier())

@@ -56,7 +56,7 @@
         "hasPrincipals": true,
         "hasApiKeys": true,
         "hasSettings": true,
-        "hasUserIdentities": false,
+        "hasUserIdentities": true,
         "organisationTable": "organisations",
         "membershipTable": "organisation_user",
         "openApiPath": "resources/openapi/admin-v1.json"
@@ -91,10 +91,10 @@
     },
     "divergences": {
         "C3": {
-            "reason": "Signaculum is the IdP: identities are local users; users.subject is the public UUID and there is no user_identities / oidc_sub table (permanent exemption)",
-            "decision": "knowledge/decisions/2026-11-22-ldap-lifecycle-identities-and-key-rechecks",
-            "review_by": "2027-05-01",
-            "issue": "https://github.com/qiick-io/signaculum-core/issues/219"
+            "reason": "The shared C3 SQL fixture omits the required user_identities.public_id. UpstreamOidcAdoptionTest checks the same case-exact uniqueness using the OIDC model.",
+            "decision": "Retain the package's required public UUID and use a product fixture until the shared C3 probe supplies a UUID.",
+            "review_by": "2027-02-01",
+            "issue": "https://github.com/qiick-io/signaculum-core/issues/70"
         },
         "C14": {
             "reason": "The shared settings package adds the generated organisation_key to the unique key so a user may have a separate value per organisation. The instance uniqueness requirement is unchanged and is covered by C15 and ScopedSettingsMigrationTest.",

@@ -26,7 +26,7 @@ final class DiscoveryDocumentService
      */
     public function document(): array
     {
-        $issuer = (string) config('oidc.issuer');
+        $issuer = (string) config('oidc.provider_issuer');
 
         return [
             'issuer' => $issuer,

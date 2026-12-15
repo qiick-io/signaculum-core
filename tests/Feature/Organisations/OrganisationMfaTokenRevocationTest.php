@@ -24,7 +24,7 @@ use Spatie\Activitylog\Models\Activity;
  * organisation, password changes, and short token lifetimes.
  */
 beforeEach(function () {
-    config(['oidc.issuer' => 'https://id.example.test']);
+    config(['oidc.provider_issuer' => 'https://id.example.test']);
 
     $this->owner = User::factory()->create();
     $this->member = User::factory()->create();

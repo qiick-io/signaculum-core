@@ -23,6 +23,7 @@ use Qiick\Access\Erasure\AccessEraser;
 use Qiick\ApiKeys\Erasure\ApiKeysEraser;
 use Qiick\Audit\Erasure\AuditEraser;
 use Qiick\Audit\Models\Activity;
+use Qiick\Oidc\Erasure\OidcEraser;
 use Qiick\Outbound\Erasure\OutboundEraser;
 use Qiick\Outbound\Models\WebhookDelivery;
 use Qiick\Outbound\Models\WebhookEndpoint;
@@ -42,7 +43,7 @@ use Throwable;
  * 1. api-keys: ApiKeysEraser, `anonymise` (owned keys revoked and inert, attribution scrubbed);
  * 2. outbound: OutboundEraser, `delete` (pending deliveries about the person cancelled, bodies
  *    cleared, found by `subject_public_id`);
- * 3. product: passkeys, tokens, codes, sessions, invitations and notifications are deleted;
+ * 3. product: passkeys, tokens, codes, sessions, invitations, notifications and upstream OIDC data are erased;
  * 4. settings: SettingsEraser clears the user and last-writer references;
  * 5. access: AccessEraser tombstones principals and removes grants, then the user is tombstoned;
  * 6. audit: AuditEraser anonymises the person while preserving the audit chain and legal holds.
@@ -73,6 +74,7 @@ final class ErasureOrchestratorService
         private readonly PrincipalDirectoryContract $principalDirectory,
         private readonly ApiKeysEraser $apiKeysEraser,
         private readonly OutboundEraser $outboundEraser,
+        private readonly OidcEraser $oidcEraser,
         private readonly AccessEraser $accessEraser,
         private readonly SettingsEraser $settingsEraser,
         private readonly AuditEraser $auditEraser,
@@ -371,7 +373,8 @@ final class ErasureOrchestratorService
         return match ($step) {
             'api-keys' => $this->apiKeysEraser->erase($userId, $userPublicId, ApiKeysEraser::ANONYMISE, $publicIds, $identifiers)->changed(),
             'outbound' => $this->outboundEraser->erase($userId, $userPublicId, OutboundEraser::DELETE, $publicIds)->changed(),
-            'product' => $this->eraseProductData($userId, $subject['email']),
+            'product' => $this->oidcEraser->erase($userId, $userPublicId, OidcEraser::ANONYMISE)->changed()
+                + $this->eraseProductData($userId, $subject['email']),
             'settings' => $this->settingsEraser->erase($userId, $userPublicId, SettingsEraser::ANONYMISE, $publicIds, $identifiers)->changed(),
             'access' => $this->accessEraser->erase($userId, $userPublicId, AccessEraser::ANONYMISE, $publicIds, $identifiers)->changed()
                 + $this->tombstoneUser($userId, $userPublicId),

@@ -50,6 +50,7 @@ use App\Services\PendingAuthorizationService;
 use App\Services\SettingsActorService;
 use App\Services\SettingsRepositoryService;
 use App\Services\TokenFamilyService;
+use App\Services\UpstreamOidcSettingsService;
 use App\Services\WebhookDispatcherService;
 use App\Services\WebhookEndpointNoticeRecipientsService;
 use Carbon\CarbonImmutable;
@@ -60,6 +61,7 @@ use Illuminate\Auth\Events\Logout;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
@@ -116,6 +118,7 @@ use Qiick\ApiKeys\TokenCodecService;
 use Qiick\Audit\Contracts\AuditAnonymiserContract;
 use Qiick\Audit\Models\Activity as ActivityModel;
 use Qiick\HttpBasics\Http\ThrottleRequestsWithRateLimitHeadersMiddleware;
+use Qiick\Oidc\Contracts\SsoSettingsContract;
 use Qiick\Outbound\Contracts\WebhookEndpointNoticeRecipientsContract;
 use Qiick\Settings\Contracts\SettingsActorResolverContract;
 use Qiick\Settings\Contracts\SettingsSchemaContract;
@@ -141,6 +144,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(SettingsRepositoryService::class);
         $this->app->tag(InstanceSettingsSchemaService::class, [SettingsSchemaContract::class]);
         $this->app->bind(SettingsActorResolverContract::class, SettingsActorService::class);
+        $this->app->bind(SsoSettingsContract::class, UpstreamOidcSettingsService::class);
         $this->app->bind(AuditAnonymiserContract::class, ActivityAnonymiserService::class);
         // One instance per process, so a tracked change nested in another is reported once.
         $this->app->singleton(InstanceAdminDemotionService::class);
@@ -220,6 +224,11 @@ class AppServiceProvider extends ServiceProvider
         app(ApiKeyLifetimeService::class)->maximumLifetimeDays();
 
         Event::listen('eloquent.deleting: *', (new UserDeletionGuard)(...));
+        Event::listen(CommandStarting::class, static function (CommandStarting $event): void {
+            if ($event->command === 'oidc:configure' && $event->input->hasParameterOption('--write-env')) {
+                throw new \InvalidArgumentException('OIDC_ISSUER is reserved for the Signaculum provider. Run oidc:configure without --write-env.');
+            }
+        });
         $this->configureDefaults();
         $this->configureTrustedProxies();
         $this->configureTransactionalEmailTemplates();

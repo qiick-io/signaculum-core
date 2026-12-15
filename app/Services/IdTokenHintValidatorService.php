@@ -70,7 +70,7 @@ final class IdTokenHintValidatorService
 
         $claims = $token->claims();
         $issuer = $claims->get('iss');
-        $configuredIssuer = (string) config('oidc.issuer');
+        $configuredIssuer = (string) config('oidc.provider_issuer');
 
         if (! is_string($issuer) || ! hash_equals($configuredIssuer, $issuer)) {
             throw new InvalidIdTokenHintException('The id_token_hint issuer is invalid.');

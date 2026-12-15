@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 test('discovery publishes the qiick protocol profile', function () {
-    config(['oidc.issuer' => 'https://id.example.test']);
+    config(['oidc.provider_issuer' => 'https://id.example.test']);
 
     $this->get('/.well-known/openid-configuration')
         ->assertOk()
@@ -60,7 +60,7 @@ test('discovery is public and cacheable', function () {
 });
 
 test('the issuer has no trailing slash', function () {
-    config(['oidc.issuer' => rtrim('https://id.example.test/', '/')]);
+    config(['oidc.provider_issuer' => rtrim('https://id.example.test/', '/')]);
 
     expect($this->getJson('/.well-known/openid-configuration')->json('issuer'))
         ->toBe('https://id.example.test');

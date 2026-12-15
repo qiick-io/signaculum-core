@@ -208,7 +208,7 @@ final class TokenIntrospectionService
             'sub' => $user->subject ?? (string) $accessToken->client_id,
             // The audience the JWT carries (RFC 9068 §3); the client is `client_id`.
             'aud' => OidcAccessToken::defaultAudience(),
-            'iss' => (string) config('oidc.issuer'),
+            'iss' => (string) config('oidc.provider_issuer'),
         ];
 
         if ($user !== null) {
@@ -257,7 +257,7 @@ final class TokenIntrospectionService
             'exp' => $refreshToken->expires_at->getTimestamp(),
             // ponytail: oauth_refresh_tokens has no created_at; upgrade: persist issued_at and emit iat
             'sub' => $user->subject ?? (is_scalar($userId) ? (string) $userId : ''),
-            'iss' => (string) config('oidc.issuer'),
+            'iss' => (string) config('oidc.provider_issuer'),
         ];
 
         if ($user !== null) {

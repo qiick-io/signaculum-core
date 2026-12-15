@@ -86,7 +86,7 @@ test('model:prune deletes spent and expired PAR rows and keeps live ones', funct
 });
 
 test('discovery advertises the PAR endpoint and leaves require_pushed false', function () {
-    config(['oidc.issuer' => 'https://id.example.test']);
+    config(['oidc.provider_issuer' => 'https://id.example.test']);
 
     $document = $this->getJson('/.well-known/openid-configuration')->json();
 
@@ -407,7 +407,7 @@ function requirePushedAuthorization(Client $client): Client
 }
 
 test('a client that requires PAR is refused a plain authorization request at its redirect URI', function () {
-    config(['oidc.issuer' => 'https://id.example.test']);
+    config(['oidc.provider_issuer' => 'https://id.example.test']);
     requirePushedAuthorization($this->client);
 
     $this->actingAs(User::factory()->create());

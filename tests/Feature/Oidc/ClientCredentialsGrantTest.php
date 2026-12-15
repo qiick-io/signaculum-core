@@ -12,7 +12,7 @@ use Laravel\Passport\ClientRepository;
  * an access token only — no id_token (no end-user) and no refresh_token.
  */
 beforeEach(function () {
-    config(['oidc.issuer' => 'https://id.example.test']);
+    config(['oidc.provider_issuer' => 'https://id.example.test']);
 });
 
 /**
