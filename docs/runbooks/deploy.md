@@ -38,7 +38,7 @@ For a first deployment, configure `APP_KEY`, `OIDC_TOKEN_ENCRYPTION_KEY`, `PASSK
 
 For a self-hosted reverse proxy, set `TRUSTED_PROXIES` to the comma-separated IP addresses or CIDRs of the trusted hops that supply `X-Forwarded-For`. Use `*` only if a trusted proxy sanitizes the forwarding headers and is the sole path to the origin. Leave the setting empty on Laravel Cloud to use Laravel's managed proxy detection. Include Cloudflare's published ranges when it is part of the self-hosted chain. [Cloudflare IP ranges](https://www.cloudflare.com/ips/)
 
-On production HTTPS, Signaculum sends `Strict-Transport-Security: max-age=31536000`. If the proxy already sends HSTS, use the same value or set `HTTP_BASICS_HSTS_MAX_AGE_SECONDS=0` to let the proxy send the only header. A trusted proxy that terminates TLS must forward `X-Forwarded-Proto: https`.
+On production HTTPS, Signaculum sends `Strict-Transport-Security: max-age=31536000`. If the proxy already sends HSTS, use the same value or set `SECURITY_HSTS_MAX_AGE_SECONDS=0` to let the proxy send the only header. A trusted proxy that terminates TLS must forward `X-Forwarded-Proto: https`.
 
 ## Laravel Cloud variables to remove
 

@@ -19,7 +19,7 @@ final class SetStrictTransportSecurityMiddleware
     public function handle(Request $request, Closure $next): Response
     {
         $response = $next($request);
-        $maxAgeSeconds = config()->integer('http-basics.security.hsts.max_age_seconds', 0);
+        $maxAgeSeconds = config()->integer('security.hsts_max_age_seconds', 0);
 
         if ($maxAgeSeconds > 0 && app()->isProduction() && $request->isSecure()) {
             $response->headers->set('Strict-Transport-Security', 'max-age='.$maxAgeSeconds);

@@ -53,7 +53,7 @@ test('HSTS is sent only over production HTTPS and can be disabled', function ():
     $this->get('https://id.example.test/login')->assertHeaderMissing('Strict-Transport-Security');
 
     $this->app['env'] = 'production';
-    config(['http-basics.security.hsts.max_age_seconds' => 0]);
+    config(['security.hsts_max_age_seconds' => 0]);
     $this->get('https://id.example.test/login')->assertHeaderMissing('Strict-Transport-Security');
 });
 
