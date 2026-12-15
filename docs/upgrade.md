@@ -85,6 +85,10 @@ Run `php artisan signaculum:upgrade`. The two package migrations create `user_id
 
 Signaculum keeps the upstream client issuer and credentials separate from its provider issuer. The upstream client's feature switches are audited instance settings and default to off. The upstream sign-in and logout routes stay disabled pending the [upstream IdP broker](https://github.com/qiick-io/signaculum-core/issues/70). Use `oidc:configure` without `--write-env` to check a candidate upstream configuration.
 
+### OIDC access-token scopes
+
+Clients that read the legacy `scopes` array from access tokens should use the RFC 9068 `scope` string. Its values are space-separated, and the claim is omitted when no scope was granted. The array remains during the [OIDC wire-contract overlap](oidc-profile.md#stability). The removal release has yet to be scheduled.
+
 ### Earlier beta releases
 
 For `1.0.0-beta.1` (first tagged release):

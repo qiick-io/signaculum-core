@@ -72,7 +72,12 @@ final class EnforceMaximumAuthenticationAgeMiddleware
             ? PHP_INT_MAX
             : Date::now()->getTimestamp() - $authenticationTime;
 
-        if ($elapsedSeconds <= (int) $maxAgeParameter) {
+        // The freshly completed login satisfies this request even if the redirect crosses a clock tick.
+        $hasAuthenticatedForRequest = $authenticationTime !== null
+            && ! $isPromptNone
+            && $this->pendingAuthorizationService->hasAuthenticationForRequest($request);
+
+        if ($hasAuthenticatedForRequest || $elapsedSeconds <= (int) $maxAgeParameter) {
             // OIDC Core §3.1.2.1: when max_age was used, the id_token must carry auth_time.
             $this->pendingAuthorizationService->rememberMaxAgeRequested();
 

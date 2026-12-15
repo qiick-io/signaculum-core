@@ -35,6 +35,51 @@ test('prompt=login with a signed-in user forces a fresh login', function () {
     expect(auth()->check())->toBeFalse();
 });
 
+test('prompt=login with max_age=0 accepts the login for this authorization after a second boundary', function (bool $isSignedIn) {
+    Date::setTestNow('2026-11-05 10:00:00');
+    $credentials = ['email' => 'ada@example.test', 'password' => 'password'];
+
+    if ($isSignedIn) {
+        $this->post('/login', $credentials)->assertRedirect();
+    }
+
+    $authorizationUrl = authorizeUrl($this->client, $this->pkce['challenge'], ['prompt' => 'login', 'max_age' => '0']);
+    $this->get($authorizationUrl)->assertRedirect('/login');
+
+    Date::setTestNow('2026-11-05 10:00:10');
+    $loginResponse = $this->post('/login', $credentials)->assertRedirect();
+
+    Date::setTestNow('2026-11-05 10:00:11');
+    $this->get((string) $loginResponse->headers->get('Location'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->component('oauth/authorize'));
+
+    $approval = $this->post('/oauth/authorize', ['auth_token' => session('authToken')]);
+    $code = redirectQuery($approval->headers->get('Location'))['code'];
+    $claims = verifiedIdToken(redeemCode($this->client, $code, $this->pkce['verifier'])->json('id_token'))->claims();
+
+    expect($claims->get('auth_time'))->toBe(Date::parse('2026-11-05 10:00:10')->getTimestamp());
+})->with([
+    'existing session' => true,
+    'guest' => false,
+]);
+
+test('a different authorization request still enforces max_age after the login redirect', function () {
+    Date::setTestNow('2026-11-05 10:00:00');
+    $credentials = ['email' => 'ada@example.test', 'password' => 'password'];
+    $this->post('/login', $credentials)->assertRedirect();
+
+    $parameters = ['prompt' => 'login', 'max_age' => '0'];
+    $this->get(authorizeUrl($this->client, $this->pkce['challenge'], $parameters))->assertRedirect('/login');
+    $this->post('/login', $credentials)->assertRedirect();
+
+    Date::setTestNow('2026-11-05 10:00:01');
+    $this->get(authorizeUrl($this->client, $this->pkce['challenge'], [...$parameters, 'state' => 'another-request']))
+        ->assertRedirect('/login');
+
+    $this->assertGuest();
+});
+
 test('prompt=login re-authentication does not fan out back-channel logout', function () {
     Queue::fake();
 

@@ -7,6 +7,7 @@ namespace App\Listeners;
 use App\Models\User;
 use App\Services\PendingAuthorizationService;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Request;
 
 /**
@@ -25,7 +26,7 @@ final class RecordAuthenticationTimeListener
             return;
         }
 
-        $this->pendingAuthorizationService->recordAuthentication();
+        $this->pendingAuthorizationService->recordAuthentication(isInteractive: ! Auth::guard($login->guard)->viaRemember());
 
         $user = $login->user;
 
