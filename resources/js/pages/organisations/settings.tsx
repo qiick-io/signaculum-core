@@ -25,6 +25,7 @@ import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/app-layout';
 import {
     index as organisationsIndex,
+    settings as organisationSettings,
     show as organisationsShow,
 } from '@/routes/organisations';
 import type { BreadcrumbItem } from '@/types';
@@ -73,7 +74,7 @@ export default function OrganisationSettings({
         },
         {
             title: t('organisations.views.settings'),
-            href: organisationsShow(organisation.id),
+            href: organisationSettings(organisation.id),
         },
     ];
 
