@@ -12,22 +12,38 @@ describe('announceFlashDelivery', () => {
         const consumed = new Set<string>();
 
         announceFlashDelivery(
-            { flash: { toast: { type: 'success', message: 'Saved', id: 'A' } } },
+            {
+                flash: {
+                    toast: { type: 'success', message: 'Saved', id: 'A' },
+                },
+            },
             consumed,
             toastChannel as never,
         );
         announceFlashDelivery(
-            { flash: { toast: { type: 'success', message: 'Saved', id: 'A' } } },
+            {
+                flash: {
+                    toast: { type: 'success', message: 'Saved', id: 'A' },
+                },
+            },
             consumed,
             toastChannel as never,
         );
         announceFlashDelivery(
-            { flash: { toast: { type: 'success', message: 'Saved', id: 'B' } } },
+            {
+                flash: {
+                    toast: { type: 'success', message: 'Saved', id: 'B' },
+                },
+            },
             consumed,
             toastChannel as never,
         );
         announceFlashDelivery(
-            { flash: { toast: { type: 'success', message: 'Saved', id: 'A' } } },
+            {
+                flash: {
+                    toast: { type: 'success', message: 'Saved', id: 'A' },
+                },
+            },
             consumed,
             toastChannel as never,
         );

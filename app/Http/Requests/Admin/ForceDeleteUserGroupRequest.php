@@ -19,10 +19,7 @@ final class ForceDeleteUserGroupRequest extends FormRequest
     {
         Gate::authorize('forceDeleteAny', UserGroup::class);
 
-        /** @var UserGroup $userGroup */
-        $userGroup = UserGroup::onlyTrashed()->findOrFail((int) $this->route('group'));
-
-        return Gate::allows('forceDelete', $userGroup);
+        return Gate::allows('forceDelete', $this->userGroup());
     }
 
     /**
@@ -38,22 +35,14 @@ final class ForceDeleteUserGroupRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
-            /** @var UserGroup $userGroup */
-            $userGroup = UserGroup::onlyTrashed()->find((int) $this->route('group'));
-
-            if ($userGroup === null) {
-                $validator->errors()->add(
-                    'confirmation',
-                    __('The selected group is no longer in the trash.'),
-                );
-
+            if ($validator->errors()->isNotEmpty()) {
                 return;
             }
 
-            if ($this->string('confirmation')->toString() !== $userGroup->name) {
+            if ($this->string('confirmation')->toString() !== $this->userGroup()->name) {
                 $validator->errors()->add(
                     'confirmation',
-                    __('Type the group name to confirm permanent deletion.'),
+                    __('confirm_destructive.type_group_name'),
                 );
             }
         });
@@ -61,9 +50,6 @@ final class ForceDeleteUserGroupRequest extends FormRequest
 
     public function userGroup(): UserGroup
     {
-        /** @var UserGroup $userGroup */
-        $userGroup = UserGroup::onlyTrashed()->findOrFail((int) $this->route('group'));
-
-        return $userGroup;
+        return UserGroup::onlyTrashed()->findOrFail((int) $this->route('group'));
     }
 }
