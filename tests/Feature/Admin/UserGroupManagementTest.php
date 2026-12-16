@@ -231,7 +231,9 @@ it('restores and force-deletes soft-deleted groups', function (): void {
 
     accessFixtureWrite($victim, $victim->delete(...));
 
-    $this->delete(route('admin.groups.force-destroy', $victim))
+    $this->delete(route('admin.groups.force-destroy', $victim), [
+        'confirmation' => $victim->name,
+    ])
         ->assertRedirect(route('admin.groups.index', ['trashed' => 1]));
 
     expect(UserGroup::query()->withTrashed()->find($victim->id))->toBeNull();
@@ -374,7 +376,11 @@ it('authorizes every group of a bulk action before touching any', function (): v
     app(EffectivePermissionResolver::class)->forget();
 
     $this->actingAs($actor)
-        ->post(route('admin.groups.bulk'), ['action' => 'force_delete', 'ids' => [$plain->getKey(), $owners->getKey()]])
+        ->post(route('admin.groups.bulk'), [
+            'action' => 'force_delete',
+            'ids' => [$plain->getKey(), $owners->getKey()],
+            'confirmation' => __('confirm_destructive.bulk_force_phrase', ['count' => 2]),
+        ])
         ->assertForbidden();
 
     expect(UserGroup::onlyTrashed()->whereKey([$plain->getKey(), $owners->getKey()])->count())->toBe(2);
@@ -388,7 +394,11 @@ it('force-deletes in bulk with the force-delete permission alone', function (): 
     $groups->each(fn (UserGroup $group) => accessFixtureWrite($group, $group->delete(...)));
 
     $this->actingAs($actor)
-        ->post(route('admin.groups.bulk'), ['action' => 'force_delete', 'ids' => $groups->modelKeys()])
+        ->post(route('admin.groups.bulk'), [
+            'action' => 'force_delete',
+            'ids' => $groups->modelKeys(),
+            'confirmation' => __('confirm_destructive.bulk_force_phrase', ['count' => 2]),
+        ])
         ->assertRedirect(route('admin.groups.index', ['trashed' => 1]));
 
     expect(UserGroup::withTrashed()->whereKey($groups->modelKeys())->exists())->toBeFalse();
@@ -407,7 +417,11 @@ it('rolls a bulk action back when one group fails half way', function (): void {
         }
     });
 
-    expect(fn () => $this->post(route('admin.groups.bulk'), ['action' => 'force_delete', 'ids' => [$first->getKey(), $second->getKey()]]))
+    expect(fn () => $this->post(route('admin.groups.bulk'), [
+        'action' => 'force_delete',
+        'ids' => [$first->getKey(), $second->getKey()],
+        'confirmation' => __('confirm_destructive.bulk_force_phrase', ['count' => 2]),
+    ]))
         ->toThrow(RuntimeException::class);
 
     expect(UserGroup::onlyTrashed()->whereKey([$first->getKey(), $second->getKey()])->count())->toBe(2);

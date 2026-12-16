@@ -1,6 +1,6 @@
 import type { ColumnDef } from '@tanstack/react-table';
-import { Head, router, usePage } from '@inertiajs/react';
-import { AppWindow, Pencil, Plus } from 'lucide-react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { AppWindow, KeyRound, Pencil, Plus } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApplicationFormDrawer } from '@/components/admin/application-form-drawer';
@@ -18,15 +18,20 @@ import { Button } from '@/components/ui/button';
 import { ButtonGroup } from '@/components/ui/button-group';
 import { Drawer } from '@/components/ui/drawer';
 import { Input } from '@/components/ui/input';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { PermissionEnum } from '@/enums/permission-enum';
+import { useCan } from '@/hooks/use-can';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search';
 import { useFilterBarVisit } from '@/hooks/use-filter-bar-visit';
 import type { FilterDefinition } from '@/lib/filter-bar';
 import AppLayout from '@/layouts/app-layout';
+import { activateLinkedTabOnSpace } from '@/lib/connected-apps-tab';
 import { listPerPageQuery } from '@/lib/list-per-page';
 import { normalizePaginated } from '@/lib/pagination';
 import type { LaravelPaginated } from '@/lib/pagination';
 import { index as applicationsIndex } from '@/routes/admin/applications';
+import { index as connectedApplicationsIndex } from '@/routes/connected-applications';
 import type { AdminApplicationRow, BreadcrumbItem, Paginated } from '@/types';
 
 type ApplicationSortField = 'name' | 'created_at' | 'updated_at';
@@ -71,6 +76,8 @@ export default function AdminApplicationsIndex({
     const applications = normalizePaginated(applicationsProp);
     const { t } = useTranslation();
     const { canManageApplications } = usePage().props.auth;
+    const { can } = useCan();
+    const canShowConnectedApps = can(PermissionEnum.CanShowApplications);
     const [, copy] = useClipboard();
     const registrationOrigin = filters.registration_origin ?? undefined;
     const registrationOriginLabel = t('admin.applications.registrationOrigin');
@@ -292,6 +299,52 @@ export default function AdminApplicationsIndex({
         >
             <Head title={t('admin.applications.head')} />
             <h1 className="sr-only">{t('admin.applications.head')}</h1>
+
+            {canShowConnectedApps ? (
+                <Tabs
+                    value="clients"
+                    activationMode="manual"
+                    className="mb-4 overflow-x-auto border-b"
+                >
+                    <TabsList
+                        variant="line"
+                        aria-label={t(
+                            'settings.connectedApplications.tabsLabel',
+                        )}
+                    >
+                        <TabsTrigger
+                            value="account"
+                            asChild
+                            aria-controls={undefined}
+                        >
+                            <Link
+                                href={connectedApplicationsIndex.url()}
+                                onKeyDown={activateLinkedTabOnSpace}
+                            >
+                                <AppWindow className="size-4" aria-hidden />
+                                {t(
+                                    'settings.connectedApplications.tabs.account',
+                                )}
+                            </Link>
+                        </TabsTrigger>
+                        <TabsTrigger
+                            value="clients"
+                            asChild
+                            aria-controls={undefined}
+                        >
+                            <Link
+                                href={applicationsIndex.url()}
+                                onKeyDown={activateLinkedTabOnSpace}
+                            >
+                                <KeyRound className="size-4" aria-hidden />
+                                {t(
+                                    'settings.connectedApplications.tabs.clients',
+                                )}
+                            </Link>
+                        </TabsTrigger>
+                    </TabsList>
+                </Tabs>
+            ) : null}
 
             <Drawer
                 direction="right"

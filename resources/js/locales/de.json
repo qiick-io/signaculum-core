@@ -857,8 +857,12 @@
                 "bulkForceDeleteTitle_other": "{{count}} ausgewählte Gruppen endgültig löschen?",
                 "bulkForceDeleteDescription": "Ausgewählte Gruppen werden dauerhaft entfernt. Das kann nicht rückgängig gemacht werden.",
                 "bulkRestoreTitle_one": "{{count}} ausgewählte Gruppe wiederherstellen?",
-                "bulkRestoreTitle_other": "{{count}} ausgewählte Gruppen wiederherstellen?"
-            }
+                "bulkRestoreTitle_other": "{{count}} ausgewählte Gruppen wiederherstellen?",
+                "actionFailed": "Die Gruppe konnte nicht gelöscht werden. Beheben Sie das Problem und versuchen Sie es erneut."
+            },
+            "selectAll": "Alle Gruppen auf dieser Seite auswählen",
+            "selectRow": "{{name}} auswählen",
+            "tableStatus": "{{total}} Gruppen auf dieser Seite"
         }
     },
     "activityLog": {

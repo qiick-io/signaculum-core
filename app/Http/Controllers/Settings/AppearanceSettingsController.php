@@ -10,7 +10,6 @@ use App\Http\Controllers\Settings\Concerns\LogsInstanceSettingsUpdateTrait;
 use App\Http\Requests\Settings\UpdateAppearanceSettingsRequest;
 use App\Services\SettingsRepositoryService;
 use App\Services\ThemePresetService;
-use App\Support\InertiaFlashToast;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -48,8 +47,6 @@ final class AppearanceSettingsController extends Controller
         $this->settings->save($values);
         $saveBranding->execute($request->brandingUploads(), $request->brandingRemovals());
         $this->logInstanceSettingsUpdate($request, 'appearance', $values);
-
-        InertiaFlashToast::flash('success', __('Settings saved.'));
 
         return to_route('appearance.edit');
     }

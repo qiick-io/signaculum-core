@@ -7,7 +7,10 @@ import {
     ActionsOverflow,
     type OverflowActionDefinition,
 } from '@/components/admin/actions-overflow';
-import { DataTable } from '@/components/admin/data-table';
+import {
+    DataTable,
+    dataTableSelectColumn,
+} from '@/components/admin/data-table';
 import type { DataTableSort } from '@/components/admin/data-table';
 import { DataTableColumnHeader } from '@/components/admin/data-table-column-header';
 import { FilterBar, FilterBarNoResults } from '@/components/admin/filter-bar';
@@ -32,6 +35,7 @@ import {
     parseFilterValues,
 } from '@/lib/filter-bar';
 import type { FilterDefinition, FilterValues } from '@/lib/filter-bar';
+import { firstInertiaError } from '@/lib/first-inertia-error';
 import { listPerPageQuery } from '@/lib/list-per-page';
 import { normalizePaginated } from '@/lib/pagination';
 import type { LaravelPaginated } from '@/lib/pagination';
@@ -125,6 +129,10 @@ export default function AdminGroupsIndex({
         useState<PendingBulkGroupAction>(null);
     const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
     const [isConfirming, setIsConfirming] = useState(false);
+    const [confirmError, setConfirmError] = useState<string | null>(null);
+    const [pendingBulkForceIds, setPendingBulkForceIds] = useState<number[]>(
+        [],
+    );
     const selectedIds = useMemo(
         () =>
             Object.keys(rowSelection)
@@ -294,12 +302,14 @@ export default function AdminGroupsIndex({
     const handleRowAction = useCallback(
         (group: AdminGroupRow, key: string): void => {
             if (key === 'delete') {
+                setConfirmError(null);
                 setPendingAction({ type: 'delete', group });
 
                 return;
             }
 
             if (key === 'forceDelete') {
+                setConfirmError(null);
                 setPendingAction({ type: 'forceDelete', group });
 
                 return;
@@ -321,16 +331,31 @@ export default function AdminGroupsIndex({
             return;
         }
 
+        setConfirmError(null);
         setIsConfirming(true);
 
         const options = {
             preserveScroll: true,
             onFinish: () => setIsConfirming(false),
-            onSuccess: () => setPendingAction(null),
+            onSuccess: () => {
+                setPendingAction(null);
+                setConfirmError(null);
+            },
+            onError: (errors: Record<string, string | undefined>) => {
+                setConfirmError(
+                    firstInertiaError(
+                        errors,
+                        t('admin.groups.confirm.actionFailed'),
+                    ),
+                );
+            },
         };
 
         if (pendingAction.type === 'forceDelete') {
-            router.delete(forceDestroy.url(pendingAction.group.id), options);
+            router.delete(forceDestroy.url(pendingAction.group.id), {
+                ...options,
+                data: { confirmation: pendingAction.group.name },
+            });
 
             return;
         }
@@ -338,27 +363,63 @@ export default function AdminGroupsIndex({
         router.delete(destroyGroup.url(pendingAction.group.id), options);
     };
 
-    const runBulkAction = (action: 'restore' | 'force_delete'): void => {
+    const openBulkForceDelete = (): void => {
         if (selectedIds.length === 0) {
             return;
         }
 
+        setConfirmError(null);
+        setPendingBulkForceIds(selectedIds);
+        setPendingBulkAction('force_delete');
+    };
+
+    const confirmBulkForceDelete = (): void => {
+        if (pendingBulkForceIds.length === 0) {
+            return;
+        }
+
+        setConfirmError(null);
         setIsConfirming(true);
         router.post(
             bulkGroups.url(),
-            { ids: selectedIds, action },
+            {
+                ids: pendingBulkForceIds,
+                action: 'force_delete',
+                confirmation: t('confirmDestructive.bulkForcePhrase', {
+                    count: pendingBulkForceIds.length,
+                }),
+            },
             {
                 preserveScroll: true,
                 onFinish: () => setIsConfirming(false),
                 onSuccess: () => {
                     setRowSelection({});
+                    setPendingBulkForceIds([]);
                     setPendingBulkAction(null);
+                    setConfirmError(null);
+                },
+                onError: (errors: Record<string, string | undefined>) => {
+                    setConfirmError(
+                        firstInertiaError(
+                            errors,
+                            t('admin.groups.confirm.actionFailed'),
+                        ),
+                    );
                 },
             },
         );
     };
 
     const columns: ColumnDef<AdminGroupRow>[] = [
+        ...(isTrashed && canForceDelete
+            ? [
+                  dataTableSelectColumn<AdminGroupRow>({
+                      selectAllLabel: t('admin.groups.selectAll'),
+                      getRowLabel: (group) =>
+                          t('admin.groups.selectRow', { name: group.name }),
+                  }),
+              ]
+            : []),
         {
             accessorKey: 'name',
             enableSorting: true,
@@ -482,37 +543,16 @@ export default function AdminGroupsIndex({
                             selectedCount={selectedIds.length}
                             onClearSelection={() => setRowSelection({})}
                             bulkActions={
-                                isTrashed ? (
-                                    <>
-                                        {canRestore ? (
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                onClick={() =>
-                                                    runBulkAction('restore')
-                                                }
-                                            >
-                                                {t(
-                                                    'admin.groups.actions.restore',
-                                                )}
-                                            </Button>
-                                        ) : null}
-                                        {canForceDelete ? (
-                                            <Button
-                                                type="button"
-                                                variant="destructive-outline"
-                                                onClick={() =>
-                                                    setPendingBulkAction(
-                                                        'force_delete',
-                                                    )
-                                                }
-                                            >
-                                                {t(
-                                                    'confirmDestructive.deletePermanently',
-                                                )}
-                                            </Button>
-                                        ) : null}
-                                    </>
+                                isTrashed && canForceDelete ? (
+                                    <Button
+                                        type="button"
+                                        variant="destructive-outline"
+                                        onClick={openBulkForceDelete}
+                                    >
+                                        {t(
+                                            'confirmDestructive.deletePermanently',
+                                        )}
+                                    </Button>
                                 ) : undefined
                             }
                         />
@@ -570,8 +610,13 @@ export default function AdminGroupsIndex({
             <ConfirmDestructiveDialog
                 open={pendingAction?.type === 'delete'}
                 onOpenChange={(open) => {
+                    if (!open && isConfirming) {
+                        return;
+                    }
+
                     if (!open) {
                         setPendingAction(null);
+                        setConfirmError(null);
                     }
                 }}
                 title={t('admin.groups.confirm.deleteTitle', {
@@ -580,14 +625,21 @@ export default function AdminGroupsIndex({
                 description={t('admin.groups.confirm.deleteDescription')}
                 confirmLabel={t('admin.groups.actions.delete')}
                 confirming={isConfirming}
+                error={confirmError}
+                returnFocusTargetSelector="[data-test='groups-table-status']"
                 onConfirm={confirmPendingAction}
             />
 
             <ConfirmDestructiveDialog
                 open={pendingAction?.type === 'forceDelete'}
                 onOpenChange={(open) => {
+                    if (!open && isConfirming) {
+                        return;
+                    }
+
                     if (!open) {
                         setPendingAction(null);
+                        setConfirmError(null);
                     }
                 }}
                 title={t('admin.groups.confirm.forceDeleteTitle', {
@@ -597,29 +649,46 @@ export default function AdminGroupsIndex({
                 confirmLabel={t('confirmDestructive.deletePermanently')}
                 typedConfirmation={pendingAction?.group.name}
                 confirming={isConfirming}
+                error={confirmError}
+                returnFocusTargetSelector="[data-test='groups-table-status']"
                 onConfirm={confirmPendingAction}
             />
 
             <ConfirmDestructiveDialog
                 open={pendingBulkAction === 'force_delete'}
                 onOpenChange={(open) => {
+                    if (!open && isConfirming) {
+                        return;
+                    }
+
                     if (!open) {
                         setPendingBulkAction(null);
+                        setPendingBulkForceIds([]);
+                        setConfirmError(null);
                     }
                 }}
                 title={t('admin.groups.confirm.bulkForceDeleteTitle', {
-                    count: selectedIds.length,
+                    count: pendingBulkForceIds.length,
                 })}
                 description={t(
                     'admin.groups.confirm.bulkForceDeleteDescription',
                 )}
                 confirmLabel={t('confirmDestructive.deletePermanently')}
                 typedConfirmation={t('confirmDestructive.bulkForcePhrase', {
-                    count: selectedIds.length,
+                    count: pendingBulkForceIds.length,
                 })}
                 confirming={isConfirming}
-                onConfirm={() => runBulkAction('force_delete')}
+                error={confirmError}
+                returnFocusTargetSelector="[data-test='groups-table-status']"
+                onConfirm={confirmBulkForceDelete}
             />
+            <p
+                className="sr-only"
+                data-test="groups-table-status"
+                aria-live="polite"
+            >
+                {t('admin.groups.tableStatus', { total: groups.data.length })}
+            </p>
         </AppLayout>
     );
 }

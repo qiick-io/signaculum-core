@@ -9,7 +9,6 @@ use App\Http\Controllers\Settings\Concerns\LogsInstanceSettingsUpdateTrait;
 use App\Http\Requests\Settings\UpdateInstanceSecuritySettingsRequest;
 use App\Services\SecondFactorAvailabilityService;
 use App\Services\SettingsRepositoryService;
-use App\Support\InertiaFlashToast;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -59,8 +58,6 @@ final class InstanceSecuritySettingsController extends Controller
         $values = $request->settings();
         $this->settings->save($values);
         $this->logInstanceSettingsUpdate($request, 'security', $values);
-
-        InertiaFlashToast::flash('success', __('Settings saved.'));
 
         return to_route('instance.security.edit');
     }

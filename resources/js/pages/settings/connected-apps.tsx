@@ -14,6 +14,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PermissionEnum } from '@/enums/permission-enum';
 import { useCan } from '@/hooks/use-can';
 import AppLayout from '@/layouts/app-layout';
+import { activateLinkedTabOnSpace } from '@/lib/connected-apps-tab';
 import { settingsBreadcrumbs } from '@/lib/settings-breadcrumbs';
 import { edit as editProfile } from '@/routes/profile';
 import SettingsLayout from '@/layouts/settings/layout';
@@ -159,6 +160,7 @@ export default function ConnectedApplications({
                                 >
                                     <Link
                                         href={connectedApplicationsIndex.url()}
+                                        onKeyDown={activateLinkedTabOnSpace}
                                     >
                                         <AppWindow
                                             className="size-4"
@@ -174,7 +176,10 @@ export default function ConnectedApplications({
                                     asChild
                                     aria-controls={undefined}
                                 >
-                                    <Link href={adminApplications.url()}>
+                                    <Link
+                                        href={adminApplications.url()}
+                                        onKeyDown={activateLinkedTabOnSpace}
+                                    >
                                         <KeyRound
                                             className="size-4"
                                             aria-hidden

@@ -92,8 +92,7 @@ it('shows the defaults until a value is saved', function () {
 it('saves the general settings and the app uses them', function () {
     $this->actingAs(instanceAdmin())
         ->put(route('instance.update'), generalSettingsPayload())
-        ->assertRedirect(route('instance.edit'))
-        ->assertInertiaFlash('toast.type', 'success');
+        ->assertRedirect(route('instance.edit'));
 
     $settings = app(SettingsRepositoryService::class);
 
@@ -128,8 +127,7 @@ it('saves the authentication and security settings and the app uses them', funct
     $this->actingAs(instanceAdmin())
         ->withSession(['auth.password_confirmed_at' => time()])
         ->put(route('instance.security.update'), securitySettingsPayload())
-        ->assertRedirect(route('instance.security.edit'))
-        ->assertInertiaFlash('toast.type', 'success');
+        ->assertRedirect(route('instance.security.edit'));
 
     $settings = app(SettingsRepositoryService::class);
 
@@ -205,8 +203,7 @@ it('lets an OAuth login continue after enrolling when 2FA is required', function
 it('saves the default language and uses it after the user and cookie choice', function () {
     $this->actingAs(instanceAdmin())
         ->put(route('instance.localization.update'), ['default_language' => 'de'])
-        ->assertRedirect(route('instance.localization.edit'))
-        ->assertInertiaFlash('toast.type', 'success');
+        ->assertRedirect(route('instance.localization.edit'));
 
     auth()->logout();
 
@@ -228,8 +225,7 @@ it('validates the default language', function () {
 it('saves the default appearance and uses it when there is no appearance cookie', function () {
     $this->actingAs(instanceAdmin())
         ->put(route('appearance.update'), ['default_appearance' => 'dark'])
-        ->assertRedirect(route('appearance.edit'))
-        ->assertInertiaFlash('toast.type', 'success');
+        ->assertRedirect(route('appearance.edit'));
 
     expect(app(SettingsRepositoryService::class)->defaultAppearance())->toBe('dark');
 

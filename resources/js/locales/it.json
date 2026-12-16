@@ -866,8 +866,12 @@
                 "bulkForceDeleteDescription": "I gruppi selezionati verranno rimossi definitivamente. L’operazione non può essere annullata.",
                 "bulkRestoreTitle_one": "Ripristinare {{count}} gruppo selezionato?",
                 "bulkRestoreTitle_many": "Ripristinare {{count}} gruppi selezionati?",
-                "bulkRestoreTitle_other": "Ripristinare {{count}} gruppi selezionati?"
-            }
+                "bulkRestoreTitle_other": "Ripristinare {{count}} gruppi selezionati?",
+                "actionFailed": "Il gruppo non può essere eliminato. Risolvi il problema e riprova."
+            },
+            "selectAll": "Seleziona tutti i gruppi in questa pagina",
+            "selectRow": "Seleziona {{name}}",
+            "tableStatus": "{{total}} gruppi in questa pagina"
         }
     },
     "activityLog": {

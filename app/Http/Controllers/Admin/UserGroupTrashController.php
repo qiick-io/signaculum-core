@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\BulkUserGroupActionRequest;
+use App\Http\Requests\Admin\ForceDeleteUserGroupRequest;
 use App\Models\UserGroup;
 use App\Services\Authorization\SuperAdminGuardService;
 use App\Support\InertiaFlashToast;
@@ -42,11 +43,9 @@ class UserGroupTrashController extends Controller
         return to_route('admin.groups.index', ['trashed' => 1]);
     }
 
-    public function forceDestroy(int $group): RedirectResponse
+    public function forceDestroy(ForceDeleteUserGroupRequest $request): RedirectResponse
     {
-        Gate::authorize('forceDeleteAny', UserGroup::class);
-        $userGroup = UserGroup::onlyTrashed()->findOrFail($group);
-        Gate::authorize('forceDelete', $userGroup);
+        $userGroup = $request->userGroup();
 
         if (app(SuperAdminGuardService::class)->wouldRemoveLastActiveSuperAdminViaGroups([$userGroup->id])) {
             throw ValidationException::withMessages([
