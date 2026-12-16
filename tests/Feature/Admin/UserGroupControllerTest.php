@@ -105,7 +105,8 @@ it('creates a group with its members and roles, effective at once', function ():
             'role_ids' => [(string) $this->adminRole->id],
         ])
         ->assertRedirect(route('admin.groups.index'))
-        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Group created.']);
+        ->assertInertiaFlash('toast.type', 'success')
+        ->assertInertiaFlash('toast.message', 'Group created.');
 
     $group = UserGroup::query()->where('name', 'Operators')->sole();
 
@@ -138,7 +139,8 @@ it('edits a group, keeping what the edit leaves out and clearing what it empties
 
     $this->actingAs($this->admin)
         ->put(route('admin.groups.update', $group), ['name' => 'Renamed'])
-        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Group updated.']);
+        ->assertInertiaFlash('toast.type', 'success')
+        ->assertInertiaFlash('toast.message', 'Group updated.');
 
     expect($group->fresh()?->description)->toBeNull()
         ->and($group->users()->pluck('users.id')->all())->toBe([$member->id])
@@ -175,7 +177,8 @@ it('deletes a group, effective at once', function (): void {
     $this->actingAs($this->admin)
         ->delete(route('admin.groups.destroy', $group))
         ->assertRedirect(route('admin.groups.index'))
-        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Group deleted.']);
+        ->assertInertiaFlash('toast.type', 'success')
+        ->assertInertiaFlash('toast.message', 'Group deleted.');
 
     expect($resolver->hasPermission($member, PermissionEnum::CanManageApiKeys->value))->toBeFalse();
 });
