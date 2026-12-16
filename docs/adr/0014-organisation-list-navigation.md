@@ -27,4 +27,4 @@ The list derives the edit action from the same management perimeter used by the 
 ## Links
 
 - [Fleet decision and implementation](https://github.com/qiick-io/app-ui/pull/473)
-- [Product implementation](https://github.com/qiick-io/signaculum-core/pulls?q=is%3Apr+head%3Afix%2Flist-page-row-navigation)
+- [Product implementation](https://github.com/qiick-io/signaculum-core/pull/441)
