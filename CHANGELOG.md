@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Laravel Boost fleet standard** (Team Leader item, 2026-12-16). `laravel/boost` `^2.10` in `require-dev` with shared `boost.json` (`guidelines: false`, `mcp: true`), skills under `.github/skills`, and `docs/agents/laravel-boost.md` linked from `AGENTS.md`. Production installs stay `--no-dev`.
+
+
 - **OAuth client registration and resource indicators.** Operators can enable token-protected RFC 7591 registration and allowlist RFC 8707 resource URLs. A grant without a resource indicator keeps the userinfo audience. Administrators can find dynamically registered clients by credential fingerprint in the applications list and Admin API. See the [upgrade notes](docs/upgrade.md#dynamic-registration-and-resource-indicators).
 - **HSTS on production HTTPS** (fleet rule F56). Signaculum sends `Strict-Transport-Security: max-age=31536000` by default. If your proxy already sets HSTS, use the same value or set `SECURITY_HSTS_MAX_AGE_SECONDS=0` to let the proxy own the header.
 - **Upstream OIDC foundation.** Adopts `qiick/laravel-oidc` 1.0.0-rc.2 alongside Passport 13. Adds audited settings, linked-identity and logout-revocation tables, and account export and erasure for those stores. The package accepts a back-channel Logout Token with `typ: logout+jwt` or no explicit type. Signaculum keeps its provider issuer and leaves upstream sign-in routes off pending #70. See the [upgrade notes](docs/upgrade.md#upstream-oidc-laravel-oidc-100-rc2).

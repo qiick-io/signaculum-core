@@ -77,6 +77,8 @@ Signaculum is a self-hosted OpenID Connect provider using PHP 8.4, Laravel 13, P
 - Read [docs/agents/signaculum-oidc.md](docs/agents/signaculum-oidc.md) before changing OIDC, OAuth, administration, migrations or the product stack.
 - Read [docs/agents/signaculum-workflow.md](docs/agents/signaculum-workflow.md) before working on a PR, workflow, repository settings or a release.
 
+- Read [docs/agents/laravel-boost.md](docs/agents/laravel-boost.md) before Laravel PHP, Artisan, Inertia or framework test work. If `.ai/rules` exists, read its index, open matching rules and search it by task keyword before planning or editing.
+
 ## Quality gate before every push
 
 ```bash
