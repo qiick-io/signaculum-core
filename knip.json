@@ -1,7 +1,11 @@
 {
     "$schema": "https://unpkg.com/knip@6/schema.json",
-    "entry": ["resources/js/pages/**/*.tsx"],
-    "project": ["resources/js/**/*.{ts,tsx}"],
+    "entry": [
+        "resources/js/pages/**/*.tsx"
+    ],
+    "project": [
+        "resources/js/**/*.{ts,tsx}"
+    ],
     "ignore": [
         "resources/js/components/admin/data-table-faceted-filter.tsx",
         "resources/js/components/admin/data-table.tsx",
@@ -20,20 +24,41 @@
         "resources/js/types/auth.ts",
         "resources/js/enums/permission-enum.ts"
     ],
-    "ignoreDependencies": ["@inertiajs/core", "concurrently"],
-    "ignoreBinaries": ["oxlint"],
+    "ignoreDependencies": [
+        "@inertiajs/core",
+        "concurrently"
+    ],
+    "ignoreBinaries": [
+        "oxlint"
+    ],
     "ignoreIssues": {
         "resources/js/components/api-keys/api-key-list-row.tsx": [
             "exports",
             "types"
         ],
-        "resources/js/components/charts/kpi-tile.tsx": ["exports"],
-        "resources/js/lib/api-key-scopes.ts": ["exports"],
-        "resources/js/lib/filter-bar.ts": ["exports", "types"],
-        "resources/js/lib/format.ts": ["exports"],
-        "resources/js/lib/slugify.ts": ["exports"],
-        "resources/js/lib/notifications-api.ts": ["exports", "types"],
-        "resources/js/lib/notification-sound.ts": ["exports"],
+        "resources/js/components/charts/kpi-tile.tsx": [
+            "exports"
+        ],
+        "resources/js/lib/api-key-scopes.ts": [
+            "exports"
+        ],
+        "resources/js/lib/filter-bar.ts": [
+            "exports",
+            "types"
+        ],
+        "resources/js/lib/format.ts": [
+            "exports"
+        ],
+        "resources/js/lib/slugify.ts": [
+            "exports"
+        ],
+        "resources/js/lib/notifications-api.ts": [
+            "exports",
+            "types"
+        ],
+        "resources/js/lib/notification-sound.ts": [
+            "exports"
+        ],
         "resources/js/components/notifications/notification-row.tsx": [
             "exports",
             "types"
@@ -42,12 +67,30 @@
             "exports",
             "types"
         ],
-        "resources/js/lib/shortcut-keys.ts": ["exports", "types"],
-        "resources/js/components/keyboard-shortcuts.tsx": ["exports"],
-        "resources/js/components/external-link.tsx": ["exports"],
-        "resources/js/components/sidebar-unread-badge.tsx": ["exports"],
-        "resources/js/components/admin/filter-bar-fields.tsx": ["types"],
-        "resources/js/components/admin/filter-bar.tsx": ["types"],
-        "resources/js/components/form-footer-actions.tsx": ["types"]
+        "resources/js/lib/shortcut-keys.ts": [
+            "exports",
+            "types"
+        ],
+        "resources/js/components/keyboard-shortcuts.tsx": [
+            "exports"
+        ],
+        "resources/js/components/external-link.tsx": [
+            "exports"
+        ],
+        "resources/js/components/sidebar-unread-badge.tsx": [
+            "exports"
+        ],
+        "resources/js/components/admin/filter-bar-fields.tsx": [
+            "types"
+        ],
+        "resources/js/components/admin/filter-bar.tsx": [
+            "types"
+        ],
+        "resources/js/components/form-footer-actions.tsx": [
+            "types"
+        ],
+        "resources/js/components/admin/data-table-content.tsx": [
+            "exports"
+        ]
     }
 }
