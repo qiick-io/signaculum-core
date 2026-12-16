@@ -3,6 +3,5 @@
     "resources/js/hooks/use-focus-after-navigation.ts": "Skips the initial Inertia navigate so a fresh page load keeps the skip link as the first Tab stop (#359).",
     "resources/js/components/ui/sidebar.tsx": "Mobile sheet uses the translated Main navigation title, keeps the Close control visible, returns focus to the sidebar trigger, and skips menu-button tooltips so Escape closes the drawer (#359).",
     "resources/js/components/notifications/notification-row.tsx": "Product oxfmt expands the modifier-key guard onto separate lines; registry ships a denser if. Drop when the pin matches oxfmt.",
-    "resources/js/components/form-footer-actions.tsx": "Product oxfmt expands FormFooterProcessingSlot onto separate lines; the registry ships a single-line union.",
-    "resources/js/components/confirm-destructive-dialog.tsx": "Adopts ConfirmDestructiveDialog error prop from qiick-io/app-ui#477 ahead of the product registry pin. Drop when the pin includes the error alert."
+    "resources/js/components/form-footer-actions.tsx": "Product oxfmt expands FormFooterProcessingSlot onto separate lines; the registry ships a single-line union."
 }
