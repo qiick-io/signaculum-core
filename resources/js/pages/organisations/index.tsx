@@ -24,7 +24,7 @@ import {
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useSlugAutofill } from '@/hooks/use-slug-autofill';
-import { slugify, slugifyInput } from '@/lib/slugify';
+import { fieldKeyFinalize, fieldKeyInput } from '@/lib/slugify';
 import AppLayout from '@/layouts/app-layout';
 import {
     index as organisationsIndex,
@@ -134,7 +134,9 @@ export default function OrganisationsIndex({
                         resetOnSuccess
                         transform={(data) => ({
                             ...data,
-                            slug: slugify(String(data.slug ?? '')),
+                            // fieldKeyFinalize: keep valid manual `_` (alpha_dash);
+                            // slugify would rewrite hero_title → hero-title.
+                            slug: fieldKeyFinalize(String(data.slug ?? '')),
                         })}
                         onSuccess={() => {
                             setSlug('');
@@ -187,14 +189,14 @@ export default function OrganisationsIndex({
                                         onChange={(event) => {
                                             setHasEditedSlug(true);
                                             setSlug(
-                                                slugifyInput(
+                                                fieldKeyInput(
                                                     event.target.value,
                                                 ),
                                             );
                                         }}
                                         onBlur={() =>
                                             setSlug((current) =>
-                                                slugify(current),
+                                                fieldKeyFinalize(current),
                                             )
                                         }
                                         autoCorrect="off"
