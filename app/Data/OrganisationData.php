@@ -35,13 +35,13 @@ final readonly class OrganisationData
     ) {}
 
     /**
-     * The slug as given, or derived from the name when absent or empty. The requests call this
-     * before validation too, so a derived slug meets the same rules (unique, not reserved) as a
-     * typed one. Anything else that is not a string is returned as is, for the `string` rule.
+     * The slug as given, or derived from the name when the key is omitted (`null`).
+     * An explicitly blank string is left for the `required` rule — clearing the
+     * field must not silently invent a slug. Non-strings pass through for validation.
      */
     public static function slugOrDerived(mixed $slug, mixed $name): mixed
     {
-        if (($slug === null || $slug === '') && is_string($name)) {
+        if ($slug === null && is_string($name)) {
             return Str::slug($name);
         }
 

@@ -2,7 +2,7 @@
  * Per-user command-palette recent pages (app-ui `command-palette.md`). Keyed by
  * public user id (`subject`), never email. Cleared on sign-out.
  */
-const RECENT_STORAGE_PREFIX = 'signaculum.palette.recent';
+const RECENT_STORAGE_PREFIX = "signaculum.palette.recent";
 
 /** Storage key for one signed-in user's recent palette pages. */
 export function commandPaletteRecentStorageKey(publicUserId: string): string {

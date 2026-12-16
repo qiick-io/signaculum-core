@@ -1,7 +1,7 @@
-import type { InertiaLinkProps } from '@inertiajs/react';
-import { clsx } from 'clsx';
-import type { ClassValue } from 'clsx';
-import { extendTailwindMerge } from 'tailwind-merge';
+import type { InertiaLinkProps } from "@inertiajs/react";
+import { clsx } from "clsx";
+import type { ClassValue } from "clsx";
+import { extendTailwindMerge } from "tailwind-merge";
 
 /**
  * `tailwind-merge` aware of the control-size spacing keys (#462) so a caller's
@@ -9,7 +9,7 @@ import { extendTailwindMerge } from 'tailwind-merge';
  */
 const twMerge = extendTailwindMerge({
     extend: {
-        theme: { spacing: ['control', 'control-sm', 'control-lg'] },
+        theme: { spacing: ["control", "control-sm", "control-lg"] },
     },
 });
 
@@ -29,6 +29,6 @@ export function cn(...inputs: ClassValue[]) {
  * @param url - String href or Wayfinder-style `{ url }` object
  * @returns The URL string
  */
-export function toUrl(url: NonNullable<InertiaLinkProps['href']>): string {
-    return typeof url === 'string' ? url : url.url;
+export function toUrl(url: NonNullable<InertiaLinkProps["href"]>): string {
+    return typeof url === "string" ? url : url.url;
 }

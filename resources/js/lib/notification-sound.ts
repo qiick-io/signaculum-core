@@ -24,7 +24,7 @@ let isAudioUnlocked = false;
 let hasUnlockListeners = false;
 
 function browserWindow(): (Window & typeof globalThis) | null {
-    return typeof window === 'undefined' ? null : window;
+    return typeof window === "undefined" ? null : window;
 }
 
 /**
@@ -42,7 +42,7 @@ export function getNotificationSoundPreferences(): NotificationSoundPreferences 
 }
 
 function isVisibleTab(): boolean {
-    return browserWindow()?.document.visibilityState === 'visible';
+    return browserWindow()?.document.visibilityState === "visible";
 }
 
 function ensureAudioContext(): AudioContext | null {
@@ -82,15 +82,15 @@ export function unlockNotificationSound(): void {
         return;
     }
 
-    if (context.state === 'running') {
+    if (context.state === "running") {
         isAudioUnlocked = true;
 
         return;
     }
 
-    if (context.state === 'suspended') {
+    if (context.state === "suspended") {
         void context.resume().then(() => {
-            if (context.state === 'running') {
+            if (context.state === "running") {
                 isAudioUnlocked = true;
             }
         });
@@ -114,7 +114,7 @@ export function attachNotificationSoundUnlockListeners(): () => void {
     const handleGesture = (): void => {
         unlockNotificationSound();
     };
-    const gestureEvents = ['pointerdown', 'keydown', 'touchstart', 'click'];
+    const gestureEvents = ["pointerdown", "keydown", "touchstart", "click"];
 
     for (const eventName of gestureEvents) {
         currentWindow.document.addEventListener(eventName, handleGesture, {
@@ -124,10 +124,7 @@ export function attachNotificationSoundUnlockListeners(): () => void {
 
     return () => {
         for (const eventName of gestureEvents) {
-            currentWindow.document.removeEventListener(
-                eventName,
-                handleGesture,
-            );
+            currentWindow.document.removeEventListener(eventName, handleGesture);
         }
 
         hasUnlockListeners = false;
@@ -156,11 +153,7 @@ export function shouldPlayChatSound(): boolean {
 }
 
 export function shouldPlayNotificationSound(): boolean {
-    return (
-        preferences.isNotificationSoundEnabled &&
-        isVisibleTab() &&
-        isAudioUnlocked
-    );
+    return preferences.isNotificationSoundEnabled && isVisibleTab() && isAudioUnlocked;
 }
 
 /**
@@ -185,10 +178,7 @@ export function shouldPlayChatSoundForUnreadEvent(
 ): boolean {
     return (
         (shouldPlaySoundFlag === true && shouldPlayChatSound()) ||
-        shouldPlayChatSoundOnUnreadIncrease(
-            previousUnreadCount,
-            nextUnreadCount,
-        )
+        shouldPlayChatSoundOnUnreadIncrease(previousUnreadCount, nextUnreadCount)
     );
 }
 
@@ -209,28 +199,19 @@ function playPop(
     const filter = context.createBiquadFilter();
     const tailInSeconds = durationInSeconds + 0.04;
 
-    filter.type = 'lowpass';
+    filter.type = "lowpass";
     filter.frequency.setValueAtTime(hasBody ? 2800 : 2200, startTime);
-    filter.frequency.exponentialRampToValueAtTime(
-        700,
-        startTime + durationInSeconds,
-    );
+    filter.frequency.exponentialRampToValueAtTime(700, startTime + durationInSeconds);
     filter.Q.setValueAtTime(0.8, startTime);
 
-    oscillator.type = 'sine';
+    oscillator.type = "sine";
     oscillator.frequency.setValueAtTime(frequency * 1.05, startTime);
-    oscillator.frequency.exponentialRampToValueAtTime(
-        frequency,
-        startTime + 0.022,
-    );
+    oscillator.frequency.exponentialRampToValueAtTime(frequency, startTime + 0.022);
 
     gain.gain.setValueAtTime(0, startTime);
     gain.gain.linearRampToValueAtTime(volume, startTime + 0.005);
     gain.gain.exponentialRampToValueAtTime(volume * 0.35, startTime + 0.028);
-    gain.gain.exponentialRampToValueAtTime(
-        0.001,
-        startTime + durationInSeconds,
-    );
+    gain.gain.exponentialRampToValueAtTime(0.001, startTime + durationInSeconds);
 
     oscillator.connect(gain);
     gain.connect(filter);
@@ -239,17 +220,11 @@ function playPop(
         const harmonic = context.createOscillator();
         const harmonicGain = context.createGain();
 
-        harmonic.type = 'triangle';
+        harmonic.type = "triangle";
         harmonic.frequency.setValueAtTime(frequency * 2, startTime);
         harmonicGain.gain.setValueAtTime(0, startTime);
-        harmonicGain.gain.linearRampToValueAtTime(
-            volume * 0.18,
-            startTime + 0.004,
-        );
-        harmonicGain.gain.exponentialRampToValueAtTime(
-            0.001,
-            startTime + durationInSeconds * 0.75,
-        );
+        harmonicGain.gain.linearRampToValueAtTime(volume * 0.18, startTime + 0.004);
+        harmonicGain.gain.exponentialRampToValueAtTime(0.001, startTime + durationInSeconds * 0.75);
 
         harmonic.connect(harmonicGain);
         harmonicGain.connect(filter);
@@ -284,7 +259,7 @@ function playSoundSequence(sequence: SoundSequence): void {
     }
 
     const start = (): void => {
-        if (context.state !== 'running') {
+        if (context.state !== "running") {
             return;
         }
 
@@ -292,7 +267,7 @@ function playSoundSequence(sequence: SoundSequence): void {
         sequence(context, context.currentTime);
     };
 
-    if (context.state === 'suspended') {
+    if (context.state === "suspended") {
         void context.resume().then(start);
 
         return;

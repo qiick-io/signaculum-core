@@ -10,7 +10,7 @@ export function isTimePickerValue(value: string): boolean {
 export function dateFromWire(wire: string): Date | undefined {
     const match = DATE_PATTERN.exec(wire);
 
-    if (!match || match[1] === '0000') {
+    if (!match || match[1] === "0000") {
         return undefined;
     }
 
@@ -36,12 +36,12 @@ export function datePickerFormat(
     example: string;
 } {
     const formatter = new Intl.DateTimeFormat(language, {
-        calendar: 'gregory',
-        numberingSystem: 'latn',
-        timeZone: 'UTC',
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
+        calendar: "gregory",
+        numberingSystem: "latn",
+        timeZone: "UTC",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
     });
     const example = new Date(Date.UTC(2026, 10, 24));
     const parts = formatter.formatToParts(example);
@@ -49,21 +49,19 @@ export function datePickerFormat(
     const formatDate = (date: Date): string =>
         formatter
             .formatToParts(date)
-            .map(({ type, value }) =>
-                type === 'year' ? value.padStart(4, '0') : value,
-            )
-            .join('');
+            .map(({ type, value }) => (type === "year" ? value.padStart(4, "0") : value))
+            .join("");
 
     const format = (wire: string | null): string => {
-        const [day, time, extra] = wire?.split('T') ?? [];
+        const [day, time, extra] = wire?.split("T") ?? [];
         const date = day ? dateFromWire(day) : undefined;
 
         if (
             !date ||
             extra !== undefined ||
-            (hasTime ? !isTimePickerValue(time ?? '') : time !== undefined)
+            (hasTime ? !isTimePickerValue(time ?? "") : time !== undefined)
         ) {
-            return '';
+            return "";
         }
 
         return hasTime ? `${formatDate(date)} ${time}` : formatDate(date);
@@ -71,27 +69,22 @@ export function datePickerFormat(
 
     const parse = (text: string): string | null => {
         const [day, clock, extra] = text.trim().split(/\s+/);
-        const time = clock?.padStart(5, '0');
+        const time = clock?.padStart(5, "0");
         const tokens = day.split(/(\D+)/);
 
         if (
             extra !== undefined ||
-            (hasTime ? !isTimePickerValue(time ?? '') : time !== undefined) ||
+            (hasTime ? !isTimePickerValue(time ?? "") : time !== undefined) ||
             tokens.length !== parts.length ||
-            parts.some(
-                ({ type, value }, index) =>
-                    type === 'literal' && tokens[index] !== value,
-            )
+            parts.some(({ type, value }, index) => type === "literal" && tokens[index] !== value)
         ) {
             return null;
         }
 
-        const fields = new Map(
-            parts.map(({ type }, index) => [type, tokens[index]]),
-        );
-        const month = fields.get('month')?.padStart(2, '0');
-        const monthDay = fields.get('day')?.padStart(2, '0');
-        const wireDate = `${fields.get('year')}-${month}-${monthDay}`;
+        const fields = new Map(parts.map(({ type }, index) => [type, tokens[index]]));
+        const month = fields.get("month")?.padStart(2, "0");
+        const monthDay = fields.get("day")?.padStart(2, "0");
+        const wireDate = `${fields.get("year")}-${month}-${monthDay}`;
 
         if (!dateFromWire(wireDate)) {
             return null;
@@ -103,16 +96,14 @@ export function datePickerFormat(
     return {
         format,
         parse,
-        example: hasTime
-            ? `${formatter.format(example)} 14:30`
-            : formatter.format(example),
+        example: hasTime ? `${formatter.format(example)} 14:30` : formatter.format(example),
     };
 }
 
 /** Reject unknown profile zones and fixed offsets before opening the calendar. */
 export function isDatePickerTimeZone(timeZone: string | undefined): boolean {
     try {
-        new Intl.DateTimeFormat('en', { timeZone });
+        new Intl.DateTimeFormat("en", { timeZone });
 
         return !timeZone || !/^[+-]/.test(timeZone);
     } catch {
@@ -134,7 +125,7 @@ export function datePickerDayValue(
         return wireDate;
     }
 
-    const time = value?.split('T')[1] ?? '00:00';
+    const time = value?.split("T")[1] ?? "00:00";
     const next = `${wireDate}T${time}`;
 
     if (min && next < min) {

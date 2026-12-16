@@ -8,7 +8,7 @@
  */
 
 /** Modifier names a definition may combine with one key. */
-const MODIFIERS = ['mod', 'ctrl', 'alt', 'shift'] as const;
+const MODIFIERS = ["mod", "ctrl", "alt", "shift"] as const;
 
 type ShortcutModifier = (typeof MODIFIERS)[number];
 
@@ -23,9 +23,9 @@ export type ParsedShortcut = {
  * the same way in every product.
  */
 export const RESERVED_SHORTCUTS = {
-    commandPalette: 'mod+k',
-    assistantPanel: 'mod+j',
-    shortcutsHelp: 'shift+?',
+    commandPalette: "mod+k",
+    assistantPanel: "mod+j",
+    shortcutsHelp: "shift+?",
 } as const;
 
 /**
@@ -33,7 +33,7 @@ export const RESERVED_SHORTCUTS = {
  * @throws {Error} When a part is not a known modifier or there is no key
  */
 export function parseShortcut(definition: string): ParsedShortcut {
-    const parts = definition.toLowerCase().split('+');
+    const parts = definition.toLowerCase().split("+");
     const key = parts.pop();
 
     if (!key) {
@@ -44,9 +44,7 @@ export function parseShortcut(definition: string): ParsedShortcut {
 
     for (const part of parts) {
         if (!MODIFIERS.includes(part as ShortcutModifier)) {
-            throw new Error(
-                `Shortcut "${definition}": "${part}" is not a modifier.`,
-            );
+            throw new Error(`Shortcut "${definition}": "${part}" is not a modifier.`);
         }
 
         modifiers.add(part as ShortcutModifier);
@@ -63,15 +61,10 @@ export function parseShortcut(definition: string): ParsedShortcut {
 export function isSingleKeyShortcut(definition: string): boolean {
     const { modifiers } = parseShortcut(definition);
 
-    return (
-        !modifiers.has('mod') && !modifiers.has('ctrl') && !modifiers.has('alt')
-    );
+    return !modifiers.has("mod") && !modifiers.has("ctrl") && !modifiers.has("alt");
 }
 
-type ShortcutKeyEvent = Pick<
-    KeyboardEvent,
-    'key' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'
->;
+type ShortcutKeyEvent = Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey">;
 
 /**
  * @param isApplePlatform - Whether `mod` means ⌘ (metaKey) rather than Ctrl
@@ -82,24 +75,20 @@ export function matchesShortcut(
     isApplePlatform: boolean,
 ): boolean {
     const { modifiers, key } = parseShortcut(definition);
-    const shouldPressMeta = isApplePlatform && modifiers.has('mod');
-    const shouldPressCtrl =
-        modifiers.has('ctrl') || (!isApplePlatform && modifiers.has('mod'));
+    const shouldPressMeta = isApplePlatform && modifiers.has("mod");
+    const shouldPressCtrl = modifiers.has("ctrl") || (!isApplePlatform && modifiers.has("mod"));
 
-    if (
-        event.metaKey !== shouldPressMeta ||
-        event.ctrlKey !== shouldPressCtrl
-    ) {
+    if (event.metaKey !== shouldPressMeta || event.ctrlKey !== shouldPressCtrl) {
         return false;
     }
 
-    if (event.altKey !== modifiers.has('alt')) {
+    if (event.altKey !== modifiers.has("alt")) {
         return false;
     }
 
     // Shift changes the printed key ("?" is Shift+/), so a definition that names
     // the printed key only requires Shift when it says so.
-    if (modifiers.has('shift') && !event.shiftKey) {
+    if (modifiers.has("shift") && !event.shiftKey) {
         return false;
     }
 
@@ -111,28 +100,25 @@ export function matchesShortcut(
  * `['Ctrl', 'K']` elsewhere. Shift is dropped when the key is already a
  * shifted symbol (`shift+?` shows `?`).
  */
-export function shortcutKeyCaps(
-    definition: string,
-    isApplePlatform: boolean,
-): string[] {
+export function shortcutKeyCaps(definition: string, isApplePlatform: boolean): string[] {
     const { modifiers, key } = parseShortcut(definition);
     const isShiftedSymbol = key.length === 1 && !/[a-z0-9]/.test(key);
     const keyCaps: string[] = [];
 
-    if (modifiers.has('mod')) {
-        keyCaps.push(isApplePlatform ? '⌘' : 'Ctrl');
+    if (modifiers.has("mod")) {
+        keyCaps.push(isApplePlatform ? "⌘" : "Ctrl");
     }
 
-    if (modifiers.has('ctrl')) {
-        keyCaps.push(isApplePlatform ? '⌃' : 'Ctrl');
+    if (modifiers.has("ctrl")) {
+        keyCaps.push(isApplePlatform ? "⌃" : "Ctrl");
     }
 
-    if (modifiers.has('alt')) {
-        keyCaps.push(isApplePlatform ? '⌥' : 'Alt');
+    if (modifiers.has("alt")) {
+        keyCaps.push(isApplePlatform ? "⌥" : "Alt");
     }
 
-    if (modifiers.has('shift') && !isShiftedSymbol) {
-        keyCaps.push(isApplePlatform ? '⇧' : 'Shift');
+    if (modifiers.has("shift") && !isShiftedSymbol) {
+        keyCaps.push(isApplePlatform ? "⇧" : "Shift");
     }
 
     keyCaps.push(key.length === 1 ? key.toUpperCase() : key);
@@ -146,7 +132,7 @@ export function shortcutKeyCaps(
  * shortcuts never fire there.
  */
 export function isTypingTarget(target: EventTarget | null): boolean {
-    if (!target || typeof (target as Element).closest !== 'function') {
+    if (!target || typeof (target as Element).closest !== "function") {
         return false;
     }
 

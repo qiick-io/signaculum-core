@@ -1,27 +1,20 @@
-import { getInitialPageFromDOM } from '@inertiajs/core';
-import i18n from 'i18next';
-import {
-    createNotificationsSource,
-    unknownNotificationItem,
-} from '@/lib/notifications-api';
-import type {
-    DatabaseNotificationRow,
-    NotificationItem,
-} from '@/lib/notifications-api';
-import { formatDateTime } from '@/lib/format';
-import notifications from '@/routes/notifications';
+import { getInitialPageFromDOM } from "@inertiajs/core";
+import i18n from "i18next";
+import { createNotificationsSource, unknownNotificationItem } from "@/lib/notifications-api";
+import type { DatabaseNotificationRow, NotificationItem } from "@/lib/notifications-api";
+import { formatDateTime } from "@/lib/format";
+import notifications from "@/routes/notifications";
 
-const SECOND_FACTOR_TYPE =
-    'App\\Notifications\\SecondFactorChangedNotification';
-const API_KEY_EXPIRING_TYPE = 'App\\Notifications\\ApiKeyExpiringNotification';
+const SECOND_FACTOR_TYPE = "App\\Notifications\\SecondFactorChangedNotification";
+const API_KEY_EXPIRING_TYPE = "App\\Notifications\\ApiKeyExpiringNotification";
 
 const SECOND_FACTOR_CHANGES = new Set([
-    'two_factor_enabled',
-    'two_factor_confirmed',
-    'two_factor_disabled',
-    'recovery_codes_regenerated',
-    'passkey_registered',
-    'passkey_deleted',
+    "two_factor_enabled",
+    "two_factor_confirmed",
+    "two_factor_disabled",
+    "recovery_codes_regenerated",
+    "passkey_registered",
+    "passkey_deleted",
 ]);
 
 type SharedNotificationProps = {
@@ -35,7 +28,7 @@ type SharedNotificationProps = {
  * (`page` is not a public export in Inertia 3.11.)
  */
 function sharedProps(): SharedNotificationProps {
-    if (typeof window !== 'undefined') {
+    if (typeof window !== "undefined") {
         const fromHistory = (
             window.history.state as {
                 page?: { props?: SharedNotificationProps };
@@ -47,10 +40,7 @@ function sharedProps(): SharedNotificationProps {
         }
     }
 
-    return (
-        getInitialPageFromDOM<{ props: SharedNotificationProps }>('app')
-            ?.props ?? {}
-    );
+    return getInitialPageFromDOM<{ props: SharedNotificationProps }>("app")?.props ?? {};
 }
 
 /**
@@ -66,27 +56,25 @@ function accountTimeZone(): string | null {
 function appName(): string {
     const name = sharedProps().name;
 
-    return typeof name === 'string' && name !== '' ? name : 'Signaculum';
+    return typeof name === "string" && name !== "" ? name : "Signaculum";
 }
 
 /**
  * Pre-Wave-2 rows stored server-localised `title` / `body` / `url`. Keep them
  * readable until they age out of the feed.
  */
-function legacyTitleBodyItem(
-    row: DatabaseNotificationRow,
-): NotificationItem | null {
+function legacyTitleBodyItem(row: DatabaseNotificationRow): NotificationItem | null {
     const { title, body, url } = row.data;
 
-    if (typeof title !== 'string' || title === '') {
+    if (typeof title !== "string" || title === "") {
         return null;
     }
 
     return {
         id: row.id,
         title,
-        body: typeof body === 'string' ? body : undefined,
-        link: typeof url === 'string' ? url : null,
+        body: typeof body === "string" ? body : undefined,
+        link: typeof url === "string" ? url : null,
         time: row.created_at,
         isRead: row.read_at !== null,
     };
@@ -95,7 +83,7 @@ function legacyTitleBodyItem(
 function secondFactorItem(row: DatabaseNotificationRow): NotificationItem {
     const change = row.data.change;
 
-    if (typeof change !== 'string' || !SECOND_FACTOR_CHANGES.has(change)) {
+    if (typeof change !== "string" || !SECOND_FACTOR_CHANGES.has(change)) {
         return legacyTitleBodyItem(row) ?? unknownNotificationItem(row);
     }
 
@@ -103,11 +91,11 @@ function secondFactorItem(row: DatabaseNotificationRow): NotificationItem {
 
     return {
         id: row.id,
-        title: i18n.t('notifications.secondFactor.changed', {
+        title: i18n.t("notifications.secondFactor.changed", {
             app: appName(),
         }),
         body: i18n.t(`notifications.secondFactor.changes.${change}`),
-        link: typeof url === 'string' ? url : null,
+        link: typeof url === "string" ? url : null,
         time: row.created_at,
         isRead: row.read_at !== null,
     };
@@ -116,31 +104,27 @@ function secondFactorItem(row: DatabaseNotificationRow): NotificationItem {
 function apiKeyExpiringItem(row: DatabaseNotificationRow): NotificationItem {
     const { name, prefix, expires_at: expiresAt, url } = row.data;
 
-    if (
-        typeof name !== 'string' ||
-        typeof prefix !== 'string' ||
-        typeof expiresAt !== 'string'
-    ) {
+    if (typeof name !== "string" || typeof prefix !== "string" || typeof expiresAt !== "string") {
         return legacyTitleBodyItem(row) ?? unknownNotificationItem(row);
     }
 
     const formattedExpiry = formatDateTime(
         expiresAt,
-        { dateStyle: 'medium' },
+        { dateStyle: "medium" },
         i18n.language,
         accountTimeZone(),
     );
 
     return {
         id: row.id,
-        title: i18n.t('notifications.apiKeyExpiring.subject', { name }),
-        body: i18n.t('notifications.apiKeyExpiring.intro', {
+        title: i18n.t("notifications.apiKeyExpiring.subject", { name }),
+        body: i18n.t("notifications.apiKeyExpiring.intro", {
             name,
             prefix,
             app: appName(),
             date: formattedExpiry,
         }),
-        link: typeof url === 'string' ? url : null,
+        link: typeof url === "string" ? url : null,
         time: row.created_at,
         isRead: row.read_at !== null,
     };

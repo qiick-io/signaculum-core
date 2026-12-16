@@ -1,4 +1,4 @@
-import { announce } from '@/lib/live-announcer';
+import { announce } from "@/lib/live-announcer";
 
 export type FocusFirstInvalidOptions = {
     /**
@@ -39,8 +39,8 @@ export type FocusFirstInvalidOptions = {
 /** Form controls — not FieldHelp buttons or generic chrome. */
 const PRIMARY_CONTROL_SELECTOR = [
     'input:not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([disabled])',
-    'textarea:not([disabled])',
-    'select:not([disabled])',
+    "textarea:not([disabled])",
+    "select:not([disabled])",
     '[role="combobox"]',
     '[role="listbox"]',
     '[role="checkbox"]',
@@ -48,7 +48,7 @@ const PRIMARY_CONTROL_SELECTOR = [
     '[role="switch"]',
     '[role="slider"]',
     '[contenteditable="true"]',
-].join(', ');
+].join(", ");
 
 const WAIT_POLL_MS = 50;
 const WAIT_POLL_MAX_MS = 2000;
@@ -59,10 +59,10 @@ const WAIT_POLL_MAX_MS = 2000;
  */
 function canReceiveFocus(element: HTMLElement): boolean {
     if (
-        element.matches(':disabled') ||
-        element.getAttribute('aria-disabled') === 'true' ||
-        element.hasAttribute('hidden') ||
-        element.getAttribute('aria-hidden') === 'true'
+        element.matches(":disabled") ||
+        element.getAttribute("aria-disabled") === "true" ||
+        element.hasAttribute("hidden") ||
+        element.getAttribute("aria-hidden") === "true"
     ) {
         return false;
     }
@@ -71,24 +71,20 @@ function canReceiveFocus(element: HTMLElement): boolean {
 
     while (ancestor) {
         if (
-            ancestor.matches('[hidden], [inert]') ||
-            ancestor.getAttribute('aria-hidden') === 'true'
+            ancestor.matches("[hidden], [inert]") ||
+            ancestor.getAttribute("aria-hidden") === "true"
         ) {
             return false;
         }
 
-        if (
-            ancestor instanceof HTMLDetailsElement &&
-            !ancestor.open &&
-            ancestor !== element
-        ) {
+        if (ancestor instanceof HTMLDetailsElement && !ancestor.open && ancestor !== element) {
             return false;
         }
 
-        if (typeof window.getComputedStyle === 'function') {
+        if (typeof window.getComputedStyle === "function") {
             const style = window.getComputedStyle(ancestor);
 
-            if (style.display === 'none' || style.visibility === 'hidden') {
+            if (style.display === "none" || style.visibility === "hidden") {
                 return false;
             }
         }
@@ -100,13 +96,11 @@ function canReceiveFocus(element: HTMLElement): boolean {
 }
 
 function isTruthyInvalidFlag(value: string | null): boolean {
-    return value === '' || value === 'true';
+    return value === "" || value === "true";
 }
 
 function primaryControlIn(field: HTMLElement): HTMLElement | null {
-    for (const candidate of field.querySelectorAll<HTMLElement>(
-        PRIMARY_CONTROL_SELECTOR,
-    )) {
+    for (const candidate of field.querySelectorAll<HTMLElement>(PRIMARY_CONTROL_SELECTOR)) {
         if (canReceiveFocus(candidate)) {
             return candidate;
         }
@@ -124,10 +118,10 @@ function resolveControl(candidate: HTMLElement): HTMLElement | null {
 }
 
 function getControlError(control: HTMLElement): string | undefined {
-    const errorIds = control.getAttribute('aria-errormessage')?.trim();
-    const descriptionIds = control.getAttribute('aria-describedby')?.trim();
+    const errorIds = control.getAttribute("aria-errormessage")?.trim();
+    const descriptionIds = control.getAttribute("aria-describedby")?.trim();
 
-    return (errorIds || descriptionIds || '')
+    return (errorIds || descriptionIds || "")
         .split(/\s+/)
         .map((id) => control.ownerDocument.getElementById(id))
         .find(
@@ -148,19 +142,14 @@ function getControlError(control: HTMLElement): string | undefined {
  *
  * @public For callers that need to inspect a form before moving focus.
  */
-export function findFirstInvalidField(
-    root: ParentNode = document,
-): HTMLElement | null {
-    const markers = root.querySelectorAll<HTMLElement>(
-        '[aria-invalid="true"], [data-invalid]',
-    );
+export function findFirstInvalidField(root: ParentNode = document): HTMLElement | null {
+    const markers = root.querySelectorAll<HTMLElement>('[aria-invalid="true"], [data-invalid]');
 
     for (const marker of markers) {
-        const isAriaInvalid = marker.getAttribute('aria-invalid') === 'true';
-        const dataInvalid = marker.getAttribute('data-invalid');
+        const isAriaInvalid = marker.getAttribute("aria-invalid") === "true";
+        const dataInvalid = marker.getAttribute("data-invalid");
         const isDataInvalid =
-            marker.hasAttribute('data-invalid') &&
-            isTruthyInvalidFlag(dataInvalid);
+            marker.hasAttribute("data-invalid") && isTruthyInvalidFlag(dataInvalid);
 
         if (!isAriaInvalid && !isDataInvalid) {
             continue;
@@ -177,11 +166,11 @@ export function findFirstInvalidField(
 }
 
 function prefersReducedMotion(): boolean {
-    if (typeof window.matchMedia !== 'function') {
+    if (typeof window.matchMedia !== "function") {
         return false;
     }
 
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 /**
@@ -189,11 +178,11 @@ function prefersReducedMotion(): boolean {
  * do not animate when the user prefers reduced motion (html-only CSS is not enough).
  */
 function scrollControlIntoView(target: HTMLElement): void {
-    const behavior = prefersReducedMotion() ? 'instant' : 'smooth';
+    const behavior = prefersReducedMotion() ? "instant" : "smooth";
 
     target.scrollIntoView({
-        block: 'center',
-        inline: 'nearest',
+        block: "center",
+        inline: "nearest",
         behavior,
     });
 }
@@ -203,15 +192,15 @@ function announcementText(
     target: HTMLElement,
     isFallback: boolean,
 ): string {
-    const summary = options.summary?.trim() ?? '';
-    const name = target.getAttribute('name') ?? target.id;
+    const summary = options.summary?.trim() ?? "";
+    const name = target.getAttribute("name") ?? target.id;
     const description =
         (isFallback ? target.textContent?.trim() : getControlError(target)) ||
         (name ? options.errors?.[name]?.trim() : undefined) ||
         options.description?.trim() ||
-        '';
+        "";
 
-    if (summary !== '' && description !== '' && summary !== description) {
+    if (summary !== "" && description !== "" && summary !== description) {
         return `${summary}. ${description}`;
     }
 
@@ -225,10 +214,8 @@ function announcementText(
  *
  * @public For callers that already know the form has rendered its errors.
  */
-export function focusFirstInvalidField(
-    options: FocusFirstInvalidOptions = {},
-): HTMLElement | null {
-    if (typeof document === 'undefined') {
+export function focusFirstInvalidField(options: FocusFirstInvalidOptions = {}): HTMLElement | null {
+    if (typeof document === "undefined") {
         return null;
     }
 
@@ -238,7 +225,7 @@ export function focusFirstInvalidField(
           ? document
           : options.root;
 
-    if (!root || ('isConnected' in root && root.isConnected === false)) {
+    if (!root || ("isConnected" in root && root.isConnected === false)) {
         return null;
     }
 
@@ -246,9 +233,7 @@ export function focusFirstInvalidField(
     const isFallback = target === null;
 
     if (!target && options.fallbackSelector) {
-        const fallback = root.querySelector<HTMLElement>(
-            options.fallbackSelector,
-        );
+        const fallback = root.querySelector<HTMLElement>(options.fallbackSelector);
 
         if (fallback && canReceiveFocus(fallback)) {
             target = fallback;
@@ -269,8 +254,8 @@ export function focusFirstInvalidField(
 
     const spoken = announcementText(options, target, isFallback);
 
-    if (spoken !== '') {
-        announce(spoken, { politeness: 'assertive' });
+    if (spoken !== "") {
+        announce(spoken, { politeness: "assertive" });
     }
 
     return target;
@@ -288,7 +273,7 @@ export type ScheduleFocusFirstInvalidHandle = {
 export function scheduleFocusFirstInvalidField(
     options: FocusFirstInvalidOptions = {},
 ): ScheduleFocusFirstInvalidHandle {
-    if (typeof window === 'undefined') {
+    if (typeof window === "undefined") {
         return { cancel: () => undefined };
     }
 
@@ -303,11 +288,11 @@ export function scheduleFocusFirstInvalidField(
         window.cancelAnimationFrame(outerFrame);
         window.cancelAnimationFrame(innerFrame);
         window.clearTimeout(pollTimeout);
-        options.signal?.removeEventListener('abort', cancel);
+        options.signal?.removeEventListener("abort", cancel);
     };
 
     const complete = (target: HTMLElement | null) => {
-        options.signal?.removeEventListener('abort', cancel);
+        options.signal?.removeEventListener("abort", cancel);
         options.onComplete?.(target);
     };
 
@@ -336,7 +321,7 @@ export function scheduleFocusFirstInvalidField(
         innerFrame = window.requestAnimationFrame(runOnce);
     });
 
-    options.signal?.addEventListener('abort', cancel, { once: true });
+    options.signal?.addEventListener("abort", cancel, { once: true });
 
     return { cancel };
 }

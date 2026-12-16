@@ -1,4 +1,4 @@
-import type { CommandPaletteItem } from '@/components/command-palette';
+import type { CommandPaletteItem } from "@/components/command-palette";
 
 /**
  * The command palette's provider contract (core pattern `command-palette`,
@@ -17,13 +17,13 @@ export type CommandPaletteNavigationEntry = {
     title: string;
     /** A page; an entry without one only groups its children. */
     href?: string;
-    icon?: CommandPaletteItem['icon'];
+    icon?: CommandPaletteItem["icon"];
     /** Extra words that find the page (aliases: "password" for Security). */
     keywords?: string[];
     items?: CommandPaletteNavigationEntry[];
 };
 
-const TRAIL_SEPARATOR = ' › ';
+const TRAIL_SEPARATOR = " › ";
 
 /**
  * Flattens navigation entries, children included, into palette items. A
@@ -45,9 +45,7 @@ export function navigationCommandPaletteItems(
                       id: `nav:${trail.join(TRAIL_SEPARATOR)}`,
                       label: navigationEntry.title,
                       description:
-                          parentTitles.length > 0
-                              ? parentTitles.join(TRAIL_SEPARATOR)
-                              : undefined,
+                          parentTitles.length > 0 ? parentTitles.join(TRAIL_SEPARATOR) : undefined,
                       icon: navigationEntry.icon,
                       href: navigationEntry.href,
                       keywords: navigationEntry.keywords,
@@ -55,21 +53,15 @@ export function navigationCommandPaletteItems(
               ]
             : [];
 
-        return [
-            ...ownItems,
-            ...navigationCommandPaletteItems(
-                navigationEntry.items ?? [],
-                trail,
-            ),
-        ];
+        return [...ownItems, ...navigationCommandPaletteItems(navigationEntry.items ?? [], trail)];
     });
 }
 
 /** Lower case without accents, so "Sicurezza" and "sicurézza" match. */
 function normalizeForMatching(text: string): string {
     return text
-        .normalize('NFD')
-        .replace(/\p{Diacritic}/gu, '')
+        .normalize("NFD")
+        .replace(/\p{Diacritic}/gu, "")
         .toLowerCase()
         .trim();
 }
@@ -104,11 +96,11 @@ export function rankCommandPaletteMatch(
 ): number {
     const query = normalizeForMatching(search);
 
-    if (query === '') {
+    if (query === "") {
         return 1;
     }
 
-    const [label = '', ...otherTexts] = keywords.map(normalizeForMatching);
+    const [label = "", ...otherTexts] = keywords.map(normalizeForMatching);
     const labelWords = splitWords(label);
 
     if (label === query) {
@@ -128,9 +120,7 @@ export function rankCommandPaletteMatch(
 
     if (
         queryWords.length > 0 &&
-        queryWords.every((queryWord) =>
-            allWords.some((word) => word.startsWith(queryWord)),
-        )
+        queryWords.every((queryWord) => allWords.some((word) => word.startsWith(queryWord)))
     ) {
         return 0.6;
     }

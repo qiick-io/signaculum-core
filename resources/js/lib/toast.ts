@@ -18,19 +18,19 @@
  * @example toast.info('Heads up')
  * @example toast.warning('Check your input')
  */
-import type { ReactNode } from 'react';
-import { toast as sonnerToast } from 'sonner';
-import type { ExternalToast, ToastT } from 'sonner';
-import { announce } from '@/lib/live-announcer';
+import type { ReactNode } from "react";
+import { toast as sonnerToast } from "sonner";
+import type { ExternalToast, ToastT } from "sonner";
+import { announce } from "@/lib/live-announcer";
 
 type ToastMessage = string | ReactNode;
 
 function messageText(message: unknown): string {
-    if (typeof message === 'string') {
+    if (typeof message === "string") {
         return message;
     }
 
-    return '';
+    return "";
 }
 
 function withActionDuration(data?: ExternalToast): ExternalToast | undefined {
@@ -46,7 +46,7 @@ function withActionDuration(data?: ExternalToast): ExternalToast | undefined {
 
 /** Options of the message channel; the caller's options win. */
 const SUCCESS_MESSAGE_OPTIONS: ExternalToast = {
-    position: 'top-center',
+    position: "top-center",
     richColors: false,
 };
 
@@ -78,8 +78,8 @@ function warning(message: ToastMessage, data?: ExternalToast): string | number {
 function error(message: ToastMessage, data?: ExternalToast): string | number {
     const text = messageText(message);
 
-    if (text !== '') {
-        announce(text, { politeness: 'assertive' });
+    if (text !== "") {
+        announce(text, { politeness: "assertive" });
     }
 
     return sonnerToast.error(message, withActionDuration(data));
