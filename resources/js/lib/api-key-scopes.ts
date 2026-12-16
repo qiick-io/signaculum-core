@@ -10,13 +10,13 @@
 /** A valid scope string. Anything else is refused at the trust boundary, never stored. */
 export const API_KEY_SCOPE_PATTERN = /^[a-z][a-z0-9-]*:(read|write)$/;
 
-export type ApiKeyScopeAction = "read" | "write";
+export type ApiKeyScopeAction = 'read' | 'write';
 
 /** What a key may do with one resource; `none` is the absence of a scope. */
-export type ApiKeyAccessLevel = "none" | ApiKeyScopeAction;
+export type ApiKeyAccessLevel = 'none' | ApiKeyScopeAction;
 
 /** Where a key stands; expired and revoked keys fail closed on the server. */
-export type ApiKeyStatus = "active" | "expired" | "revoked";
+export type ApiKeyStatus = 'active' | 'expired' | 'revoked';
 
 /**
  * @param scope - A string from a request or the database
@@ -33,16 +33,19 @@ export function isApiKeyScope(scope: string): boolean {
  * @param scopes - The key's scopes
  * @param resource - The resource name (`posts`, `mcp`)
  */
-export function apiKeyAccessLevel(scopes: readonly string[], resource: string): ApiKeyAccessLevel {
+export function apiKeyAccessLevel(
+    scopes: readonly string[],
+    resource: string,
+): ApiKeyAccessLevel {
     if (scopes.includes(`${resource}:write`)) {
-        return "write";
+        return 'write';
     }
 
     if (scopes.includes(`${resource}:read`)) {
-        return "read";
+        return 'read';
     }
 
-    return "none";
+    return 'none';
 }
 
 /**
@@ -59,9 +62,13 @@ export function withApiKeyAccessLevel(
     resource: string,
     level: ApiKeyAccessLevel,
 ): string[] {
-    const otherScopes = scopes.filter((scope) => !scope.startsWith(`${resource}:`));
+    const otherScopes = scopes.filter(
+        (scope) => !scope.startsWith(`${resource}:`),
+    );
 
-    return level === "none" ? otherScopes : [...otherScopes, `${resource}:${level}`];
+    return level === 'none'
+        ? otherScopes
+        : [...otherScopes, `${resource}:${level}`];
 }
 
 /**
@@ -71,15 +78,15 @@ export function withApiKeyAccessLevel(
 export function highestGrantableApiKeyAccessLevel(
     choosableActions: readonly ApiKeyScopeAction[],
 ): ApiKeyAccessLevel {
-    if (choosableActions.includes("write")) {
-        return "write";
+    if (choosableActions.includes('write')) {
+        return 'write';
     }
 
-    if (choosableActions.includes("read")) {
-        return "read";
+    if (choosableActions.includes('read')) {
+        return 'read';
     }
 
-    return "none";
+    return 'none';
 }
 
 /**
@@ -90,15 +97,15 @@ export function cappedApiKeyAccessLevel(
     desiredLevel: ApiKeyAccessLevel,
     choosableActions: readonly ApiKeyScopeAction[],
 ): ApiKeyAccessLevel {
-    if (desiredLevel === "none") {
-        return "none";
+    if (desiredLevel === 'none') {
+        return 'none';
     }
 
-    if (desiredLevel === "write") {
+    if (desiredLevel === 'write') {
         return highestGrantableApiKeyAccessLevel(choosableActions);
     }
 
-    return choosableActions.includes("read") ? "read" : "none";
+    return choosableActions.includes('read') ? 'read' : 'none';
 }
 
 /**
@@ -112,12 +119,15 @@ export function apiKeyStatus(
     now: Date,
 ): ApiKeyStatus {
     if (key.revoked_at !== null) {
-        return "revoked";
+        return 'revoked';
     }
 
-    if (key.expires_at !== null && new Date(key.expires_at).getTime() <= now.getTime()) {
-        return "expired";
+    if (
+        key.expires_at !== null &&
+        new Date(key.expires_at).getTime() <= now.getTime()
+    ) {
+        return 'expired';
     }
 
-    return "active";
+    return 'active';
 }

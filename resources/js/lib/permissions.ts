@@ -1,7 +1,10 @@
-import type { Auth } from "@/types";
+import type { Auth } from '@/types';
 
 /** Minimal auth slice required for client-side permission checks. */
-export type PermissionCheckAuth = Pick<Auth, "user" | "permissions" | "isSuperAdmin">;
+export type PermissionCheckAuth = Pick<
+    Auth,
+    'user' | 'permissions' | 'isSuperAdmin'
+>;
 
 /**
  * Returns whether the current auth context grants a named permission.

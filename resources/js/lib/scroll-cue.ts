@@ -28,7 +28,9 @@ export function hiddenScrollSides({
     hasHiddenRight: boolean;
 } {
     const maximumScroll = Math.max(0, scrollWidth - clientWidth);
-    const hiddenLeftWidth = isRightToLeft ? maximumScroll + scrollLeft : scrollLeft;
+    const hiddenLeftWidth = isRightToLeft
+        ? maximumScroll + scrollLeft
+        : scrollLeft;
     const hiddenRightWidth = maximumScroll - hiddenLeftWidth;
 
     return {

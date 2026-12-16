@@ -1,27 +1,30 @@
-import { meetsUiContrast } from "@/lib/brand-contrast";
-import { contrastingForeground } from "@/lib/contrasting-foreground";
-import type { ThemePresetTokens } from "@/lib/theme-presets";
-import type { ThemeCssPayload, ThemePresetCatalogItem } from "@/types/appearance";
+import { meetsUiContrast } from '@/lib/brand-contrast';
+import { contrastingForeground } from '@/lib/contrasting-foreground';
+import type { ThemePresetTokens } from '@/lib/theme-presets';
+import type {
+    ThemeCssPayload,
+    ThemePresetCatalogItem,
+} from '@/types/appearance';
 
 const BRAND_LINKED_KEYS = [
-    "primary",
-    "primary-foreground",
-    "ring",
-    "chart-1",
-    "sidebar-primary",
-    "sidebar-primary-foreground",
-    "sidebar-ring",
+    'primary',
+    'primary-foreground',
+    'ring',
+    'chart-1',
+    'sidebar-primary',
+    'sidebar-primary-foreground',
+    'sidebar-ring',
 ] as const;
 
 /**
  * Contrast-safe focus rings (#227) used when the brand colour is below 3:1 on
  * the page background (#453). Mirrors ThemePresetService and app.css.
  */
-const FALLBACK_RING_LIGHT = "var(--color-teal-600)";
-const FALLBACK_RING_DARK = "var(--color-teal-400)";
+const FALLBACK_RING_LIGHT = 'var(--color-teal-600)';
+const FALLBACK_RING_DARK = 'var(--color-teal-400)';
 
 /** Id of the theme `<style>` element rendered by `app.blade.php`. */
-export const THEME_STYLE_ELEMENT_ID = "instance-theme-css";
+export const THEME_STYLE_ELEMENT_ID = 'instance-theme-css';
 
 /** Rejects values that could close the declaration block (`;`, `{`, `}`, `<`). */
 const SAFE_CSS_VALUE = /^[^;{}<>]+$/;
@@ -35,10 +38,12 @@ const SAFE_CSS_VALUE = /^[^;{}<>]+$/;
  * dark mode. Side effect: creates the style element in `<head>` if missing.
  */
 export function applyThemeCss(themeCss: ThemeCssPayload): void {
-    let styleElement = document.getElementById(THEME_STYLE_ELEMENT_ID) as HTMLStyleElement | null;
+    let styleElement = document.getElementById(
+        THEME_STYLE_ELEMENT_ID,
+    ) as HTMLStyleElement | null;
 
     if (!styleElement) {
-        styleElement = document.createElement("style");
+        styleElement = document.createElement('style');
         styleElement.id = THEME_STYLE_ELEMENT_ID;
         document.head.appendChild(styleElement);
     }
@@ -46,31 +51,32 @@ export function applyThemeCss(themeCss: ThemeCssPayload): void {
     const lightDeclarations: Record<string, string> = { ...themeCss.light };
 
     if (themeCss.brandPrimary) {
-        const brandPrimaryDark = themeCss.brandPrimaryDark ?? themeCss.brandPrimary;
+        const brandPrimaryDark =
+            themeCss.brandPrimaryDark ?? themeCss.brandPrimary;
 
-        lightDeclarations["brand-primary"] = themeCss.brandPrimary;
-        lightDeclarations["brand-primary-foreground"] =
+        lightDeclarations['brand-primary'] = themeCss.brandPrimary;
+        lightDeclarations['brand-primary-foreground'] =
             themeCss.brandPrimaryForeground ??
             contrastingForeground(themeCss.brandPrimary) ??
-            "#ffffff";
-        lightDeclarations["brand-primary-dark"] = brandPrimaryDark;
-        lightDeclarations["brand-primary-dark-foreground"] =
+            '#ffffff';
+        lightDeclarations['brand-primary-dark'] = brandPrimaryDark;
+        lightDeclarations['brand-primary-dark-foreground'] =
             themeCss.brandPrimaryDarkForeground ??
             contrastingForeground(brandPrimaryDark) ??
-            "#ffffff";
+            '#ffffff';
     }
 
     styleElement.textContent = [
         `:root { ${cssDeclarations(lightDeclarations)} }`,
         `.dark { ${cssDeclarations(themeCss.dark)} }`,
-    ].join("\n");
+    ].join('\n');
 }
 
 function cssDeclarations(tokens: ThemePresetTokens): string {
     return Object.entries(tokens)
         .filter(([, value]) => SAFE_CSS_VALUE.test(value))
         .map(([key, value]) => `--${key}: ${value};`)
-        .join(" ");
+        .join(' ');
 }
 
 /**
@@ -87,7 +93,11 @@ export function buildPreviewThemeCss(
 
     const hasCustomLight = Boolean(projectColor);
     const hasCustomDark = Boolean(projectColorDark);
-    const effectiveDark = hasCustomDark ? projectColorDark : hasCustomLight ? projectColor : null;
+    const effectiveDark = hasCustomDark
+        ? projectColorDark
+        : hasCustomLight
+          ? projectColor
+          : null;
 
     let brandPrimaryForeground: string | null = null;
     let brandPrimaryDarkForeground: string | null = null;
@@ -96,7 +106,11 @@ export function buildPreviewThemeCss(
         brandPrimaryForeground = contrastingForeground(projectColor);
         light = {
             ...stripBrandLinkedKeys(light),
-            ...ringTokens(projectColor, light.background ?? "#FFFFFF", FALLBACK_RING_LIGHT),
+            ...ringTokens(
+                projectColor,
+                light.background ?? '#FFFFFF',
+                FALLBACK_RING_LIGHT,
+            ),
         };
     }
 
@@ -104,7 +118,11 @@ export function buildPreviewThemeCss(
         brandPrimaryDarkForeground = contrastingForeground(effectiveDark);
         dark = {
             ...stripBrandLinkedKeys(dark),
-            ...ringTokens(effectiveDark, dark.background ?? "#0E171E", FALLBACK_RING_DARK),
+            ...ringTokens(
+                effectiveDark,
+                dark.background ?? '#0E171E',
+                FALLBACK_RING_DARK,
+            ),
         };
     }
 
@@ -112,7 +130,8 @@ export function buildPreviewThemeCss(
         light,
         dark,
         brandPrimary: hasCustomLight ? projectColor : null,
-        brandPrimaryDark: hasCustomLight || hasCustomDark ? effectiveDark : null,
+        brandPrimaryDark:
+            hasCustomLight || hasCustomDark ? effectiveDark : null,
         brandPrimaryForeground,
         brandPrimaryDarkForeground,
     };
@@ -123,10 +142,16 @@ export function buildPreviewThemeCss(
  * background, else the teal fallback. Always set so a light ring cannot leak
  * into `.dark` through the `:root` block.
  */
-function ringTokens(brandHex: string, background: string, fallbackRing: string): ThemePresetTokens {
-    const ring = meetsUiContrast(brandHex, background) ? brandHex : fallbackRing;
+function ringTokens(
+    brandHex: string,
+    background: string,
+    fallbackRing: string,
+): ThemePresetTokens {
+    const ring = meetsUiContrast(brandHex, background)
+        ? brandHex
+        : fallbackRing;
 
-    return { ring, "sidebar-ring": ring };
+    return { ring, 'sidebar-ring': ring };
 }
 
 function stripBrandLinkedKeys(tokens: ThemePresetTokens): ThemePresetTokens {

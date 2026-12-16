@@ -11,7 +11,9 @@ export const DEFAULT_LIST_PER_PAGE = 20;
  * @param perPage - Current page size from the paginator props
  * @returns Value for the `per_page` query param
  */
-export function listPerPageQuery(perPage: number | undefined): number | undefined {
+export function listPerPageQuery(
+    perPage: number | undefined,
+): number | undefined {
     return perPage && perPage !== DEFAULT_LIST_PER_PAGE ? perPage : undefined;
 }
 
@@ -23,14 +25,17 @@ export function listPerPageQuery(perPage: number | undefined): number | undefine
  * @param perPage - Selected page size
  * @returns Relative URL (path + query) to visit
  */
-export function listUrlWithPerPage(currentUrl: string, perPage: number): string {
+export function listUrlWithPerPage(
+    currentUrl: string,
+    perPage: number,
+): string {
     const url = new URL(currentUrl, window.location.origin);
-    url.searchParams.delete("page");
+    url.searchParams.delete('page');
 
     if (perPage === DEFAULT_LIST_PER_PAGE) {
-        url.searchParams.delete("per_page");
+        url.searchParams.delete('per_page');
     } else {
-        url.searchParams.set("per_page", String(perPage));
+        url.searchParams.set('per_page', String(perPage));
     }
 
     return `${url.pathname}${url.search}`;

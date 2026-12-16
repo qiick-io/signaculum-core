@@ -18,21 +18,30 @@ export type PaginationWindowEntry = number | null;
  * @param currentPage - The page on screen (1-based); clamped into `1..lastPage`.
  * @param lastPage - The number of pages; below 1 there is nothing to show.
  */
-export function paginationWindow(currentPage: number, lastPage: number): PaginationWindowEntry[] {
+export function paginationWindow(
+    currentPage: number,
+    lastPage: number,
+): PaginationWindowEntry[] {
     if (lastPage < 1) {
         return [];
     }
 
     const current = Math.min(Math.max(currentPage, 1), lastPage);
-    const shownPages = new Set<number>([1, lastPage, current - 1, current, current + 1]);
+    const shownPages = new Set<number>([
+        1,
+        lastPage,
+        current - 1,
+        current,
+        current + 1,
+    ]);
 
     if (current <= 3) {
         [2, 3, 4, 5].forEach((page) => shownPages.add(page));
     }
 
     if (current >= lastPage - 2) {
-        [lastPage - 4, lastPage - 3, lastPage - 2, lastPage - 1].forEach((page) =>
-            shownPages.add(page),
+        [lastPage - 4, lastPage - 3, lastPage - 2, lastPage - 1].forEach(
+            (page) => shownPages.add(page),
         );
     }
 
@@ -62,14 +71,21 @@ export function paginationWindow(currentPage: number, lastPage: number): Paginat
  * @param templatePage - The page that URL points at.
  * @param page - The page to link to.
  */
-export function paginationPageUrl(templateUrl: string, templatePage: number, page: number): string {
+export function paginationPageUrl(
+    templateUrl: string,
+    templatePage: number,
+    page: number,
+): string {
     const isRelative = !/^[a-z][a-z\d+.-]*:/i.test(templateUrl);
-    const url = new URL(templateUrl, "http://relative.invalid");
+    const url = new URL(templateUrl, 'http://relative.invalid');
     const pageParameter =
-        [...url.searchParams.entries()].find(([, value]) => value === String(templatePage))?.[0] ??
-        "page";
+        [...url.searchParams.entries()].find(
+            ([, value]) => value === String(templatePage),
+        )?.[0] ?? 'page';
 
     url.searchParams.set(pageParameter, String(page));
 
-    return isRelative ? `${url.pathname}${url.search}${url.hash}` : url.toString();
+    return isRelative
+        ? `${url.pathname}${url.search}${url.hash}`
+        : url.toString();
 }

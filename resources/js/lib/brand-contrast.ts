@@ -2,16 +2,16 @@
  * Client-side AA checks for custom brand hex (mirrors App\Services\ThemePresetService).
  */
 
-const FOREGROUND_LIGHT = "#FFFFFF";
-const FOREGROUND_DARK = "#0E171E";
+const FOREGROUND_LIGHT = '#FFFFFF';
+const FOREGROUND_DARK = '#0E171E';
 const TEXT_CONTRAST_MIN = 4.5;
 const UI_CONTRAST_MIN = 3.0;
 
 export function brandPassesAa(
     lightHex: string | null | undefined,
     darkHex: string | null | undefined,
-    lightBackground = "#FFFFFF",
-    darkBackground = "#0E171E",
+    lightBackground = '#FFFFFF',
+    darkBackground = '#0E171E',
 ): boolean {
     if (lightHex) {
         const foreground = pickForeground(lightHex);
@@ -46,7 +46,10 @@ export function brandPassesAa(
  * Whether a colour meets the WCAG 1.4.11 non-text minimum (3:1) on a surface,
  * e.g. a focus ring on the page background (mirrors BrandColorDerivation::meetsUiContrast).
  */
-export function meetsUiContrast(hex: string, surfaceBackground: string): boolean {
+export function meetsUiContrast(
+    hex: string,
+    surfaceBackground: string,
+): boolean {
     return contrastRatio(hex, surfaceBackground) >= UI_CONTRAST_MIN;
 }
 
@@ -55,14 +58,23 @@ function pickForeground(hex: string): string | null {
     const contrastInk = contrastRatio(hex, FOREGROUND_DARK);
 
     if (contrastWhite < TEXT_CONTRAST_MIN && contrastInk < TEXT_CONTRAST_MIN) {
-        return contrastWhite >= contrastInk ? FOREGROUND_LIGHT : FOREGROUND_DARK;
+        return contrastWhite >= contrastInk
+            ? FOREGROUND_LIGHT
+            : FOREGROUND_DARK;
     }
 
-    if (contrastWhite >= TEXT_CONTRAST_MIN && contrastInk >= TEXT_CONTRAST_MIN) {
-        return contrastWhite >= contrastInk ? FOREGROUND_LIGHT : FOREGROUND_DARK;
+    if (
+        contrastWhite >= TEXT_CONTRAST_MIN &&
+        contrastInk >= TEXT_CONTRAST_MIN
+    ) {
+        return contrastWhite >= contrastInk
+            ? FOREGROUND_LIGHT
+            : FOREGROUND_DARK;
     }
 
-    return contrastWhite >= TEXT_CONTRAST_MIN ? FOREGROUND_LIGHT : FOREGROUND_DARK;
+    return contrastWhite >= TEXT_CONTRAST_MIN
+        ? FOREGROUND_LIGHT
+        : FOREGROUND_DARK;
 }
 
 function contrastRatio(a: string, b: string): number {
@@ -86,17 +98,21 @@ function relativeLuminance(hex: string): number | null {
         return null;
     }
 
-    return 0.2126 * toLinear(rgb[0]) + 0.7152 * toLinear(rgb[1]) + 0.0722 * toLinear(rgb[2]);
+    return (
+        0.2126 * toLinear(rgb[0]) +
+        0.7152 * toLinear(rgb[1]) +
+        0.0722 * toLinear(rgb[2])
+    );
 }
 
 function parseHex(hex: string): [number, number, number] | null {
-    let value = hex.trim().replace(/^#/, "");
+    let value = hex.trim().replace(/^#/, '');
 
     if (value.length === 3 && /^[0-9a-fA-F]{3}$/.test(value)) {
         value = value
-            .split("")
+            .split('')
             .map((ch) => ch + ch)
-            .join("");
+            .join('');
     }
 
     if (value.length !== 6 || !/^[0-9a-fA-F]{6}$/.test(value)) {
@@ -111,5 +127,7 @@ function parseHex(hex: string): [number, number, number] | null {
 }
 
 function toLinear(channel: number): number {
-    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    return channel <= 0.04045
+        ? channel / 12.92
+        : ((channel + 0.055) / 1.055) ** 2.4;
 }

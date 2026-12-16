@@ -30,25 +30,25 @@ export async function copyTextToClipboard(
             sourceField.focus();
             sourceField.select();
 
-            return document.execCommand("copy");
+            return document.execCommand('copy');
         } catch {
             return false;
         }
     }
 
     try {
-        const textarea = document.createElement("textarea");
+        const textarea = document.createElement('textarea');
         textarea.value = text;
-        textarea.setAttribute("readonly", "");
-        textarea.style.position = "fixed";
-        textarea.style.top = "0";
-        textarea.style.left = "0";
-        textarea.style.opacity = "0";
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.top = '0';
+        textarea.style.left = '0';
+        textarea.style.opacity = '0';
         document.body.appendChild(textarea);
         textarea.focus();
         textarea.select();
         textarea.setSelectionRange(0, textarea.value.length);
-        const hasCopied = document.execCommand("copy");
+        const hasCopied = document.execCommand('copy');
         document.body.removeChild(textarea);
 
         return hasCopied;
@@ -90,8 +90,13 @@ type CopyTextWithFeedbackOptions = {
  * @param options - Text, optional source field, and success / failure handlers
  * @returns Whether the copy succeeded
  */
-export async function copyTextWithFeedback(options: CopyTextWithFeedbackOptions): Promise<boolean> {
-    const hasCopied = await copyTextToClipboard(options.text, options.sourceField);
+export async function copyTextWithFeedback(
+    options: CopyTextWithFeedbackOptions,
+): Promise<boolean> {
+    const hasCopied = await copyTextToClipboard(
+        options.text,
+        options.sourceField,
+    );
 
     if (hasCopied) {
         options.onSuccess();

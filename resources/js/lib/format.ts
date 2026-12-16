@@ -1,10 +1,10 @@
 /**
  * Shared display formatters (locale, dates, numbers, bytes, names and local timestamps).
  */
-import i18n from "i18next";
-import { scalarToString } from "@/lib/scalar-to-string";
+import i18n from 'i18next';
+import { scalarToString } from '@/lib/scalar-to-string';
 
-const FLEET_LANGUAGES = ["en", "it", "de"];
+const FLEET_LANGUAGES = ['en', 'it', 'de'];
 
 /**
  * Resolve the active app locale for Intl formatters (falls back to English).
@@ -16,12 +16,17 @@ const FLEET_LANGUAGES = ["en", "it", "de"];
  */
 export function appLocale(
     language = i18n.language,
-    preferredLanguages: readonly string[] = globalThis.navigator?.languages ?? [],
+    preferredLanguages: readonly string[] = globalThis.navigator?.languages ??
+        [],
 ): string {
-    const baseLanguage = (language || "en").split("-")[0]?.toLowerCase() ?? "en";
-    const fleetLanguage = FLEET_LANGUAGES.includes(baseLanguage) ? baseLanguage : "en";
+    const baseLanguage =
+        (language || 'en').split('-')[0]?.toLowerCase() ?? 'en';
+    const fleetLanguage = FLEET_LANGUAGES.includes(baseLanguage)
+        ? baseLanguage
+        : 'en';
     const regionalLanguage = preferredLanguages.find(
-        (preferredLanguage) => preferredLanguage.split("-")[0]?.toLowerCase() === fleetLanguage,
+        (preferredLanguage) =>
+            preferredLanguage.split('-')[0]?.toLowerCase() === fleetLanguage,
     );
 
     return regionalLanguage ?? fleetLanguage;
@@ -34,34 +39,37 @@ export function speechRecognitionLang(language = i18n.language): string {
     const locale = appLocale(language);
 
     // A regional tag from the browser (en-GB, it-CH) is already what recognition needs.
-    if (locale.includes("-")) {
+    if (locale.includes('-')) {
         return locale;
     }
 
     switch (locale) {
-        case "it":
-            return "it-IT";
-        case "de":
-            return "de-DE";
+        case 'it':
+            return 'it-IT';
+        case 'de':
+            return 'de-DE';
         default:
-            return "en-US";
+            return 'en-US';
     }
 }
 
 /** Account display preferences for the default date/time format. */
 export type DateTimePreferences = Pick<
     Intl.DateTimeFormatOptions,
-    "dateStyle" | "timeStyle" | "hourCycle"
+    'dateStyle' | 'timeStyle' | 'hourCycle'
 >;
 
 /** Ignore an unset or obsolete account zone so it cannot break rendering. */
-export function resolveAccountTimeZone(timeZone?: string | null): string | undefined {
+export function resolveAccountTimeZone(
+    timeZone?: string | null,
+): string | undefined {
     if (!timeZone || /^[+-]/.test(timeZone)) {
         return undefined;
     }
 
     try {
-        return new Intl.DateTimeFormat("en", { timeZone }).resolvedOptions().timeZone;
+        return new Intl.DateTimeFormat('en', { timeZone }).resolvedOptions()
+            .timeZone;
     } catch (error) {
         if (!(error instanceof RangeError)) {
             throw error;
@@ -72,12 +80,12 @@ export function resolveAccountTimeZone(timeZone?: string | null): string | undef
 }
 
 const DEFAULT_DATE_TIME_FIELDS = {
-    year: "numeric",
-    month: "numeric",
-    day: "numeric",
-    hour: "numeric",
-    minute: "numeric",
-    second: "numeric",
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric',
+    second: 'numeric',
 } as const;
 
 /**
@@ -94,23 +102,26 @@ export function formatDateTime(
     const date = value instanceof Date ? value : new Date(value);
 
     if (Number.isNaN(date.getTime())) {
-        return "";
+        return '';
     }
 
     const hasExplicitFields = [
         ...Object.keys(DEFAULT_DATE_TIME_FIELDS),
-        "weekday",
-        "era",
-        "dayPeriod",
-        "fractionalSecondDigits",
-        "dateStyle",
-        "timeStyle",
-    ].some((field) => options?.[field as keyof Intl.DateTimeFormatOptions] !== undefined);
+        'weekday',
+        'era',
+        'dayPeriod',
+        'fractionalSecondDigits',
+        'dateStyle',
+        'timeStyle',
+    ].some(
+        (field) =>
+            options?.[field as keyof Intl.DateTimeFormatOptions] !== undefined,
+    );
     const accountDefaults =
         preferences?.dateStyle || preferences?.timeStyle
             ? {
-                  dateStyle: preferences.dateStyle ?? "short",
-                  timeStyle: preferences.timeStyle ?? "medium",
+                  dateStyle: preferences.dateStyle ?? 'short',
+                  timeStyle: preferences.timeStyle ?? 'medium',
               }
             : DEFAULT_DATE_TIME_FIELDS;
 
@@ -140,8 +151,11 @@ export function formatNumber(
  * @param lastName - Optional family name
  * @returns Trimmed full name (empty when both parts are blank)
  */
-export function formatUserDisplayName(firstName: string, lastName?: string | null): string {
-    return [firstName, lastName].filter(Boolean).join(" ").trim();
+export function formatUserDisplayName(
+    firstName: string,
+    lastName?: string | null,
+): string {
+    return [firstName, lastName].filter(Boolean).join(' ').trim();
 }
 
 /**
@@ -156,7 +170,7 @@ export function initialsFromName(name: string): string {
     const parts = name.trim().split(/\s+/).filter(Boolean);
 
     if (parts.length === 0) {
-        return "?";
+        return '?';
     }
 
     if (parts.length === 1) {
@@ -188,18 +202,20 @@ export function toDatetimeLocalValue(
     value: DatetimeLocalInput,
     shouldIncludeSeconds = false,
 ): string {
-    if (value === null || value === undefined || value === "") {
-        return "";
+    if (value === null || value === undefined || value === '') {
+        return '';
     }
 
     const stringValue = scalarToString(value);
 
     if (/^\d{4}-\d{2}-\d{2}T/.test(stringValue)) {
-        return shouldIncludeSeconds ? stringValue.slice(0, 19) : stringValue.slice(0, 16);
+        return shouldIncludeSeconds
+            ? stringValue.slice(0, 19)
+            : stringValue.slice(0, 16);
     }
 
     if (/^\d{4}-\d{2}-\d{2}$/.test(stringValue)) {
-        return `${stringValue}T00:00${shouldIncludeSeconds ? ":00" : ""}`;
+        return `${stringValue}T00:00${shouldIncludeSeconds ? ':00' : ''}`;
     }
 
     const parsedDate = new Date(stringValue);
@@ -208,11 +224,13 @@ export function toDatetimeLocalValue(
         return stringValue;
     }
 
-    const pad = (part: number) => String(part).padStart(2, "0");
+    const pad = (part: number) => String(part).padStart(2, '0');
 
     const formatted = `${parsedDate.getFullYear()}-${pad(parsedDate.getMonth() + 1)}-${pad(parsedDate.getDate())}T${pad(parsedDate.getHours())}:${pad(parsedDate.getMinutes())}`;
 
-    return shouldIncludeSeconds ? `${formatted}:${pad(parsedDate.getSeconds())}` : formatted;
+    return shouldIncludeSeconds
+        ? `${formatted}:${pad(parsedDate.getSeconds())}`
+        : formatted;
 }
 
 /**
@@ -222,12 +240,15 @@ export function toDatetimeLocalValue(
  * @param empty - Placeholder when bytes are null/undefined (default `'—'`)
  * @returns Human-readable size string
  */
-export function formatBytes(bytes: number | null | undefined, empty = "—"): string {
+export function formatBytes(
+    bytes: number | null | undefined,
+    empty = '—',
+): string {
     if (bytes === null || bytes === undefined) {
         return empty;
     }
 
-    const units = ["B", "KB", "MB", "GB", "TB"];
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
     let unitIndex = 0;
     let value = bytes;
 
@@ -254,7 +275,7 @@ export function formatBytes(bytes: number | null | undefined, empty = "—"): st
  */
 export function formatFileSize(bytes: number | null): string {
     if (bytes === null || bytes === 0) {
-        return "—";
+        return '—';
     }
 
     return formatBytes(bytes);
@@ -279,44 +300,44 @@ export function formatRelativeTime(
     const date = value instanceof Date ? value : new Date(value);
 
     if (Number.isNaN(date.getTime())) {
-        return "";
+        return '';
     }
 
     const seconds = Math.round((date.getTime() - now) / 1000);
     const absoluteSeconds = Math.abs(seconds);
     const formatter = new Intl.RelativeTimeFormat(appLocale(language), {
-        numeric: "always",
+        numeric: 'always',
     });
 
     if (absoluteSeconds < 60) {
-        return formatter.format(seconds, "second");
+        return formatter.format(seconds, 'second');
     }
 
     const minutes = Math.round(seconds / 60);
 
     if (Math.abs(minutes) < 60) {
-        return formatter.format(minutes, "minute");
+        return formatter.format(minutes, 'minute');
     }
 
     const hours = Math.round(minutes / 60);
 
     if (Math.abs(hours) < 24) {
-        return formatter.format(hours, "hour");
+        return formatter.format(hours, 'hour');
     }
 
     const days = Math.round(hours / 24);
 
     if (Math.abs(days) < 30) {
-        return formatter.format(days, "day");
+        return formatter.format(days, 'day');
     }
 
     const months = Math.round(days / 30);
 
     if (Math.abs(months) < 12) {
-        return formatter.format(months, "month");
+        return formatter.format(months, 'month');
     }
 
-    return formatter.format(Math.round(months / 12), "year");
+    return formatter.format(Math.round(months / 12), 'year');
 }
 
 /** Whole major-unit decimal from the API (`12.50`, `-3`); rejects junk suffixes. */
@@ -331,7 +352,7 @@ const MONEY_AMOUNT_PATTERN = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/;
  * @returns The numeric amount, or null when invalid / unsafe for `Number`
  */
 export function parseMoneyAmount(amount: string | number): number | null {
-    if (typeof amount === "number") {
+    if (typeof amount === 'number') {
         return Number.isFinite(amount) ? amount : null;
     }
 
@@ -341,7 +362,7 @@ export function parseMoneyAmount(amount: string | number): number | null {
         return null;
     }
 
-    const absoluteWhole = trimmedAmount.replace(/^-/, "").split(".")[0] ?? "";
+    const absoluteWhole = trimmedAmount.replace(/^-/, '').split('.')[0] ?? '';
 
     if (absoluteWhole.length > 15) {
         return null;
@@ -353,7 +374,7 @@ export function parseMoneyAmount(amount: string | number): number | null {
         return null;
     }
 
-    if (!trimmedAmount.includes(".") && !Number.isSafeInteger(numericAmount)) {
+    if (!trimmedAmount.includes('.') && !Number.isSafeInteger(numericAmount)) {
         return null;
     }
 
@@ -371,21 +392,23 @@ function roundMoneyDecimalParts(
     absoluteAmount: string,
     fractionDigits: number,
 ): { wholePart: string; fractionPart: string } {
-    const [wholePartRaw, fractionPartRaw = ""] = absoluteAmount.split(".");
-    const wholePart = wholePartRaw.replace(/^0+(?=\d)/, "") || "0";
+    const [wholePartRaw, fractionPartRaw = ''] = absoluteAmount.split('.');
+    const wholePart = wholePartRaw.replace(/^0+(?=\d)/, '') || '0';
     const scale = BigInt(fractionDigits);
     const power = 10n ** scale;
-    const paddedFraction = fractionPartRaw.padEnd(fractionDigits + 1, "0");
+    const paddedFraction = fractionPartRaw.padEnd(fractionDigits + 1, '0');
     const keptFraction = paddedFraction.slice(0, fractionDigits);
     const remainder = paddedFraction.slice(fractionDigits);
-    let minorUnits = BigInt(wholePart) * power + BigInt(keptFraction === "" ? "0" : keptFraction);
+    let minorUnits =
+        BigInt(wholePart) * power +
+        BigInt(keptFraction === '' ? '0' : keptFraction);
 
-    if (remainder !== "" && remainder[0]! >= "5") {
+    if (remainder !== '' && remainder[0]! >= '5') {
         minorUnits += 1n;
     }
 
     if (fractionDigits === 0) {
-        return { wholePart: minorUnits.toString(), fractionPart: "" };
+        return { wholePart: minorUnits.toString(), fractionPart: '' };
     }
 
     const roundedWhole = minorUnits / power;
@@ -393,7 +416,7 @@ function roundMoneyDecimalParts(
 
     return {
         wholePart: roundedWhole.toString(),
-        fractionPart: roundedFraction.toString().padStart(fractionDigits, "0"),
+        fractionPart: roundedFraction.toString().padStart(fractionDigits, '0'),
     };
 }
 
@@ -402,56 +425,66 @@ function roundMoneyDecimalParts(
  * conversion, so amounts past `Number.MAX_SAFE_INTEGER` keep their cents while
  * still applying the currency's Intl rounding for extra fractional digits.
  */
-function formatMoneyDecimalString(amount: string, currencyCode: string, locale: string): string {
+function formatMoneyDecimalString(
+    amount: string,
+    currencyCode: string,
+    locale: string,
+): string {
     let formatter: Intl.NumberFormat;
 
     try {
         formatter = new Intl.NumberFormat(locale, {
-            style: "currency",
+            style: 'currency',
             currency: currencyCode,
         });
     } catch {
-        return "";
+        return '';
     }
 
-    const maximumFractionDigits = formatter.resolvedOptions().maximumFractionDigits ?? 2;
+    const maximumFractionDigits =
+        formatter.resolvedOptions().maximumFractionDigits ?? 2;
     const minimumFractionDigits =
-        formatter.resolvedOptions().minimumFractionDigits ?? maximumFractionDigits;
-    const isNegative = amount.startsWith("-");
+        formatter.resolvedOptions().minimumFractionDigits ??
+        maximumFractionDigits;
+    const isNegative = amount.startsWith('-');
     const absoluteAmount = isNegative ? amount.slice(1) : amount;
     const { wholePart, fractionPart: roundedFraction } = roundMoneyDecimalParts(
         absoluteAmount,
         maximumFractionDigits,
     );
-    const fractionPart = roundedFraction.padEnd(minimumFractionDigits, "0");
+    const fractionPart = roundedFraction.padEnd(minimumFractionDigits, '0');
 
     let groupedWhole: string;
 
     try {
-        groupedWhole = new Intl.NumberFormat(formatter.resolvedOptions().locale, {
-            maximumFractionDigits: 0,
-            useGrouping: true,
-        }).format(BigInt(wholePart));
+        groupedWhole = new Intl.NumberFormat(
+            formatter.resolvedOptions().locale,
+            {
+                maximumFractionDigits: 0,
+                useGrouping: true,
+            },
+        ).format(BigInt(wholePart));
     } catch {
         groupedWhole = wholePart;
     }
 
     const currencyParts = formatter.formatToParts(isNegative ? -1.1 : 1.1);
-    const decimalSeparator = currencyParts.find((part) => part.type === "decimal")?.value ?? ".";
+    const decimalSeparator =
+        currencyParts.find((part) => part.type === 'decimal')?.value ?? '.';
     const formattedAmount =
         fractionPart.length > 0
             ? `${groupedWhole}${decimalSeparator}${fractionPart}`
             : groupedWhole;
 
-    let result = "";
+    let result = '';
     let hasEmittedAmount = false;
 
     for (const part of currencyParts) {
         if (
-            part.type === "integer" ||
-            part.type === "group" ||
-            part.type === "decimal" ||
-            part.type === "fraction"
+            part.type === 'integer' ||
+            part.type === 'group' ||
+            part.type === 'decimal' ||
+            part.type === 'fraction'
         ) {
             if (!hasEmittedAmount) {
                 result += formattedAmount;
@@ -482,32 +515,32 @@ export function formatMoney(
     currencyCode: string,
     language = i18n.language,
 ): string {
-    if (currencyCode.trim() === "") {
-        return "";
+    if (currencyCode.trim() === '') {
+        return '';
     }
 
     const locale = appLocale(language);
 
-    if (typeof amount === "string") {
+    if (typeof amount === 'string') {
         const trimmedAmount = amount.trim();
 
         if (!MONEY_AMOUNT_PATTERN.test(trimmedAmount)) {
-            return "";
+            return '';
         }
 
         return formatMoneyDecimalString(trimmedAmount, currencyCode, locale);
     }
 
     if (!Number.isFinite(amount)) {
-        return "";
+        return '';
     }
 
     try {
         return new Intl.NumberFormat(locale, {
-            style: "currency",
+            style: 'currency',
             currency: currencyCode,
         }).format(amount);
     } catch {
-        return "";
+        return '';
     }
 }

@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import type { ComponentType } from 'react';
 
 /**
  * Filter definitions and values of the list filter bar (docs/list-page.md, "Filter bar"), and
@@ -34,7 +34,7 @@ type FilterDefinitionBase = {
 
 /** A one-of list: status, environment. */
 export type SelectFilterDefinition = FilterDefinitionBase & {
-    type: "select";
+    type: 'select';
     options: FilterOption[];
     /** The value the list shows without a parameter (status "Open"); never a chip. */
     defaultValue?: string;
@@ -42,29 +42,29 @@ export type SelectFilterDefinition = FilterDefinitionBase & {
 
 /** A many-of list; `user` shows avatars (assignee, author). */
 export type MultiSelectFilterDefinition = FilterDefinitionBase & {
-    type: "multiSelect" | "user";
+    type: 'multiSelect' | 'user';
     options?: FilterOption[];
     loadOptions?: FilterOptionsLoader;
 };
 
 /** An on / off flag ("Assigned to me", "New in 24 hours"). */
 export type BooleanFilterDefinition = FilterDefinitionBase & {
-    type: "boolean";
+    type: 'boolean';
     /** The query value while on (`assigned=me`); defaults to `1`. */
     queryValue?: string;
 };
 
 /** Free text matched by the server (a release, a host). */
 export type TextFilterDefinition = FilterDefinitionBase & {
-    type: "text";
+    type: 'text';
     placeholder?: string;
 };
 
 /** A from–to bound: numbers (duration, count) or days (`YYYY-MM-DD`, with `withTime` local times). */
 export type RangeFilterDefinition = FilterDefinitionBase &
     (
-        | { type: "numberRange"; min?: number; max?: number }
-        | { type: "dateRange"; withTime?: boolean }
+        | { type: 'numberRange'; min?: number; max?: number }
+        | { type: 'dateRange'; withTime?: boolean }
     );
 
 export type FilterDefinition =
@@ -83,10 +83,10 @@ export type FilterValue = string | string[] | boolean | FilterRangeValue;
 export type FilterValues = Record<string, FilterValue | undefined>;
 
 /** Separates the bounds of a range in the query (`duration=100..500`, `seen=2026-11-01..`). */
-const RANGE_SEPARATOR = "..";
+const RANGE_SEPARATOR = '..';
 
 /** Separates the values of a multi-select in the query (`assignee=3,7,none`). */
-const LIST_SEPARATOR = ",";
+const LIST_SEPARATOR = ',';
 
 /** The query parameter of a definition. */
 export function filterParam(definition: FilterDefinition): string {
@@ -95,7 +95,7 @@ export function filterParam(definition: FilterDefinition): string {
 
 /** Whether a value means "no filter": unset, `''`, `false`, `[]` or a range with no bound. */
 export function isFilterValueEmpty(value: FilterValue | undefined): boolean {
-    if (value === undefined || value === "" || value === false) {
+    if (value === undefined || value === '' || value === false) {
         return true;
     }
 
@@ -103,8 +103,8 @@ export function isFilterValueEmpty(value: FilterValue | undefined): boolean {
         return value.length === 0;
     }
 
-    if (typeof value === "object") {
-        return value.from === "" && value.to === "";
+    if (typeof value === 'object') {
+        return value.from === '' && value.to === '';
     }
 
     return false;
@@ -122,7 +122,7 @@ export function isFilterActive(
         return false;
     }
 
-    return !(definition.type === "select" && value === definition.defaultValue);
+    return !(definition.type === 'select' && value === definition.defaultValue);
 }
 
 /** The definitions whose filter is active, in definition order. */
@@ -130,7 +130,9 @@ export function activeFilters(
     definitions: FilterDefinition[],
     values: FilterValues,
 ): FilterDefinition[] {
-    return definitions.filter((definition) => isFilterActive(definition, values[definition.key]));
+    return definitions.filter((definition) =>
+        isFilterActive(definition, values[definition.key]),
+    );
 }
 
 /**
@@ -146,8 +148,8 @@ export function parseFilterValues(
     for (const definition of definitions) {
         const raw = query.get(filterParam(definition));
 
-        if (raw === null || raw === "") {
-            if (definition.type === "select" && definition.defaultValue) {
+        if (raw === null || raw === '') {
+            if (definition.type === 'select' && definition.defaultValue) {
                 values[definition.key] = definition.defaultValue;
             }
 
@@ -155,18 +157,20 @@ export function parseFilterValues(
         }
 
         switch (definition.type) {
-            case "multiSelect":
-            case "user":
-                values[definition.key] = raw.split(LIST_SEPARATOR).filter((item) => item !== "");
+            case 'multiSelect':
+            case 'user':
+                values[definition.key] = raw
+                    .split(LIST_SEPARATOR)
+                    .filter((item) => item !== '');
 
                 break;
-            case "boolean":
-                values[definition.key] = raw === (definition.queryValue ?? "1");
+            case 'boolean':
+                values[definition.key] = raw === (definition.queryValue ?? '1');
 
                 break;
-            case "numberRange":
-            case "dateRange": {
-                const [from = "", to = ""] = raw.split(RANGE_SEPARATOR);
+            case 'numberRange':
+            case 'dateRange': {
+                const [from = '', to = ''] = raw.split(RANGE_SEPARATOR);
                 values[definition.key] = { from, to };
 
                 break;
@@ -197,9 +201,12 @@ export function filterValuesToParams(
             params[param] = null;
         } else if (Array.isArray(value)) {
             params[param] = value.join(LIST_SEPARATOR);
-        } else if (typeof value === "boolean") {
-            params[param] = definition.type === "boolean" ? (definition.queryValue ?? "1") : "1";
-        } else if (typeof value === "object") {
+        } else if (typeof value === 'boolean') {
+            params[param] =
+                definition.type === 'boolean'
+                    ? (definition.queryValue ?? '1')
+                    : '1';
+        } else if (typeof value === 'object') {
             params[param] = `${value.from}${RANGE_SEPARATOR}${value.to}`;
         } else {
             params[param] = value;
@@ -210,7 +217,9 @@ export function filterValuesToParams(
 }
 
 /** Every filter back at its default: what "Clear all" applies. */
-export function defaultFilterValues(definitions: FilterDefinition[]): FilterValues {
+export function defaultFilterValues(
+    definitions: FilterDefinition[],
+): FilterValues {
     return parseFilterValues(definitions, new URLSearchParams());
 }
 
@@ -225,7 +234,9 @@ export function formatWireDate(wire: string, language: string): string {
 
     return new Intl.DateTimeFormat(
         language,
-        isDateOnly ? { dateStyle: "medium" } : { dateStyle: "medium", timeStyle: "short" },
+        isDateOnly
+            ? { dateStyle: 'medium' }
+            : { dateStyle: 'medium', timeStyle: 'short' },
     ).format(date);
 }
 
@@ -246,7 +257,7 @@ export function optionLabel(
     value: string,
     labels: OptionLabels,
 ): string {
-    const options = "options" in definition ? (definition.options ?? []) : [];
+    const options = 'options' in definition ? (definition.options ?? []) : [];
 
     return (
         options.find((option) => option.value === value)?.label ??
@@ -291,14 +302,18 @@ export function filterBarOverflowCount({
     const searchCount = controlWidths.length + 1;
 
     for (let count = 0; count < searchCount; count++) {
-        const rowWidths = [searchMinWidth, ...controlWidths.slice(0, controlWidths.length - count)];
+        const rowWidths = [
+            searchMinWidth,
+            ...controlWidths.slice(0, controlWidths.length - count),
+        ];
 
         if (count > 0 || hasFilters) {
             rowWidths.push(filtersWidth);
         }
 
         const requiredWidth =
-            rowWidths.reduce((sum, width) => sum + width, 0) + gap * (rowWidths.length - 1);
+            rowWidths.reduce((sum, width) => sum + width, 0) +
+            gap * (rowWidths.length - 1);
         const slack = count < currentCount ? returnSlack : 0;
 
         if (requiredWidth + slack <= barWidth) {

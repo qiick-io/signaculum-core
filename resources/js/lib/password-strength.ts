@@ -2,7 +2,7 @@
 const STRONG_PASSWORD_LENGTH = 15;
 const MEDIUM_PASSWORD_LENGTH = 12;
 
-type PasswordStrengthLevel = "weak" | "medium" | "strong";
+type PasswordStrengthLevel = 'weak' | 'medium' | 'strong';
 
 export type PasswordStrength = {
     level: PasswordStrengthLevel;
@@ -26,15 +26,17 @@ export function evaluatePasswordStrength(
     const length = Array.from(value).length;
     const level: PasswordStrengthLevel =
         length >= STRONG_PASSWORD_LENGTH
-            ? "strong"
+            ? 'strong'
             : length >= MEDIUM_PASSWORD_LENGTH
-              ? "medium"
-              : "weak";
+              ? 'medium'
+              : 'weak';
 
     return {
         level,
         progress: Math.round(
-            (Math.min(length, STRONG_PASSWORD_LENGTH) / STRONG_PASSWORD_LENGTH) * 100,
+            (Math.min(length, STRONG_PASSWORD_LENGTH) /
+                STRONG_PASSWORD_LENGTH) *
+                100,
         ),
         meetsPolicy: length >= policyMinimumLength,
     };

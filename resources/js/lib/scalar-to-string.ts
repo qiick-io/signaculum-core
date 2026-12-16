@@ -10,12 +10,16 @@
  * @param fallback - Text used when the value is not a scalar
  * @returns The value as text, or the fallback
  */
-export function scalarToString(value: unknown, fallback = ""): string {
-    if (typeof value === "string") {
+export function scalarToString(value: unknown, fallback = ''): string {
+    if (typeof value === 'string') {
         return value;
     }
 
-    if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint") {
+    if (
+        typeof value === 'number' ||
+        typeof value === 'boolean' ||
+        typeof value === 'bigint'
+    ) {
         return String(value);
     }
 
