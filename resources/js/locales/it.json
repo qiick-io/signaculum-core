@@ -769,9 +769,9 @@
                 "organisations": "Organizzazioni"
             },
             "resourceDescriptions": {
-                "users": "Nessun accesso nasconde gli utenti. Lettura elenca gli utenti tramite l’API Admin. Scrittura crea e aggiorna gli utenti entro i permessi del chiamante.",
-                "organisations": "Nessun accesso nasconde le organizzazioni. Lettura elenca le organizzazioni tramite l’API Admin. Scrittura crea e aggiorna le organizzazioni entro i permessi del chiamante.",
-                "applications": "Nessun accesso nasconde le applicazioni. Lettura elenca le applicazioni OIDC tramite l’API Admin. Scrittura crea e aggiorna le applicazioni entro i permessi del chiamante."
+                "users": "Nessun accesso nega l’ambito Users dell’API Admin. Lettura elenca e apre i dettagli utente. Scrittura crea e aggiorna anche gli utenti, li disattiva e reimposta l’autenticazione a due fattori. Creare utenti richiede una chiave di installazione; restano validi i limiti di organizzazione e i permessi live del chiamante.",
+                "applications": "Nessun accesso nega l’ambito Applications dell’API Admin. Lettura elenca e può aprire i dettagli dell’applicazione, soggetto al permesso live di modifica per i dettagli. Scrittura crea applicazioni e ruota i secret; in generale non modifica le applicazioni. Le operazioni sulle applicazioni richiedono una chiave di installazione; restano validi i permessi live.",
+                "organizations": "Nessun accesso nega l’ambito Organisations dell’API Admin. Lettura elenca e visualizza le organizzazioni e le loro membership. Scrittura crea organizzazioni e aggiunge, aggiorna o rimuove membership; non aggiorna il record dell’organizzazione. Creare organizzazioni richiede una chiave di installazione; restano validi i permessi live."
             },
             "perimeterAll": "Tutte le chiavi",
             "perimeterInstallation": "Installazione",
@@ -1138,7 +1138,7 @@
         },
         "scopes": {
             "legend": "Permessi",
-            "description": "Ogni riga nomina una risorsa. Nessun accesso la nega. Lettura consente di visualizzare. Scrittura include Lettura e consente modifiche. La riga sotto ogni etichetta spiega cosa significa per quella risorsa, in linea con ciò che il server consente.",
+            "description": "Ogni riga nomina una risorsa. Nessun accesso nega il permesso di quella riga. Lettura consente le operazioni di visualizzazione della risorsa, se esistono. Scrittura include quelle operazioni di Lettura, se esistono, e consente le operazioni di modifica della risorsa. La riga sotto ogni etichetta corrisponde a ciò che il server consente per quella risorsa; alcune righe sono solo scrittura.",
             "none": "Nessun accesso",
             "unavailable": "Il tuo account non può concedere l’accesso a questa risorsa.",
             "unavailableLevel": "Il livello di accesso selezionato non è disponibile. Scegli un altro livello.",
@@ -1148,7 +1148,8 @@
             "setAll": "Imposta tutti a",
             "setAllPlaceholder": "Scegli un livello",
             "maximum": "Massimo disponibile",
-            "maximumAvailable": "Il massimo che puoi concedere: {{level}}."
+            "maximumAvailable": "Il massimo che puoi concedere: {{level}}.",
+            "missingDescription": "Non è stata fornita una descrizione del prodotto per questo permesso. Verifica cosa consente il server prima di concederlo."
         },
         "secret": {
             "createdTitle": "Copia la chiave per “{{name}}”",
