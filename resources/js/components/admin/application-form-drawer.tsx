@@ -1,3 +1,4 @@
+import { Copy, KeyRound } from 'lucide-react';
 import { FormValidationFocus } from '@/hooks/use-focus-first-invalid';
 import { router, useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
@@ -224,9 +225,10 @@ export function ApplicationFormDrawer({
                                         />
                                         <Button
                                             type="button"
-                                            variant="outline"
+                                            variant="primary-outline"
                                             onClick={() => copy(editing.id)}
                                         >
+                                            <Copy aria-hidden="true" />
                                             {t('common.copy')}
                                         </Button>
                                     </div>
@@ -245,11 +247,12 @@ export function ApplicationFormDrawer({
                                         />
                                         <Button
                                             type="button"
-                                            variant="outline"
+                                            variant="primary-outline"
                                             onClick={() =>
                                                 copy(editing.discovery_url)
                                             }
                                         >
+                                            <Copy aria-hidden="true" />
                                             {t('common.copy')}
                                         </Button>
                                     </div>
@@ -268,11 +271,12 @@ export function ApplicationFormDrawer({
                                         />
                                         <Button
                                             type="button"
-                                            variant="outline"
+                                            variant="primary-outline"
                                             onClick={() =>
                                                 copy(editing.configure_command)
                                             }
                                         >
+                                            <Copy aria-hidden="true" />
                                             {t('common.copy')}
                                         </Button>
                                     </div>
@@ -533,12 +537,13 @@ export function ApplicationFormDrawer({
                                 {editing.is_confidential ? (
                                     <Button
                                         type="button"
-                                        variant="outline"
+                                        variant="primary-outline"
                                         disabled={isBusy}
                                         onClick={() =>
                                             setIsRegenerateOpen(true)
                                         }
                                     >
+                                        <KeyRound aria-hidden="true" />
                                         {t(
                                             'admin.applications.actions.regenerateSecret',
                                         )}

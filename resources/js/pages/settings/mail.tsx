@@ -1,5 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { FileText, Send } from 'lucide-react';
+import { RotateCcw, FileText, Send } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import InstanceEmailTemplatesController from '@/actions/App/Http/Controllers/Settings/InstanceEmailTemplatesController';
@@ -516,9 +516,10 @@ export default function MailSettingsPage({
 
                                             <Button
                                                 type="button"
-                                                variant="outline"
+                                                variant="primary-outline"
                                                 onClick={restoreDefaults}
                                             >
+                                                <RotateCcw aria-hidden="true" />
                                                 {t(
                                                     'settings.instance.emailTemplates.restoreDefaults',
                                                 )}
