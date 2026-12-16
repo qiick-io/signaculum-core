@@ -531,6 +531,9 @@ function CreateApiKeyDialogContent({
                         ([resource, label]) => ({
                             resource,
                             label: t(label),
+                            description: t(
+                                `admin.apiKeys.resourceDescriptions.${resource}`,
+                            ),
                             availableActions: ACCESS_LEVELS.filter((level) =>
                                 availableScopes.includes(
                                     `${resource}:${level}`,

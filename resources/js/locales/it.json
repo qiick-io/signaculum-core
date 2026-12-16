@@ -770,7 +770,12 @@
             },
             "perimeterAll": "Tutte le chiavi",
             "perimeterInstallation": "Installazione",
-            "perimeterOrganisation": "Organizzazione"
+            "perimeterOrganisation": "Organizzazione",
+            "resourceDescriptions": {
+                "users": "Nessun accesso nasconde gli utenti. Lettura li elenca. Scrittura li crea e aggiorna.",
+                "organisations": "Nessun accesso nasconde le organizzazioni. Lettura le elenca. Scrittura le crea e aggiorna.",
+                "applications": "Nessun accesso nasconde le applicazioni. Lettura le elenca. Scrittura le crea e aggiorna."
+            }
         },
         "agents": {
             "head": "Agenti",

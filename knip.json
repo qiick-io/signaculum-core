@@ -48,6 +48,7 @@
         "resources/js/components/sidebar-unread-badge.tsx": ["exports"],
         "resources/js/components/admin/filter-bar-fields.tsx": ["types"],
         "resources/js/components/admin/filter-bar.tsx": ["types"],
-        "resources/js/components/form-footer-actions.tsx": ["types"]
+        "resources/js/components/form-footer-actions.tsx": ["types"],
+        "resources/js/components/admin/data-table-content.tsx": ["exports"]
     }
 }
