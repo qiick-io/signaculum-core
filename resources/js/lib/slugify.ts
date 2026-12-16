@@ -1,4 +1,4 @@
-import { PORTABLE_ASCII_EN } from "@/lib/portable-ascii-en";
+import { PORTABLE_ASCII_EN } from '@/lib/portable-ascii-en';
 
 /**
  * Keys of {@link PORTABLE_ASCII_EN} longest-first — PHP `strtr` prefers the
@@ -13,7 +13,7 @@ const PORTABLE_ASCII_EN_KEYS = Object.keys(PORTABLE_ASCII_EN).sort(
  * (`replace_single_chars_only: false`), then strip leftover non-ASCII.
  */
 function asciiEnglish(value: string): string {
-    let result = "";
+    let result = '';
     let index = 0;
 
     while (index < value.length) {
@@ -21,7 +21,7 @@ function asciiEnglish(value: string): string {
 
         for (const key of PORTABLE_ASCII_EN_KEYS) {
             if (value.startsWith(key, index)) {
-                result += PORTABLE_ASCII_EN[key] ?? "";
+                result += PORTABLE_ASCII_EN[key] ?? '';
                 index += key.length;
                 didMatch = true;
                 break;
@@ -29,17 +29,17 @@ function asciiEnglish(value: string): string {
         }
 
         if (!didMatch) {
-            result += value[index] ?? "";
+            result += value[index] ?? '';
             index += 1;
         }
     }
 
     return result
-        .replaceAll("\r\n", " ")
-        .replaceAll("\n", " ")
-        .replaceAll("\r", " ")
-        .replaceAll("\t", " ")
-        .replace(/[^\x20-\x7E]/g, "");
+        .replaceAll('\r\n', ' ')
+        .replaceAll('\n', ' ')
+        .replaceAll('\r', ' ')
+        .replaceAll('\t', ' ')
+        .replace(/[^\x20-\x7E]/g, '');
 }
 
 /**
@@ -51,24 +51,24 @@ function asciiEnglish(value: string): string {
  * Source: Laravel 12+/13 `Str::slug` + voku/portable-ascii (fleet lock).
  */
 export function slugify(value: string): string {
-    const separator = "-";
+    const separator = '-';
     let title = asciiEnglish(value);
 
     // Convert underscores into the separator (Laravel `$flip`).
-    title = title.replaceAll("_", separator);
+    title = title.replaceAll('_', separator);
 
     // Dictionary words are wrapped in the separator (`@` → `-at-`).
-    title = title.replaceAll("@", `${separator}at${separator}`);
+    title = title.replaceAll('@', `${separator}at${separator}`);
 
     title = title.toLowerCase();
 
     // Drop characters that are not the separator, letters, numbers, or whitespace.
-    title = title.replace(/[^a-z0-9\s-]+/g, "");
+    title = title.replace(/[^a-z0-9\s-]+/g, '');
 
     // Collapse separators and whitespace.
     title = title.replace(/[-\s]+/g, separator);
 
-    return title.replace(/^-+|-+$/g, "");
+    return title.replace(/^-+|-+$/g, '');
 }
 
 /**
@@ -82,7 +82,7 @@ export function slugifyInput(value: string): string {
     const shouldKeepTrailing = value.length > 0 && /[-_\s@]$/.test(value);
     const slug = slugify(value);
 
-    if (shouldKeepTrailing && slug !== "") {
+    if (shouldKeepTrailing && slug !== '') {
         return `${slug}-`;
     }
 
@@ -95,16 +95,16 @@ export function slugifyInput(value: string): string {
  * still call {@link slugify} when the value is not already a valid field key.
  */
 export function fieldKeyInput(value: string): string {
-    const separator = "-";
+    const separator = '-';
     let title = asciiEnglish(value);
 
-    title = title.replaceAll("@", `${separator}at${separator}`);
+    title = title.replaceAll('@', `${separator}at${separator}`);
     title = title.toLowerCase();
-    title = title.replace(/[^a-z0-9\s_-]+/g, "");
+    title = title.replace(/[^a-z0-9\s_-]+/g, '');
     title = title.replace(/[\s-]+/g, separator);
-    title = title.replace(/_+/g, "_");
+    title = title.replace(/_+/g, '_');
 
-    return title.replace(/^[-_]+|[-_]+$/g, "");
+    return title.replace(/^[-_]+|[-_]+$/g, '');
 }
 
 /** Field key shape after slugify (hyphens) or legacy underscore keys. */
