@@ -23,7 +23,10 @@
     "ignoreDependencies": ["@inertiajs/core", "concurrently"],
     "ignoreBinaries": ["oxlint"],
     "ignoreIssues": {
-        "resources/js/components/api-keys/api-key-list-row.tsx": ["exports", "types"],
+        "resources/js/components/api-keys/api-key-list-row.tsx": [
+            "exports",
+            "types"
+        ],
         "resources/js/components/charts/kpi-tile.tsx": ["exports"],
         "resources/js/lib/api-key-scopes.ts": ["exports"],
         "resources/js/lib/filter-bar.ts": ["exports", "types"],
@@ -31,8 +34,14 @@
         "resources/js/lib/slugify.ts": ["exports"],
         "resources/js/lib/notifications-api.ts": ["exports", "types"],
         "resources/js/lib/notification-sound.ts": ["exports"],
-        "resources/js/components/notifications/notification-row.tsx": ["exports", "types"],
-        "resources/js/components/notifications/use-notifications-feed.ts": ["exports", "types"],
+        "resources/js/components/notifications/notification-row.tsx": [
+            "exports",
+            "types"
+        ],
+        "resources/js/components/notifications/use-notifications-feed.ts": [
+            "exports",
+            "types"
+        ],
         "resources/js/lib/shortcut-keys.ts": ["exports", "types"],
         "resources/js/components/keyboard-shortcuts.tsx": ["exports"],
         "resources/js/components/external-link.tsx": ["exports"],
