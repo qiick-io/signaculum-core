@@ -43,6 +43,19 @@ test('slug is derived from the name when omitted', function () {
     expect(Organisation::query()->where('slug', 'qiick-labs')->exists())->toBeTrue();
 });
 
+test('an explicitly blank slug is rejected instead of derived', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->post(route('organisations.store'), [
+            'name' => 'Acme Corp',
+            'slug' => '',
+        ])
+        ->assertSessionHasErrors('slug');
+
+    expect(Organisation::query()->where('name', 'Acme Corp')->exists())->toBeFalse();
+});
+
 test('members see their organisations; outsiders are forbidden', function () {
     $owner = User::factory()->create();
     $outsider = User::factory()->create();

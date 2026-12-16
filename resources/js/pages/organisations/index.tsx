@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useSlugAutofill } from '@/hooks/use-slug-autofill';
+import { fieldKeyFinalize, fieldKeyInput } from '@/lib/slugify';
 import AppLayout from '@/layouts/app-layout';
 import {
     index as organisationsIndex,
@@ -131,6 +132,12 @@ export default function OrganisationsIndex({
                         {...OrganisationController.store.form()}
                         className="max-w-xl space-y-4"
                         resetOnSuccess
+                        transform={(data) => ({
+                            ...data,
+                            // fieldKeyFinalize: keep valid manual `_` (alpha_dash);
+                            // slugify would rewrite hero_title → hero-title.
+                            slug: fieldKeyFinalize(String(data.slug ?? '')),
+                        })}
                         onSuccess={() => {
                             setSlug('');
                             setHasEditedSlug(false);
@@ -181,8 +188,17 @@ export default function OrganisationsIndex({
                                         value={slug}
                                         onChange={(event) => {
                                             setHasEditedSlug(true);
-                                            setSlug(event.target.value);
+                                            setSlug(
+                                                fieldKeyInput(
+                                                    event.target.value,
+                                                ),
+                                            );
                                         }}
+                                        onBlur={() =>
+                                            setSlug((current) =>
+                                                fieldKeyFinalize(current),
+                                            )
+                                        }
                                         autoCorrect="off"
                                         autoCapitalize="none"
                                         spellCheck={false}

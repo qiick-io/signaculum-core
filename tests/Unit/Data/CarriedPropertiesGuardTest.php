@@ -73,7 +73,7 @@ it('lets both real payloads build themselves', function (): void {
 
 it('derives an organisation slug from the name when none is submitted', function (): void {
     expect(OrganisationData::fromValidated(['name' => 'Probe Corp'])->slug)->toBe('probe-corp')
-        ->and(OrganisationData::fromValidated(['name' => 'Probe Corp', 'slug' => ''])->slug)->toBe('probe-corp')
+        ->and(OrganisationData::fromValidated(['name' => 'Probe Corp', 'slug' => ''])->slug)->toBe('')
         ->and(OrganisationData::fromValidated(['name' => 'Probe Corp', 'slug' => 'chosen'])->slug)->toBe('chosen');
 });
 

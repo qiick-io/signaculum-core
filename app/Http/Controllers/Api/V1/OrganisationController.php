@@ -75,8 +75,10 @@ final class OrganisationController extends Controller
 
         abort_unless(app(OrganisationPerimeterService::class)->hasInstanceAccess($creator), 403);
 
-        // A slug derived from the name is validated like a typed one (unique, not reserved).
-        $request->merge(['slug' => OrganisationData::slugOrDerived($request->input('slug'), $request->input('name'))]);
+        // Derive only when the client omitted slug; blank/null stay for validation.
+        if (! $request->exists('slug')) {
+            $request->merge(['slug' => OrganisationData::slugOrDerived(null, $request->input('name'))]);
+        }
 
         /** @var array<string, mixed> $validated */
         $validated = $request->validate([
