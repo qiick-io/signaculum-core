@@ -66,7 +66,7 @@ Run the scheduler so `passport:purge` runs daily. It commits batches separately,
 
 ## Rollback
 
-- **Code only** (the new release broke something and its migrations were expand-only, F21): put the previous release back, run `composer install`, `php artisan optimize:clear` and `php artisan queue:restart`. The schema stays and the previous release works with it.
+- **Code only** (the new release broke something and its migrations were expand-only, F21): put the previous release back, run `composer install --no-dev`, `php artisan optimize:clear` and `php artisan queue:restart`. The schema stays and the previous release works with it.
 - **Code and data** (a migration damaged data or contracted a column): put the app in maintenance mode (`php artisan down`), restore the backup from step 1, put the previous release back and run `php artisan up`. A beta database cutover cannot be rolled back this way; see [Upgrade](../upgrade.md#beta-database-cutover-100-beta2).
 
 Write down what happened in the incident log.
