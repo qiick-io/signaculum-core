@@ -14,7 +14,7 @@ it('requires the group name before permanent delete confirm is enabled', functio
     $this->actingAs($admin);
 
     $group = UserGroup::factory()->create(['name' => 'Typed Force Delete']);
-    $group->delete();
+    accessFixtureWrite($group, $group->delete(...));
 
     $page = visitA11y(route('admin.groups.index', ['trashed' => 1], absolute: false), $mode);
     $browserPage = $page->page();
