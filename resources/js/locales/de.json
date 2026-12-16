@@ -1357,5 +1357,21 @@
         },
         "meetsPolicy": "Erfüllt die Passwortrichtlinie.",
         "belowPolicy": "Noch etwas länger, um die Passwortrichtlinie zu erfüllen."
+    },
+    "managePasskeys": {
+        "title": "Passkeys",
+        "description": "Melden Sie sich ohne Passwort mit einem Geräte-Passkey an. Ein Passkey zählt auch als zweiter Faktor.",
+        "empty": "Noch keine Passkeys",
+        "name": "Passkey-Name",
+        "namePlaceholder": "z. B. MacBook Pro",
+        "created": "Hinzugefügt {{date}}",
+        "lastUsed": "Zuletzt verwendet {{date}}",
+        "add": "Passkey hinzufügen",
+        "delete": "Löschen",
+        "deleteConfirmTitle": "Passkey entfernen",
+        "deleteConfirmDescription": "Passkey \"{{name}}\" entfernen? Sie können ihn dann nicht mehr zur Anmeldung verwenden.",
+        "deleteConfirm": "Passkey entfernen",
+        "unsupported": "Passkeys werden in diesem Browser nicht unterstützt.",
+        "needHttps": "Passkeys benötigen HTTPS."
     }
 }
