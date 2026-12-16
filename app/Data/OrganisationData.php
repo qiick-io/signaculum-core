@@ -35,13 +35,13 @@ final readonly class OrganisationData
     ) {}
 
     /**
-     * The slug as given, or derived from the name when absent or empty. The requests call this
-     * before validation too, so a derived slug meets the same rules (unique, not reserved) as a
-     * typed one. Anything else that is not a string is returned as is, for the `string` rule.
+     * The slug as given, or derived from the name when the key is omitted (`null`).
+     * An explicitly blank string is left for the `required` rule — clearing the
+     * field must not silently invent a slug. Non-strings pass through for validation.
      */
     public static function slugOrDerived(mixed $slug, mixed $name): mixed
     {
-        if (($slug === null || $slug === '') && is_string($name)) {
+        if ($slug === null && is_string($name)) {
             return Str::slug($name);
         }
 
@@ -55,7 +55,8 @@ final readonly class OrganisationData
      * field by field on each (#186). Both construct here now, so a field reaches one
      * only by reaching the other.
      *
-     * An absent or empty slug is derived from the name ({@see self::slugOrDerived()}).
+     * An absent slug key is derived from the name ({@see self::slugOrDerived()}).
+     * A validated blank must not reach here (the required rule rejects it).
      *
      * @param  array<string, mixed>  $validated
      */
@@ -68,10 +69,13 @@ final readonly class OrganisationData
         );
 
         $name = (string) ($validated['name'] ?? '');
+        $slug = array_key_exists('slug', $validated)
+            ? (string) $validated['slug']
+            : (string) self::slugOrDerived(null, $name);
 
         return new self(
             name: $name,
-            slug: (string) self::slugOrDerived($validated['slug'] ?? null, $name),
+            slug: $slug,
             isMfaRequired: filter_var($validated['is_mfa_required'] ?? null, FILTER_VALIDATE_BOOLEAN),
         );
     }

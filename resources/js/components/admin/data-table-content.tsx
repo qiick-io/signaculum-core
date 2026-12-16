@@ -43,7 +43,7 @@ declare module '@tanstack/react-table' {
 const SKELETON_ROWS = [1, 2, 3, 4];
 
 /** Forward pointer clicks on a row's background to the native control in its name cell. */
-function handleRowPrimaryAction(
+export function handleRowPrimaryAction(
     event: MouseEvent<HTMLTableRowElement>,
 ): void {
     const { currentTarget, target } = event;
@@ -84,7 +84,7 @@ function handleRowPrimaryAction(
  * capped by half the panel width minus `rightPinnedWidth`, so it leaves room for the right-pinned
  * actions on a phone; `rightPinnedWidth` is the sum of the right-pinned columns' `size`.
  */
-function pinnedCellProps<TData>(
+export function pinnedCellProps<TData>(
     column: Column<TData, unknown>,
     rightPinnedWidth: number,
 ): {

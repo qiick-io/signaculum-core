@@ -769,7 +769,12 @@
             },
             "perimeterAll": "Alle Schlüssel",
             "perimeterInstallation": "Installation",
-            "perimeterOrganisation": "Organisation"
+            "perimeterOrganisation": "Organisation",
+            "resourceDescriptions": {
+                "users": "Kein Zugriff blendet Benutzer aus. Lesen listet sie. Schreiben erstellt und aktualisiert sie.",
+                "organisations": "Kein Zugriff blendet Organisationen aus. Lesen listet sie. Schreiben erstellt und aktualisiert sie.",
+                "applications": "Kein Zugriff blendet Anwendungen aus. Lesen listet sie. Schreiben erstellt und aktualisiert sie."
+            }
         },
         "agents": {
             "head": "Agenten",

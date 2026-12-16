@@ -21,6 +21,8 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
 
+export { handleRowPrimaryAction } from '@/components/admin/data-table-content';
+
 declare module '@tanstack/react-table' {
     // Type parameters are required by the declaration merge.
     // eslint-disable-next-line @typescript-eslint/no-unused-vars

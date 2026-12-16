@@ -769,7 +769,12 @@
             },
             "perimeterAll": "All keys",
             "perimeterInstallation": "Installation",
-            "perimeterOrganisation": "Organisation"
+            "perimeterOrganisation": "Organisation",
+            "resourceDescriptions": {
+                "users": "No access hides users. Read lists them. Write creates and updates them.",
+                "organisations": "No access hides organisations. Read lists them. Write creates and updates them.",
+                "applications": "No access hides applications. Read lists them. Write creates and updates them."
+            }
         },
         "agents": {
             "head": "Agents",

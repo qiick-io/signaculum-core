@@ -31,6 +31,7 @@
         "resources/js/lib/api-key-scopes.ts": ["exports"],
         "resources/js/lib/filter-bar.ts": ["exports", "types"],
         "resources/js/lib/format.ts": ["exports"],
+        "resources/js/lib/slugify.ts": ["exports"],
         "resources/js/lib/notifications-api.ts": ["exports", "types"],
         "resources/js/lib/notification-sound.ts": ["exports"],
         "resources/js/components/notifications/notification-row.tsx": [
@@ -47,6 +48,7 @@
         "resources/js/components/sidebar-unread-badge.tsx": ["exports"],
         "resources/js/components/admin/filter-bar-fields.tsx": ["types"],
         "resources/js/components/admin/filter-bar.tsx": ["types"],
-        "resources/js/components/form-footer-actions.tsx": ["types"]
+        "resources/js/components/form-footer-actions.tsx": ["types"],
+        "resources/js/components/admin/data-table-content.tsx": ["exports"]
     }
 }
