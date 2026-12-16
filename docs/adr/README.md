@@ -19,6 +19,7 @@ Format: [MADR-light](https://github.com/adr/madr/blob/main/docs/madr-light/templ
 | 0009 | Full IdP programme before first stable           | 2026-11-18 | Accepted |
 | 0010 | Stabilise the OIDC wire contract                 | 2026-12-15 | Accepted |
 | 0011 | Define sign-in assurance and logout defaults     | 2026-12-15 | Accepted |
+| 0012 | Laravel Boost fleet agent tooling standard       | 2026-12-16 | Accepted |
 
 ## Fleet decisions implemented here
 
