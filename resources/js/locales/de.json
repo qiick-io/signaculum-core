@@ -762,6 +762,11 @@
                 "applications": "Anwendungen",
                 "organisations": "Organisationen"
             },
+            "resourceDescriptions": {
+                "users": "Kein Zugriff blendet Benutzer aus. Lesen listet Benutzer über die Admin-API. Schreiben erstellt und aktualisiert Benutzer innerhalb der Berechtigungen des Aufrufers.",
+                "organisations": "Kein Zugriff blendet Organisationen aus. Lesen listet Organisationen über die Admin-API. Schreiben erstellt und aktualisiert Organisationen innerhalb der Berechtigungen des Aufrufers.",
+                "applications": "Kein Zugriff blendet Anwendungen aus. Lesen listet OIDC-Anwendungen über die Admin-API. Schreiben erstellt und aktualisiert Anwendungen innerhalb der Berechtigungen des Aufrufers."
+            },
             "perimeterAll": "Alle Schlüssel",
             "perimeterInstallation": "Installation",
             "perimeterOrganisation": "Organisation"
@@ -1125,7 +1130,7 @@
         },
         "scopes": {
             "legend": "Berechtigungen",
-            "description": "Was der Schlüssel mit jeder Ressource tun darf. Schreiben schließt Lesen ein.",
+            "description": "Jede Zeile benennt eine Ressource. Kein Zugriff verweigert sie. Lesen erlaubt Anzeigen. Schreiben schließt Lesen ein und erlaubt Änderungen. Die Zeile unter jeder Bezeichnung sagt, was das für die Ressource bedeutet, genau wie der Server es erlaubt.",
             "none": "Kein Zugriff",
             "unavailable": "Mit Ihrem Konto können Sie keinen Zugriff auf diese Ressource gewähren.",
             "unavailableLevel": "Die gewählte Zugriffsstufe ist nicht verfügbar. Wählen Sie eine andere Stufe.",
