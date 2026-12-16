@@ -762,6 +762,11 @@
                 "applications": "Applications",
                 "organisations": "Organisations"
             },
+            "resourceDescriptions": {
+                "users": "No access withholds the Users Admin API scope. Read lists and opens user details. Write also creates and updates users, deactivates them and resets two-factor authentication. Creating users needs an installation key; organisation limits and the caller’s live permissions still apply.",
+                "organizations": "No access withholds the Organisations Admin API scope. Read lists and views organisations and their memberships. Write creates organisations and adds, updates or removes memberships; it does not update the organisation record. Creating organisations needs an installation key; live permissions still apply.",
+                "applications": "No access withholds the Applications Admin API scope. Read lists and can open application details, subject to the live edit permission for details. Write creates applications and rotates secrets; it does not generally edit applications. Application operations need an installation key; live permissions still apply."
+            },
             "perimeterAll": "All keys",
             "perimeterInstallation": "Installation",
             "perimeterOrganisation": "Organisation",
@@ -1130,7 +1135,7 @@
         },
         "scopes": {
             "legend": "Permissions",
-            "description": "What the key can do with each resource. Write includes read.",
+            "description": "Each row names one resource. No access withholds that row’s permission. Read allows the resource’s view operations where they exist. Write includes those Read operations where they exist, and allows the resource’s change operations. The line under each label matches what the server allows for that resource; some rows are write-only.",
             "none": "No access",
             "unavailable": "Your account cannot grant access to this resource.",
             "unavailableLevel": "The selected access level is unavailable. Choose another level.",
@@ -1140,7 +1145,8 @@
             "setAll": "Set all to",
             "setAllPlaceholder": "Choose a level",
             "maximum": "Maximum available",
-            "maximumAvailable": "Highest you can grant: {{level}}."
+            "maximumAvailable": "Highest you can grant: {{level}}.",
+            "missingDescription": "No product description was provided for this permission. Confirm what the server allows before granting it."
         },
         "secret": {
             "createdTitle": "Copy the key for “{{name}}”",

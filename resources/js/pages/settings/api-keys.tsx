@@ -73,7 +73,8 @@ type Props = {
 const CREATE_FORM_ID = 'api-key-create-form';
 const API_KEY_RESOURCES = {
     users: 'admin.apiKeys.resources.users',
-    organisations: 'admin.apiKeys.resources.organisations',
+    // Wire id matches ApiKeyScopeEnum (`organizations:*`); label keeps British spelling.
+    organizations: 'admin.apiKeys.resources.organisations',
     applications: 'admin.apiKeys.resources.applications',
 } as const;
 const ACCESS_LEVELS = ['read', 'write'] as const;

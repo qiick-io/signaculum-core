@@ -762,6 +762,11 @@
                 "applications": "Anwendungen",
                 "organisations": "Organisationen"
             },
+            "resourceDescriptions": {
+                "users": "Kein Zugriff verweigert den Benutzer-Bereich der Admin-API. Lesen listet Benutzer und öffnet Details. Schreiben erstellt und aktualisiert außerdem Benutzer, deaktiviert sie und setzt die Zwei-Faktor-Authentifizierung zurück. Das Erstellen von Benutzern braucht einen Installationsschlüssel; Organisationsgrenzen und die Live-Berechtigungen des Aufrufers gelten weiterhin.",
+                "applications": "Kein Zugriff verweigert den Anwendungs-Bereich der Admin-API. Lesen listet Anwendungen und kann Details öffnen, vorbehaltlich der Live-Bearbeitungsberechtigung für Details. Schreiben erstellt Anwendungen und rotiert Geheimnisse; es bearbeitet Anwendungen in der Regel nicht. Anwendungsvorgänge brauchen einen Installationsschlüssel; Live-Berechtigungen gelten weiterhin.",
+                "organizations": "Kein Zugriff verweigert den Organisations-Bereich der Admin-API. Lesen listet Organisationen und ihre Mitgliedschaften und zeigt sie an. Schreiben erstellt Organisationen und fügt Mitgliedschaften hinzu, aktualisiert oder entfernt sie; es aktualisiert nicht den Organisationsdatensatz. Das Erstellen von Organisationen braucht einen Installationsschlüssel; Live-Berechtigungen gelten weiterhin."
+            },
             "perimeterAll": "Alle Schlüssel",
             "perimeterInstallation": "Installation",
             "perimeterOrganisation": "Organisation",
@@ -1130,7 +1135,7 @@
         },
         "scopes": {
             "legend": "Berechtigungen",
-            "description": "Was der Schlüssel mit jeder Ressource tun darf. Schreiben schließt Lesen ein.",
+            "description": "Jede Zeile benennt eine Ressource. Kein Zugriff verweigert die Berechtigung dieser Zeile. Lesen erlaubt die Anzeigevorgänge der Ressource, sofern vorhanden. Schreiben schließt diese Lesevorgänge ein, sofern vorhanden, und erlaubt die Änderungsvorgänge der Ressource. Die Zeile unter jeder Bezeichnung entspricht dem, was der Server für die Ressource erlaubt; manche Zeilen sind nur Schreiben.",
             "none": "Kein Zugriff",
             "unavailable": "Mit Ihrem Konto können Sie keinen Zugriff auf diese Ressource gewähren.",
             "unavailableLevel": "Die gewählte Zugriffsstufe ist nicht verfügbar. Wählen Sie eine andere Stufe.",
@@ -1140,7 +1145,8 @@
             "setAll": "Alle setzen auf",
             "setAllPlaceholder": "Stufe wählen",
             "maximum": "Maximal verfügbar",
-            "maximumAvailable": "Höchste gewährbare Stufe: {{level}}."
+            "maximumAvailable": "Höchste gewährbare Stufe: {{level}}.",
+            "missingDescription": "Für diese Berechtigung liegt keine Produktbeschreibung vor. Prüfen Sie, was der Server erlaubt, bevor Sie sie gewähren."
         },
         "secret": {
             "createdTitle": "Schlüssel für „{{name}}“ kopieren",

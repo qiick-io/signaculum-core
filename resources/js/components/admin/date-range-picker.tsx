@@ -1,5 +1,5 @@
 import { CalendarIcon } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { DateRange } from 'react-day-picker';
 import { de, enUS, it } from 'react-day-picker/locale';
 import { useTranslation } from 'react-i18next';
@@ -11,9 +11,14 @@ import {
     PopoverContent,
     PopoverTrigger,
 } from '@/components/ui/popover';
-import { appLocale } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { isTimePickerValue } from '../../lib/date-picker';
+import {
+    DATE_PICKER_POPOVER_CONTENT_CLASS,
+    DATE_PICKER_VIEWPORT_PADDING_PX,
+    isDatePickerPopoverSide,
+    isTimePickerValue,
+} from '../../lib/date-picker';
+import type { DatePickerPopoverSide } from '../../lib/date-picker';
 
 /**
  * The bounds of the range as wire strings: `YYYY-MM-DD`, or `YYYY-MM-DDTHH:mm` (local time)
@@ -84,6 +89,12 @@ function toWireTime(date: Date): string {
     return `${twoDigits(date.getHours())}:${twoDigits(date.getMinutes())}`;
 }
 
+function appLocale(language: string | undefined): string {
+    const raw = (language || 'en').split('-')[0]?.toLowerCase() ?? 'en';
+
+    return raw in DAY_PICKER_LOCALES ? raw : 'en';
+}
+
 /**
  * One field for a from–to date filter (antd RangePicker style) on the shadcn Calendar, from
  * externa-core: the first click sets the start, the second the end (either order); while the end
@@ -112,6 +123,10 @@ export function DateRangePicker({
     const [draft, setDraft] = useState<DateRange | undefined>();
     const [startTime, setStartTime] = useState(DEFAULT_START_TIME);
     const [endTime, setEndTime] = useState(DEFAULT_END_TIME);
+    const [preferredPopoverSide, setPreferredPopoverSide] = useState<
+        DatePickerPopoverSide | undefined
+    >();
+    const contentNodeRef = useRef<HTMLDivElement>(null);
 
     const locale = appLocale(i18n.language);
     const from = parseWireDate(value.from);
@@ -154,10 +169,23 @@ export function DateRangePicker({
         setIsOpen(isNextOpen);
         resetPending();
 
+        if (!isNextOpen) {
+            setPreferredPopoverSide(undefined);
+        }
+
         if (isNextOpen && withTime) {
             setDraft(hasValue ? { from, to } : undefined);
             setStartTime(from ? toWireTime(from) : DEFAULT_START_TIME);
             setEndTime(to ? toWireTime(to) : DEFAULT_END_TIME);
+        }
+    };
+
+    /** Prefer the displayed side before rendering the new month. */
+    const preservePopoverSide = (): void => {
+        const placedSide = contentNodeRef.current?.dataset.side;
+
+        if (isDatePickerPopoverSide(placedSide)) {
+            setPreferredPopoverSide(placedSide);
         }
     };
 
@@ -180,7 +208,7 @@ export function DateRangePicker({
             return;
         }
 
-        setIsOpen(false);
+        openChange(false);
         onChange({ from: toWireDate(start), to: toWireDate(end) });
     };
 
@@ -189,7 +217,7 @@ export function DateRangePicker({
             return;
         }
 
-        setIsOpen(false);
+        openChange(false);
         onChange({
             from: `${toWireDate(draft.from)}T${startTimeValue}`,
             to: `${toWireDate(draft.to)}T${endTimeValue}`,
@@ -197,8 +225,7 @@ export function DateRangePicker({
     };
 
     const clear = (): void => {
-        setIsOpen(false);
-        resetPending();
+        openChange(false);
         setDraft(undefined);
         onChange({ from: '', to: '' });
     };
@@ -224,13 +251,23 @@ export function DateRangePicker({
                     <CalendarIcon className="size-4 shrink-0 opacity-50" />
                 </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-auto overflow-hidden p-0" align="end">
+            <PopoverContent
+                ref={contentNodeRef}
+                aria-label={ariaLabel}
+                className={DATE_PICKER_POPOVER_CONTENT_CLASS}
+                align="end"
+                side={preferredPopoverSide}
+                collisionPadding={DATE_PICKER_VIEWPORT_PADDING_PX}
+                sticky="always"
+                data-test="date-range-picker-popover"
+            >
                 <Calendar
                     mode="range"
                     numberOfMonths={2}
                     locale={DAY_PICKER_LOCALES[locale]}
                     selected={selected}
                     defaultMonth={pendingStart ?? from ?? to ?? max}
+                    onMonthChange={preservePopoverSide}
                     // Navigation stops at the bounds, so two months never show an empty one.
                     startMonth={min}
                     endMonth={max}
