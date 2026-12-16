@@ -18,13 +18,13 @@ Queue, cache and session default to the `database` driver. Redis is optional (Ho
 ## Composer (recommended)
 
 ```bash
-composer create-project qiick/signaculum-core my-signaculum
+composer create-project --no-dev qiick/signaculum-core my-signaculum
 cd my-signaculum
 nvm use   # Node 26
 php artisan signaculum:install
 ```
 
-Pin a release when Packagist has it: `qiick/signaculum-core:1.0.0-beta.1`. Pre-tag smoke from git: `composer create-project qiick/signaculum-core:dev-develop my-signaculum` (needs `"minimum-stability": "dev"` / `@dev` as Composer requires).
+Pin a release when Packagist has it: `qiick/signaculum-core:1.0.0-beta.1`. Pre-tag smoke from git: `composer create-project --no-dev qiick/signaculum-core:dev-develop my-signaculum` (needs `"minimum-stability": "dev"` / `@dev` as Composer requires).
 
 `create-project` only copies `.env` (if missing) and runs `key:generate`. It does **not** migrate. First-run is `signaculum:install`:
 
