@@ -362,7 +362,7 @@ it('refuses restore and force-delete before looking the group up', function (): 
     }
 });
 
-it('authorizes every group of a bulk action before touching any', function (): void {
+it('authorizes every group of a bulk action before confirmation or touching any', function (): void {
     $actor = User::factory()->create();
     $organisation = sharedOrganisationFixture($actor);
     grantGroupPermissions($actor, [PermissionEnum::CanShowGroups, PermissionEnum::CanForceDeleteGroups]);
@@ -375,15 +375,24 @@ it('authorizes every group of a bulk action before touching any', function (): v
     accessFixtureWrite($owners, $owners->delete(...));
     app(EffectivePermissionResolver::class)->forget();
 
-    $this->actingAs($actor)
-        ->post(route('admin.groups.bulk'), [
-            'action' => 'force_delete',
-            'ids' => [$plain->getKey(), $owners->getKey()],
-            'confirmation' => __('confirm_destructive.bulk_force_phrase', ['count' => 2]),
-        ])
-        ->assertForbidden();
+    $ids = [$plain->getKey(), $owners->getKey()];
+    $confirmationPayloads = [
+        ['confirmation' => __('confirm_destructive.bulk_force_phrase', ['count' => 2])],
+        [],
+        ['confirmation' => 'delete 1 permanently'],
+    ];
 
-    expect(UserGroup::onlyTrashed()->whereKey([$plain->getKey(), $owners->getKey()])->count())->toBe(2);
+    foreach ($confirmationPayloads as $confirmationPayload) {
+        $this->actingAs($actor)
+            ->post(route('admin.groups.bulk'), [
+                'action' => 'force_delete',
+                'ids' => $ids,
+                ...$confirmationPayload,
+            ])
+            ->assertForbidden();
+    }
+
+    expect(UserGroup::onlyTrashed()->whereKey($ids)->count())->toBe(2);
 });
 
 it('force-deletes in bulk with the force-delete permission alone', function (): void {
