@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Passkeys security section** (Team Leader item). Account → Security uses `@qiick/manage-passkeys`: one-line empty state, list with confirmed delete, always-visible name + Add passkey. Thin Fortify wrapper keeps the `passkeys` scroll target. WebAuthn options, user verification and step-up unchanged. See ADR 0013.
+
 - **OIDC assurance and front-channel logout.** Email-code sign-in uses single-factor assurance and reserves `otp` for Fortify TOTP and recovery codes. Passkey sign-in with user verification satisfies `urn:qiick:loa:mfa`. The published `acr` vocabulary is additive. New applications include `iss` and `sid` in front-channel logout by default. See the [upgrade notes](docs/upgrade.md#oidc-assurance-and-front-channel-logout).
 - **OIDC wire-contract stability.** The [OIDC profile](docs/oidc-profile.md#stability) freezes documented claim names, types, and token formats. Removals require one minor release of overlap and notices in the changelog and upgrade guide.
 - **Provider security profile.** Passport serves only Signaculum's OIDC scopes. Authorization-code requests always require S256 PKCE, and `openid` requests always require a nonce. The private back-channel logout exception is confined to the conformance server. A non-positive Admin API address quota uses the default of 60 requests per minute.

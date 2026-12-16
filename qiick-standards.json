@@ -39,7 +39,9 @@
         "api-key-secret-dialog",
         "api-key-list-row",
         "api-key-scopes",
-        "page-load-state"
+        "page-load-state",
+        "manage-passkeys",
+        "confirm-destructive-dialog"
     ],
     "settingsUi": {
         "divergences": {},

@@ -20,6 +20,7 @@ Format: [MADR-light](https://github.com/adr/madr/blob/main/docs/madr-light/templ
 | 0010 | Stabilise the OIDC wire contract                 | 2026-12-15 | Accepted |
 | 0011 | Define sign-in assurance and logout defaults     | 2026-12-15 | Accepted |
 | 0012 | Laravel Boost fleet agent tooling standard       | 2026-12-16 | Accepted |
+| 0013 | Adopt shared Passkeys security section           | 2026-12-16 | Accepted |
 
 ## Fleet decisions implemented here
 
