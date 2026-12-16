@@ -9,7 +9,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\PasswordUpdateRequest;
 use App\Http\Requests\Settings\TwoFactorAuthenticationRequest;
 use App\Models\User;
-use App\Support\InertiaFlashToast;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
@@ -81,8 +80,7 @@ class SecurityController extends Controller
 
         $revokeOnPasswordChangeAction->execute($user, $request->session()->getId());
 
-        InertiaFlashToast::flash('success', __('Password updated.'));
-
+        // Inline “Saved” on the security form is the only success signal (no toast duplicate).
         return back();
     }
 }

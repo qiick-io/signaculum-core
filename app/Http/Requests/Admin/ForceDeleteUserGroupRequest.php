@@ -39,7 +39,10 @@ final class ForceDeleteUserGroupRequest extends FormRequest
                 return;
             }
 
-            if ($this->string('confirmation')->toString() !== $this->userGroup()->name) {
+            // Literal match after authorize(): TrimStrings excludes `confirmation`.
+            $enteredConfirmation = $this->input('confirmation');
+
+            if (! is_string($enteredConfirmation) || $enteredConfirmation !== $this->userGroup()->name) {
                 $validator->errors()->add(
                     'confirmation',
                     __('confirm_destructive.type_group_name'),

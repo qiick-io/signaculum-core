@@ -326,6 +326,35 @@ export default function AdminGroupsIndex({
         [],
     );
 
+    const readTypedConfirmation = (): string => {
+        const field = document.querySelector<HTMLInputElement>(
+            '[data-test="confirm-destructive-typed"]',
+        );
+
+        return field?.value ?? '';
+    };
+
+    const keepFailureInDialog = (): false => {
+        setConfirmError(t('admin.groups.confirm.actionFailed'));
+
+        return false;
+    };
+
+    const confirmVisitOptions = {
+        preserveScroll: true,
+        onFinish: () => setIsConfirming(false),
+        onError: (errors: Record<string, string | undefined>) => {
+            setConfirmError(
+                firstInertiaError(
+                    errors,
+                    t('admin.groups.confirm.actionFailed'),
+                ),
+            );
+        },
+        onHttpException: keepFailureInDialog,
+        onNetworkError: keepFailureInDialog,
+    };
+
     const confirmPendingAction = (): void => {
         if (pendingAction === null) {
             return;
@@ -334,33 +363,26 @@ export default function AdminGroupsIndex({
         setConfirmError(null);
         setIsConfirming(true);
 
-        const options = {
-            preserveScroll: true,
-            onFinish: () => setIsConfirming(false),
-            onSuccess: () => {
-                setPendingAction(null);
-                setConfirmError(null);
-            },
-            onError: (errors: Record<string, string | undefined>) => {
-                setConfirmError(
-                    firstInertiaError(
-                        errors,
-                        t('admin.groups.confirm.actionFailed'),
-                    ),
-                );
-            },
-        };
-
         if (pendingAction.type === 'forceDelete') {
             router.delete(forceDestroy.url(pendingAction.group.id), {
-                ...options,
-                data: { confirmation: pendingAction.group.name },
+                ...confirmVisitOptions,
+                data: { confirmation: readTypedConfirmation() },
+                onSuccess: () => {
+                    setPendingAction(null);
+                    setConfirmError(null);
+                },
             });
 
             return;
         }
 
-        router.delete(destroyGroup.url(pendingAction.group.id), options);
+        router.delete(destroyGroup.url(pendingAction.group.id), {
+            ...confirmVisitOptions,
+            onSuccess: () => {
+                setPendingAction(null);
+                setConfirmError(null);
+            },
+        });
     };
 
     const openBulkForceDelete = (): void => {
@@ -385,26 +407,15 @@ export default function AdminGroupsIndex({
             {
                 ids: pendingBulkForceIds,
                 action: 'force_delete',
-                confirmation: t('confirmDestructive.bulkForcePhrase', {
-                    count: pendingBulkForceIds.length,
-                }),
+                confirmation: readTypedConfirmation(),
             },
             {
-                preserveScroll: true,
-                onFinish: () => setIsConfirming(false),
+                ...confirmVisitOptions,
                 onSuccess: () => {
                     setRowSelection({});
                     setPendingBulkForceIds([]);
                     setPendingBulkAction(null);
                     setConfirmError(null);
-                },
-                onError: (errors: Record<string, string | undefined>) => {
-                    setConfirmError(
-                        firstInertiaError(
-                            errors,
-                            t('admin.groups.confirm.actionFailed'),
-                        ),
-                    );
                 },
             },
         );
@@ -686,6 +697,7 @@ export default function AdminGroupsIndex({
                 className="sr-only"
                 data-test="groups-table-status"
                 aria-live="polite"
+                tabIndex={-1}
             >
                 {t('admin.groups.tableStatus', { total: groups.data.length })}
             </p>

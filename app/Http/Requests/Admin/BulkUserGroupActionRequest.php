@@ -71,7 +71,10 @@ class BulkUserGroupActionRequest extends FormRequest
                 'count' => $trashed->count(),
             ]);
 
-            if ($this->string('confirmation')->toString() !== $expected) {
+            // Literal match after authorize(): TrimStrings excludes `confirmation`.
+            $enteredConfirmation = $this->input('confirmation');
+
+            if (! is_string($enteredConfirmation) || $enteredConfirmation !== $expected) {
                 $validator->errors()->add(
                     'confirmation',
                     __('confirm_destructive.type_bulk_phrase'),

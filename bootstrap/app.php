@@ -84,6 +84,12 @@ $application = Application::configure(basePath: dirname(__DIR__))
 
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state', 'locale', 'accessibility_high_contrast', 'accessibility_reduce_motion']);
 
+        // Typed destructive confirmations compare the literal input (including surrounding
+        // spaces) after authorization; TrimStrings would otherwise collapse them.
+        $middleware->trimStrings(except: [
+            'confirmation',
+        ]);
+
         // RPs POST to end-session without a Signaculum CSRF cookie (OIDC RP-Initiated Logout §2).
         // Authorization-request POST exemption lives in VerifyCsrfTokenMiddleware (not a path
         // blanket: consent approve on the same URI must keep CSRF).

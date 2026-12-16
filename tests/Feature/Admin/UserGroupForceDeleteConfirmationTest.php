@@ -18,6 +18,8 @@ it('refuses permanent delete without the exact group name', function (string $co
     'missing' => [''],
     'wrong case' => ['exact name'],
     'different name' => ['Other Name'],
+    'leading space' => [' Exact Name'],
+    'trailing space' => ['Exact Name '],
 ]);
 
 it('refuses bulk permanent delete without the localized phrase for the live targets', function (): void {
@@ -36,6 +38,26 @@ it('refuses bulk permanent delete without the localized phrase for the live targ
 
     expect(UserGroup::query()->onlyTrashed()->whereIn('id', $groups->modelKeys())->count())->toBe(2);
 });
+
+it('refuses bulk permanent delete when the phrase has surrounding whitespace', function (string $confirmation): void {
+    $this->actingAs(instanceAdmin());
+    $groups = UserGroup::factory()->count(2)->create();
+
+    foreach ($groups as $group) {
+        accessFixtureWrite($group, $group->delete(...));
+    }
+
+    $this->post(route('admin.groups.bulk'), [
+        'action' => 'force_delete',
+        'ids' => $groups->modelKeys(),
+        'confirmation' => $confirmation,
+    ])->assertSessionHasErrors('confirmation');
+
+    expect(UserGroup::query()->onlyTrashed()->whereIn('id', $groups->modelKeys())->count())->toBe(2);
+})->with([
+    'leading space' => [' delete 2 permanently'],
+    'trailing space' => ['delete 2 permanently '],
+]);
 
 it('refuses bulk permanent delete when a selected id is no longer trashed', function (): void {
     $this->actingAs(instanceAdmin());
