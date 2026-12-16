@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { useSlugAutofill } from '@/hooks/use-slug-autofill';
+import { slugify, slugifyInput } from '@/lib/slugify';
 import AppLayout from '@/layouts/app-layout';
 import {
     index as organisationsIndex,
@@ -131,6 +132,10 @@ export default function OrganisationsIndex({
                         {...OrganisationController.store.form()}
                         className="max-w-xl space-y-4"
                         resetOnSuccess
+                        transform={(data) => ({
+                            ...data,
+                            slug: slugify(String(data.slug ?? '')),
+                        })}
                         onSuccess={() => {
                             setSlug('');
                             setHasEditedSlug(false);
@@ -181,8 +186,17 @@ export default function OrganisationsIndex({
                                         value={slug}
                                         onChange={(event) => {
                                             setHasEditedSlug(true);
-                                            setSlug(event.target.value);
+                                            setSlug(
+                                                slugifyInput(
+                                                    event.target.value,
+                                                ),
+                                            );
                                         }}
+                                        onBlur={() =>
+                                            setSlug((current) =>
+                                                slugify(current),
+                                            )
+                                        }
                                         autoCorrect="off"
                                         autoCapitalize="none"
                                         spellCheck={false}
