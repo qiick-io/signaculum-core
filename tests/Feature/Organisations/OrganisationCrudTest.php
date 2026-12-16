@@ -57,6 +57,7 @@ test('members see their organisations; outsiders are forbidden', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->component('organisations/index')
             ->has('organisations', 1)
+            ->where('editableOrganisationIds', [$organisation->id])
             ->where('organisations.0.slug', 'private-org'));
 
     $this->actingAs($outsider)
@@ -64,7 +65,8 @@ test('members see their organisations; outsiders are forbidden', function () {
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('organisations/index')
-            ->has('organisations', 0));
+            ->has('organisations', 0)
+            ->where('editableOrganisationIds', []));
 
     $this->actingAs($outsider)
         ->get(route('organisations.show', $organisation))
@@ -118,6 +120,12 @@ test('a member without manage rights cannot update the organisation', function (
         'user_id' => $member->getKey(),
         'roles' => [OrganisationRoleEnum::Member->value],
     ]);
+
+    $this->actingAs($member)
+        ->get(route('organisations.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('organisations.0.id', $organisation->id)
+            ->where('editableOrganisationIds', []));
 
     $this->actingAs($member)
         ->put(route('organisations.update', $organisation), [

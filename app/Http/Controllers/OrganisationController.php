@@ -37,6 +37,7 @@ final class OrganisationController extends Controller
 
         return Inertia::render('organisations/index', [
             'organisations' => $organisations,
+            'editableOrganisationIds' => $perimeter->organisations($user, 'manage')->pluck('organisations.id'),
         ]);
     }
 
