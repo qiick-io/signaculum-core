@@ -32,11 +32,16 @@ final class StoreOrganisationRequest extends FormRequest
     }
 
     /**
-     * Derive the slug from the name first, so a derived slug is validated like a typed one.
+     * Derive the slug from the name only when the client omitted it. An explicit
+     * blank or null (cleared field) must reach the required rule, not invent a slug.
      */
     protected function prepareForValidation(): void
     {
-        $this->merge(['slug' => OrganisationData::slugOrDerived($this->input('slug'), $this->input('name'))]);
+        if ($this->exists('slug')) {
+            return;
+        }
+
+        $this->merge(['slug' => OrganisationData::slugOrDerived(null, $this->input('name'))]);
     }
 
     /**

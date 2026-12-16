@@ -55,7 +55,8 @@ final readonly class OrganisationData
      * field by field on each (#186). Both construct here now, so a field reaches one
      * only by reaching the other.
      *
-     * An absent or empty slug is derived from the name ({@see self::slugOrDerived()}).
+     * An absent slug key is derived from the name ({@see self::slugOrDerived()}).
+     * A validated blank must not reach here (the required rule rejects it).
      *
      * @param  array<string, mixed>  $validated
      */
@@ -68,10 +69,13 @@ final readonly class OrganisationData
         );
 
         $name = (string) ($validated['name'] ?? '');
+        $slug = array_key_exists('slug', $validated)
+            ? (string) $validated['slug']
+            : (string) self::slugOrDerived(null, $name);
 
         return new self(
             name: $name,
-            slug: (string) self::slugOrDerived($validated['slug'] ?? null, $name),
+            slug: $slug,
             isMfaRequired: filter_var($validated['is_mfa_required'] ?? null, FILTER_VALIDATE_BOOLEAN),
         );
     }
