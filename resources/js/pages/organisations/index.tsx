@@ -1,14 +1,21 @@
 import type { ColumnDef } from '@tanstack/react-table';
 import { Form, Head, Link } from '@inertiajs/react';
-import { Building2, Plus } from 'lucide-react';
+import { Building2, Ellipsis, Pencil, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import OrganisationController from '@/actions/App/Http/Controllers/OrganisationController';
 import { DataTable } from '@/components/admin/data-table';
+import { HeaderIconButton } from '@/components/admin/header-icon-button';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import Heading from '@/components/heading';
 import { PageLayout } from '@/components/layout/page-layout';
 import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import {
     Field,
     FieldError,
@@ -20,6 +27,7 @@ import { useSlugAutofill } from '@/hooks/use-slug-autofill';
 import AppLayout from '@/layouts/app-layout';
 import {
     index as organisationsIndex,
+    settings as organisationSettings,
     show as organisationsShow,
 } from '@/routes/organisations';
 import type { BreadcrumbItem } from '@/types';
@@ -35,8 +43,10 @@ type OrganisationRow = {
  */
 export default function OrganisationsIndex({
     organisations,
+    editableOrganisationIds,
 }: {
     organisations: OrganisationRow[];
+    editableOrganisationIds: string[];
 }) {
     const { t } = useTranslation();
     const [slug, setSlug] = useState('');
@@ -56,7 +66,8 @@ export default function OrganisationsIndex({
             cell: ({ row: { original: organisation } }) => (
                 <Link
                     href={organisationsShow(organisation.id)}
-                    className="font-medium underline-offset-4 hover:underline"
+                    data-row-primary-action
+                    className="inline-flex min-h-6 items-center rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
                 >
                     {organisation.name}
                 </Link>
@@ -67,6 +78,39 @@ export default function OrganisationsIndex({
             header: t('organisations.slug'),
             meta: { cellClassName: 'text-muted-foreground' },
             cell: ({ row }) => row.original.slug,
+        },
+        {
+            id: 'actions',
+            header: t('common.actions'),
+            meta: {
+                headerClassName: 'w-[1%] text-right',
+                cellClassName: 'text-right',
+                isRowClickIgnored: true,
+            },
+            cell: ({ row: { original: organisation } }) =>
+                editableOrganisationIds.includes(organisation.id) ? (
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <HeaderIconButton
+                                type="button"
+                                size="icon-sm"
+                                label={t('a11y.moreActions')}
+                            >
+                                <Ellipsis aria-hidden="true" />
+                            </HeaderIconButton>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                            <DropdownMenuItem asChild>
+                                <Link
+                                    href={organisationSettings(organisation.id)}
+                                >
+                                    <Pencil aria-hidden="true" />
+                                    {t('common.edit')}
+                                </Link>
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                ) : null,
         },
     ];
 

@@ -7,6 +7,23 @@ use App\Policies\DynamicClientRegistrationPolicy;
 
 require_once __DIR__.'/BrowserSeedHelpers.php';
 
+it('opens an organisation members list from the row and keeps Edit in the actions menu', function (string $mode): void {
+    $owner = User::factory()->create(['locale' => 'en']);
+    $organisation = createOrganisationWithOwner($owner, ['name' => 'Acme workspace']);
+    $this->actingAs($owner);
+    $index = route('organisations.index', absolute: false);
+    $members = route('organisations.show', $organisation, false);
+
+    $page = visitA11y($index, $mode);
+    $page->keys('tbody a[href="'.$members.'"]', 'Enter')
+        ->assertPathIs($members)
+        ->click('nav[aria-label="Breadcrumb"] a[href="'.$index.'"]')
+        ->keys('tbody button[aria-label="More actions"]', 'Enter')
+        ->keys('[role="menuitem"]:has-text("Edit")', 'Enter')
+        ->assertPathIs(route('organisations.settings', $organisation, false))
+        ->assertNoJavaScriptErrors();
+})->with(['light', 'dark']);
+
 it('shows product navigation and names the account control for admins and members', function (string $mode) {
     $admin = instanceAdmin();
 
