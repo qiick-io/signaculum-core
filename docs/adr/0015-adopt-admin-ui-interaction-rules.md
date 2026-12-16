@@ -37,4 +37,5 @@ Products share one confirmation and Settings breadcrumb contract. Slug autofill,
 
 - [App UI #474](https://github.com/qiick-io/app-ui/pull/474)
 - [ADR 0021](https://github.com/qiick-io/app-ui/blob/develop/docs/adr/0021-align-admin-ui-interactions.md)
+- [Signaculum #443](https://github.com/qiick-io/signaculum-core/pull/443)
 - Team Leader item `task_abcc3a83c9a8`
