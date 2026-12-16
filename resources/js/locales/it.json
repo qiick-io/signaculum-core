@@ -71,7 +71,11 @@
         "emailAddressPlaceholder": "es. email@example.com"
     },
     "confirmDestructive": {
-        "typeToConfirm": "Digita \"{{name}}\" per confermare"
+        "typeToConfirm": "Digita \"{{name}}\" per confermare",
+        "bulkForcePhrase_one": "elimina definitivamente {{count}}",
+        "bulkForcePhrase_many": "elimina definitivamente {{count}}",
+        "bulkForcePhrase_other": "elimina definitivamente {{count}}",
+        "deletePermanently": "Elimina definitivamente"
     },
     "files": {
         "card": {
@@ -666,7 +670,9 @@
                 "emailRequired": "Email *",
                 "emailHint": "Usa un indirizzo email valido, ad esempio",
                 "newPasswordOptional": "Nuova password (facoltativa)",
-                "passwordRequired": "Password *"
+                "passwordRequired": "Password *",
+                "create": "Crea utente",
+                "save": "Salva utente"
             },
             "empty": {
                 "title": "Nessun utente",
@@ -853,7 +859,14 @@
                 "deleteTitle": "Eliminare {{name}}?",
                 "deleteDescription": "Il gruppo va nel cestino. I membri mantengono i ruoli che hanno ancora in modo diretto.",
                 "forceDeleteTitle": "Eliminare definitivamente {{name}}?",
-                "forceDeleteDescription": "Operazione irreversibile. Vengono rimossi membership e collegamenti ai ruoli."
+                "forceDeleteDescription": "Operazione irreversibile. Vengono rimossi membership e collegamenti ai ruoli.",
+                "bulkForceDeleteTitle_one": "Eliminare definitivamente {{count}} gruppo selezionato?",
+                "bulkForceDeleteTitle_many": "Eliminare definitivamente {{count}} gruppi selezionati?",
+                "bulkForceDeleteTitle_other": "Eliminare definitivamente {{count}} gruppi selezionati?",
+                "bulkForceDeleteDescription": "I gruppi selezionati verranno rimossi definitivamente. L’operazione non può essere annullata.",
+                "bulkRestoreTitle_one": "Ripristinare {{count}} gruppo selezionato?",
+                "bulkRestoreTitle_many": "Ripristinare {{count}} gruppi selezionati?",
+                "bulkRestoreTitle_other": "Ripristinare {{count}} gruppi selezionati?"
             }
         }
     },
@@ -1006,6 +1019,8 @@
         "title": "Organizzazioni",
         "description": "Organizzazioni di cui fai parte. Creane una per gestire membri e ruoli.",
         "slug": "Slug",
+        "nameRequired": "Nome *",
+        "requiredHint": "I campi contrassegnati con * sono obbligatori.",
         "create": "Crea organizzazione",
         "emptyTitle": "Nessuna organizzazione",
         "emptyDescription": "Crea un’organizzazione per raggruppare membri e ruoli per il claim qiick.orgs.",

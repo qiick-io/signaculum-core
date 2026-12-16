@@ -13,6 +13,7 @@ use App\Http\Resources\AgentResource;
 use App\Models\Principal;
 use App\Models\User;
 use App\Services\Access\OrganisationPerimeterService;
+use App\Support\InertiaFlashToast;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -60,7 +61,7 @@ final class AgentController extends Controller
             'client_id' => $issuedAgent->client->getKey(),
             'client_secret' => $issuedAgent->plainTextSecret,
         ]);
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Agent created.')]);
+        InertiaFlashToast::flash('success', __('Agent created.'));
 
         return to_route('admin.agents.index');
     }
@@ -71,7 +72,7 @@ final class AgentController extends Controller
 
         $suspendAgentAction->execute($agent);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Agent suspended.')]);
+        InertiaFlashToast::flash('success', __('Agent suspended.'));
 
         return to_route('admin.agents.index');
     }

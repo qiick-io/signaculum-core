@@ -8,6 +8,7 @@ use App\Actions\RevokeApplicationAccessAction;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\ConnectedApplicationService;
+use App\Support\InertiaFlashToast;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -41,7 +42,7 @@ final class ConnectedApplicationController extends Controller
 
         $revokeApplicationAccessAction->execute($user, $clientId);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Access removed.')]);
+        InertiaFlashToast::flash('success', __('Access removed.'));
 
         return to_route('connected-applications.index');
     }

@@ -6,10 +6,10 @@ namespace App\Http\Middleware;
 
 use App\Actions\StopUserImpersonationAction;
 use App\Services\ImpersonationService;
+use App\Support\InertiaFlashToast;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
-use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -38,10 +38,7 @@ final class ExpireImpersonationMiddleware
                 return redirect()->route('login');
             }
 
-            Inertia::flash('toast', [
-                'type' => 'warning',
-                'message' => __('Impersonation expired. You are :name again.', ['name' => $actor->name]),
-            ]);
+            InertiaFlashToast::flash('warning', __('Impersonation expired. You are :name again.', ['name' => $actor->name]));
 
             return redirect()->route('admin.users.index');
         }

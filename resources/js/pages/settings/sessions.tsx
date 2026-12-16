@@ -12,6 +12,8 @@ import Heading from '@/components/heading';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
+import { settingsBreadcrumbs } from '@/lib/settings-breadcrumbs';
+import { edit as editProfile } from '@/routes/profile';
 import SettingsLayout from '@/layouts/settings/layout';
 import { formatRelativeTime } from '@/lib/relative-time';
 import {
@@ -34,9 +36,12 @@ export default function Sessions({ sessions }: { sessions: BrowserSession[] }) {
     const [isRevokingOthers, setIsRevokingOthers] = useState(false);
     const [isConfirming, setIsConfirming] = useState(false);
 
-    const breadcrumbs: BreadcrumbItem[] = [
-        { title: t('settings.sessions.breadcrumb'), href: sessionsIndex() },
-    ];
+    const breadcrumbs: BreadcrumbItem[] = settingsBreadcrumbs(
+        t('settings.sessions.breadcrumb'),
+        sessionsIndex(),
+        t('settings.layout.title'),
+        editProfile(),
+    );
 
     const hasOtherSessions = sessions.some(
         (session) => !session.isCurrentDevice,

@@ -14,6 +14,8 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PermissionEnum } from '@/enums/permission-enum';
 import { useCan } from '@/hooks/use-can';
 import AppLayout from '@/layouts/app-layout';
+import { settingsBreadcrumbs } from '@/lib/settings-breadcrumbs';
+import { edit as editProfile } from '@/routes/profile';
 import SettingsLayout from '@/layouts/settings/layout';
 import { formatRelativeTime } from '@/lib/relative-time';
 import { index as adminApplications } from '@/routes/admin/applications';
@@ -40,12 +42,12 @@ export default function ConnectedApplications({
         useState<ConnectedApplication | null>(null);
     const [isConfirming, setIsConfirming] = useState(false);
 
-    const breadcrumbs: BreadcrumbItem[] = [
-        {
-            title: t('settings.connectedApplications.breadcrumb'),
-            href: connectedApplicationsIndex(),
-        },
-    ];
+    const breadcrumbs: BreadcrumbItem[] = settingsBreadcrumbs(
+        t('settings.connectedApplications.breadcrumb'),
+        connectedApplicationsIndex(),
+        t('settings.layout.title'),
+        editProfile(),
+    );
 
     const confirmRevoke = () => {
         if (!applicationToRevoke) {

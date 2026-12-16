@@ -9,6 +9,7 @@ use App\Http\Controllers\Settings\Concerns\LogsInstanceSettingsUpdateTrait;
 use App\Http\Requests\Settings\UpdateInstanceEmailTemplatesRequest;
 use App\Services\EmailTemplateService;
 use App\Services\SettingsRepositoryService;
+use App\Support\InertiaFlashToast;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -45,7 +46,7 @@ final class InstanceEmailTemplatesController extends Controller
         $this->settings->save($values);
         $this->logInstanceSettingsUpdate($request, 'email-templates', $values);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Settings saved.')]);
+        InertiaFlashToast::flash('success', __('Settings saved.'));
 
         return to_route('settings.mail.edit');
     }

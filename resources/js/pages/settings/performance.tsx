@@ -6,6 +6,8 @@ import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import AppLayout from '@/layouts/app-layout';
+import { settingsBreadcrumbs } from '@/lib/settings-breadcrumbs';
+import { edit as editProfile } from '@/routes/profile';
 import SettingsLayout from '@/layouts/settings/layout';
 import type { BreadcrumbItem } from '@/types';
 
@@ -44,12 +46,12 @@ export default function PerformanceSettingsPage({
     const { t } = useTranslation();
     const [flushing, setFlushing] = useState<string | null>(null);
 
-    const breadcrumbs: BreadcrumbItem[] = [
-        {
-            title: t('settingsNavigation.items.performance'),
-            href: '/settings/performance',
-        },
-    ];
+    const breadcrumbs: BreadcrumbItem[] = settingsBreadcrumbs(
+        t('settingsNavigation.items.performance'),
+        '/settings/performance',
+        t('settings.layout.title'),
+        editProfile(),
+    );
 
     const flushActions: FlushAction[] = [
         {

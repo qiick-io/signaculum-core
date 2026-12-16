@@ -17,6 +17,8 @@ import {
 } from '@/components/ui/field';
 import { Separator } from '@/components/ui/separator';
 import AppLayout from '@/layouts/app-layout';
+import { settingsBreadcrumbs } from '@/lib/settings-breadcrumbs';
+import { edit as editProfile } from '@/routes/profile';
 import SettingsLayout from '@/layouts/settings/layout';
 import { edit } from '@/routes/security';
 import type { BreadcrumbItem } from '@/types';
@@ -35,12 +37,12 @@ export default function Security({ passwordRules, ...props }: Props) {
     const passwordInput = useRef<HTMLInputElement>(null);
     const currentPasswordInput = useRef<HTMLInputElement>(null);
 
-    const breadcrumbs: BreadcrumbItem[] = [
-        {
-            title: t('settings.security.breadcrumb'),
-            href: edit(),
-        },
-    ];
+    const breadcrumbs: BreadcrumbItem[] = settingsBreadcrumbs(
+        t('settings.security.breadcrumb'),
+        edit(),
+        t('settings.layout.title'),
+        editProfile(),
+    );
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>

@@ -22,6 +22,8 @@ Format: [MADR-light](https://github.com/adr/madr/blob/main/docs/madr-light/templ
 | 0012 | Laravel Boost fleet agent tooling standard       | 2026-12-16 | Accepted |
 | 0013 | Adopt shared Passkeys security section           | 2026-12-16 | Accepted |
 | 0014 | Organisation list navigation                     | 2026-12-16 | Accepted |
+| 0014 | Adopt themed outline form actions                | 2026-12-15 | Accepted |
+| 0015 | Adopt admin UI interaction rules                 | 2026-12-16 | Accepted |
 
 ## Fleet decisions implemented here
 

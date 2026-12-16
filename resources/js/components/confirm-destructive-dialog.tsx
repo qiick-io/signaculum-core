@@ -68,7 +68,17 @@ export function ConfirmDestructiveDialog({
     const confirmDisabled = confirming || !typedMatches;
 
     return (
-        <AlertDialog open={open} onOpenChange={onOpenChange}>
+        <AlertDialog
+            open={open}
+            onOpenChange={(nextOpen) => {
+                // Pending writes stay open until success or an explicit cancel (M1).
+                if (confirming && !nextOpen) {
+                    return;
+                }
+
+                onOpenChange(nextOpen);
+            }}
+        >
             <AlertDialogContent
                 onOpenAutoFocus={returnFocus.onOpenAutoFocus}
                 onCloseAutoFocus={returnFocus.onCloseAutoFocus}

@@ -13,6 +13,7 @@ use App\Models\Organisation;
 use App\Models\OrganisationMembership;
 use App\Models\User;
 use App\Services\Access\OrganisationPerimeterService;
+use App\Support\InertiaFlashToast;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -49,7 +50,7 @@ final class OrganisationController extends Controller
         $user = $request->user();
         $organisation = $createOrganisationAction->execute($request->toData(), $user);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Organisation created.')]);
+        InertiaFlashToast::flash('success', __('Organisation created.'));
 
         return to_route('organisations.show', $organisation);
     }
@@ -90,7 +91,7 @@ final class OrganisationController extends Controller
     ): RedirectResponse {
         $updateOrganisationAction->execute($organisation, $request->toData(), $request->user());
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Organisation updated.')]);
+        InertiaFlashToast::flash('success', __('Organisation updated.'));
 
         return to_route('organisations.settings', $organisation);
     }
@@ -101,7 +102,7 @@ final class OrganisationController extends Controller
 
         $deleteOrganisationAction->execute($organisation);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Organisation deleted.')]);
+        InertiaFlashToast::flash('success', __('Organisation deleted.'));
 
         return to_route('organisations.index');
     }

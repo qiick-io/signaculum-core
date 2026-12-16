@@ -20,6 +20,7 @@ use App\Services\Access\OrganisationPerimeterService;
 use App\Services\Access\PlatformTeamResolverService;
 use App\Services\Authorization\SuperAdminGuardService;
 use App\Services\InstanceAdminDemotionService;
+use App\Support\InertiaFlashToast;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -147,7 +148,7 @@ class UserGroupController extends Controller
             'role_ids',
         );
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Group created.')]);
+        InertiaFlashToast::flash('success', __('Group created.'));
 
         return to_route('admin.groups.index');
     }
@@ -196,7 +197,7 @@ class UserGroupController extends Controller
             }, $request->user(), $nextRoleIds !== null ? 'role_ids' : 'user_ids');
         });
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Group updated.')]);
+        InertiaFlashToast::flash('success', __('Group updated.'));
 
         return to_route('admin.groups.index');
     }
@@ -222,7 +223,7 @@ class UserGroupController extends Controller
             );
         });
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Group deleted.')]);
+        InertiaFlashToast::flash('success', __('Group deleted.'));
 
         return to_route('admin.groups.index');
     }

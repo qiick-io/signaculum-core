@@ -67,7 +67,10 @@
         "emailAddressPlaceholder": "z. B. email@example.com"
     },
     "confirmDestructive": {
-        "typeToConfirm": "Tippe „{{name}}“ zur Bestätigung"
+        "typeToConfirm": "Tippe „{{name}}“ zur Bestätigung",
+        "bulkForcePhrase_one": "{{count}} endgültig löschen",
+        "bulkForcePhrase_other": "{{count}} endgültig löschen",
+        "deletePermanently": "Endgültig löschen"
     },
     "files": {
         "card": {
@@ -661,7 +664,9 @@
                 "emailRequired": "E-Mail *",
                 "emailHint": "Verwenden Sie eine gültige E-Mail-Adresse, zum Beispiel",
                 "newPasswordOptional": "Neues Passwort (optional)",
-                "passwordRequired": "Passwort *"
+                "passwordRequired": "Passwort *",
+                "create": "Benutzer erstellen",
+                "save": "Benutzer speichern"
             },
             "empty": {
                 "title": "Noch keine Benutzer",
@@ -847,7 +852,12 @@
                 "deleteTitle": "{{name}} löschen?",
                 "deleteDescription": "Die Gruppe landet im Papierkorb. Mitglieder behalten Rollen, die sie direkt haben.",
                 "forceDeleteTitle": "{{name}} endgültig löschen?",
-                "forceDeleteDescription": "Kann nicht rückgängig gemacht werden. Mitgliedschaften und Rollenverknüpfungen werden entfernt."
+                "forceDeleteDescription": "Kann nicht rückgängig gemacht werden. Mitgliedschaften und Rollenverknüpfungen werden entfernt.",
+                "bulkForceDeleteTitle_one": "{{count}} ausgewählte Gruppe endgültig löschen?",
+                "bulkForceDeleteTitle_other": "{{count}} ausgewählte Gruppen endgültig löschen?",
+                "bulkForceDeleteDescription": "Ausgewählte Gruppen werden dauerhaft entfernt. Das kann nicht rückgängig gemacht werden.",
+                "bulkRestoreTitle_one": "{{count}} ausgewählte Gruppe wiederherstellen?",
+                "bulkRestoreTitle_other": "{{count}} ausgewählte Gruppen wiederherstellen?"
             }
         }
     },
@@ -1000,6 +1010,8 @@
         "title": "Organisationen",
         "description": "Organisationen, denen Sie angehören. Erstellen Sie eine, um Mitglieder und Rollen zu verwalten.",
         "slug": "Slug",
+        "nameRequired": "Name *",
+        "requiredHint": "Mit * markierte Felder sind erforderlich.",
         "create": "Organisation erstellen",
         "emptyTitle": "Noch keine Organisationen",
         "emptyDescription": "Erstellen Sie eine Organisation, um Mitglieder und Rollen für den Claim qiick.orgs zu gruppieren.",

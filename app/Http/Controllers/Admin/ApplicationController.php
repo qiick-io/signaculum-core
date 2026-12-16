@@ -16,6 +16,7 @@ use App\Http\Resources\ApplicationResource;
 use App\Models\Client;
 use App\Policies\DynamicClientRegistrationPolicy;
 use App\Services\ApplicationQueryService;
+use App\Support\InertiaFlashToast;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -62,7 +63,7 @@ final class ApplicationController extends Controller
             $request->session()->flash('plain_text_client_secret', $application->plainSecret);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Application created.')]);
+        InertiaFlashToast::flash('success', __('Application created.'));
 
         return to_route('admin.applications.index');
     }
@@ -77,7 +78,7 @@ final class ApplicationController extends Controller
     ): RedirectResponse {
         $updateApplicationAction->execute($application, $request->toData());
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Application updated.')]);
+        InertiaFlashToast::flash('success', __('Application updated.'));
 
         return to_route('admin.applications.index');
     }
@@ -92,7 +93,7 @@ final class ApplicationController extends Controller
     ): RedirectResponse {
         $deleteApplicationAction->execute($application);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Application deleted.')]);
+        InertiaFlashToast::flash('success', __('Application deleted.'));
 
         return to_route('admin.applications.index', [
             'registration_origin' => $request->validated('registration_origin'),

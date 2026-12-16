@@ -18,6 +18,7 @@ use App\Http\Resources\WebhookResource;
 use App\Services\SettingsRepositoryService;
 use App\Services\WebhookEndpointUrlService;
 use App\Services\WebhookHistoryService;
+use App\Support\InertiaFlashToast;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -50,7 +51,7 @@ final class WebhookController extends Controller
 
         $request->session()->flash('plain_text_webhook_secret', $issuedWebhook->plainSecret);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Webhook created.')]);
+        InertiaFlashToast::flash('success', __('Webhook created.'));
 
         return to_route('instance.webhooks.index');
     }
@@ -62,7 +63,7 @@ final class WebhookController extends Controller
     ): RedirectResponse {
         $updateWebhookAction->execute($webhook, $request->toData());
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Webhook updated.')]);
+        InertiaFlashToast::flash('success', __('Webhook updated.'));
 
         return to_route('instance.webhooks.index');
     }
@@ -74,7 +75,7 @@ final class WebhookController extends Controller
     ): RedirectResponse {
         $deleteWebhookAction->execute($webhook);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Webhook deleted.')]);
+        InertiaFlashToast::flash('success', __('Webhook deleted.'));
 
         return to_route('instance.webhooks.index');
     }
@@ -87,7 +88,7 @@ final class WebhookController extends Controller
         $webhookEndpointUrlService->savePrivateHostsSetting($values['webhooks_allow_private_urls']);
         $this->logInstanceSettingsUpdate($request, 'webhooks', $values);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Settings saved.')]);
+        InertiaFlashToast::flash('success', __('Settings saved.'));
 
         return to_route('instance.webhooks.index');
     }

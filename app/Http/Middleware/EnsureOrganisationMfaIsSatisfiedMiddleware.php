@@ -11,11 +11,11 @@ use App\Services\AuthenticationContextService;
 use App\Services\AuthorizationErrorRedirectService;
 use App\Services\OidcReauthenticationService;
 use App\Services\SecondFactorAvailabilityService;
+use App\Support\InertiaFlashToast;
 use Closure;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -174,10 +174,7 @@ final class EnsureOrganisationMfaIsSatisfiedMiddleware
         // Drop a consent screen opened before the requirement applied: it must be reopened through this gate.
         $request->session()->forget(['authToken', 'authRequest']);
 
-        Inertia::flash('toast', [
-            'type' => 'error',
-            'message' => __('An organisation you belong to requires two-factor authentication. Set up TOTP or a passkey to continue.'),
-        ]);
+        InertiaFlashToast::flash('error', __('An organisation you belong to requires two-factor authentication. Set up TOTP or a passkey to continue.'));
 
         return redirect()->route('security.edit');
     }
@@ -202,10 +199,7 @@ final class EnsureOrganisationMfaIsSatisfiedMiddleware
 
         $request->session()->put('url.intended', $this->authorizationRequestUrl($request));
 
-        Inertia::flash('toast', [
-            'type' => 'error',
-            'message' => __('auth.organisation_mfa_step_up'),
-        ]);
+        InertiaFlashToast::flash('error', __('auth.organisation_mfa_step_up'));
     }
 
     /**

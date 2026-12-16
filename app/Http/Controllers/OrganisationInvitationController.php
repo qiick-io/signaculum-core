@@ -11,6 +11,7 @@ use App\Http\Requests\Organisations\StoreOrganisationInvitationRequest;
 use App\Models\Organisation;
 use App\Models\OrganisationInvitation;
 use App\Models\User;
+use App\Support\InertiaFlashToast;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -68,7 +69,7 @@ final class OrganisationInvitationController extends Controller
             $user,
         );
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Invitation sent.')]);
+        InertiaFlashToast::flash('success', __('Invitation sent.'));
 
         return to_route('organisations.invitations.index', $organisation);
     }
@@ -82,7 +83,7 @@ final class OrganisationInvitationController extends Controller
 
         $revokeOrganisationInvitationAction->execute($organisation, $invitation);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Invitation revoked.')]);
+        InertiaFlashToast::flash('success', __('Invitation revoked.'));
 
         return to_route('organisations.invitations.index', $organisation);
     }
@@ -100,7 +101,7 @@ final class OrganisationInvitationController extends Controller
 
         $resendOrganisationInvitationAction->execute($organisation, $invitation, $user);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Invitation resent.')]);
+        InertiaFlashToast::flash('success', __('Invitation resent.'));
 
         return to_route('organisations.invitations.index', $organisation);
     }

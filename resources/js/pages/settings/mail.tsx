@@ -26,6 +26,8 @@ import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/app-layout';
+import { settingsBreadcrumbs } from '@/lib/settings-breadcrumbs';
+import { edit as editProfile } from '@/routes/profile';
 import SettingsLayout from '@/layouts/settings/layout';
 import type { BreadcrumbItem } from '@/types';
 import { FormValidationFocus } from '@/hooks/use-focus-first-invalid';
@@ -120,12 +122,12 @@ export default function MailSettingsPage({
         [previewBody],
     );
 
-    const breadcrumbs: BreadcrumbItem[] = [
-        {
-            title: t('settings.mail.breadcrumb'),
-            href: MAIL_HREF,
-        },
-    ];
+    const breadcrumbs: BreadcrumbItem[] = settingsBreadcrumbs(
+        t('settings.mail.breadcrumb'),
+        MAIL_HREF,
+        t('settings.layout.title'),
+        editProfile(),
+    );
 
     const updateCurrent = (field: keyof TemplateFields, value: string) => {
         setTemplates((previous) => ({

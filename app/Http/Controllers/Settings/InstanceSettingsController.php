@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Settings\Concerns\LogsInstanceSettingsUpdateTrait;
 use App\Http\Requests\Settings\UpdateInstanceSettingsRequest;
 use App\Services\SettingsRepositoryService;
+use App\Support\InertiaFlashToast;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -40,7 +41,7 @@ final class InstanceSettingsController extends Controller
         $this->settings->save($values);
         $this->logInstanceSettingsUpdate($request, 'general', $values);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Settings saved.')]);
+        InertiaFlashToast::flash('success', __('Settings saved.'));
 
         return to_route('instance.edit');
     }

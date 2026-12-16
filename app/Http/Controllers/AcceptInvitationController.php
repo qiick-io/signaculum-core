@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Actions\AcceptOrganisationInvitationAction;
 use App\Models\OrganisationInvitation;
 use App\Models\User;
+use App\Support\InertiaFlashToast;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
@@ -78,7 +79,7 @@ final class AcceptInvitationController extends Controller
             throw $exception;
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('You joined the organisation.')]);
+        InertiaFlashToast::flash('success', __('You joined the organisation.'));
 
         return to_route('organisations.show', $invitation->organisation);
     }

@@ -17,6 +17,8 @@ import {
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/app-layout';
+import { settingsBreadcrumbs } from '@/lib/settings-breadcrumbs';
+import { edit as editProfile } from '@/routes/profile';
 import SettingsLayout from '@/layouts/settings/layout';
 import { edit as editSecurity } from '@/routes/instance/security';
 import type { BreadcrumbItem, InstanceSettingsForm } from '@/types';
@@ -64,12 +66,12 @@ export default function InstanceSecuritySettingsPage({
     const { t } = useTranslation();
     const [form, setForm] = useState(() => buildFormState(instance));
 
-    const breadcrumbs: BreadcrumbItem[] = [
-        {
-            title: t('settings.instance.securityNav.breadcrumb'),
-            href: editSecurity(),
-        },
-    ];
+    const breadcrumbs: BreadcrumbItem[] = settingsBreadcrumbs(
+        t('settings.instance.securityNav.breadcrumb'),
+        editSecurity(),
+        t('settings.layout.title'),
+        editProfile(),
+    );
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>

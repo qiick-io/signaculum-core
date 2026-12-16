@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use App\Services\OidcReauthenticationService;
+use App\Support\InertiaFlashToast;
 use Closure;
 use Illuminate\Http\Request;
-use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
 /** Old email sign-in tabs must return to the MFA-capable login while step-up is pending. */
@@ -22,10 +22,7 @@ final readonly class RedirectEmailCodeDuringOrganisationStepUpMiddleware
             return $next($request);
         }
 
-        Inertia::flash('toast', [
-            'type' => 'error',
-            'message' => __('auth.organisation_mfa_step_up'),
-        ]);
+        InertiaFlashToast::flash('error', __('auth.organisation_mfa_step_up'));
 
         return to_route('login');
     }

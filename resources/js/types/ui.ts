@@ -12,6 +12,8 @@ export type AppLayoutProps = {
 export type FlashToast = {
     type: 'success' | 'info' | 'warning' | 'error';
     message: string;
+    /** Unique per redirect delivery so identical text from separate actions both announce. */
+    id?: string;
 };
 
 /** Props for guest/auth marketing-style layouts. */

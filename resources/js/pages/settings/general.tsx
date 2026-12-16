@@ -17,6 +17,8 @@ import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/app-layout';
+import { settingsBreadcrumbs } from '@/lib/settings-breadcrumbs';
+import { edit as editProfile } from '@/routes/profile';
 import SettingsLayout from '@/layouts/settings/layout';
 import { edit as editInstance } from '@/routes/instance';
 import type { BreadcrumbItem, InstanceSettingsForm } from '@/types';
@@ -52,12 +54,12 @@ export default function InstanceSettingsPage({ instance }: Props) {
         [form, initialForm],
     );
 
-    const breadcrumbs: BreadcrumbItem[] = [
-        {
-            title: t('settings.instance.breadcrumb'),
-            href: editInstance(),
-        },
-    ];
+    const breadcrumbs: BreadcrumbItem[] = settingsBreadcrumbs(
+        t('settings.instance.breadcrumb'),
+        editInstance(),
+        t('settings.layout.title'),
+        editProfile(),
+    );
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>

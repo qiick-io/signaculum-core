@@ -1,4 +1,4 @@
-import type { ColumnDef } from '@tanstack/react-table';
+import type { ColumnDef, RowSelectionState } from '@tanstack/react-table';
 import { Head, router } from '@inertiajs/react';
 import { Pencil, Plus, RotateCcw, Trash2, UsersRound } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -36,6 +36,7 @@ import { listPerPageQuery } from '@/lib/list-per-page';
 import { normalizePaginated } from '@/lib/pagination';
 import type { LaravelPaginated } from '@/lib/pagination';
 import {
+    bulk as bulkGroups,
     destroy as destroyGroup,
     forceDestroy,
     index as groupsIndex,
@@ -53,6 +54,8 @@ type PendingGroupAction =
     | { type: 'delete'; group: AdminGroupRow }
     | { type: 'forceDelete'; group: AdminGroupRow }
     | null;
+
+type PendingBulkGroupAction = 'restore' | 'force_delete' | null;
 
 type GroupSortField = 'name' | 'created_at' | 'updated_at';
 type GroupSortDirection = 'asc' | 'desc';
@@ -118,7 +121,17 @@ export default function AdminGroupsIndex({
     const [editing, setEditing] = useState<AdminGroupRow | null>(null);
     const [pendingAction, setPendingAction] =
         useState<PendingGroupAction>(null);
+    const [pendingBulkAction, setPendingBulkAction] =
+        useState<PendingBulkGroupAction>(null);
+    const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
     const [isConfirming, setIsConfirming] = useState(false);
+    const selectedIds = useMemo(
+        () =>
+            Object.keys(rowSelection)
+                .filter((id) => rowSelection[id])
+                .map(Number),
+        [rowSelection],
+    );
 
     const canCreate = can(PermissionEnum.CanCreateGroups);
     const canEdit = can(PermissionEnum.CanEditGroups);
@@ -131,7 +144,10 @@ export default function AdminGroupsIndex({
         [t],
     );
 
-    const visitFilters = useFilterBarVisit({ only: ['groups', 'filters'] });
+    const visitFilters = useFilterBarVisit({
+        only: ['groups', 'filters'],
+        onSuccess: () => setRowSelection({}),
+    });
 
     useEffect(() => {
         setSearch(filters.search ?? '');
@@ -160,6 +176,10 @@ export default function AdminGroupsIndex({
     );
 
     const isTrashed = filterValues.trashed === true;
+
+    useEffect(() => {
+        setRowSelection({});
+    }, [isTrashed]);
 
     const visit = useCallback(
         (overrides: Partial<Filters> = {}) => {
@@ -303,21 +323,39 @@ export default function AdminGroupsIndex({
 
         setIsConfirming(true);
 
-        const finish = {
+        const options = {
             preserveScroll: true,
-            onFinish: () => {
-                setIsConfirming(false);
-                setPendingAction(null);
-            },
+            onFinish: () => setIsConfirming(false),
+            onSuccess: () => setPendingAction(null),
         };
 
         if (pendingAction.type === 'forceDelete') {
-            router.delete(forceDestroy.url(pendingAction.group.id), finish);
+            router.delete(forceDestroy.url(pendingAction.group.id), options);
 
             return;
         }
 
-        router.delete(destroyGroup.url(pendingAction.group.id), finish);
+        router.delete(destroyGroup.url(pendingAction.group.id), options);
+    };
+
+    const runBulkAction = (action: 'restore' | 'force_delete'): void => {
+        if (selectedIds.length === 0) {
+            return;
+        }
+
+        setIsConfirming(true);
+        router.post(
+            bulkGroups.url(),
+            { ids: selectedIds, action },
+            {
+                preserveScroll: true,
+                onFinish: () => setIsConfirming(false),
+                onSuccess: () => {
+                    setRowSelection({});
+                    setPendingBulkAction(null);
+                },
+            },
+        );
     };
 
     const columns: ColumnDef<AdminGroupRow>[] = [
@@ -441,6 +479,42 @@ export default function AdminGroupsIndex({
                                 )
                             }
                             onClearAll={clearAllFilters}
+                            selectedCount={selectedIds.length}
+                            onClearSelection={() => setRowSelection({})}
+                            bulkActions={
+                                isTrashed ? (
+                                    <>
+                                        {canRestore ? (
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                onClick={() =>
+                                                    runBulkAction('restore')
+                                                }
+                                            >
+                                                {t(
+                                                    'admin.groups.actions.restore',
+                                                )}
+                                            </Button>
+                                        ) : null}
+                                        {canForceDelete ? (
+                                            <Button
+                                                type="button"
+                                                variant="destructive-outline"
+                                                onClick={() =>
+                                                    setPendingBulkAction(
+                                                        'force_delete',
+                                                    )
+                                                }
+                                            >
+                                                {t(
+                                                    'confirmDestructive.deletePermanently',
+                                                )}
+                                            </Button>
+                                        ) : null}
+                                    </>
+                                ) : undefined
+                            }
                         />
                     }
                 >
@@ -468,6 +542,8 @@ export default function AdminGroupsIndex({
                             sort={{ id: sort, direction }}
                             onSortChange={changeSort}
                             pagination={groups}
+                            rowSelection={rowSelection}
+                            onRowSelectionChange={setRowSelection}
                             onRowClick={
                                 canEdit && !isTrashed ? openEdit : undefined
                             }
@@ -518,9 +594,31 @@ export default function AdminGroupsIndex({
                     name: pendingAction?.group.name ?? '',
                 })}
                 description={t('admin.groups.confirm.forceDeleteDescription')}
-                confirmLabel={t('admin.groups.actions.forceDelete')}
+                confirmLabel={t('confirmDestructive.deletePermanently')}
+                typedConfirmation={pendingAction?.group.name}
                 confirming={isConfirming}
                 onConfirm={confirmPendingAction}
+            />
+
+            <ConfirmDestructiveDialog
+                open={pendingBulkAction === 'force_delete'}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setPendingBulkAction(null);
+                    }
+                }}
+                title={t('admin.groups.confirm.bulkForceDeleteTitle', {
+                    count: selectedIds.length,
+                })}
+                description={t(
+                    'admin.groups.confirm.bulkForceDeleteDescription',
+                )}
+                confirmLabel={t('confirmDestructive.deletePermanently')}
+                typedConfirmation={t('confirmDestructive.bulkForcePhrase', {
+                    count: selectedIds.length,
+                })}
+                confirming={isConfirming}
+                onConfirm={() => runBulkAction('force_delete')}
             />
         </AppLayout>
     );

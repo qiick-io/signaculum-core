@@ -13,9 +13,9 @@ use App\Http\Requests\Organisations\UpdateOrganisationMemberRequest;
 use App\Models\Organisation;
 use App\Models\User;
 use App\Services\Access\OrganisationPerimeterService;
+use App\Support\InertiaFlashToast;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
-use Inertia\Inertia;
 
 /**
  * Organisation members: add, update roles, remove (never the last owner).
@@ -33,7 +33,7 @@ final class OrganisationMemberController extends Controller
 
         $addOrganisationMemberAction->execute($organisation, $user, $request->roles());
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Member added.')]);
+        InertiaFlashToast::flash('success', __('Member added.'));
 
         return to_route('organisations.show', $organisation);
     }
@@ -50,7 +50,7 @@ final class OrganisationMemberController extends Controller
             return back()->withErrors(['roles' => __('An organisation must keep at least one owner.')]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Member roles updated.')]);
+        InertiaFlashToast::flash('success', __('Member roles updated.'));
 
         return to_route('organisations.show', $organisation);
     }
@@ -68,7 +68,7 @@ final class OrganisationMemberController extends Controller
             return back()->withErrors(['member' => __('An organisation must keep at least one owner.')]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Member removed.')]);
+        InertiaFlashToast::flash('success', __('Member removed.'));
 
         return to_route('organisations.show', $organisation);
     }

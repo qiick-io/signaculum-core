@@ -7,6 +7,8 @@ import Heading from '@/components/heading';
 import { PageLayout } from '@/components/layout/page-layout';
 import { Badge } from '@/components/ui/badge';
 import AppLayout from '@/layouts/app-layout';
+import { settingsBreadcrumbs } from '@/lib/settings-breadcrumbs';
+import { edit as editProfile } from '@/routes/profile';
 import SettingsLayout from '@/layouts/settings/layout';
 import { normalizePaginated } from '@/lib/pagination';
 import type { LaravelPaginated } from '@/lib/pagination';
@@ -35,12 +37,13 @@ export default function RolesSettingsPage({
     const roles = normalizePaginated(rolesProp);
 
     const breadcrumbs: BreadcrumbItem[] = useMemo(
-        () => [
-            {
-                title: t('settingsNavigation.items.roles'),
-                href: '/settings/roles',
-            },
-        ],
+        () =>
+            settingsBreadcrumbs(
+                t('settingsNavigation.items.roles'),
+                '/settings/roles',
+                t('settings.layout.title'),
+                editProfile(),
+            ),
         [t],
     );
 

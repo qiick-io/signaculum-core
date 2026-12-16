@@ -12,6 +12,7 @@ use App\Http\Requests\Settings\ProfileUpdateRequest;
 use App\Models\User;
 use App\Services\Authorization\SuperAdminGuardService;
 use App\Services\WebhookDispatcherService;
+use App\Support\InertiaFlashToast;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -66,7 +67,7 @@ class ProfileController extends Controller
             'name' => $user->name,
         ]);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile updated.')]);
+        InertiaFlashToast::flash('success', __('Profile updated.'));
 
         $redirect = to_route('profile.edit');
 

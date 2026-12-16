@@ -67,7 +67,10 @@
         "emailAddressPlaceholder": "e.g. email@example.com"
     },
     "confirmDestructive": {
-        "typeToConfirm": "Type \"{{name}}\" to confirm"
+        "typeToConfirm": "Type \"{{name}}\" to confirm",
+        "bulkForcePhrase_one": "delete {{count}} permanently",
+        "bulkForcePhrase_other": "delete {{count}} permanently",
+        "deletePermanently": "Delete permanently"
     },
     "files": {
         "card": {
@@ -661,7 +664,9 @@
                 "emailRequired": "Email *",
                 "emailHint": "Use a valid email address, for example",
                 "newPasswordOptional": "New password (optional)",
-                "passwordRequired": "Password *"
+                "passwordRequired": "Password *",
+                "create": "Create user",
+                "save": "Save user"
             },
             "empty": {
                 "title": "No users yet",
@@ -847,7 +852,12 @@
                 "deleteTitle": "Delete {{name}}?",
                 "deleteDescription": "The group moves to trash. Members keep any roles they still have directly.",
                 "forceDeleteTitle": "Permanently delete {{name}}?",
-                "forceDeleteDescription": "This cannot be undone. Membership and role links are removed."
+                "forceDeleteDescription": "This cannot be undone. Membership and role links are removed.",
+                "bulkForceDeleteTitle_one": "Delete {{count}} selected group permanently?",
+                "bulkForceDeleteTitle_other": "Delete {{count}} selected groups permanently?",
+                "bulkForceDeleteDescription": "Selected groups will be permanently removed. This cannot be undone.",
+                "bulkRestoreTitle_one": "Restore {{count}} selected group?",
+                "bulkRestoreTitle_other": "Restore {{count}} selected groups?"
             }
         }
     },
@@ -1000,6 +1010,8 @@
         "title": "Organisations",
         "description": "Organisations you belong to. Create one to start managing members and roles.",
         "slug": "Slug",
+        "nameRequired": "Name *",
+        "requiredHint": "Fields marked with * are required.",
         "create": "Create organisation",
         "emptyTitle": "No organisations yet",
         "emptyDescription": "Create an organisation to group members and roles for the qiick.orgs claim.",
