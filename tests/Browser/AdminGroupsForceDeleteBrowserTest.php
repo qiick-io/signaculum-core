@@ -98,7 +98,7 @@ it('keeps force-delete failures inside the dialog and blocks Escape while confir
     });
 
     $dialog->locator('[data-test="confirm-destructive"]')->click();
-    $browserPage->keyboard()->press('Escape');
+    $dialog->press('Escape');
     expect($dialog->isVisible())->toBeTrue();
 
     $dialog->locator('[data-test="confirm-destructive-error"]')->waitFor(['timeout' => 10_000]);

@@ -101,7 +101,7 @@ class BulkUserGroupActionRequest extends FormRequest
     private function hasIdsItemErrors(Validator $validator): bool
     {
         foreach (array_keys($validator->errors()->messages()) as $key) {
-            if (is_string($key) && str_starts_with($key, 'ids.')) {
+            if (str_starts_with($key, 'ids.')) {
                 return true;
             }
         }
