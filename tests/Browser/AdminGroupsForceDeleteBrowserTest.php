@@ -71,8 +71,8 @@ it('requires the bulk phrase after selecting trashed groups', function (string $
 })->with(['light']);
 
 /**
- * Escape while the write is in flight does not dismiss; a missing trashed target
- * keeps the failure inside the dialog so Cancel and reopen still work.
+ * Escape while confirming is ignored; a confirmation mismatch stays in the dialog;
+ * Cancel then reopen still requires the exact current name.
  */
 it('keeps force-delete failures inside the dialog and blocks Escape while confirming', function (): void {
     $admin = instanceAdmin();
@@ -110,7 +110,6 @@ it('keeps force-delete failures inside the dialog and blocks Escape while confir
     $dialog->waitFor();
     $dialog->locator('[data-test="confirm-destructive-typed"]')->fill('Retry Force Delete');
 
-    // Rename so the typed confirmation no longer matches (422 stays in-dialog via onError).
     accessFixtureWrite($failed, function () use ($failed): void {
         $failed->name = 'Renamed Force Delete';
         $failed->save();
@@ -118,22 +117,19 @@ it('keeps force-delete failures inside the dialog and blocks Escape while confir
 
     $dialog->locator('[data-test="confirm-destructive"]')->click();
     $dialog->locator('[data-test="confirm-destructive-error"]')->waitFor(['timeout' => 10_000]);
-    expect($dialog->isVisible())->toBeTrue();
+    expect($dialog->isVisible())->toBeTrue()
+        ->and(UserGroup::query()->onlyTrashed()->whereKey($failed->id)->exists())->toBeTrue();
 
     $dialog->getByRole('button', ['name' => 'Cancel'])->click();
     $dialog->waitFor(['state' => 'hidden', 'timeout' => 5_000]);
-    expect($dialog->isVisible())->toBeFalse();
 
-    $reopen = UserGroup::factory()->create(['name' => 'Reopen Force Delete']);
-    accessFixtureWrite($reopen, $reopen->delete(...));
-    $browserPage->reload();
     $browserPage->getByRole('button', ['name' => 'More actions'])->first()->click();
     $browserPage->getByRole('menuitem', ['name' => 'Delete permanently'])->click();
     $dialog = $browserPage->getByRole('alertdialog');
     $dialog->waitFor();
     $confirm = $dialog->locator('[data-test="confirm-destructive"]');
     expect($confirm->isDisabled())->toBeTrue();
-    $dialog->locator('[data-test="confirm-destructive-typed"]')->fill('Reopen Force Delete');
+    $dialog->locator('[data-test="confirm-destructive-typed"]')->fill('Renamed Force Delete');
     expect($confirm->isDisabled())->toBeFalse();
     $dialog->getByRole('button', ['name' => 'Cancel'])->click();
 });
