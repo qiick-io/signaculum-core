@@ -110,14 +110,18 @@ it('keeps force-delete failures inside the dialog and blocks Escape while confir
     $dialog->waitFor();
     $dialog->locator('[data-test="confirm-destructive-typed"]')->fill('Retry Force Delete');
 
-    // Remove the trashed row so the visit hits a missing target (HTTP error stays in-dialog).
-    accessFixtureWrite($failed, fn () => $failed->forceDelete());
+    // Rename so the typed confirmation no longer matches (422 stays in-dialog via onError).
+    accessFixtureWrite($failed, function () use ($failed): void {
+        $failed->name = 'Renamed Force Delete';
+        $failed->save();
+    });
 
     $dialog->locator('[data-test="confirm-destructive"]')->click();
     $dialog->locator('[data-test="confirm-destructive-error"]')->waitFor(['timeout' => 10_000]);
     expect($dialog->isVisible())->toBeTrue();
 
     $dialog->getByRole('button', ['name' => 'Cancel'])->click();
+    $dialog->waitFor(['state' => 'hidden', 'timeout' => 5_000]);
     expect($dialog->isVisible())->toBeFalse();
 
     $reopen = UserGroup::factory()->create(['name' => 'Reopen Force Delete']);

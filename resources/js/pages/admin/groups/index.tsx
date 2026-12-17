@@ -335,6 +335,9 @@ export default function AdminGroupsIndex({
     };
 
     const keepFailureInDialog = (): false => {
+        // Returning false skips Inertia's finish callback, so clear confirming here
+        // or Cancel / Escape stay blocked by the pending-dismiss guard.
+        setIsConfirming(false);
         setConfirmError(t('admin.groups.confirm.actionFailed'));
 
         return false;
