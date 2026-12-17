@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
+use App\Support\InertiaFlashToast;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -36,7 +37,7 @@ final class PerformanceSettingsController extends Controller
     {
         $permissionRegistrar->forgetCachedPermissions();
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Permission cache flushed.')]);
+        InertiaFlashToast::flash('success', __('Permission cache flushed.'));
 
         return to_route('settings.performance.edit');
     }

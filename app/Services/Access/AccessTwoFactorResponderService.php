@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Services\Access;
 
 use App\Exceptions\SecondFactorUnavailableException;
+use App\Support\InertiaFlashToast;
 use Illuminate\Http\Request;
-use Inertia\Inertia;
 use Qiick\Access\Contracts\TwoFactorResponderContract;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -24,7 +24,7 @@ final class AccessTwoFactorResponderService implements TwoFactorResponderContrac
             redirect()->setIntendedUrl($request->fullUrl());
         }
 
-        Inertia::flash('toast', ['type' => 'error', 'message' => __('Set up two-factor authentication or a passkey to continue.')]);
+        InertiaFlashToast::flash('error', __('Set up two-factor authentication or a passkey to continue.'));
 
         return redirect()->route('security.edit');
     }

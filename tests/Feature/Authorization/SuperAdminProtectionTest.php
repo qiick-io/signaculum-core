@@ -316,6 +316,7 @@ it('bulk restores soft-deleted groups and force-deletes when safe', function ():
         ->post(route('admin.groups.bulk'), [
             'action' => 'force_delete',
             'ids' => [$safe->id],
+            'confirmation' => __('confirm_destructive.bulk_force_phrase', ['count' => 1]),
         ])
         ->assertRedirect(route('admin.groups.index', ['trashed' => 1]));
 

@@ -8,9 +8,9 @@ use App\Actions\UpdateOrganisationBrandingAction;
 use App\Http\Requests\Organisations\UpdateOrganisationBrandingRequest;
 use App\Models\Organisation;
 use App\Services\OrganisationBrandingService;
+use App\Support\InertiaFlashToast;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Storage;
-use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -51,10 +51,7 @@ final class OrganisationBrandingController extends Controller
             $request->removals(),
         );
 
-        Inertia::flash('toast', [
-            'type' => 'success',
-            'message' => __('Organisation branding saved.'),
-        ]);
+        InertiaFlashToast::flash('success', __('Organisation branding saved.'));
 
         return to_route('organisations.settings', $organisation);
     }

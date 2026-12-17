@@ -80,8 +80,7 @@ class SecurityController extends Controller
 
         $revokeOnPasswordChangeAction->execute($user, $request->session()->getId());
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Password updated.')]);
-
+        // Inline “Saved” on the security form is the only success signal (no toast duplicate).
         return back();
     }
 }

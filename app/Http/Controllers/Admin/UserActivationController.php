@@ -9,8 +9,8 @@ use App\Actions\ReactivateUserAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UpdateUserActivationRequest;
 use App\Models\User;
+use App\Support\InertiaFlashToast;
 use Illuminate\Http\RedirectResponse;
-use Inertia\Inertia;
 
 /**
  * Admin → Users: activate or deactivate an account (tokens + back-channel on deactivate).
@@ -25,10 +25,10 @@ final class UserActivationController extends Controller
     ): RedirectResponse {
         if ($request->shouldActivate()) {
             $reactivateUserAction->execute($user);
-            Inertia::flash('toast', ['type' => 'success', 'message' => __('User reactivated.')]);
+            InertiaFlashToast::flash('success', __('User reactivated.'));
         } else {
             $deactivateUserAction->execute($user);
-            Inertia::flash('toast', ['type' => 'success', 'message' => __('User deactivated.')]);
+            InertiaFlashToast::flash('success', __('User deactivated.'));
         }
 
         return to_route('admin.users.index');

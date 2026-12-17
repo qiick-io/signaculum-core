@@ -5,6 +5,8 @@ import { PageEmptyState } from '@/components/admin/page-empty-state';
 import Heading from '@/components/heading';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
+import { settingsBreadcrumbs } from '@/lib/settings-breadcrumbs';
+import { edit as editProfile } from '@/routes/profile';
 import type { BreadcrumbItem } from '@/types';
 
 type SettingsPlaceholderPageProps = {
@@ -29,12 +31,12 @@ export function SettingsPlaceholderPage({
 }: SettingsPlaceholderPageProps) {
     const { t } = useTranslation();
     const title = t(titleKey);
-    const breadcrumbs: BreadcrumbItem[] = [
-        {
-            title,
-            href: breadcrumbHref,
-        },
-    ];
+    const breadcrumbs: BreadcrumbItem[] = settingsBreadcrumbs(
+        title,
+        breadcrumbHref,
+        t('settings.layout.title'),
+        editProfile(),
+    );
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>

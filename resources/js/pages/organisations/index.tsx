@@ -146,13 +146,16 @@ export default function OrganisationsIndex({
                     >
                         {({ processing, errors }) => (
                             <FieldGroup className="gap-4">
+                                <p className="text-sm text-muted-foreground">
+                                    {t('organisations.requiredHint')}
+                                </p>
                                 <Field
                                     data-invalid={
                                         errors.name ? true : undefined
                                     }
                                 >
                                     <FieldLabel htmlFor="name">
-                                        {t('common.name')}
+                                        {t('organisations.nameRequired')}
                                     </FieldLabel>
                                     <Input
                                         id="name"

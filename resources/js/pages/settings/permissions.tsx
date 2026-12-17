@@ -7,6 +7,8 @@ import Heading from '@/components/heading';
 import { PageLayout } from '@/components/layout/page-layout';
 import { Badge } from '@/components/ui/badge';
 import AppLayout from '@/layouts/app-layout';
+import { settingsBreadcrumbs } from '@/lib/settings-breadcrumbs';
+import { edit as editProfile } from '@/routes/profile';
 import SettingsLayout from '@/layouts/settings/layout';
 import { normalizePaginated } from '@/lib/pagination';
 import type { LaravelPaginated } from '@/lib/pagination';
@@ -32,12 +34,13 @@ export default function PermissionsSettingsPage({
     const permissions = normalizePaginated(permissionsProp);
 
     const breadcrumbs: BreadcrumbItem[] = useMemo(
-        () => [
-            {
-                title: t('settingsNavigation.items.permissions'),
-                href: '/settings/permissions',
-            },
-        ],
+        () =>
+            settingsBreadcrumbs(
+                t('settingsNavigation.items.permissions'),
+                '/settings/permissions',
+                t('settings.layout.title'),
+                editProfile(),
+            ),
         [t],
     );
 

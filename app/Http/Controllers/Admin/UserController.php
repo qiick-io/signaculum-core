@@ -13,6 +13,7 @@ use App\Http\Requests\Admin\UpdateUserRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
 use App\Services\UserQueryService;
+use App\Support\InertiaFlashToast;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -59,7 +60,7 @@ final class UserController extends Controller
             $request->filled('username') ? $request->string('username')->toString() : null,
         );
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('User created.')]);
+        InertiaFlashToast::flash('success', __('User created.'));
 
         return to_route('admin.users.index');
     }
@@ -79,7 +80,7 @@ final class UserController extends Controller
             hasUsername: $request->exists('username'),
         );
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('User updated.')]);
+        InertiaFlashToast::flash('success', __('User updated.'));
 
         return to_route('admin.users.index');
     }

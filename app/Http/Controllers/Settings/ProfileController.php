@@ -66,8 +66,6 @@ class ProfileController extends Controller
             'name' => $user->name,
         ]);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Profile updated.')]);
-
         $redirect = to_route('profile.edit');
 
         if ($localeChanged && is_string($locale) && $locale !== '') {

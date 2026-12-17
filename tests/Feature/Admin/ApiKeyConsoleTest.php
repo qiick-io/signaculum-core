@@ -199,17 +199,20 @@ it('keeps the organisation boundary for non-instance managers on the account con
 it('confirms creating, rotating and revoking a key', function (): void {
     $this->actingAs($this->admin)
         ->post(route('admin.api-keys.store'), ['name' => 'Toast', 'scopes' => [ApiKeyScopeEnum::UsersRead->value], 'expires_at' => apiKeyExpiryInput()])
-        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'API key created.']);
+        ->assertInertiaFlash('toast.type', 'success')
+        ->assertInertiaFlash('toast.message', 'API key created.');
 
     $apiKey = ApiKey::query()->sole();
 
     $this->actingAs($this->admin)
         ->put(route('admin.api-keys.secret.update', $apiKey->public_id), ['expires_at' => apiKeyExpiryInput()])
-        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'API key rotated.']);
+        ->assertInertiaFlash('toast.type', 'success')
+        ->assertInertiaFlash('toast.message', 'API key rotated.');
 
     $this->actingAs($this->admin)
         ->delete(route('admin.api-keys.destroy', $apiKey->public_id))
-        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'API key revoked.']);
+        ->assertInertiaFlash('toast.type', 'success')
+        ->assertInertiaFlash('toast.message', 'API key revoked.');
 });
 
 it('refuses to revoke a key for a user who is not an instance admin', function (): void {

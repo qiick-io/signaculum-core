@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import Heading from '@/components/heading';
 import AppLayout from '@/layouts/app-layout';
+import { settingsBreadcrumbs } from '@/lib/settings-breadcrumbs';
+import { edit as editProfile } from '@/routes/profile';
 import SettingsLayout from '@/layouts/settings/layout';
 import type { BreadcrumbItem } from '@/types';
 
@@ -14,12 +16,12 @@ import type { BreadcrumbItem } from '@/types';
 export default function SidebarSettingsPage() {
     const { t } = useTranslation();
     const title = t('settingsNavigation.items.sidebar');
-    const breadcrumbs: BreadcrumbItem[] = [
-        {
-            title,
-            href: '/settings/sidebar',
-        },
-    ];
+    const breadcrumbs: BreadcrumbItem[] = settingsBreadcrumbs(
+        title,
+        '/settings/sidebar',
+        t('settings.layout.title'),
+        editProfile(),
+    );
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>

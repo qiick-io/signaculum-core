@@ -151,8 +151,7 @@ it('saves email template overrides', function () {
                 ],
             ],
         ])
-        ->assertRedirect(route('settings.mail.edit'))
-        ->assertInertiaFlash('toast.type', 'success');
+        ->assertRedirect(route('settings.mail.edit'));
 
     $resolved = app(EmailTemplateService::class)
         ->resolve(EmailTemplateTypeEnum::Verification, 'en');

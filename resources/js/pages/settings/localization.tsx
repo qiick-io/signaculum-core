@@ -18,6 +18,8 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import AppLayout from '@/layouts/app-layout';
+import { settingsBreadcrumbs } from '@/lib/settings-breadcrumbs';
+import { edit as editProfile } from '@/routes/profile';
 import SettingsLayout from '@/layouts/settings/layout';
 import { edit as editLocalization } from '@/routes/instance/localization';
 import type { BreadcrumbItem, InstanceSettingsForm } from '@/types';
@@ -44,12 +46,12 @@ export default function InstanceLocalizationSettingsPage({
         instance.default_language,
     );
 
-    const breadcrumbs: BreadcrumbItem[] = [
-        {
-            title: t('settings.instance.localization.breadcrumb'),
-            href: editLocalization(),
-        },
-    ];
+    const breadcrumbs: BreadcrumbItem[] = settingsBreadcrumbs(
+        t('settings.instance.localization.breadcrumb'),
+        editLocalization(),
+        t('settings.layout.title'),
+        editProfile(),
+    );
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>

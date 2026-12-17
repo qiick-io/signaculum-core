@@ -43,6 +43,8 @@ import { useCan } from '@/hooks/use-can';
 import { useDebouncedServerSearch } from '@/hooks/use-debounced-server-search';
 import { useReturnFocus } from '@/hooks/use-return-focus';
 import AppLayout from '@/layouts/app-layout';
+import { settingsBreadcrumbs } from '@/lib/settings-breadcrumbs';
+import { edit as editProfile } from '@/routes/profile';
 import SettingsLayout from '@/layouts/settings/layout';
 import { isDatePickerTimeZone } from '@/lib/date-picker';
 import { listPerPageQuery } from '@/lib/list-per-page';
@@ -365,7 +367,12 @@ export default function ApiKeysIndex({
     return (
         <>
             <AppLayout
-                breadcrumbs={[{ title, href: settingsApiKeys.url() }]}
+                breadcrumbs={settingsBreadcrumbs(
+                    title,
+                    settingsApiKeys.url(),
+                    t('settings.layout.title'),
+                    editProfile(),
+                )}
                 headerActions={createAction}
             >
                 <Head title={title} />

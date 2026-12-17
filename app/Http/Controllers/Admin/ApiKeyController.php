@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Services\Access\OrganisationPerimeterService;
 use App\Services\ApiKeyEffectiveAccessService;
 use App\Services\ApiKeyLifetimeService;
+use App\Support\InertiaFlashToast;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -140,7 +141,7 @@ final class ApiKeyController extends Controller
         Inertia::flash([
             'plain_text_api_key' => $issuedApiKey->plainTextToken,
             'issued_api_key' => ['name' => $issuedApiKey->apiKey->name, 'reason' => 'created'],
-            'toast' => ['type' => 'success', 'message' => __('API key created.')],
+            'toast' => InertiaFlashToast::payload('success', __('API key created.')),
         ]);
 
         return to_route(
@@ -160,7 +161,7 @@ final class ApiKeyController extends Controller
 
         $revokeApiKeyAction->execute($apiKey, $user);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('API key revoked.')]);
+        InertiaFlashToast::flash('success', __('API key revoked.'));
 
         return to_route(
             ApiKeyManagementAreaEnum::Account->value,

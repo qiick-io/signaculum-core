@@ -9,6 +9,7 @@ use App\Actions\RevokeOtherBrowserSessionsAction;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\BrowserSessionService;
+use App\Support\InertiaFlashToast;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -40,7 +41,7 @@ final class BrowserSessionController extends Controller
 
         $revokeBrowserSessionAction->execute($user, $sessionId);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Signed out of that browser.')]);
+        InertiaFlashToast::flash('success', __('Signed out of that browser.'));
 
         return to_route('sessions.index');
     }
@@ -52,7 +53,7 @@ final class BrowserSessionController extends Controller
 
         $revokeOtherBrowserSessionsAction->execute($user, $request->session()->getId());
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Signed out of all other browsers.')]);
+        InertiaFlashToast::flash('success', __('Signed out of all other browsers.'));
 
         return to_route('sessions.index');
     }

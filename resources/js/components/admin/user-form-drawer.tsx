@@ -2,6 +2,7 @@ import { FormValidationFocus } from '@/hooks/use-focus-first-invalid';
 import { useForm } from '@inertiajs/react';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FormFooterActions } from '@/components/form-footer-actions';
 import { PasswordInput } from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import {
@@ -21,10 +22,7 @@ import {
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { STRING_LIMITS } from '@/lib/string-limits';
-import {
-    store as storeUser,
-    update as updateUser,
-} from '@/routes/admin/users';
+import { store as storeUser, update as updateUser } from '@/routes/admin/users';
 import type { AdminUserRow } from '@/types/admin';
 
 const EMPTY_USER_FORM = {
@@ -127,7 +125,11 @@ export function UserFormDrawer({
                     }
                 }}
             >
-<FormValidationFocus errors={form.errors} isProcessing={form.processing} summary={t('a11y.fixHighlightedFields')} />
+                <FormValidationFocus
+                    errors={form.errors}
+                    isProcessing={form.processing}
+                    summary={t('a11y.fixHighlightedFields')}
+                />
                 <DrawerBody>
                     <p className="mb-4 text-sm text-muted-foreground">
                         {t('admin.users.form.requiredHint')}
@@ -276,18 +278,26 @@ export function UserFormDrawer({
                 </DrawerBody>
 
                 <DrawerFooter>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={onCancel}
-                        disabled={form.processing}
-                    >
-                        {t('common.cancel')}
-                    </Button>
-                    {readOnly ? null : (
-                        <Button type="submit" disabled={form.processing}>
-                            {editing ? t('common.save') : t('common.create')}
+                    {readOnly ? (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={onCancel}
+                        >
+                            {t('common.cancel')}
                         </Button>
+                    ) : (
+                        <FormFooterActions
+                            primaryLabel={
+                                editing
+                                    ? t('admin.users.form.save')
+                                    : t('admin.users.form.create')
+                            }
+                            primaryType="submit"
+                            isProcessing={form.processing}
+                            onCancel={onCancel}
+                            data-test="user-form-footer"
+                        />
                     )}
                 </DrawerFooter>
             </form>

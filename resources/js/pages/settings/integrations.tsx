@@ -28,6 +28,8 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useClipboard } from '@/hooks/use-clipboard';
 import AppLayout from '@/layouts/app-layout';
+import { settingsBreadcrumbs } from '@/lib/settings-breadcrumbs';
+import { edit as editProfile } from '@/routes/profile';
 import SettingsLayout from '@/layouts/settings/layout';
 import {
     destroy as destroyWebhook,
@@ -94,12 +96,13 @@ export default function InstanceWebhooksPage({
     );
 
     const breadcrumbs: BreadcrumbItem[] = useMemo(
-        () => [
-            {
-                title: t('settingsNavigation.items.integrations'),
-                href: webhooksIndex.url(),
-            },
-        ],
+        () =>
+            settingsBreadcrumbs(
+                t('settingsNavigation.items.integrations'),
+                webhooksIndex.url(),
+                t('settings.layout.title'),
+                editProfile(),
+            ),
         [t],
     );
 

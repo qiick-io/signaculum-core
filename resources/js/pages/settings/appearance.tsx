@@ -30,6 +30,8 @@ import {
 } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import AppLayout from '@/layouts/app-layout';
+import { settingsBreadcrumbs } from '@/lib/settings-breadcrumbs';
+import { edit as editProfile } from '@/routes/profile';
 import SettingsLayout from '@/layouts/settings/layout';
 import { brandPassesAa } from '@/lib/brand-contrast';
 import { applyThemeCss, buildPreviewThemeCss } from '@/lib/theme-css';
@@ -113,12 +115,12 @@ export default function Appearance({
         };
     }, [selectedPreset, projectColor, projectColorDark, projectAppearance]);
 
-    const breadcrumbs: BreadcrumbItem[] = [
-        {
-            title: t('settings.appearance.breadcrumb'),
-            href: editAppearance(),
-        },
-    ];
+    const breadcrumbs: BreadcrumbItem[] = settingsBreadcrumbs(
+        t('settings.appearance.breadcrumb'),
+        editAppearance(),
+        t('settings.layout.title'),
+        editProfile(),
+    );
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
