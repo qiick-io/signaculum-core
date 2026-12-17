@@ -1,12 +1,6 @@
 # Overlay for OpenID Foundation docker-compose-localtest.yml in CI / local S7 runs.
 # Set SIGNACULUM_CONFORMANCE_DIR to this directory's absolute path before `docker compose`.
 services:
-    oidcc-provider:
-        image: mirror.gcr.io/panvafs/oidc-provider-oidc-core-sample
-
-    mongodb:
-        image: mirror.gcr.io/library/mongo:6.0.13
-
     signaculum-proxy:
         build:
             context: ${SIGNACULUM_CONFORMANCE_DIR}/nginx
@@ -18,7 +12,7 @@ services:
             - '${SIGNACULUM_CONFORMANCE_DIR}/signaculum-proxy.conf:/etc/nginx/nginx.conf:ro'
 
     chrome:
-        image: mirror.gcr.io/selenium/standalone-chromium:latest
+        image: selenium/standalone-chromium:latest
         shm_size: 2gb
         ports:
             - '4444:4444'

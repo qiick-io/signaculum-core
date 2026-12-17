@@ -63,7 +63,7 @@ Requirements: Docker Compose, PHP 8.4, Composer, Node 26, Java 21 (suite build),
       up -d mongodb nginx server chrome signaculum-proxy
     ```
 
-    The CI overlay pulls Docker Hub images through `mirror.gcr.io`, including base images in the suite's Dockerfiles. It publishes the suite's TLS endpoint on `127.0.0.1:443` for back-channel notifications. Browser callbacks still use port 8443.
+    The CI overlay pulls the suite's Dockerfile base images through `mirror.gcr.io`. It publishes the suite's TLS endpoint on `127.0.0.1:443` for back-channel notifications. Browser callbacks still use port 8443.
 
 6. Render plan configs and run the browser worker + `scripts/run-test-plan.py` (see the workflow for the exact invocations). Export zips land under `conformance-results/`. `conformance/check-results.py` fails only on blocking outcomes.
 
