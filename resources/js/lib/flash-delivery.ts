@@ -13,7 +13,7 @@ type FlashAnnouncement = {
  * Reads toast and legacy success/error/warning payloads from one Inertia flash
  * delivery (notifications.md FB1). Legacy keys stay supported.
  */
-export function flashAnnouncementsFromEventDetail(
+function flashAnnouncementsFromEventDetail(
     detail: unknown,
 ): FlashAnnouncement[] {
     if (detail === null || typeof detail !== 'object') {
