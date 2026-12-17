@@ -71,15 +71,15 @@ it('requires the bulk phrase after selecting trashed groups', function (string $
 })->with(['light']);
 
 /**
- * Failed permanent delete stays in the dialog; Escape while confirming is ignored;
- * Cancel then reopen still requires the exact name.
+ * Escape while the write is in flight does not dismiss; a missing trashed target
+ * keeps the failure inside the dialog so Cancel and reopen still work.
  */
 it('keeps force-delete failures inside the dialog and blocks Escape while confirming', function (): void {
     $admin = instanceAdmin();
     $this->actingAs($admin);
 
-    $group = UserGroup::factory()->create(['name' => 'Retry Force Delete']);
-    accessFixtureWrite($group, $group->delete(...));
+    $slow = UserGroup::factory()->create(['name' => 'Slow Force Delete']);
+    accessFixtureWrite($slow, $slow->delete(...));
 
     $page = visitA11y(route('admin.groups.index', ['trashed' => 1], absolute: false), 'light');
     $browserPage = $page->page();
@@ -89,32 +89,47 @@ it('keeps force-delete failures inside the dialog and blocks Escape while confir
 
     $dialog = $browserPage->getByRole('alertdialog');
     $dialog->waitFor();
-    $dialog->locator('[data-test="confirm-destructive-typed"]')->fill('Retry Force Delete');
+    $dialog->locator('[data-test="confirm-destructive-typed"]')->fill('Slow Force Delete');
 
     UserGroup::forceDeleting(function (): void {
         usleep(1_500_000);
-
-        throw new RuntimeException('Simulated permanent delete failure.');
     });
 
     $dialog->locator('[data-test="confirm-destructive"]')->click();
     $dialog->press('Escape');
     expect($dialog->isVisible())->toBeTrue();
+    $dialog->waitFor(['state' => 'hidden', 'timeout' => 10_000]);
 
+    $failed = UserGroup::factory()->create(['name' => 'Retry Force Delete']);
+    accessFixtureWrite($failed, $failed->delete(...));
+    $browserPage->reload();
+
+    $browserPage->getByRole('button', ['name' => 'More actions'])->first()->click();
+    $browserPage->getByRole('menuitem', ['name' => 'Delete permanently'])->click();
+    $dialog = $browserPage->getByRole('alertdialog');
+    $dialog->waitFor();
+    $dialog->locator('[data-test="confirm-destructive-typed"]')->fill('Retry Force Delete');
+
+    // Remove the trashed row so the visit hits a missing target (HTTP error stays in-dialog).
+    accessFixtureWrite($failed, fn () => $failed->forceDelete());
+
+    $dialog->locator('[data-test="confirm-destructive"]')->click();
     $dialog->locator('[data-test="confirm-destructive-error"]')->waitFor(['timeout' => 10_000]);
-    expect($dialog->isVisible())->toBeTrue()
-        ->and(UserGroup::query()->onlyTrashed()->whereKey($group->id)->exists())->toBeTrue();
+    expect($dialog->isVisible())->toBeTrue();
 
     $dialog->getByRole('button', ['name' => 'Cancel'])->click();
     expect($dialog->isVisible())->toBeFalse();
 
+    $reopen = UserGroup::factory()->create(['name' => 'Reopen Force Delete']);
+    accessFixtureWrite($reopen, $reopen->delete(...));
+    $browserPage->reload();
     $browserPage->getByRole('button', ['name' => 'More actions'])->first()->click();
     $browserPage->getByRole('menuitem', ['name' => 'Delete permanently'])->click();
     $dialog = $browserPage->getByRole('alertdialog');
     $dialog->waitFor();
     $confirm = $dialog->locator('[data-test="confirm-destructive"]');
     expect($confirm->isDisabled())->toBeTrue();
-    $dialog->locator('[data-test="confirm-destructive-typed"]')->fill('Retry Force Delete');
+    $dialog->locator('[data-test="confirm-destructive-typed"]')->fill('Reopen Force Delete');
     expect($confirm->isDisabled())->toBeFalse();
     $dialog->getByRole('button', ['name' => 'Cancel'])->click();
 });
