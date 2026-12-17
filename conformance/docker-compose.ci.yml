@@ -1,6 +1,12 @@
 # Overlay for OpenID Foundation docker-compose-localtest.yml in CI / local S7 runs.
 # Set SIGNACULUM_CONFORMANCE_DIR to this directory's absolute path before `docker compose`.
 services:
+    oidcc-provider:
+        image: mirror.gcr.io/panvafs/oidc-provider-oidc-core-sample
+
+    mongodb:
+        image: mirror.gcr.io/library/mongo:6.0.13
+
     signaculum-proxy:
         build:
             context: ${SIGNACULUM_CONFORMANCE_DIR}/nginx
@@ -12,7 +18,7 @@ services:
             - '${SIGNACULUM_CONFORMANCE_DIR}/signaculum-proxy.conf:/etc/nginx/nginx.conf:ro'
 
     chrome:
-        image: selenium/standalone-chromium:latest
+        image: mirror.gcr.io/selenium/standalone-chromium:latest
         shm_size: 2gb
         ports:
             - '4444:4444'
@@ -27,6 +33,9 @@ services:
             - 'host.docker.internal:host-gateway'
 
     nginx:
+        build:
+            additional_contexts:
+                - nginx:1.27.3=docker-image://mirror.gcr.io/library/nginx:1.27.3
         # Back-channel delivery from host PHP uses the standard TLS port.
         ports:
             - '127.0.0.1:443:8443'
@@ -34,9 +43,15 @@ services:
             - 'host.docker.internal:host-gateway'
 
     server:
+        build:
+            additional_contexts:
+                - eclipse-temurin:17=docker-image://mirror.gcr.io/library/eclipse-temurin:17
         extra_hosts:
             - 'host.docker.internal:host-gateway'
 
     test:
+        build:
+            additional_contexts:
+                - python:3.13-alpine3.20=docker-image://mirror.gcr.io/library/python:3.13-alpine3.20
         extra_hosts:
             - 'host.docker.internal:host-gateway'

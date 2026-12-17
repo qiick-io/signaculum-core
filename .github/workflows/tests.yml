@@ -61,7 +61,7 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        image: postgres:17@sha256:b60e90042aa6b8dbecd58e224b3e36114dbf8ad754465264c2476ad58a86e45c
+        image: mirror.gcr.io/library/postgres:17@sha256:b60e90042aa6b8dbecd58e224b3e36114dbf8ad754465264c2476ad58a86e45c
         env:
           POSTGRES_DB: signaculum
           POSTGRES_USER: signaculum
@@ -123,7 +123,7 @@ jobs:
     timeout-minutes: 30
     services:
       mysql:
-        image: mysql:8.4@sha256:a81d043930e51745522bd5c430961cf8286f0a23f0a9a2a6e0108f7ea71b0902
+        image: mirror.gcr.io/library/mysql:8.4@sha256:a81d043930e51745522bd5c430961cf8286f0a23f0a9a2a6e0108f7ea71b0902
         env:
           MYSQL_DATABASE: signaculum
           MYSQL_ROOT_PASSWORD: password
@@ -186,7 +186,7 @@ jobs:
     timeout-minutes: 30
     services:
       mariadb:
-        image: mariadb:10.11@sha256:e5fe75b2b9de0eb9f6f9a4d9c97272fb3a7480e389ccd487a786bab2a12cc0d7
+        image: mirror.gcr.io/library/mariadb:10.11@sha256:e5fe75b2b9de0eb9f6f9a4d9c97272fb3a7480e389ccd487a786bab2a12cc0d7
         env:
           MYSQL_DATABASE: signaculum
           MYSQL_ROOT_PASSWORD: password
