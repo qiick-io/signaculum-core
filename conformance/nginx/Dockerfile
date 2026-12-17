@@ -1,5 +1,5 @@
 # TLS terminator in front of Signaculum for the OpenID Foundation suite.
-FROM nginx:1.27-alpine
+FROM mirror.gcr.io/library/nginx:1.27-alpine
 
 RUN apk add --no-cache openssl \
     && mkdir -p /etc/ssl/private \

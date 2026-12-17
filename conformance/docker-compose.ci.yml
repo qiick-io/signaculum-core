@@ -27,6 +27,9 @@ services:
             - 'host.docker.internal:host-gateway'
 
     nginx:
+        build:
+            additional_contexts:
+                - nginx:1.27.3=docker-image://mirror.gcr.io/library/nginx:1.27.3
         # Back-channel delivery from host PHP uses the standard TLS port.
         ports:
             - '127.0.0.1:443:8443'
@@ -34,9 +37,15 @@ services:
             - 'host.docker.internal:host-gateway'
 
     server:
+        build:
+            additional_contexts:
+                - eclipse-temurin:17=docker-image://mirror.gcr.io/library/eclipse-temurin:17
         extra_hosts:
             - 'host.docker.internal:host-gateway'
 
     test:
+        build:
+            additional_contexts:
+                - python:3.13-alpine3.20=docker-image://mirror.gcr.io/library/python:3.13-alpine3.20
         extra_hosts:
             - 'host.docker.internal:host-gateway'
