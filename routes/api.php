@@ -34,21 +34,21 @@ Route::prefix('v1')->group(function (): void {
                 ->name('api.v1.users.reset-two-factor');
         });
 
-        Route::middleware([EnsureApiKeyScopeMiddleware::class.':organizations:read'])->group(function (): void {
-            Route::get('organizations', [OrganisationController::class, 'index'])->name('api.v1.organisations.index');
-            Route::get('organizations/{organisation}', [OrganisationController::class, 'show'])
+        Route::middleware([EnsureApiKeyScopeMiddleware::class.':organisations:read'])->group(function (): void {
+            Route::get('organisations', [OrganisationController::class, 'index'])->name('api.v1.organisations.index');
+            Route::get('organisations/{organisation}', [OrganisationController::class, 'show'])
                 ->name('api.v1.organisations.show');
-            Route::get('organizations/{organisation}/memberships', [OrganisationMembershipController::class, 'index'])
+            Route::get('organisations/{organisation}/memberships', [OrganisationMembershipController::class, 'index'])
                 ->name('api.v1.organisations.memberships.index');
         });
 
-        Route::middleware([EnsureApiKeyScopeMiddleware::class.':organizations:write'])->group(function (): void {
-            Route::post('organizations', [OrganisationController::class, 'store'])->name('api.v1.organisations.store');
-            Route::post('organizations/{organisation}/memberships', [OrganisationMembershipController::class, 'store'])
+        Route::middleware([EnsureApiKeyScopeMiddleware::class.':organisations:write'])->group(function (): void {
+            Route::post('organisations', [OrganisationController::class, 'store'])->name('api.v1.organisations.store');
+            Route::post('organisations/{organisation}/memberships', [OrganisationMembershipController::class, 'store'])
                 ->name('api.v1.organisations.memberships.store');
-            Route::patch('organizations/{organisation}/memberships/{userId}', [OrganisationMembershipController::class, 'update'])
+            Route::patch('organisations/{organisation}/memberships/{userId}', [OrganisationMembershipController::class, 'update'])
                 ->name('api.v1.organisations.memberships.update');
-            Route::delete('organizations/{organisation}/memberships/{userId}', [OrganisationMembershipController::class, 'destroy'])
+            Route::delete('organisations/{organisation}/memberships/{userId}', [OrganisationMembershipController::class, 'destroy'])
                 ->name('api.v1.organisations.memberships.destroy');
         });
 

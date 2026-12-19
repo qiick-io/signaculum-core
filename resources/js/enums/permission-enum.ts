@@ -17,7 +17,7 @@ export enum PermissionEnum {
     CanCreateApplications = 'can-create-applications',
     CanEditApplications = 'can-edit-applications',
     CanDeleteApplications = 'can-delete-applications',
-    CanManageOrganisations = 'can-manage-organizations',
+    CanManageOrganisations = 'can-manage-organisations',
     CanManageSettings = 'can-manage-settings',
     CanShowApiKeys = 'can-show-api-keys',
     CanManageApiKeys = 'can-manage-api-keys',

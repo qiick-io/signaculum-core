@@ -28,7 +28,7 @@ address must be written in dotted decimal.
 | `user.deleted`                    | Account deletion (after the erasure: `id` only) |
 | `user.locked`                     | Login lockout after failed attempts             |
 | `user.signed_in`                  | Successful login                                |
-| `organization.membership_changed` | Member added, removed or roles changed          |
+| `organisation.membership_changed` | Member added, removed or roles changed          |
 | `application.created`             | OIDC application registered                     |
 | `application.deleted`             | OIDC application revoked                        |
 

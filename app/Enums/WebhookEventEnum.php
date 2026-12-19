@@ -17,7 +17,7 @@ enum WebhookEventEnum: string
     case UserDeleted = 'user.deleted';
     case UserLocked = 'user.locked';
     case UserSignedIn = 'user.signed_in';
-    case OrganisationMembershipChanged = 'organization.membership_changed';
+    case OrganisationMembershipChanged = 'organisation.membership_changed';
     case ApplicationCreated = 'application.created';
     case ApplicationDeleted = 'application.deleted';
 

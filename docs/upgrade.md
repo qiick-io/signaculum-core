@@ -120,9 +120,13 @@ The pre-RC build edits migrations that shipped in `v1.0.0-beta.1` and replaces t
 
 Keep `APP_KEY` and the Passport keys. Set independent `OIDC_TOKEN_ENCRYPTION_KEY` and `PASSKEYS_USER_HANDLE_SECRET` values with at least 32 bytes each. Run `php artisan signaculum:check` before serving traffic. Re-register applications, webhooks and administrators after initializing the new database.
 
+### Organisation spelling on the wire (beta reset)
+
+The database, models and config already use `organisation`. The remaining `organization` names are now `organisation`: the Admin API paths (`/api/v1/organisations…`), the API key scopes (`organisations:read`, `organisations:write`), the webhook event `organisation.membership_changed` and its payload keys (`organisation_id`, `organisation_slug`), the `organisation_id` field of membership responses, the `can-manage-organisations` permission and the `{{organisation_name}}` invitation template variable. Nothing is deployed, so there is no compatibility alias: reset the beta database (`php artisan migrate:fresh --seed` locally), re-issue API keys with the new scopes, re-subscribe webhooks to the new event, run `php artisan signaculum:sync-permissions`, and update clients and edited invitation templates. The HTML `autocomplete="organization"` token and OIDC claims stay as the specifications define them.
+
 ### Breaking Admin API change for beta clients
 
-Update organisation detail and membership requests from `/api/v1/organizations/{slug}` to `/api/v1/organizations/{organisation_id}`. Get the immutable UUID from the `id` returned by `GET /api/v1/organizations` or `POST /api/v1/organizations`. Use that UUID for the organisation path parameter and keep the existing `/memberships` and `/{user_subject}` suffixes. A slug in the organisation path returns 404.
+Update organisation detail and membership requests from `/api/v1/organisations/{slug}` to `/api/v1/organisations/{organisation_id}`. Get the immutable UUID from the `id` returned by `GET /api/v1/organisations` or `POST /api/v1/organisations`. Use that UUID for the organisation path parameter and keep the existing `/memberships` and `/{user_subject}` suffixes. A slug in the organisation path returns 404.
 
 ## Beta database cutover (`1.0.0-beta.2`)
 

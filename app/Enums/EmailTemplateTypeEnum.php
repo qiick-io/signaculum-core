@@ -32,7 +32,7 @@ enum EmailTemplateTypeEnum: string
         return match ($this) {
             self::Verification => ['app_name', 'user_name', 'url'],
             self::Reset => ['app_name', 'user_name', 'url', 'expire_minutes'],
-            self::Invitation => ['app_name', 'organization_name', 'url'],
+            self::Invitation => ['app_name', 'organisation_name', 'url'],
             self::EmailLoginCode => ['app_name', 'user_name', 'code', 'expire_minutes'],
         };
     }

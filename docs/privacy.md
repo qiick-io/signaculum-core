@@ -33,7 +33,7 @@ For the cookies, browser-storage keys and third-party origins the browser contac
 | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
 | Mail provider (`MAIL_MAILER`)          | recipient address, mail content (verification, reset, email codes, invitations, admin notices)                       | the operator                            |
 | Relying parties (OIDC / OAuth clients) | the claims of the scopes the person consents to (`sub`, `email`, `name`, `orgs`, …) and logout tokens (`sub`, `sid`) | the operator registers each application |
-| Webhook endpoints                      | `user.*` and `organization.membership_changed` events (subject, and for some events email and name)                  | the operator, under Settings → Webhooks |
+| Webhook endpoints                      | `user.*` and `organisation.membership_changed` events (subject, and for some events email and name)                  | the operator, under Settings → Webhooks |
 | LDAP / AD directory                    | nothing is sent; the directory is read (bind with the operator's account)                                            | the operator, when LDAP is enabled      |
 
 Sign-in codes and invitation links are queued by row ID. Signaculum keeps the delivery value encrypted in its database and clears it after delivery or use. Daily cleanup clears expired delivery values. The digest verifies the credential.

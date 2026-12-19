@@ -46,7 +46,7 @@ final class OrganisationInvitationNotification extends Notification
             $locale,
             [
                 'app_name' => app(SettingsRepositoryService::class)->appName(),
-                'organization_name' => $this->organisationName,
+                'organisation_name' => $this->organisationName,
                 'url' => $this->acceptUrl,
             ],
         );

@@ -20,8 +20,8 @@ return [
     ],
 
     'invitation' => [
-        'subject' => 'Sie sind zu {{organization_name}} eingeladen',
-        'body' => "Sie wurden eingeladen, der Organisation {{organization_name}} auf {{app_name}} beizutreten.\n\nDieser Link läuft ab. Wenn Sie diese E-Mail nicht erwartet haben, können Sie sie ignorieren.",
+        'subject' => 'Sie sind zu {{organisation_name}} eingeladen',
+        'body' => "Sie wurden eingeladen, der Organisation {{organisation_name}} auf {{app_name}} beizutreten.\n\nDieser Link läuft ab. Wenn Sie diese E-Mail nicht erwartet haben, können Sie sie ignorieren.",
         'action_label' => 'Einladung annehmen',
     ],
 

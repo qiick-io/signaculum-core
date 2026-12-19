@@ -777,7 +777,7 @@
             "resourceDescriptions": {
                 "users": "Nessun accesso nega l’ambito Users dell’API Admin. Lettura elenca e apre i dettagli utente. Scrittura crea e aggiorna anche gli utenti, li disattiva e reimposta l’autenticazione a due fattori. Creare utenti richiede una chiave di installazione; restano validi i limiti di organizzazione e i permessi live del chiamante.",
                 "applications": "Nessun accesso nega l’ambito Applications dell’API Admin. Lettura elenca e può aprire i dettagli dell’applicazione, soggetto al permesso live di modifica per i dettagli. Scrittura crea applicazioni e ruota i secret; in generale non modifica le applicazioni. Le operazioni sulle applicazioni richiedono una chiave di installazione; restano validi i permessi live.",
-                "organizations": "Nessun accesso nega l’ambito Organisations dell’API Admin. Lettura elenca e visualizza le organizzazioni e le loro membership. Scrittura crea organizzazioni e aggiunge, aggiorna o rimuove membership; non aggiorna il record dell’organizzazione. Creare organizzazioni richiede una chiave di installazione; restano validi i permessi live."
+                "organisations": "Nessun accesso nega l’ambito Organisations dell’API Admin. Lettura elenca e visualizza le organizzazioni e le loro membership. Scrittura crea organizzazioni e aggiunge, aggiorna o rimuove membership; non aggiorna il record dell’organizzazione. Creare organizzazioni richiede una chiave di installazione; restano validi i permessi live."
             },
             "perimeterAll": "Tutte le chiavi",
             "perimeterInstallation": "Installazione",

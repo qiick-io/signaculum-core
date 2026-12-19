@@ -25,7 +25,7 @@ final class OrganisationMembershipResource extends JsonResource
         $user = $membership->user;
 
         return [
-            'organization_id' => $membership->organisation_id,
+            'organisation_id' => $membership->organisation_id,
             'user_id' => $user?->subject,
             'email' => $user?->email,
             'roles' => $membership->roles,

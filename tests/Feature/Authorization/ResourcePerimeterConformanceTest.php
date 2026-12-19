@@ -234,7 +234,7 @@ it('refuses member adds when the API key issuer only has read access to the orga
     ));
     app(UpdateOrganisationMemberRolesAction::class)->execute($organisation, $actor, [OrganisationRoleEnum::Member->value]);
     $headers = ['Authorization' => 'Bearer '.$issued->plainTextToken, 'X-Organisation-Id' => $organisation->id];
-    $path = '/api/v1/organizations/'.$organisation->id.'/memberships';
+    $path = '/api/v1/organisations/'.$organisation->id.'/memberships';
 
     $this->getJson($path, $headers)->assertOk();
     $this->postJson($path, ['user_id' => $outsider->subject, 'roles' => ['member']], $headers)->assertForbidden();
