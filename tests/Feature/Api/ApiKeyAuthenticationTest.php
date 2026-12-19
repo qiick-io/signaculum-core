@@ -305,7 +305,7 @@ it('lets write satisfy a read check on the same resource only', function (): voi
     ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::UsersWrite->value]);
 
     $this->withToken($plain)->getJson('/api/v1/users')->assertOk();
-    $this->withToken($plain)->getJson('/api/v1/organizations')
+    $this->withToken($plain)->getJson('/api/v1/organisations')
         ->assertForbidden()
         ->assertJsonPath('error', 'insufficient_scope');
 });

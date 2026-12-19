@@ -19,8 +19,8 @@ enum ApiKeyScopeEnum: string
 {
     case UsersRead = 'users:read';
     case UsersWrite = 'users:write';
-    case OrganisationsRead = 'organizations:read';
-    case OrganisationsWrite = 'organizations:write';
+    case OrganisationsRead = 'organisations:read';
+    case OrganisationsWrite = 'organisations:write';
     case ApplicationsRead = 'applications:read';
     case ApplicationsWrite = 'applications:write';
 

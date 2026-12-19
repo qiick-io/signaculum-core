@@ -54,7 +54,7 @@ test('a delivery about a person carries the user subject for erasure, an applica
 
     expect(WebhookDelivery::query()->pluck('subject_public_id', 'event_type')->all())->toBe([
         'user.created' => $user->subject,
-        'organization.membership_changed' => $user->subject,
+        'organisation.membership_changed' => $user->subject,
         'application.created' => null,
     ]);
 });

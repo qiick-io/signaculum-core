@@ -304,7 +304,7 @@ test('admin API membership create on an MFA organisation revokes the new members
     ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganisationsWrite->value]);
 
     $this->withToken($plain)
-        ->postJson('/api/v1/organizations/'.$requiredOrganisation->id.'/memberships', [
+        ->postJson('/api/v1/organisations/'.$requiredOrganisation->id.'/memberships', [
             'user_id' => $member->subject,
             'roles' => [OrganisationRoleEnum::Member->value],
         ])

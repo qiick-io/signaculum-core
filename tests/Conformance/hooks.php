@@ -770,7 +770,7 @@ return [
             }
 
             return json_decode((string) $response->getContent(), true, 512, JSON_THROW_ON_ERROR);
-        }, ['/api/v1/users', '/api/v1/organizations']);
+        }, ['/api/v1/users', '/api/v1/organisations']);
     },
 
     // C81: the locales offered in profile settings, which SetLocaleMiddleware emits in Content-Language.

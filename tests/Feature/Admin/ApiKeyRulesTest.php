@@ -126,7 +126,7 @@ describe('a stored key', function (): void {
         expect($apiKey->hasScope(ApiKeyScopeEnum::UsersWrite))->toBeTrue()
             ->and($apiKey->hasScope('users:read'))->toBeTrue()
             ->and($apiKey->hasScope(ApiKeyScopeEnum::OrganisationsRead))->toBeFalse()
-            ->and($apiKey->hasScope('organizations:read'))->toBeFalse();
+            ->and($apiKey->hasScope('organisations:read'))->toBeFalse();
 
         $apiKey->forceFill(['scopes' => ['users:admin']]);
 

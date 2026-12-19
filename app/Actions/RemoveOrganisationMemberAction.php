@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Remove a member from an organisation. Refuses to remove the last owner.
  *
- * Side effects: queues `organization.membership_changed` webhooks when subscribed.
+ * Side effects: queues `organisation.membership_changed` webhooks when subscribed.
  */
 final class RemoveOrganisationMemberAction
 {
@@ -65,8 +65,8 @@ final class RemoveOrganisationMemberAction
             ->log('Organisation member removed');
 
         $this->webhookDispatcher->dispatch(WebhookEventEnum::OrganisationMembershipChanged, [
-            'organization_id' => $organisation->getKey(),
-            'organization_slug' => $organisation->slug,
+            'organisation_id' => $organisation->getKey(),
+            'organisation_slug' => $organisation->slug,
             'user_id' => $member->subject,
             'action' => 'removed',
             'roles' => [],

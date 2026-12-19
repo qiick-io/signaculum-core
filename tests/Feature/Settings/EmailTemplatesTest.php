@@ -82,7 +82,7 @@ it('builds a mail message from the resolved template and placeholders', function
         'en',
         [
             'app_name' => 'Signaculum',
-            'organization_name' => 'Acme',
+            'organisation_name' => 'Acme',
             'url' => 'https://example.test/invite',
         ],
     );
@@ -225,8 +225,8 @@ it('uses the custom invitation template', function () {
         'email_templates' => [
             'invitation' => [
                 'en' => [
-                    'subject' => 'Join {{organization_name}}',
-                    'body' => 'You are invited to {{organization_name}} on {{app_name}}.',
+                    'subject' => 'Join {{organisation_name}}',
+                    'body' => 'You are invited to {{organisation_name}} on {{app_name}}.',
                     'action_label' => 'Accept now',
                 ],
             ],

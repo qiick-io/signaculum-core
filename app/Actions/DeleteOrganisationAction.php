@@ -33,7 +33,7 @@ use Qiick\Settings\Models\Setting;
  *   as `admin` keeps that reason: an administrator's decision outlives the offboarding);
  * - revokes the API keys they own;
  * - removes the memberships and pending invitations, and soft-deletes the organisation;
- * - stores one `organization.membership_changed` webhook delivery (`removed`) per member, as for
+ * - stores one `organisation.membership_changed` webhook delivery (`removed`) per member, as for
  *   a single removal, so a failure there rolls the offboarding back and a retry sends them all.
  *
  * Principals, keys and activity rows stay as evidence; `principals.organisation_id` is
@@ -116,8 +116,8 @@ final class DeleteOrganisationAction
             // roll back together; the first-send job is queued after commit.
             foreach ($removedMemberSubjects as $removedMemberSubject) {
                 $this->webhookDispatcher->dispatch(WebhookEventEnum::OrganisationMembershipChanged, [
-                    'organization_id' => $organisationId,
-                    'organization_slug' => $organisation->slug,
+                    'organisation_id' => $organisationId,
+                    'organisation_slug' => $organisation->slug,
                     'user_id' => $removedMemberSubject,
                     'action' => 'removed',
                     'roles' => [],

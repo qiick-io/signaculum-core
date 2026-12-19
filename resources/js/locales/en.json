@@ -769,7 +769,7 @@
             },
             "resourceDescriptions": {
                 "users": "No access withholds the Users Admin API scope. Read lists and opens user details. Write also creates and updates users, deactivates them and resets two-factor authentication. Creating users needs an installation key; organisation limits and the caller’s live permissions still apply.",
-                "organizations": "No access withholds the Organisations Admin API scope. Read lists and views organisations and their memberships. Write creates organisations and adds, updates or removes memberships; it does not update the organisation record. Creating organisations needs an installation key; live permissions still apply.",
+                "organisations": "No access withholds the Organisations Admin API scope. Read lists and views organisations and their memberships. Write creates organisations and adds, updates or removes memberships; it does not update the organisation record. Creating organisations needs an installation key; live permissions still apply.",
                 "applications": "No access withholds the Applications Admin API scope. Read lists and can open application details, subject to the live edit permission for details. Write creates applications and rotates secrets; it does not generally edit applications. Application operations need an installation key; live permissions still apply."
             },
             "perimeterAll": "All keys",

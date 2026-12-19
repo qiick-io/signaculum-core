@@ -61,7 +61,7 @@ const TEMPLATE_TYPES: TemplateType[] = ['verification', 'reset', 'invitation'];
 const PREVIEW_SAMPLES: Record<string, string> = {
     app_name: 'Signaculum',
     user_name: 'Alex Example',
-    organization_name: 'Acme',
+    organisation_name: 'Acme',
     url: 'https://signaculum.example/action',
     expire_minutes: '60',
 };

@@ -20,8 +20,8 @@ return [
     ],
 
     'invitation' => [
-        'subject' => 'Sei invitato a {{organization_name}}',
-        'body' => "Sei stato invitato a unirti all'organizzazione {{organization_name}} su {{app_name}}.\n\nQuesto collegamento scade. Se non ti aspettavi questa email, puoi ignorarla.",
+        'subject' => 'Sei invitato a {{organisation_name}}',
+        'body' => "Sei stato invitato a unirti all'organizzazione {{organisation_name}} su {{app_name}}.\n\nQuesto collegamento scade. Se non ti aspettavi questa email, puoi ignorarla.",
         'action_label' => 'Accetta invito',
     ],
 

@@ -279,7 +279,7 @@
                 }
             }
         },
-        "/api/v1/organizations": {
+        "/api/v1/organisations": {
             "get": {
                 "summary": "List organisations",
                 "responses": {
@@ -297,7 +297,7 @@
                 }
             }
         },
-        "/api/v1/organizations/{organisation}": {
+        "/api/v1/organisations/{organisation}": {
             "get": {
                 "summary": "Show organisation",
                 "parameters": [
@@ -319,7 +319,7 @@
                 }
             }
         },
-        "/api/v1/organizations/{organisation}/memberships": {
+        "/api/v1/organisations/{organisation}/memberships": {
             "get": {
                 "summary": "List memberships",
                 "parameters": [
@@ -361,7 +361,7 @@
                 }
             }
         },
-        "/api/v1/organizations/{organisation}/memberships/{userId}": {
+        "/api/v1/organisations/{organisation}/memberships/{userId}": {
             "patch": {
                 "summary": "Update membership roles",
                 "parameters": [

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking: the `organization` spelling is gone from the wire** (audit S10). Admin API paths, key scopes (`organisations:read` / `organisations:write`), the `organisation.membership_changed` webhook event and payload keys, membership `organisation_id`, the `can-manage-organisations` permission and the `{{organisation_name}}` template variable. No alias; see "Organisation spelling on the wire" in `docs/upgrade.md` for the beta database reset.
+
 ### Added
 
 - **Laravel Boost fleet standard** (Team Leader item, 2026-12-16). `laravel/boost` `^2.10` in `require-dev` with shared `boost.json` (`guidelines: false`, `mcp: true`), skills under `.github/skills`, and `docs/agents/laravel-boost.md` linked from `AGENTS.md`. Production installs stay `--no-dev`.

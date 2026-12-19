@@ -8,15 +8,15 @@ use App\Models\Organisation;
 use App\Models\OrganisationMembership;
 
 /**
- * Admin REST API `/api/v1/organizations` (#180): refusals first, then the list, show and create.
+ * Admin REST API `/api/v1/organisations` (#180): refusals first, then the list, show and create.
  */
 it('refuses every organisations endpoint without a key, and creates nothing', function (): void {
     $organisation = Organisation::factory()->create(['slug' => 'no-key-org']);
 
     foreach ([
-        fn () => $this->getJson('/api/v1/organizations'),
-        fn () => $this->getJson('/api/v1/organizations/'.$organisation->id),
-        fn () => $this->postJson('/api/v1/organizations', ['name' => 'Smuggled']),
+        fn () => $this->getJson('/api/v1/organisations'),
+        fn () => $this->getJson('/api/v1/organisations/'.$organisation->id),
+        fn () => $this->postJson('/api/v1/organisations', ['name' => 'Smuggled']),
     ] as $call) {
         $call()
             ->assertUnauthorized()
@@ -29,13 +29,13 @@ it('refuses every organisations endpoint without a key, and creates nothing', fu
 it('refuses a read key on the organisations create endpoint, and creates nothing', function (): void {
     ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganisationsRead->value]);
 
-    $this->withToken($plain)->postJson('/api/v1/organizations', ['name' => 'Read only org'])
+    $this->withToken($plain)->postJson('/api/v1/organisations', ['name' => 'Read only org'])
         ->assertForbidden()
-        ->assertHeader('WWW-Authenticate', 'Bearer error="insufficient_scope", scope="organizations:write"')
+        ->assertHeader('WWW-Authenticate', 'Bearer error="insufficient_scope", scope="organisations:write"')
         ->assertExactJson([
             'message' => 'API key is missing the required scope.',
             'error' => 'insufficient_scope',
-            'scope' => 'organizations:write',
+            'scope' => 'organisations:write',
         ]);
 
     expect(Organisation::query()->where('name', 'Read only org')->count())->toBe(0);
@@ -45,20 +45,20 @@ it('refuses a key scoped to another resource on the organisations read endpoints
     ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::UsersWrite->value, ApiKeyScopeEnum::ApplicationsWrite->value]);
     $organisation = Organisation::factory()->create(['slug' => 'wrong-scope-org']);
 
-    $this->withToken($plain)->getJson('/api/v1/organizations')
+    $this->withToken($plain)->getJson('/api/v1/organisations')
         ->assertForbidden()
-        ->assertJsonPath('scope', 'organizations:read');
+        ->assertJsonPath('scope', 'organisations:read');
 
-    $this->withToken($plain)->getJson('/api/v1/organizations/'.$organisation->id)
+    $this->withToken($plain)->getJson('/api/v1/organisations/'.$organisation->id)
         ->assertForbidden()
-        ->assertJsonPath('scope', 'organizations:read');
+        ->assertJsonPath('scope', 'organisations:read');
 });
 
 it('refuses a malformed organisation create payload field by field', function (array $payload, array $invalidFields): void {
     ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganisationsWrite->value]);
     $organisationsBefore = Organisation::query()->count();
 
-    $this->withToken($plain)->postJson('/api/v1/organizations', $payload)
+    $this->withToken($plain)->postJson('/api/v1/organisations', $payload)
         ->assertUnprocessable()
         ->assertJsonValidationErrors($invalidFields);
 
@@ -76,7 +76,7 @@ it('refuses a slug another organisation already holds', function (): void {
     ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganisationsWrite->value]);
     Organisation::factory()->create(['slug' => 'taken-slug']);
 
-    $this->withToken($plain)->postJson('/api/v1/organizations', ['name' => 'Second', 'slug' => 'taken-slug'])
+    $this->withToken($plain)->postJson('/api/v1/organisations', ['name' => 'Second', 'slug' => 'taken-slug'])
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['slug']);
 
@@ -86,7 +86,7 @@ it('refuses a slug another organisation already holds', function (): void {
 it('answers 404 for an organisation slug that does not exist', function (): void {
     ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganisationsRead->value]);
 
-    $this->withToken($plain)->getJson('/api/v1/organizations/no-such-organisation')->assertNotFound();
+    $this->withToken($plain)->getJson('/api/v1/organisations/no-such-organisation')->assertNotFound();
 });
 
 it('lists organisations alphabetically with the documented resource shape', function (): void {
@@ -94,7 +94,7 @@ it('lists organisations alphabetically with the documented resource shape', func
     Organisation::factory()->create(['name' => 'Zulu Industries', 'slug' => 'zulu']);
     $first = Organisation::factory()->create(['name' => 'Acme Corp', 'slug' => 'acme']);
 
-    $this->withToken($plain)->getJson('/api/v1/organizations')
+    $this->withToken($plain)->getJson('/api/v1/organisations')
         ->assertOk()
         ->assertJsonCount(2, 'data')
         ->assertJsonPath('data.0.id', $first->getKey())
@@ -110,22 +110,22 @@ it('searches the organisations list by name and by slug', function (): void {
     Organisation::factory()->create(['name' => 'Southwind Freight', 'slug' => 'southwind']);
     Organisation::factory()->create(['name' => 'Unrelated', 'slug' => 'other-co']);
 
-    $this->withToken($plain)->getJson('/api/v1/organizations?search=Northwind')
+    $this->withToken($plain)->getJson('/api/v1/organisations?search=Northwind')
         ->assertOk()
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.slug', 'northwind');
 
-    $this->withToken($plain)->getJson('/api/v1/organizations?search=wind')
+    $this->withToken($plain)->getJson('/api/v1/organisations?search=wind')
         ->assertOk()
         ->assertJsonCount(2, 'data');
 
-    $this->withToken($plain)->getJson('/api/v1/organizations?search=other-co')
+    $this->withToken($plain)->getJson('/api/v1/organisations?search=other-co')
         ->assertOk()
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.name', 'Unrelated');
 
     // A blank search is not a filter.
-    $this->withToken($plain)->getJson('/api/v1/organizations?search=%20')
+    $this->withToken($plain)->getJson('/api/v1/organisations?search=%20')
         ->assertOk()
         ->assertJsonCount(3, 'data');
 });
@@ -135,7 +135,7 @@ it('clamps the organisations per_page to the configured maximum', function (): v
     config(['api.max_per_page' => 2]);
     Organisation::factory()->count(3)->create();
 
-    $this->withToken($plain)->getJson('/api/v1/organizations?per_page=99')
+    $this->withToken($plain)->getJson('/api/v1/organisations?per_page=99')
         ->assertOk()
         ->assertJsonPath('meta.per_page', 2)
         ->assertJsonCount(2, 'data');
@@ -145,16 +145,16 @@ it('shows one organisation', function (): void {
     ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganisationsRead->value]);
     $organisation = Organisation::factory()->create(['name' => 'Shown Corp', 'slug' => 'shown-corp']);
 
-    $this->withToken($plain)->getJson('/api/v1/organizations/'.$organisation->id)
+    $this->withToken($plain)->getJson('/api/v1/organisations/'.$organisation->id)
         ->assertOk()
         ->assertJsonPath('data.id', $organisation->getKey())
         ->assertJsonPath('data.name', 'Shown Corp')
         ->assertJsonPath('data.slug', 'shown-corp');
 
-    $this->withToken($plain)->getJson('/api/v1/organizations/shown-corp')->assertNotFound();
+    $this->withToken($plain)->getJson('/api/v1/organisations/shown-corp')->assertNotFound();
 
     $organisation->update(['slug' => 'renamed-corp']);
-    $this->withToken($plain)->getJson('/api/v1/organizations/'.$organisation->id)
+    $this->withToken($plain)->getJson('/api/v1/organisations/'.$organisation->id)
         ->assertJsonPath('data.slug', 'renamed-corp');
 });
 
@@ -162,7 +162,7 @@ it('creates an organisation and makes the key owner its first owner', function (
     ['plain' => $plain, 'admin' => $admin] = adminApiKey([ApiKeyScopeEnum::OrganisationsWrite->value]);
 
     $this->withToken($plain)
-        ->postJson('/api/v1/organizations', ['name' => 'Created Corp', 'slug' => 'created-corp'])
+        ->postJson('/api/v1/organisations', ['name' => 'Created Corp', 'slug' => 'created-corp'])
         ->assertCreated()
         ->assertJsonPath('data.name', 'Created Corp')
         ->assertJsonPath('data.slug', 'created-corp');
@@ -181,7 +181,7 @@ it('derives the slug from the name when none is given', function (): void {
     ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganisationsWrite->value]);
 
     $this->withToken($plain)
-        ->postJson('/api/v1/organizations', ['name' => 'Ada & Co Limited'])
+        ->postJson('/api/v1/organisations', ['name' => 'Ada & Co Limited'])
         ->assertCreated()
         ->assertJsonPath('data.slug', 'ada-co-limited');
 });
@@ -190,8 +190,8 @@ it('lets an organisations write key read as well', function (): void {
     ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganisationsWrite->value]);
     $organisation = Organisation::factory()->create(['slug' => 'readable']);
 
-    $this->withToken($plain)->getJson('/api/v1/organizations')->assertOk();
-    $this->withToken($plain)->getJson('/api/v1/organizations/'.$organisation->id)->assertOk();
+    $this->withToken($plain)->getJson('/api/v1/organisations')->assertOk();
+    $this->withToken($plain)->getJson('/api/v1/organisations/'.$organisation->id)->assertOk();
 });
 
 /*
@@ -208,11 +208,11 @@ it('reports whether an organisation requires MFA', function (): void {
         'is_mfa_required' => true,
     ]);
 
-    $this->withToken($plain)->getJson('/api/v1/organizations/'.$organisation->id)
+    $this->withToken($plain)->getJson('/api/v1/organisations/'.$organisation->id)
         ->assertOk()
         ->assertJsonPath('data.is_mfa_required', true);
 
-    $this->withToken($plain)->getJson('/api/v1/organizations')
+    $this->withToken($plain)->getJson('/api/v1/organisations')
         ->assertOk()
         ->assertJsonPath('data.0.is_mfa_required', true);
 });

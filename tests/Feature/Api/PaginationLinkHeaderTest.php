@@ -31,11 +31,11 @@ it('links the organisations and applications pages', function (): void {
     ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganisationsRead->value, ApiKeyScopeEnum::ApplicationsRead->value]);
     Organisation::factory()->count(2)->create();
 
-    $this->withToken($plain)->getJson('/api/v1/organizations?per_page=1')
+    $this->withToken($plain)->getJson('/api/v1/organisations?per_page=1')
         ->assertOk()
-        ->assertHeader('Link', '<https://id.example.test/api/v1/organizations?per_page=1&page=1>; rel="first", '
-            .'<https://id.example.test/api/v1/organizations?per_page=1&page=2>; rel="next", '
-            .'<https://id.example.test/api/v1/organizations?per_page=1&page=2>; rel="last"');
+        ->assertHeader('Link', '<https://id.example.test/api/v1/organisations?per_page=1&page=1>; rel="first", '
+            .'<https://id.example.test/api/v1/organisations?per_page=1&page=2>; rel="next", '
+            .'<https://id.example.test/api/v1/organisations?per_page=1&page=2>; rel="last"');
     $this->withToken($plain)->getJson('/api/v1/applications')
         ->assertOk()
         ->assertHeader('Link', '<https://id.example.test/api/v1/applications?page=1>; rel="first", <https://id.example.test/api/v1/applications?page=1>; rel="last"');

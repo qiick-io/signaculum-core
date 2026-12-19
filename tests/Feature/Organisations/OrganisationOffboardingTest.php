@@ -216,7 +216,7 @@ test('deleting an organisation revokes its members oauth grants and fans out bac
     Queue::assertNotPushed(EndOrganisationMemberOidcSessionsJob::class, fn (EndOrganisationMemberOidcSessionsJob $job): bool => $job->userId === $outsider->getKey());
 });
 
-// The same integration surface as removing one member: organization.membership_changed with
+// The same integration surface as removing one member: organisation.membership_changed with
 // action `removed`, once per member.
 test('deleting an organisation sends a membership removed webhook for every member', function () {
     ['organisation' => $organisation, 'owner' => $owner, 'member' => $member] = offboardingOrganisation();
@@ -232,7 +232,7 @@ test('deleting an organisation sends a membership removed webhook for every memb
     expect($bodies)->toHaveCount(2);
 
     foreach ([$owner, $member] as $removedUser) {
-        expect($bodies->contains(fn (array $data): bool => $data['organization_id'] === $organisation->getKey()
+        expect($bodies->contains(fn (array $data): bool => $data['organisation_id'] === $organisation->getKey()
             && $data['user_id'] === $removedUser->subject
             && $data['action'] === 'removed'))->toBeTrue();
     }

@@ -21,8 +21,8 @@ return [
     ],
 
     'invitation' => [
-        'subject' => 'You are invited to {{organization_name}}',
-        'body' => "You have been invited to join the organisation {{organization_name}} on {{app_name}}.\n\nThis link expires. If you did not expect this email, you can ignore it.",
+        'subject' => 'You are invited to {{organisation_name}}',
+        'body' => "You have been invited to join the organisation {{organisation_name}} on {{app_name}}.\n\nThis link expires. If you did not expect this email, you can ignore it.",
         'action_label' => 'Accept invitation',
     ],
 

@@ -17,7 +17,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * Attach a user to an organisation with the given roles.
  *
- * Side effects: queues `organization.membership_changed` webhooks when subscribed. When the
+ * Side effects: queues `organisation.membership_changed` webhooks when subscribed. When the
  * organisation already requires MFA, also revokes that user's OAuth grants and queues
  * back-channel logout so a pre-membership token cannot keep refreshing without a step-up (#163).
  * Joining an organisation without MFA changes nothing about tokens.
@@ -84,8 +84,8 @@ final class AddOrganisationMemberAction
             ->log('Organisation member added');
 
         $this->webhookDispatcher->dispatch(WebhookEventEnum::OrganisationMembershipChanged, [
-            'organization_id' => $organisation->getKey(),
-            'organization_slug' => $organisation->slug,
+            'organisation_id' => $organisation->getKey(),
+            'organisation_slug' => $organisation->slug,
             'user_id' => $user->subject,
             'action' => 'added',
             'roles' => $roles,
