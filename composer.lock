@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "a6d56f3c2fd4e8f3790468bbce3ac958",
+    "content-hash": "43b37329f38d60a78e1c7d3e2b234a20",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -879,16 +879,16 @@
         },
         {
             "name": "firebase/php-jwt",
-            "version": "v7.3.0",
+            "version": "v7.3.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/googleapis/php-jwt.git",
-                "reference": "80013d089d8de1b69c8cf4b495d44c11738d8ef3"
+                "reference": "3fa0862d301f0a84395ae359332315206ae64bf3"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/googleapis/php-jwt/zipball/80013d089d8de1b69c8cf4b495d44c11738d8ef3",
-                "reference": "80013d089d8de1b69c8cf4b495d44c11738d8ef3",
+                "url": "https://api.github.com/repos/googleapis/php-jwt/zipball/3fa0862d301f0a84395ae359332315206ae64bf3",
+                "reference": "3fa0862d301f0a84395ae359332315206ae64bf3",
                 "shasum": ""
             },
             "require": {
@@ -947,9 +947,10 @@
             ],
             "support": {
                 "issues": "https://github.com/googleapis/php-jwt/issues",
-                "source": "https://github.com/googleapis/php-jwt/tree/v7.3.0"
+                "source": "https://github.com/googleapis/php-jwt/tree/v7.3.1"
             },
-            "time": "2026-12-09T00:57:42+00:00"
+            "time": "2026-12-16T02:48:32+00:00",
+            "published-time": "2026-12-16T02:57:56+00:00"
         },
         {
             "name": "fruitcake/php-cors",
@@ -1294,20 +1295,21 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-21T03:48:02+00:00"
+            "time": "2026-11-21T03:48:02+00:00",
+            "published-time": "2026-11-21T03:48:27+00:00"
         },
         {
             "name": "guzzlehttp/psr7",
-            "version": "3.6.2",
+            "version": "3.7.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/guzzle/psr7.git",
-                "reference": "508025c8526a1b38b6a00e2323e574aeab168e48"
+                "reference": "97cc897a292daba6e5d89d864d9012edb8d2d2f4"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/guzzle/psr7/zipball/508025c8526a1b38b6a00e2323e574aeab168e48",
-                "reference": "508025c8526a1b38b6a00e2323e574aeab168e48",
+                "url": "https://api.github.com/repos/guzzle/psr7/zipball/97cc897a292daba6e5d89d864d9012edb8d2d2f4",
+                "reference": "97cc897a292daba6e5d89d864d9012edb8d2d2f4",
                 "shasum": ""
             },
             "require": {
@@ -1399,7 +1401,7 @@
             ],
             "support": {
                 "issues": "https://github.com/guzzle/psr7/issues",
-                "source": "https://github.com/guzzle/psr7/tree/3.6.2"
+                "source": "https://github.com/guzzle/psr7/tree/3.7.0"
             },
             "funding": [
                 {
@@ -1415,8 +1417,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-15T23:17:36+00:00",
-            "published-time": "2026-12-15T23:18:28+00:00"
+            "time": "2026-12-17T02:59:12+00:00",
+            "published-time": "2026-12-17T02:59:37+00:00"
         },
         {
             "name": "guzzlehttp/uri-template",
@@ -2001,7 +2003,8 @@
                 "issues": "https://github.com/laravel/mcp/issues",
                 "source": "https://github.com/laravel/mcp"
             },
-            "time": "2026-12-10T16:54:13+00:00"
+            "time": "2026-12-10T16:54:13+00:00",
+            "published-time": "2026-12-10T17:37:10+00:00"
         },
         {
             "name": "laravel/passkeys",
@@ -3104,7 +3107,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-11-28T14:19:41+00:00"
+            "time": "2026-11-28T14:19:41+00:00",
+            "published-time": "2026-11-28T14:27:14+00:00"
         },
         {
             "name": "league/uri-interfaces",
@@ -3188,7 +3192,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-11-28T14:18:10+00:00"
+            "time": "2026-11-28T14:18:10+00:00",
+            "published-time": "2026-11-28T14:27:18+00:00"
         },
         {
             "name": "monolog/monolog",
@@ -3770,7 +3775,8 @@
                 "issues": "https://github.com/paragonie/constant_time_encoding/issues",
                 "source": "https://github.com/paragonie/constant_time_encoding"
             },
-            "time": "2026-11-18T13:55:22+00:00"
+            "time": "2026-11-18T13:55:22+00:00",
+            "published-time": "2026-11-18T13:55:46+00:00"
         },
         {
             "name": "paragonie/random_compat",
@@ -4271,7 +4277,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-20T07:41:04+00:00"
+            "time": "2026-11-20T07:41:04+00:00",
+            "published-time": "2026-11-20T07:46:17+00:00"
         },
         {
             "name": "phpstan/phpdoc-parser",
@@ -4587,7 +4594,8 @@
             "support": {
                 "source": "https://github.com/php-fig/http-client"
             },
-            "time": "2023-09-23T14:17:50+00:00"
+            "time": "2023-09-23T14:17:50+00:00",
+            "published-time": "2023-09-23T14:18:12+00:00"
         },
         {
             "name": "psr/http-factory",
@@ -4642,7 +4650,8 @@
             "support": {
                 "source": "https://github.com/php-fig/http-factory"
             },
-            "time": "2024-04-15T12:06:14+00:00"
+            "time": "2024-04-15T12:06:14+00:00",
+            "published-time": "2024-05-10T07:32:19+00:00"
         },
         {
             "name": "psr/http-message",
@@ -4695,7 +4704,8 @@
             "support": {
                 "source": "https://github.com/php-fig/http-message/tree/2.0"
             },
-            "time": "2023-04-04T09:54:51+00:00"
+            "time": "2023-04-04T09:54:51+00:00",
+            "published-time": "2023-04-04T09:55:35+00:00"
         },
         {
             "name": "psr/http-server-handler",
@@ -4993,16 +5003,16 @@
         },
         {
             "name": "qiick/laravel-access",
-            "version": "v1.0.0-rc.1",
+            "version": "v1.0.0-rc.4",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-access.git",
-                "reference": "c4c2d13880879500444b80ae65b7e656e2007158"
+                "reference": "3a4d35c9b2ce14065c24b5b9c473f8bde59f8bcb"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-access/zipball/c4c2d13880879500444b80ae65b7e656e2007158",
-                "reference": "c4c2d13880879500444b80ae65b7e656e2007158",
+                "url": "https://api.github.com/repos/qiick-io/laravel-access/zipball/3a4d35c9b2ce14065c24b5b9c473f8bde59f8bcb",
+                "reference": "3a4d35c9b2ce14065c24b5b9c473f8bde59f8bcb",
                 "shasum": ""
             },
             "require": {
@@ -5062,20 +5072,21 @@
                 "issues": "https://github.com/qiick-io/laravel-access/issues",
                 "source": "https://github.com/qiick-io/laravel-access"
             },
-            "time": "2026-12-13T19:07:06+00:00"
+            "time": "2026-12-17T12:50:30+00:00",
+            "published-time": "2026-12-17T12:50:38+00:00"
         },
         {
             "name": "qiick/laravel-api-keys",
-            "version": "v1.0.0-rc.1",
+            "version": "v1.0.0-rc.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-api-keys.git",
-                "reference": "399b51d1850d6825e2f0fe98b18d9b618bd1d1bd"
+                "reference": "29f1e23f7c7c59c3e0c392859b04e23734bf4e67"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-api-keys/zipball/399b51d1850d6825e2f0fe98b18d9b618bd1d1bd",
-                "reference": "399b51d1850d6825e2f0fe98b18d9b618bd1d1bd",
+                "url": "https://api.github.com/repos/qiick-io/laravel-api-keys/zipball/29f1e23f7c7c59c3e0c392859b04e23734bf4e67",
+                "reference": "29f1e23f7c7c59c3e0c392859b04e23734bf4e67",
                 "shasum": ""
             },
             "require": {
@@ -5136,20 +5147,21 @@
                 "issues": "https://github.com/qiick-io/laravel-api-keys/issues",
                 "source": "https://github.com/qiick-io/laravel-api-keys"
             },
-            "time": "2026-12-13T21:33:56+00:00"
+            "time": "2026-12-17T14:32:46+00:00",
+            "published-time": "2026-12-17T14:33:39+00:00"
         },
         {
             "name": "qiick/laravel-audit",
-            "version": "v1.0.0-rc.1",
+            "version": "v1.0.0-rc.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-audit.git",
-                "reference": "ad42f005e8fc7802ee798b360a253de0e17eba6a"
+                "reference": "09d26d27d23225390ea1267d7a09510465f1b1b1"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-audit/zipball/ad42f005e8fc7802ee798b360a253de0e17eba6a",
-                "reference": "ad42f005e8fc7802ee798b360a253de0e17eba6a",
+                "url": "https://api.github.com/repos/qiick-io/laravel-audit/zipball/09d26d27d23225390ea1267d7a09510465f1b1b1",
+                "reference": "09d26d27d23225390ea1267d7a09510465f1b1b1",
                 "shasum": ""
             },
             "require": {
@@ -5214,20 +5226,21 @@
                 "issues": "https://github.com/qiick-io/laravel-audit/issues",
                 "source": "https://github.com/qiick-io/laravel-audit"
             },
-            "time": "2026-12-13T18:47:52+00:00"
+            "time": "2026-12-17T14:33:56+00:00",
+            "published-time": "2026-12-17T14:34:04+00:00"
         },
         {
             "name": "qiick/laravel-http-basics",
-            "version": "v1.0.0-rc.1",
+            "version": "v1.0.0-rc.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-http-basics.git",
-                "reference": "819a35eaa9f44f14e2b8dddffdb38222d624ed74"
+                "reference": "e7fd5bc40e2ff929323ebd3658051c1b14c37a61"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-http-basics/zipball/819a35eaa9f44f14e2b8dddffdb38222d624ed74",
-                "reference": "819a35eaa9f44f14e2b8dddffdb38222d624ed74",
+                "url": "https://api.github.com/repos/qiick-io/laravel-http-basics/zipball/e7fd5bc40e2ff929323ebd3658051c1b14c37a61",
+                "reference": "e7fd5bc40e2ff929323ebd3658051c1b14c37a61",
                 "shasum": ""
             },
             "require": {
@@ -5298,20 +5311,21 @@
                 "issues": "https://github.com/qiick-io/laravel-http-basics/issues",
                 "source": "https://github.com/qiick-io/laravel-http-basics"
             },
-            "time": "2026-12-14T12:01:44+00:00"
+            "time": "2026-12-17T14:03:44+00:00",
+            "published-time": "2026-12-17T14:05:59+00:00"
         },
         {
             "name": "qiick/laravel-mcp-oauth",
-            "version": "v1.0.0-rc.1",
+            "version": "v1.0.0-rc.4",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-mcp-oauth.git",
-                "reference": "b1ab4c9333f0fbab271d8d1478d2e284bf840c92"
+                "reference": "b760ec61e8d4db0b3441d20d710b785b3a389470"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-mcp-oauth/zipball/b1ab4c9333f0fbab271d8d1478d2e284bf840c92",
-                "reference": "b1ab4c9333f0fbab271d8d1478d2e284bf840c92",
+                "url": "https://api.github.com/repos/qiick-io/laravel-mcp-oauth/zipball/b760ec61e8d4db0b3441d20d710b785b3a389470",
+                "reference": "b760ec61e8d4db0b3441d20d710b785b3a389470",
                 "shasum": ""
             },
             "require": {
@@ -5379,25 +5393,26 @@
                 "issues": "https://github.com/qiick-io/laravel-mcp-oauth/issues",
                 "source": "https://github.com/qiick-io/laravel-mcp-oauth"
             },
-            "time": "2026-12-14T16:14:07+00:00"
+            "time": "2026-12-17T14:53:27+00:00",
+            "published-time": "2026-12-17T14:53:34+00:00"
         },
         {
             "name": "qiick/laravel-oidc",
-            "version": "v1.0.0-rc.2",
+            "version": "v1.0.0-rc.3",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-oidc.git",
-                "reference": "3a5bc3c6653b39e0ad36b01b2c8fcf0515cbb504"
+                "reference": "88fe046aede5d21cb82814616d16622bed070ae9"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-oidc/zipball/3a5bc3c6653b39e0ad36b01b2c8fcf0515cbb504",
-                "reference": "3a5bc3c6653b39e0ad36b01b2c8fcf0515cbb504",
+                "url": "https://api.github.com/repos/qiick-io/laravel-oidc/zipball/88fe046aede5d21cb82814616d16622bed070ae9",
+                "reference": "88fe046aede5d21cb82814616d16622bed070ae9",
                 "shasum": ""
             },
             "require": {
                 "firebase/php-jwt": "^7.3.0",
-                "guzzlehttp/guzzle": "^7.17.4 || ^8.6.4",
+                "guzzlehttp/guzzle": "^7.19.1 || ^8.8.1",
                 "illuminate/auth": "^12.0 || ^13.0",
                 "illuminate/cache": "^12.0 || ^13.0",
                 "illuminate/config": "^12.0 || ^13.0",
@@ -5460,27 +5475,28 @@
                 "issues": "https://github.com/qiick-io/laravel-oidc/issues",
                 "source": "https://github.com/qiick-io/laravel-oidc"
             },
-            "time": "2026-12-15T00:50:10+00:00"
+            "time": "2026-12-17T13:59:16+00:00",
+            "published-time": "2026-12-17T13:59:24+00:00"
         },
         {
             "name": "qiick/laravel-outbound",
-            "version": "1.0.0-rc.1",
+            "version": "1.0.0-rc.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-outbound.git",
-                "reference": "3b0f3caa72678a06b510050ab435341fae725f84"
+                "reference": "8a2ade36ae43044e94799ebe8c1ec02ce6545b23"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-outbound/zipball/3b0f3caa72678a06b510050ab435341fae725f84",
-                "reference": "3b0f3caa72678a06b510050ab435341fae725f84",
+                "url": "https://api.github.com/repos/qiick-io/laravel-outbound/zipball/8a2ade36ae43044e94799ebe8c1ec02ce6545b23",
+                "reference": "8a2ade36ae43044e94799ebe8c1ec02ce6545b23",
                 "shasum": ""
             },
             "require": {
                 "ext-curl": "*",
                 "ext-intl": "*",
                 "ext-mbstring": "*",
-                "guzzlehttp/guzzle": "^7.17.4 || ^8.6.4",
+                "guzzlehttp/guzzle": "^7.19.1 || ^8.8.1",
                 "illuminate/contracts": "^12.71.0 || ^13.40.0",
                 "illuminate/database": "^12.71.0 || ^13.40.0",
                 "illuminate/http": "^12.71.0 || ^13.40.0",
@@ -5544,20 +5560,21 @@
                 "issues": "https://github.com/qiick-io/laravel-outbound/issues",
                 "source": "https://github.com/qiick-io/laravel-outbound"
             },
-            "time": "2026-12-13T21:44:13+00:00"
+            "time": "2026-12-17T13:54:22+00:00",
+            "published-time": "2026-12-17T13:54:30+00:00"
         },
         {
             "name": "qiick/laravel-settings",
-            "version": "v1.0.0-rc.1",
+            "version": "v1.0.0-rc.3",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-settings.git",
-                "reference": "834a0ef844b7dfe8c5ce8611706232d083342c54"
+                "reference": "9d47d55215627d51804ed36934d9fc0e6dc19031"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-settings/zipball/834a0ef844b7dfe8c5ce8611706232d083342c54",
-                "reference": "834a0ef844b7dfe8c5ce8611706232d083342c54",
+                "url": "https://api.github.com/repos/qiick-io/laravel-settings/zipball/9d47d55215627d51804ed36934d9fc0e6dc19031",
+                "reference": "9d47d55215627d51804ed36934d9fc0e6dc19031",
                 "shasum": ""
             },
             "require": {
@@ -5612,7 +5629,8 @@
                 "issues": "https://github.com/qiick-io/laravel-settings/issues",
                 "source": "https://github.com/qiick-io/laravel-settings"
             },
-            "time": "2026-12-14T12:51:15+00:00"
+            "time": "2026-12-17T14:08:40+00:00",
+            "published-time": "2026-12-17T14:08:48+00:00"
         },
         {
             "name": "ramsey/collection",
@@ -7356,7 +7374,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-04-10T16:19:22+00:00"
+            "time": "2026-04-10T16:19:22+00:00",
+            "published-time": "2026-04-26T14:44:50+00:00"
         },
         {
             "name": "symfony/polyfill-deepclone",
@@ -7869,7 +7888,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-09-25T15:50:05+00:00"
+            "time": "2026-09-25T15:50:05+00:00",
+            "published-time": "2026-09-30T10:23:35+00:00"
         },
         {
             "name": "symfony/polyfill-php81",
@@ -8029,7 +8049,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-09-25T15:50:05+00:00"
+            "time": "2026-09-25T15:50:05+00:00",
+            "published-time": "2026-09-30T10:23:32+00:00"
         },
         {
             "name": "symfony/polyfill-php84",
@@ -8356,16 +8377,16 @@
         },
         {
             "name": "symfony/process",
-            "version": "v8.2.1",
+            "version": "v8.2.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/process.git",
-                "reference": "34dfb1675eb910775c77fed852e9d7195e95ea50"
+                "reference": "c21d3df8c98c303cfe0dc215979fd79a5ebda99d"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/process/zipball/34dfb1675eb910775c77fed852e9d7195e95ea50",
-                "reference": "34dfb1675eb910775c77fed852e9d7195e95ea50",
+                "url": "https://api.github.com/repos/symfony/process/zipball/c21d3df8c98c303cfe0dc215979fd79a5ebda99d",
+                "reference": "c21d3df8c98c303cfe0dc215979fd79a5ebda99d",
                 "shasum": ""
             },
             "require": {
@@ -8404,7 +8425,7 @@
             "description": "Executes commands in sub-processes",
             "homepage": "https://symfony.com",
             "support": {
-                "source": "https://github.com/symfony/process/tree/v8.2.1"
+                "source": "https://github.com/symfony/process/tree/v8.2.2"
             },
             "funding": [
                 {
@@ -8424,7 +8445,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-08T09:44:47+00:00"
+            "time": "2026-12-15T16:58:10+00:00",
+            "published-time": "2026-12-16T08:39:58+00:00"
         },
         {
             "name": "symfony/property-access",
@@ -9507,16 +9529,16 @@
         },
         {
             "name": "symfony/yaml",
-            "version": "v8.2.1",
+            "version": "v8.2.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/yaml.git",
-                "reference": "2b59d67f959434da4d8bccd575d0d8eab5ffa74c"
+                "reference": "0125834befd5ec35e087c7b4df9d4181a4837149"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/yaml/zipball/2b59d67f959434da4d8bccd575d0d8eab5ffa74c",
-                "reference": "2b59d67f959434da4d8bccd575d0d8eab5ffa74c",
+                "url": "https://api.github.com/repos/symfony/yaml/zipball/0125834befd5ec35e087c7b4df9d4181a4837149",
+                "reference": "0125834befd5ec35e087c7b4df9d4181a4837149",
                 "shasum": ""
             },
             "require": {
@@ -9560,7 +9582,7 @@
             "description": "Loads and dumps YAML files",
             "homepage": "https://symfony.com",
             "support": {
-                "source": "https://github.com/symfony/yaml/tree/v8.2.1"
+                "source": "https://github.com/symfony/yaml/tree/v8.2.2"
             },
             "funding": [
                 {
@@ -9580,7 +9602,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-10T11:05:09+00:00"
+            "time": "2026-12-16T07:52:44+00:00",
+            "published-time": "2026-12-16T08:39:52+00:00"
         },
         {
             "name": "tijsverkoyen/css-to-inline-styles",

@@ -77,6 +77,8 @@ The current `develop` schema upgrades in place. The migration widens webhook sig
 
 After re-encrypting settings or re-sealing audit rows, rollback to the old code requires the pre-upgrade database backup and its matching key configuration. Record the cutover time with that backup so any writes made after the cutover can be accounted for before a restore.
 
+From `1.0.0-rc.1` packages, run `composer install` and `php artisan signaculum:upgrade --force`; the later release candidates add no schema or configuration change for Signaculum. Guzzle moves to 8.8.1 or later 7.19.1+. Users with confirmed TOTP can recover a lost passkey with one saved recovery code, and strong step-up now checks every linked SSO account.
+
 #### Laravel Cloud variables to remove
 
 Use the [Laravel Cloud checklist](./runbooks/deploy.md#laravel-cloud-variables-to-remove) before installing the release candidates.
