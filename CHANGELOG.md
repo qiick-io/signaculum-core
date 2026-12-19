@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **qiick packages at the 17 December release candidates.** Access `1.0.0-rc.4`, OIDC `rc.3`, API Keys `rc.2`, MCP OAuth `rc.4`, Outbound `rc.2`, Audit `rc.2`, Settings `rc.3` and HTTP Basics `rc.2`, with Guzzle already at 8.8.1, which meets the new 7.19.1 floor (PKSA-m2sm-vwsc-j9wy). Signaculum does not enable Access step-up (`access.step_up`), so the rc.3 linked-account checks and the rc.4 recovery-code path for lost passkeys do not apply to it. Its personal-data export does not read the Settings, HTTP Basics or Audit exporters, so the export shape is unchanged. See the [upgrade notes](docs/upgrade.md#qiick-package-release-candidates).
 - **Passkeys security section** (Team Leader item). Account → Security uses `@qiick/manage-passkeys`: one-line empty state, list with confirmed delete, always-visible name + Add passkey. Thin Fortify wrapper keeps the `passkeys` scroll target. WebAuthn options, user verification and step-up unchanged. See ADR 0013.
 
 - **OIDC assurance and front-channel logout.** Email-code sign-in uses single-factor assurance and reserves `otp` for Fortify TOTP and recovery codes. Passkey sign-in with user verification satisfies `urn:qiick:loa:mfa`. The published `acr` vocabulary is additive. New applications include `iss` and `sid` in front-channel logout by default. See the [upgrade notes](docs/upgrade.md#oidc-assurance-and-front-channel-logout).

@@ -77,6 +77,8 @@ The current `develop` schema upgrades in place. The migration widens webhook sig
 
 After re-encrypting settings or re-sealing audit rows, rollback to the old code requires the pre-upgrade database backup and its matching key configuration. Record the cutover time with that backup so any writes made after the cutover can be accounted for before a restore.
 
+From `1.0.0-rc.1` packages, run `composer install` and `php artisan signaculum:upgrade --force`; the later release candidates add no schema or configuration change for Signaculum. Guzzle must be 7.19.1 or 8.8.1 or later. Signaculum does not enable `access.step_up`, so the Access rc.3 and rc.4 step-up and recovery-code changes have no effect on it.
+
 #### Laravel Cloud variables to remove
 
 Use the [Laravel Cloud checklist](./runbooks/deploy.md#laravel-cloud-variables-to-remove) before installing the release candidates.
