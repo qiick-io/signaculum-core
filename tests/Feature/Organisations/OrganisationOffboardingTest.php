@@ -233,6 +233,7 @@ test('deleting an organisation sends a membership removed webhook for every memb
 
     foreach ([$owner, $member] as $removedUser) {
         expect($bodies->contains(fn (array $data): bool => $data['organisation_id'] === $organisation->getKey()
+            && $data['organisation_slug'] === $organisation->slug
             && $data['user_id'] === $removedUser->subject
             && $data['action'] === 'removed'))->toBeTrue();
     }
