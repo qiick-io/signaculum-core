@@ -49,6 +49,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Transactional mail shows a public PNG logo** (#458). After a database reset the markdown header showed only the app name, so Gmail, Apple Mail and Outlook had no mark. The header now uses an uploaded PNG or JPEG when that file is still on disk, and otherwise the shipped `apple-touch-icon.png`. SVG and WebP stay in the UI.
+
 - **OIDC step-up login.** A login completed for the current authorization request satisfies `max_age` on the redirect back to that request, including after organisation MFA. Clients sending `prompt=login&max_age=0` can proceed when the redirect crosses a second boundary. A new request with `prompt=login` requires fresh authentication.
 - Forms: adopt `@qiick/use-focus-first-invalid` on long drawers and settings forms so server validation errors scroll into view and receive focus (WCAG 3.3.1; app-ui #459).
 - **A malformed stored API key IP allowlist is now reported.** Signaculum drops a key refused by its IP allowlist before qiick/laravel-api-keys sees it, so the package's diagnostic for a stored `ip_allowlist` that is not valid JSON, is JSON `null` or is not a list never fired. `ApiKey::allowsIp()` now reports that diagnostic itself, in the package’s words, after the response and at most once per key per hour, and still refuses the key at once (`401` `invalid_token`, as for an unknown key).
