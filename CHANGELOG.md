@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`queue:work` stays up through a MySQL restart** (#464). With a database cache or queue, the daemon no longer exits when MySQL drops while it reads the restart key or maintenance state. It keeps the last readable restart signal, waits while maintenance status is unreadable, backs off, and exits after eight failed iterations so the supervisor can replace the process. Schema errors still surface. No migration or configuration change.
+
 ### Changed
 
 - **Breaking: the `organization` spelling is gone from the wire** (audit S10). Admin API paths, key scopes (`organisations:read` / `organisations:write`), the `organisation.membership_changed` webhook event and payload keys, membership `organisation_id`, the `can-manage-organisations` permission and the `{{organisation_name}}` template variable. No alias; see "Organisation spelling on the wire" in `docs/upgrade.md` for the beta database reset.
