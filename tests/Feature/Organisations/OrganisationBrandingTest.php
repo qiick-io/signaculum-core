@@ -151,3 +151,34 @@ test('signed-in pages keep the instance theme while the organisation stays in th
         ->assertInertia(fn ($page) => $page
             ->where('projectAppearance.themeCss.brandPrimary', null));
 });
+
+test('organisation branding rejects an SVG claiming to be a PNG', function () {
+    Storage::fake('local');
+    $owner = brandingOwner();
+    $organisation = brandingOrganisationFor($owner);
+    $fixture = UploadedFile::fake()->createWithContent('logo.png', '<svg xmlns="http://www.w3.org/2000/svg"/>');
+    $upload = new UploadedFile($fixture->getPathname(), 'logo.png', 'image/png', null, true);
+
+    $this->actingAs($owner)
+        ->put(route('organisations.branding.update', $organisation), ['logo' => $upload, 'logo_dark' => $upload])
+        ->assertSessionHasErrors(['logo', 'logo_dark']);
+
+    expect(Storage::disk('local')->allFiles())->toBe([]);
+});
+
+test('legacy organisation SVG logos fall back to instance branding', function () {
+    Storage::fake('local');
+    $path = 'branding/organisations/legacy.svg';
+    Storage::disk('local')->put($path, '<svg xmlns="http://www.w3.org/2000/svg"/>');
+    $organisation = Organisation::factory()->create(['logo_path' => $path, 'logo_dark_path' => $path]);
+
+    expect(app(OrganisationBrandingService::class)->brandingUrls($organisation))
+        ->toBe(['logoUrl' => null, 'logoDarkUrl' => null]);
+
+    $this->get(route('login', ['organisation' => $organisation->id]))
+        ->assertInertia(fn ($page) => $page->where('projectAppearance.logoUrl', null)->where('projectAppearance.logoDarkUrl', null));
+
+    $this->get(route('organisations.branding.show', ['organisation' => $organisation->id, 'asset' => 'logo']))
+        ->assertNotFound();
+    Storage::disk('local')->assertExists($path);
+});

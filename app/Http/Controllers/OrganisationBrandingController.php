@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Actions\UpdateOrganisationBrandingAction;
 use App\Http\Requests\Organisations\UpdateOrganisationBrandingRequest;
 use App\Models\Organisation;
+use App\Rules\BrandingImageRule;
 use App\Services\OrganisationBrandingService;
 use App\Support\InertiaFlashToast;
 use Illuminate\Http\RedirectResponse;
@@ -30,9 +31,12 @@ final class OrganisationBrandingController extends Controller
 
         $path = $organisationBrandingService->absolutePath($organisation, $asset);
 
-        abort_unless(is_string($path), 404);
+        $contentType = BrandingImageRule::contentTypeForPath($path);
+
+        abort_unless(is_string($path) && $contentType !== null, 404);
 
         return Storage::disk('local')->response($path, null, [
+            'Content-Type' => $contentType,
             'Cache-Control' => 'public, max-age=31536000, immutable',
             'X-Content-Type-Options' => 'nosniff',
             'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'; sandbox",

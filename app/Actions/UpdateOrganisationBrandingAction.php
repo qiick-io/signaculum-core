@@ -54,7 +54,7 @@ final class UpdateOrganisationBrandingAction
     private function store(Organisation $organisation, UploadedFile $upload): string
     {
         $directory = 'branding/organisations/'.$organisation->getKey();
-        $path = $upload->storeAs($directory, Str::random(20).'.'.$upload->extension(), 'local');
+        $path = $upload->storeAs($directory, Str::random(20).'.'.strtolower($upload->getClientOriginalExtension()), 'local');
 
         if ($path === false) {
             throw new RuntimeException('The organisation branding file could not be stored.');

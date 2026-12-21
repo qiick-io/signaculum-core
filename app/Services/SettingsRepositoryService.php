@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Enums\ThemePresetEnum;
+use App\Rules\BrandingImageRule;
 use Illuminate\Validation\Rules\Password;
 use Qiick\Access\Enums\PasswordPolicyEnum;
 use Qiick\Access\Passwords\PasswordPolicyService;
@@ -174,7 +175,7 @@ final class SettingsRepositoryService
         $url = static function (string $asset) use ($settings): ?string {
             $path = $settings[self::BRANDING_ASSETS[$asset]];
 
-            if (! is_string($path) || trim($path) === '') {
+            if (! is_string($path) || BrandingImageRule::contentTypeForPath(trim($path)) === null) {
                 return null;
             }
 
