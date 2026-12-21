@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Home: admin-only **instance health** card (#457). Current queue, scheduler, database, cache, disk, version and build. Only a super-admin receives the snapshot. A failed-jobs count that hits the cap shows as `999+`.
+
 - **Laravel Boost fleet standard** (Team Leader item, 2026-12-16). `laravel/boost` `^2.10` in `require-dev` with shared `boost.json` (`guidelines: false`, `mcp: true`), skills under `.github/skills`, and `docs/agents/laravel-boost.md` linked from `AGENTS.md`. Production installs stay `--no-dev`.
 
 - **OAuth client registration and resource indicators.** Operators can enable token-protected RFC 7591 registration and allowlist RFC 8707 resource URLs. A grant without a resource indicator keeps the userinfo audience. Administrators can find dynamically registered clients by credential fingerprint in the applications list and Admin API. See the [upgrade notes](docs/upgrade.md#dynamic-registration-and-resource-indicators).

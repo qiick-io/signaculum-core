@@ -6,6 +6,7 @@ use App\Jobs\SyncLdapUsersJob;
 use App\Models\EmailLoginCode;
 use App\Models\OrganisationInvitation;
 use App\Models\PushedAuthorizationRequest;
+use App\Services\InstanceHealthService;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -56,3 +57,4 @@ Schedule::command('outbound:work-deliveries')->everyMinute()->withoutOverlapping
 
 // Resumable user erasure (#220): retries cases a failed step or a crashed worker left open.
 Schedule::command('signaculum:resume-erasures')->hourly()->withoutOverlapping()->onOneServer();
+Schedule::call(fn () => InstanceHealthService::recordSchedulerHeartbeat())->everyMinute()->name('instance-health:scheduler-heartbeat');
