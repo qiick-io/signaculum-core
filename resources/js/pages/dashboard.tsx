@@ -2,6 +2,8 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import { AppWindow } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { KpiTile } from '@/components/charts/kpi-tile';
+import { InstanceHealthCard } from '@/components/instance-health-card';
+import type { InstanceHealthSnapshot } from '@/components/instance-health-card';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import { PageLayout } from '@/components/layout/page-layout';
 import {
@@ -24,6 +26,7 @@ type HomeProps = {
     connectedApplications: ConnectedApplication[];
     hasTwoFactor: boolean;
     passkeyCount: number;
+    instanceHealth?: InstanceHealthSnapshot | null;
 };
 
 /**
@@ -36,6 +39,7 @@ export default function Dashboard({
     connectedApplications,
     hasTwoFactor,
     passkeyCount,
+    instanceHealth,
 }: HomeProps) {
     const { t } = useTranslation();
     const { locale } = usePage().props;
@@ -132,6 +136,9 @@ export default function Dashboard({
                             ) : null}
                         </CardContent>
                     </Card>
+                    {instanceHealth !== undefined ? (
+                        <InstanceHealthCard health={instanceHealth} />
+                    ) : null}
                 </div>
             </PageLayout>
         </AppLayout>

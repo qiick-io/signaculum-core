@@ -28,6 +28,7 @@
             "types"
         ],
         "resources/js/components/charts/kpi-tile.tsx": ["exports"],
+        "resources/js/components/instance-health-card.tsx": ["types"],
         "resources/js/lib/api-key-scopes.ts": ["exports"],
         "resources/js/lib/filter-bar.ts": ["exports", "types"],
         "resources/js/lib/format.ts": ["exports"],

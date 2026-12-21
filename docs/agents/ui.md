@@ -61,7 +61,7 @@ Open the next level down from a parent row, even when its child list is empty. T
 
 ## Dashboard and long forms
 
-Dashboard widgets follow product needs. Use the shared KPI tile and compact empty panel where applicable. Long forms use the shared unsaved-changes guard.
+Dashboard widgets follow product needs. Use the shared KPI tile and compact empty panel where applicable. Every product also shows the admin-only instance health card last on the overview (app-ui `docs/dashboard.md`). Long forms use the shared unsaved-changes guard.
 
 ## Theme
 
