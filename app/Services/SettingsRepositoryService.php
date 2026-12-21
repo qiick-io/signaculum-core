@@ -199,11 +199,10 @@ final class SettingsRepositoryService
             $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
 
             if (in_array($extension, ['png', 'jpg', 'jpeg'], true) && Storage::disk('local')->exists($path)) {
-                $logoUrl = $this->brandingUrls()['logoUrl'];
-
-                if (is_string($logoUrl) && $logoUrl !== '') {
-                    return $this->publicHttpsUrl($logoUrl);
-                }
+                return $this->publicHttpsUrl(route('branding.show', [
+                    'asset' => 'logo',
+                    'v' => pathinfo($path, PATHINFO_FILENAME),
+                ], false));
             }
         }
 
@@ -211,9 +210,10 @@ final class SettingsRepositoryService
     }
 
     /**
-     * Root a URL or path in the configured public origin and force the HTTPS scheme.
+     * Root a path in the configured public HTTPS origin. Mail clients fetch this URL
+     * with no cookies, so the host must be APP_URL, never the current request host.
      */
-    private function publicHttpsUrl(string $urlOrPath): string
+    private function publicHttpsUrl(string $path): string
     {
         $origin = rtrim((string) config('app.url'), '/');
 
@@ -223,15 +223,7 @@ final class SettingsRepositoryService
             $origin = 'https://'.$origin;
         }
 
-        if (str_starts_with($urlOrPath, 'https://')) {
-            return $urlOrPath;
-        }
-
-        if (str_starts_with($urlOrPath, 'http://')) {
-            return 'https://'.substr($urlOrPath, 7);
-        }
-
-        return $origin.'/'.ltrim($urlOrPath, '/');
+        return $origin.'/'.ltrim($path, '/');
     }
 
     public function reportBugUrl(): ?string
