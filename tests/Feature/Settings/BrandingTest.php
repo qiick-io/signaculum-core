@@ -101,3 +101,65 @@ it('accepts only small images', function () {
         ]))
         ->assertSessionHasErrors(['project_logo', 'public_favicon', 'remove_files.0']);
 });
+
+it('validates branding uploads using the original extension and the file bytes', function (string $filename, string $format) {
+    $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
+    $contents = match ($format) {
+        'png' => UploadedFile::fake()->image('logo.png')->get(),
+        'svgz' => gzencode($svg),
+        default => $svg,
+    };
+    $fixture = UploadedFile::fake()->createWithContent($filename, $contents);
+    $upload = new UploadedFile($fixture->getPathname(), $filename, 'image/png', null, true);
+
+    $this->actingAs(brandingManager())
+        ->put(route('appearance.update'), brandingPayload([
+            'project_logo' => $upload,
+            'project_logo_dark' => $upload,
+            'public_favicon' => $upload,
+        ]))
+        ->assertSessionHasErrors(['project_logo', 'project_logo_dark', 'public_favicon']);
+
+    expect(Storage::disk('local')->allFiles())->toBe([]);
+})->with([
+    'SVG' => ['brand.svg', 'svg'],
+    'SVG with raster name and client MIME' => ['brand.png', 'svg'],
+    'compressed SVG' => ['brand.svgz', 'svgz'],
+    'compressed SVG with raster name and client MIME' => ['brand.png', 'svgz'],
+    'PNG with SVG extension' => ['brand.svg', 'png'],
+    'PNG with mismatched raster extension' => ['brand.jpg', 'png'],
+]);
+
+it('accepts a real ICO favicon and serves it as an icon', function () {
+    $favicon = new UploadedFile(public_path('favicon.ico'), 'favicon.ico', 'application/octet-stream', null, true);
+
+    $this->actingAs(brandingManager())
+        ->put(route('appearance.update'), brandingPayload(['public_favicon' => $favicon]))
+        ->assertRedirect(route('appearance.edit'))
+        ->assertSessionHasNoErrors();
+
+    $this->get(route('branding.show', 'favicon'))->assertOk()
+        ->assertHeader('Content-Type', 'image/x-icon')
+        ->assertHeader('X-Content-Type-Options', 'nosniff');
+});
+
+it('ignores stored SVG branding and leaves the settings available for replacement', function () {
+    $legacyAssets = [
+        'project_logo' => 'branding/legacy.svg',
+        'project_logo_dark' => 'branding/legacy-dark.SVG',
+        'public_favicon' => 'branding/legacy.svgz',
+    ];
+    $settings = app(SettingsRepositoryService::class);
+    $settings->save($legacyAssets);
+
+    foreach ($legacyAssets as $path) {
+        Storage::disk('local')->put($path, '<svg xmlns="http://www.w3.org/2000/svg"/>');
+    }
+
+    expect($settings->brandingUrls())->toBe(['logoUrl' => null, 'logoDarkUrl' => null, 'faviconUrl' => null]);
+    expect(array_intersect_key($settings->all(), $legacyAssets))->toEqual($legacyAssets);
+
+    foreach (array_keys(SettingsRepositoryService::BRANDING_ASSETS) as $asset) {
+        $this->get(route('branding.show', $asset))->assertNotFound();
+    }
+});
