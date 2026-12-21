@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Home: admin-only **instance health** card (#457). Current queue, scheduler, database, cache, disk, version and build. Only a super-admin receives the snapshot.
+- Home: admin-only **instance health** card (#457). Current queue, scheduler, database, cache, disk, version and build. Only a super-admin receives the snapshot. A failed-jobs count that hits the cap shows as `999+`.
 
 - **Laravel Boost fleet standard** (Team Leader item, 2026-12-16). `laravel/boost` `^2.10` in `require-dev` with shared `boost.json` (`guidelines: false`, `mcp: true`), skills under `.github/skills`, and `docs/agents/laravel-boost.md` linked from `AGENTS.md`. Production installs stay `--no-dev`.
 
