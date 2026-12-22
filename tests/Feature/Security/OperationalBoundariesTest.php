@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 use App\Enums\ApiKeyScopeEnum;
 use App\Models\User;
+use App\Rules\BrandingImageRule;
 use App\Services\BrandingStorageService;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 
 it('keeps self-deletion from leaving an organisation with members and no owner', function (): void {
     $owner = User::factory()->create();
@@ -86,6 +88,14 @@ it('leaves the previous branding asset available when publishing a replacement f
     $paths = $storage->replace('branding', ['logo' => $previous], ['logo' => $upload], [], fn () => null);
     $configured->assertExists($paths['logo']);
     $legacy->assertMissing($previous);
+});
+
+it('refuses an image with a JPEG header but no readable dimensions', function (): void {
+    $header = "\xFF\xD8\xFF\xE0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00";
+    $file = UploadedFile::fake()->createWithContent('incomplete.jpg', $header);
+
+    expect($file->getMimeType())->toBe('image/jpeg')
+        ->and(Validator::make(['logo' => $file], ['logo' => [new BrandingImageRule]])->fails())->toBeTrue();
 });
 
 it('applies the same email-code allowance across requesting addresses', function (): void {

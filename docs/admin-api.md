@@ -96,11 +96,11 @@ divergence from the app-ui baseline: the identity provider gates its own resourc
 - `GET/POST /api/v1/organisations/{organisation_id}/memberships`
 - `PATCH/DELETE /api/v1/organisations/{organisation_id}/memberships/{user_subject}`
 
-The membership list accepts `page` and `per_page` and returns pagination metadata
-and an RFC 8288 `Link` header.
-
 - `GET/POST /api/v1/applications`, `GET /api/v1/applications/{id}`
 - `POST /api/v1/applications/{id}/rotate-secret`
+
+The membership list accepts `page` and `per_page` and returns pagination metadata
+and an RFC 8288 `Link` header.
 
 Lists accept `page`, `per_page` (max 100), and where noted `search` / `sort` / `direction`.
 `GET /api/v1/applications` accepts `registration_origin` as an exact-match filter for the 64-character lowercase hexadecimal fingerprint returned in application responses. Manually registered applications have a `null` fingerprint.
