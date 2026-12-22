@@ -11,11 +11,11 @@ use App\Models\OrganisationInvitation;
 use App\Models\OrganisationMembership;
 use App\Models\Principal;
 use App\Models\User;
+use App\Services\Access\OrganisationOwnerAuthorizationService;
 use App\Services\Access\ResourceEnrollmentService;
 use App\Services\WebhookDispatcherService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\Enums\DeactivationReasonEnum;
@@ -71,7 +71,7 @@ final class DeleteOrganisationAction
             }
 
             if ($actor !== null) {
-                Gate::forUser($actor)->authorize('delete', $organisation);
+                app(OrganisationOwnerAuthorizationService::class)->authorize($actor, $organisation);
             }
 
             // Both read the memberships, so they run before the memberships are removed.

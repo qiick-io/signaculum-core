@@ -10,10 +10,10 @@ use App\Jobs\EndOrganisationMemberOidcSessionsJob;
 use App\Models\Organisation;
 use App\Models\OrganisationMembership;
 use App\Models\User;
+use App\Services\Access\OrganisationOwnerAuthorizationService;
 use App\Services\ErasureOrchestratorService;
 use App\Services\WebhookDispatcherService;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -50,7 +50,7 @@ final class AddOrganisationMemberAction
             }
 
             if ($actor !== null && in_array(OrganisationRoleEnum::Owner->value, $roles, true)) {
-                Gate::forUser($actor)->authorize('delete', $organisation);
+                app(OrganisationOwnerAuthorizationService::class)->authorize($actor, $organisation);
             }
 
             // The user-row lock the principal reads the account state under, taken before the

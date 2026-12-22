@@ -1,6 +1,9 @@
-import { router, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
+import { useTranslation } from 'react-i18next';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { NavUser } from '@/components/nav-user';
 import { UserMenuContent } from '@/components/user-menu-content';
+import { destroy as stopImpersonation } from '@/routes/impersonation';
 import { useAccessibilityPreferences } from '@/hooks/use-accessibility-preferences';
 import { useAppearance } from '@/hooks/use-appearance';
 import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
@@ -84,6 +87,7 @@ function AppUserMenuContent({ user }: { user: User }) {
  * Signaculum has no realtime connection, so the avatar shows no connection dot.
  */
 export function AppNavUser() {
+    const { t } = useTranslation();
     const { auth, appVersion, appBuild } = usePage().props;
 
     if (!auth.user) {
@@ -96,7 +100,15 @@ export function AppNavUser() {
             version={appVersion || 'dev'}
             build={appBuild ?? undefined}
         >
-            <AppUserMenuContent user={auth.user} />
+            {auth.impersonation ? (
+                <DropdownMenuItem asChild>
+                    <Link href={stopImpersonation()} as="button">
+                        {t('impersonation.stop')}
+                    </Link>
+                </DropdownMenuItem>
+            ) : (
+                <AppUserMenuContent user={auth.user} />
+            )}
         </NavUser>
     );
 }

@@ -333,7 +333,7 @@ it('names the person who resent the invitation as its inviter', function (): voi
         ->and($resent?->organisation?->is($organisation))->toBeTrue();
 });
 
-it('reserves organisation deletion for its owners', function (): void {
+it('allows a confirmed instance super-admin to delete an organisation', function (): void {
     $owner = User::factory()->create();
     $organisation = createOrganisationWithOwner($owner, ['slug' => 'instance-admin-delete-corp']);
     $outsider = User::factory()->create();
@@ -343,8 +343,8 @@ it('reserves organisation deletion for its owners', function (): void {
 
     expect(Organisation::query()->whereKey($organisation->getKey())->exists())->toBeTrue();
 
-    $this->actingAs(instanceAdmin())->delete(route('organisations.destroy', $organisation))->assertForbidden();
-    $this->actingAs($owner)->delete(route('organisations.destroy', $organisation))->assertRedirect();
+    $this->actingAs(instanceAdmin())->withSession(['auth.password_confirmed_at' => now()->getTimestamp()])
+        ->delete(route('organisations.destroy', $organisation))->assertRedirect();
 
     expect(Organisation::query()->whereKey($organisation->getKey())->exists())->toBeFalse();
 });

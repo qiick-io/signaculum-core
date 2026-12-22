@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - Staff impersonation is read-only. Credential management, sensitive exports and OAuth authorization require a regular session.
-- Organisation ownership is required to grant the owner role, modify an owner’s membership or delete an organisation.
+- Organisation administrators cannot grant ownership, modify owner memberships or delete their organisation. Confirmed instance super-admins can recover ownership, and scoped installation keys retain owner appointment access.
 
 ### Fixed
 

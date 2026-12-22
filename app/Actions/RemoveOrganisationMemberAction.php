@@ -10,10 +10,10 @@ use App\Exceptions\LastOrganisationOwnerException;
 use App\Models\Organisation;
 use App\Models\OrganisationMembership;
 use App\Models\User;
+use App\Services\Access\OrganisationOwnerAuthorizationService;
 use App\Services\Access\ResourceEnrollmentService;
 use App\Services\WebhookDispatcherService;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 
 /**
  * Remove a member from an organisation. Refuses to remove the last owner.
@@ -41,7 +41,7 @@ final class RemoveOrganisationMemberAction
 
             if ($membership->hasRole(OrganisationRoleEnum::Owner)) {
                 if ($actor !== null) {
-                    Gate::forUser($actor)->authorize('delete', $organisation);
+                    app(OrganisationOwnerAuthorizationService::class)->authorize($actor, $organisation);
                 }
 
                 $otherOwners = OrganisationMembership::query()

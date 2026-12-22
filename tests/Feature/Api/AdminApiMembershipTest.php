@@ -376,6 +376,19 @@ it('lets the last owner be demoted once a second owner exists', function (): voi
         ->and(membershipRolesOf($organisation, $successor))->toBe([OrganisationRoleEnum::Owner->value]);
 });
 
+it('lets an installation membership key appoint an owner', function (): void {
+    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganisationsWrite->value]);
+    $organisation = Organisation::factory()->create();
+    $successor = User::factory()->create();
+
+    $this->withToken($plain)->postJson(route('api.v1.organisations.memberships.store', $organisation), [
+        'user_id' => $successor->subject,
+        'roles' => [OrganisationRoleEnum::Owner->value],
+    ])->assertCreated();
+
+    expect(membershipRolesOf($organisation, $successor))->toBe([OrganisationRoleEnum::Owner->value]);
+});
+
 it('denies owner changes to an organisation admin key', function (): void {
     $owner = User::factory()->create();
     $organisation = membershipApiOrganisation('delegated-membership-writes', $owner);

@@ -10,9 +10,9 @@ use App\Models\Organisation;
 use App\Models\OrganisationInvitation;
 use App\Models\OrganisationMembership;
 use App\Models\User;
+use App\Services\Access\OrganisationOwnerAuthorizationService;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -34,7 +34,7 @@ final class InviteOrganisationMemberAction
             Organisation::query()->whereKey($organisation->getKey())->lockForUpdate()->firstOrFail();
 
             if (in_array(OrganisationRoleEnum::Owner->value, $roles, true)) {
-                Gate::forUser($invitedBy)->authorize('delete', $organisation);
+                app(OrganisationOwnerAuthorizationService::class)->authorize($invitedBy, $organisation);
             }
 
             $existingMember = OrganisationMembership::query()

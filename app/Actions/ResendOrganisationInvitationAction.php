@@ -9,8 +9,8 @@ use App\Jobs\DeliverOrganisationInvitationJob;
 use App\Models\Organisation;
 use App\Models\OrganisationInvitation;
 use App\Models\User;
+use App\Services\Access\OrganisationOwnerAuthorizationService;
 use Illuminate\Support\Facades\Date;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -39,7 +39,7 @@ final class ResendOrganisationInvitationAction
         }
 
         if (in_array(OrganisationRoleEnum::Owner->value, $invitation->roles, true)) {
-            Gate::forUser($invitedBy)->authorize('delete', $organisation);
+            app(OrganisationOwnerAuthorizationService::class)->authorize($invitedBy, $organisation);
         }
 
         $plainToken = Str::random(40);

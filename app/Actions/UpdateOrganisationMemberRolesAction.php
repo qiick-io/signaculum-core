@@ -10,9 +10,9 @@ use App\Exceptions\LastOrganisationOwnerException;
 use App\Models\Organisation;
 use App\Models\OrganisationMembership;
 use App\Models\User;
+use App\Services\Access\OrganisationOwnerAuthorizationService;
 use App\Services\WebhookDispatcherService;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 
 /**
  * Replace a member's roles. Refuses to remove the last owner.
@@ -44,7 +44,7 @@ final class UpdateOrganisationMemberRolesAction
             $willHaveOwner = in_array(OrganisationRoleEnum::Owner->value, $roles, true);
 
             if ($actor !== null && ($hadOwner || $willHaveOwner)) {
-                Gate::forUser($actor)->authorize('delete', $organisation);
+                app(OrganisationOwnerAuthorizationService::class)->authorize($actor, $organisation);
             }
 
             if ($hadOwner && ! $willHaveOwner) {

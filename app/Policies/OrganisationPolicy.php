@@ -37,7 +37,7 @@ final readonly class OrganisationPolicy
 
     public function delete(User $user, Organisation $organisation): bool
     {
-        return $this->perimeter->organisations($user, 'delete', shouldIncludeInstance: false)
+        return $this->perimeter->organisations($user, 'delete')
             ->whereKey($organisation->id)->exists();
     }
 
