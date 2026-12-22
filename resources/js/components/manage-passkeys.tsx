@@ -1,11 +1,14 @@
 import { router } from '@inertiajs/react';
-import { UserCancelledError } from '@laravel/passkeys';
+import { Passkeys, UserCancelledError } from '@laravel/passkeys';
 import { usePasskeyRegister } from '@laravel/passkeys/react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { destroy } from '@/actions/Laravel/Passkeys/Http/Controllers/PasskeyRegistrationController';
 import { ManagePasskeys as ManagePasskeysSection } from '@/components/auth/manage-passkeys';
 import type { ManagePasskeysItem } from '@/components/auth/manage-passkeys';
 import { Separator } from '@/components/ui/separator';
+import { identityProof } from '@/lib/identity-confirmation';
+import { registrationOptions } from '@/routes/passkey';
 import type { Passkey } from '@/types/auth';
 
 export type Props = {
@@ -21,9 +24,11 @@ export default function ManagePasskeys({
     canManagePasskeys = false,
     passkeys = [],
 }: Props) {
+    const { t } = useTranslation();
     const [deletingPasskeyId, setDeletingPasskeyId] = useState<number | null>(
         null,
     );
+    const [hasConfirmationError, setHasConfirmationError] = useState(false);
 
     const {
         register: registerPasskey,
@@ -66,11 +71,37 @@ export default function ManagePasskeys({
                 }))}
                 isSupported={passkeysSupported}
                 isRegistering={registeringPasskey}
-                registerErrorMessage={registerErrorMessage}
+                registerErrorMessage={
+                    hasConfirmationError
+                        ? t('stepUp.invalid')
+                        : registerErrorMessage
+                }
                 deletingPasskeyId={deletingPasskeyId}
                 unsupportedReason={unsupportedReason}
-                onRegister={(name) => {
-                    void registerPasskey(name);
+                onRegister={async (name) => {
+                    setHasConfirmationError(false);
+                    try {
+                        const response = await fetch(
+                            registrationOptions.url(),
+                            {
+                                headers: { Accept: 'application/json' },
+                            },
+                        );
+                        const proof = await identityProof(response);
+
+                        if (!proof) {
+                            return;
+                        }
+
+                        Passkeys.configure({
+                            fetch: { headers: { 'X-Step-Up-Proof': proof } },
+                        });
+                        await registerPasskey(name);
+                    } catch {
+                        setHasConfirmationError(true);
+                    } finally {
+                        Passkeys.configure({ fetch: { headers: {} } });
+                    }
                 }}
                 onDelete={(passkeyId) => {
                     setDeletingPasskeyId(passkeyId);

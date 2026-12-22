@@ -1,7 +1,10 @@
 import type { VisitOptions } from '@inertiajs/core';
-import { router } from '@inertiajs/react';
-import type { StepUpTransport } from '@/components/step-up-dialog-support';
-import { csrfHeaders } from '@/lib/notifications-api';
+import { HttpResponseError } from '@inertiajs/core';
+import { http, router } from '@inertiajs/react';
+import type {
+    StepUpAttempt,
+    StepUpTransport,
+} from '@/components/step-up-dialog-support';
 
 export type IdentityChallenge = {
     code: 'identity_confirmation_required';
@@ -13,61 +16,115 @@ export type IdentityChallenge = {
 export type IdentityPrompt = {
     challenge: IdentityChallenge;
     resume: (proof?: string) => void;
+    cancel?: () => void;
 };
 
 export const identityPromptEvent = 'signaculum:identity-confirmation';
 
-/** Leave form state in place while the shared dialog answers a server challenge. */
+function openIdentityPrompt(prompt: IdentityPrompt): void {
+    window.dispatchEvent(
+        new CustomEvent(identityPromptEvent, { detail: prompt }),
+    );
+}
+
+function readChallenge(
+    status: number,
+    data: unknown,
+): IdentityChallenge | null {
+    if (status !== 423) {
+        return null;
+    }
+
+    if (typeof data === 'string') {
+        try {
+            data = JSON.parse(data) as unknown;
+        } catch {
+            return null;
+        }
+    }
+
+    if (
+        typeof data !== 'object' ||
+        data === null ||
+        !('code' in data) ||
+        data.code !== 'identity_confirmation_required' ||
+        !('context' in data) ||
+        typeof data.context !== 'string'
+    ) {
+        return null;
+    }
+
+    return {
+        code: data.code,
+        context: data.context,
+        purpose:
+            'purpose' in data && typeof data.purpose === 'string'
+                ? data.purpose
+                : null,
+        typedName:
+            'typedName' in data && typeof data.typedName === 'string'
+                ? data.typedName
+                : null,
+    };
+}
+
+/** Wait for the shared dialog before resuming the original browser action. */
 export function identityConfirmationVisit(
     href: string,
     options: VisitOptions,
 ): VisitOptions {
-    return {
-        onHttpException: (response) => {
-            const challenge = response.data;
+    let isConfirming = false;
+    let finishCancelledVisit: (() => void) | undefined;
 
-            if (
-                response.status !== 423 ||
-                typeof challenge !== 'object' ||
-                challenge.code !== 'identity_confirmation_required' ||
-                typeof challenge.context !== 'string'
-            ) {
+    return {
+        onFinish: (visit) => {
+            if (isConfirming) {
+                finishCancelledVisit = () => options.onFinish?.(visit);
+            } else {
+                options.onFinish?.(visit);
+            }
+        },
+        onHttpException: (response) => {
+            const challenge = readChallenge(response.status, response.data);
+            if (!challenge) {
                 return options.onHttpException?.(response);
             }
 
-            window.dispatchEvent(
-                new CustomEvent<IdentityPrompt>(identityPromptEvent, {
-                    detail: {
-                        challenge: {
-                            code: 'identity_confirmation_required',
-                            context: challenge.context,
-                            purpose:
-                                typeof challenge.purpose === 'string'
-                                    ? challenge.purpose
-                                    : null,
-                            typedName:
-                                typeof challenge.typedName === 'string'
-                                    ? challenge.typedName
-                                    : null,
+            isConfirming = true;
+            openIdentityPrompt({
+                challenge,
+                cancel: () => finishCancelledVisit?.(),
+                resume: (proof) =>
+                    router.visit(href, {
+                        ...options,
+                        headers: {
+                            ...options.headers,
+                            ...(proof ? { 'X-Step-Up-Proof': proof } : {}),
                         },
-                        resume: (proof) => {
-                            router.visit(href, {
-                                ...options,
-                                headers: {
-                                    ...options.headers,
-                                    ...(proof
-                                        ? { 'X-Step-Up-Proof': proof }
-                                        : {}),
-                                },
-                            });
-                        },
-                    },
-                }),
-            );
+                    }),
+            });
 
             return false;
         },
     };
+}
+
+/** Resolve a JSON challenge for callers which own their request or WebAuthn ceremony. */
+export async function identityProof(
+    response: Response,
+): Promise<string | undefined | null> {
+    const challenge = readChallenge(response.status, await response.json());
+    if (!challenge) {
+        throw new Error('Identity confirmation is unavailable.');
+    }
+
+    return new Promise((resolve) =>
+        openIdentityPrompt({
+            challenge,
+            resume: resolve,
+            cancel: () => resolve(null),
+        }),
+    );
 }
 
 /** Bind the component's transport to the pending action in Laravel Access. */
@@ -79,22 +136,15 @@ export function identityConfirmationTransport(
         data: object,
         signal: AbortSignal,
     ): Promise<Result> {
-        const response = await fetch(`/user/step-up/${endpoint}`, {
-            method: 'POST',
+        const response = await http.getClient().request({
+            method: 'post',
+            url: '/user/step-up/' + endpoint,
+            data: { context: challenge.context, ...data },
+            headers: { Accept: 'application/json' },
             signal,
-            headers: {
-                ...csrfHeaders(),
-                Accept: 'application/json',
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ context: challenge.context, ...data }),
         });
 
-        if (!response.ok) {
-            throw response.status;
-        }
-
-        return (await response.json()) as Result;
+        return JSON.parse(response.data) as Result;
     }
 
     return {
@@ -106,12 +156,20 @@ export function identityConfirmationTransport(
             return response.methods;
         },
         begin: (method, typedName, signal) =>
-            post('begin', { method, typed_name: typedName }, signal),
+            post<StepUpAttempt>(
+                'begin',
+                { method, typed_name: typedName },
+                signal,
+            ),
         verify: (attempt, credentials, signal) =>
             post('verify', { attempt, ...credentials }, signal),
         followProvider: (url) => window.location.assign(url),
         problem: (error) => {
-            switch (error) {
+            switch (
+                error instanceof HttpResponseError
+                    ? error.response.status
+                    : undefined
+            ) {
                 case 401:
                     return 'session-ended';
                 case 403:

@@ -19,6 +19,15 @@ function visitA11y(string $path, string $mode): mixed
     return applyA11yMode($page, $mode);
 }
 
+function confirmBrowserIdentity(mixed $page): mixed
+{
+    $prompt = $page->page()->locator('[role="alertdialog"]:has(input[autocomplete="current-password"])');
+    $prompt->locator('input[autocomplete="current-password"]')->fill('password');
+    $prompt->locator('button[type="submit"]')->click();
+
+    return $page;
+}
+
 /**
  * Force theme class + `color-scheme` together after first paint.
  *

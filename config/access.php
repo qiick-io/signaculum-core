@@ -192,6 +192,8 @@ return [
             'two-factor.*',
             'passkey.*',
             'password.confirm*',
+            // Factor enrollment uses the same confirmation endpoints as other actions.
+            'access.step-up.*',
             // Signaculum: the password and profile pages a user may need before enrolling.
             'user-password.update',
             'profile.edit',

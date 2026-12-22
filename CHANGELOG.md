@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep browser sessions intact during identity confirmation. Use the directory password for LDAP confirmation and require strong confirmation when passkey holders manage factors.
+- Require identity confirmation for changes to application redirect URIs, webhooks and groups that grant instance administration.
+
 - **`queue:work` stays up through a MySQL restart** (#464). With a database cache or queue, the daemon no longer exits when MySQL drops while it reads the restart key or maintenance state, including server shutdown (1053). It keeps the last readable restart signal, waits while maintenance status is unreadable, backs off, checks SIGTERM and `queue:restart` immediately before every reservation and after every restart-key lookup, resets the failure count after a healthy poll, and exits after eight failed iterations so the supervisor can replace the process. Schema errors still surface. Delivery stays at-least-once. No migration or configuration change.
 
 ### Changed

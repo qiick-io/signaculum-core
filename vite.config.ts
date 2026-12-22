@@ -91,6 +91,7 @@ export default defineConfig({
             'resources/js/components/admin/*',
             'resources/js/components/layout/*',
             'resources/js/components/confirm-destructive-dialog.tsx',
+            'resources/js/components/step-up-dialog-support.ts',
             'resources/js/components/settings-form-actions.tsx',
             'resources/js/components/nav-user.tsx',
             'resources/js/components/user-menu-content.tsx',

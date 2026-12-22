@@ -281,11 +281,14 @@ class AppServiceProvider extends ServiceProvider
             $protected = [
                 ...SignaculumStepUpActionService::RECENT,
                 ...SignaculumStepUpActionService::PROOF,
+                ...RequireIdentityConfirmationMiddleware::TOTP_SETUP_ROUTES,
+                'passkey.store',
             ];
 
             foreach (Route::getRoutes()->getRoutes() as $route) {
                 if (in_array($route->getName(), $protected, true)) {
                     $route->middleware(RequireIdentityConfirmationMiddleware::class);
+                    $route->withoutMiddleware('password.confirm');
                 }
 
                 if (in_array($route->getName(), ['access.step-up.verify', 'access.step-up.callback'], true)) {

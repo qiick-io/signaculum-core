@@ -7,7 +7,11 @@ belongs to and compare the actor's membership rank with the target's in each.
 Possession of a browser session allows ordinary account operations. Sensitive
 exports and administration require identity confirmation within five minutes.
 Email changes and destructive ownership or account operations use a proof bound
-to the action and draft. An impersonated session cannot use confirmation.
+to the action and draft. Changes to client routes, webhook destinations,
+super-admin group assignments and authentication factors also require
+confirmation. A passkey holder confirms with a passkey or password plus TOTP.
+Directory accounts confirm their password by binding to LDAP. An impersonated
+session cannot use confirmation.
 The [shared confirmation dialog](https://github.com/qiick-io/app-ui/tree/aa56c0ddf05a8eab55851bc537caba719ea10dd4/registry/src/components)
 uses the app-ui registry revision pinned by Signaculum.
 

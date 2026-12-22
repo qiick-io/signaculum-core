@@ -8,7 +8,6 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useTwoFactorAuth } from '@/hooks/use-two-factor-auth';
-import { edit as editSecurity } from '@/routes/security';
 import { disable, enable } from '@/routes/two-factor';
 
 export type Props = {
@@ -77,10 +76,7 @@ export default function ManageTwoFactor(props: Props) {
 
         stopPreparingSetup();
 
-        if (result === 'password-required') {
-            // The protected Security page sets the return URL for password confirmation.
-            router.visit(editSecurity(), { replace: true });
-        } else if (result === 'failed') {
+        if (result === 'failed') {
             setHasSetupError(true);
         }
     };

@@ -10,13 +10,21 @@ use Closure;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Qiick\Access\Contracts\StepUpProductContract;
+use Qiick\Access\Data\StepUpConfirmationData;
 use Qiick\Access\StepUp\StepUpProtectionService;
+use Qiick\Access\StepUp\StepUpService;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /** Protects the execution route and issues a browser challenge only for a permitted action. */
 final readonly class RequireIdentityConfirmationMiddleware
 {
+    private const string PASSKEY_ENROLLMENT = 'identity_confirmation.passkey_enrollment';
+
+    private const string TOTP_ENROLLMENT = 'identity_confirmation.totp_enrollment';
+
+    public const array TOTP_SETUP_ROUTES = ['two-factor.qr-code', 'two-factor.secret-key', 'two-factor.confirm'];
+
     public function __construct(
         private SignaculumStepUpActionService $actions,
         private StepUpProtectionService $protection,
@@ -29,6 +37,22 @@ final readonly class RequireIdentityConfirmationMiddleware
         $user = $request->user('web');
         abort_unless($user instanceof User, 403);
 
+        if ($request->routeIs('passkey.store')) {
+            return $this->storeConfirmedPasskey($request, $next, $user);
+        }
+
+        if ($request->routeIs(...self::TOTP_SETUP_ROUTES)) {
+            abort_if($user->hasEnabledTwoFactorAuthentication(), 403);
+            $enrollment = $request->session()->get(self::TOTP_ENROLLMENT);
+            $factors = $this->product->factors($request, $user);
+            abort_unless($this->product->allowsBrowserSession($request) && $factors->totpGeneration !== null
+                && is_array($enrollment) && ($enrollment['user'] ?? null) === $user->id
+                && ($enrollment['expires'] ?? 0) > now()->getTimestamp()
+                && ($enrollment['credential_version'] ?? null) === $factors->credentialVersion, 423);
+
+            return $next($request);
+        }
+
         if (! $this->actions->requiresConfirmation($request, $user)) {
             return $next($request);
         }
@@ -38,13 +62,36 @@ final readonly class RequireIdentityConfirmationMiddleware
         abort_if($action === null, 403);
 
         if (! $action->needsProof() && $this->protection->hasRecentConfirmation($request)) {
-            return $next($request);
+            return $this->runConfirmed($request, $next);
         }
 
         $proof = $request->header('X-Step-Up-Proof');
         if ($action->needsProof() && is_string($proof) && $proof !== '') {
             try {
-                return $this->protection->consume($request, $proof, fn (): Response => $next($request));
+                return $this->protection->consume($request, $proof, function (StepUpConfirmationData $confirmation) use ($request, $next, $user): Response {
+                    $response = $this->runConfirmed($request, $next);
+
+                    if ($request->routeIs('passkey.registration-options') && $response->isSuccessful()) {
+                        $options = $request->session()->get('passkey.registration_options');
+                        abort_unless(is_string($options), 403);
+                        $request->session()->put(self::PASSKEY_ENROLLMENT, [
+                            'user' => $user->id,
+                            'options' => hash('sha256', $options),
+                            'credential_version' => $confirmation->version,
+                            'expires' => $confirmation->verifiedAt + StepUpService::FRESHNESS,
+                        ]);
+                    }
+
+                    if ($request->routeIs('two-factor.enable') && ($response->isSuccessful() || $response->isRedirection())) {
+                        $request->session()->put(self::TOTP_ENROLLMENT, [
+                            'user' => $user->id,
+                            'credential_version' => $this->product->factors($request, $user)->credentialVersion,
+                            'expires' => $confirmation->verifiedAt + StepUpService::FRESHNESS,
+                        ]);
+                    }
+
+                    return $response;
+                });
             } catch (HttpException $exception) {
                 if ($exception->getStatusCode() !== 423) {
                     throw $exception;
@@ -67,5 +114,36 @@ final readonly class RequireIdentityConfirmationMiddleware
         }
 
         return response()->json($challenge, 423, ['Cache-Control' => 'no-store']);
+    }
+
+    /** @param Closure(Request): Response $next */
+    private function runConfirmed(Request $request, Closure $next): Response
+    {
+        $request->attributes->set('signaculum.confirmed_identity', true);
+
+        try {
+            return $next($request);
+        } finally {
+            $request->attributes->remove('signaculum.confirmed_identity');
+        }
+    }
+
+    /**
+     * Passkey creation must answer the exact options issued after confirmation.
+     *
+     * @param  Closure(Request): Response  $next
+     */
+    private function storeConfirmedPasskey(Request $request, Closure $next, User $user): Response
+    {
+        abort_unless($this->product->allowsBrowserSession($request), 403);
+        $enrollment = $request->session()->pull(self::PASSKEY_ENROLLMENT);
+        $options = $request->session()->get('passkey.registration_options');
+        abort_unless(is_array($enrollment) && is_string($options)
+            && ($enrollment['user'] ?? null) === $user->id
+            && ($enrollment['expires'] ?? 0) > now()->getTimestamp()
+            && ($enrollment['options'] ?? null) === hash('sha256', $options)
+            && ($enrollment['credential_version'] ?? null) === $this->product->factors($request, $user)->credentialVersion, 403);
+
+        return $next($request);
     }
 }

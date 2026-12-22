@@ -9,9 +9,10 @@ use App\Models\User;
 use App\Services\ImpersonationService;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Laravel\Fortify\Actions\ConfirmPassword;
 use Laravel\Fortify\Fortify;
 use Laravel\Passkeys\Actions\GenerateVerificationOptions;
 use Laravel\Passkeys\Actions\VerifyPasskey;
@@ -71,7 +72,7 @@ final readonly class SignaculumStepUpService implements StepUpProductContract
 
         return new StepUpFactorsData(
             credentialVersion: $version,
-            hasPassword: $live->password !== null && ! $live->isLdapSourced(),
+            hasPassword: $live->isLdapSourced() ? filled($live->ldap_dn) : $live->password !== null,
             hasTotp: $live->hasEnabledTwoFactorAuthentication(),
             passkeyIds: array_values($passkeyIds),
             webauthnHandle: rtrim(strtr(base64_encode($live->getPasskeyUserHandle()), '+/', '-_'), '='),
@@ -82,8 +83,8 @@ final readonly class SignaculumStepUpService implements StepUpProductContract
 
     public function verifiesPassword(Authenticatable $user, #[\SensitiveParameter] string $password): bool
     {
-        return $user instanceof User && ! $user->isLdapSourced() && $user->password !== null
-            && Hash::check($password, $user->password);
+        return $user instanceof User
+            && app(ConfirmPassword::class)(Auth::guard('web'), $user, $password);
     }
 
     public function totpReplayUntil(Authenticatable $user, #[\SensitiveParameter] string $code): ?int

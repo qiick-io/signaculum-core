@@ -59,7 +59,7 @@ function assertSecondFactorChangeRecorded(User $user, ActivityEventEnum $secondF
 }
 
 test('enabling, confirming and disabling TOTP each mail the owner and log an event', function () {
-    $this->actingAs($this->user)->withSession(['auth.password_confirmed_at' => time()]);
+    $this->actingAs($this->user);
 
     $this->post(route('two-factor.enable'))->assertRedirect();
     assertSecondFactorChangeRecorded($this->user, ActivityEventEnum::TwoFactorEnabled);

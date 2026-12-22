@@ -86,6 +86,7 @@ it('issues a key with localized expiry, shows its secret once and confirms revoc
     expect(ApiKey::query()->where('name', 'Browser integration')->exists())->toBeFalse();
     $expiryInput->fill($expiry->format($dateFormat));
     $submit->click();
+    confirmBrowserIdentity($page);
 
     $secret = $browserPage->locator('[data-test="api-key-secret-value"]');
     $secret->waitFor();
@@ -132,6 +133,7 @@ it('issues a key with localized expiry, shows its secret once and confirms revoc
         JS))->toBeTrue();
 
     $browserPage->locator('[data-test="api-key-rotate"]')->click();
+    confirmBrowserIdentity($page);
     $secret->waitFor();
     expect(hash('sha256', $secret->inputValue()))->not->toBe(hash('sha256', $plainTextKey));
     $browserPage->locator('[data-test="api-key-secret-acknowledge"]')->click();

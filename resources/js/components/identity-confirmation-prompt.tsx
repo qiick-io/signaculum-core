@@ -29,8 +29,7 @@ export function IdentityConfirmationPrompt() {
     ) : null;
 }
 
-/** Uses the same dialog on a full browser navigation and during an Inertia visit. */
-export function IdentityConfirmationDialog({
+function IdentityConfirmationDialog({
     prompt,
     onClose,
 }: {
@@ -56,7 +55,15 @@ export function IdentityConfirmationDialog({
             typedName={prompt.challenge.typedName ?? undefined}
             transport={transport}
             recoveryHref="/settings/security"
-            onCancel={onClose}
+            returnFocusTargetSelector={
+                prompt.challenge.purpose === 'organisations.destroy'
+                    ? '[data-test="organisation-delete"]'
+                    : undefined
+            }
+            onCancel={() => {
+                prompt.cancel?.();
+                onClose();
+            }}
             onConfirmed={({ proof }) => {
                 onClose();
                 prompt.resume(proof);
