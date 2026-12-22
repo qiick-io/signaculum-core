@@ -37,6 +37,7 @@ use Laravel\Passkeys\Contracts\PasskeyUser;
 use Laravel\Passkeys\Http\Requests\PasskeyVerificationRequest;
 use Laravel\Passkeys\Passkey;
 use Laravel\Passkeys\Passkeys;
+use Qiick\Access\Passwords\PasswordSignInTimeboxService;
 use RuntimeException;
 use Webauthn\AuthenticatorAssertionResponse;
 
@@ -88,7 +89,7 @@ class FortifyServiceProvider extends ServiceProvider
      */
     private function configureAuthentication(): void
     {
-        Fortify::authenticateUsing(function (Request $request): ?User {
+        $authenticate = function (Request $request): ?User {
             // A new password attempt supersedes any challenge staged by email sign-in.
             app(AuthenticationContextService::class)->reset();
             $request->session()->forget(['login.id', 'login.remember']);
@@ -160,7 +161,12 @@ class FortifyServiceProvider extends ServiceProvider
             $loginLockoutService->clear($user);
 
             return $user;
-        });
+        };
+
+        // A rejected sign-in always takes the same minimum time, so it does not reveal whether
+        // the account exists (qiick/laravel-access).
+        Fortify::authenticateUsing(fn (Request $request): ?User => app(PasswordSignInTimeboxService::class)
+            ->authenticate(fn (): ?User => $authenticate($request)));
 
         Fortify::confirmPasswordsUsing(function (mixed $user, ?string $password): bool {
             if (! $user instanceof User) {

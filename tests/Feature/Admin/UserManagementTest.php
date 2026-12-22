@@ -2,10 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Actions\SetInstanceAdminAction;
+use App\Enums\RoleEnum;
 use App\Models\User;
 use App\Models\UserGroup;
+use App\Services\Authorization\SuperAdminGuardService;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
+use Spatie\Permission\Models\Role;
 
 /**
  * Admin users list and create/edit (#21). Activation toggles are out of scope here.
@@ -179,4 +183,87 @@ test('an instance admin updates a user and keeps the password when empty', funct
 
 test('a guest is redirected to login from the users list', function () {
     $this->get(route('admin.users.index'))->assertRedirect(route('login'));
+});
+
+test('a deactivated super-admin still shows the role in the directory, so it can be revoked', function (): void {
+    $admin = User::factory()->instanceAdmin()->create();
+    $dormant = User::factory()->instanceAdmin()->create(['first_name' => 'Dormant', 'is_active' => false]);
+
+    expect($dormant->isSuperAdmin())->toBeFalse();
+
+    $this->actingAs($admin)
+        ->get(route('admin.users.index', ['search' => 'Dormant']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('users.data', 1)
+            ->where('users.data.0.is_active', false)
+            ->where('users.data.0.is_instance_admin', true));
+
+    app(SetInstanceAdminAction::class)->execute($dormant, false, $admin);
+
+    expect($dormant->holdsSuperAdminRole())->toBeFalse();
+});
+
+test('revoking super-admin that comes from a group is refused and names the group', function (bool $isActive, bool $hasDirectRole): void {
+    $admin = User::factory()->instanceAdmin()->create();
+    $target = User::factory()->create(['is_active' => $isActive]);
+    $group = UserGroup::factory()->create(['name' => 'Platform owners']);
+    $superAdminRole = Role::findByName(RoleEnum::SuperAdmin->value);
+    accessFixtureWrite($group, fn () => $group->roles()->attach($superAdminRole->id));
+    accessFixtureWrite($group, fn () => $group->users()->attach($target->id));
+
+    if ($hasDirectRole) {
+        accessFixtureWrite($target, fn () => $target->assignRole($superAdminRole));
+    }
+
+    $this->actingAs($admin)
+        ->from(route('admin.users.index'))
+        ->put(route('admin.users.instance-admin.update', $target), ['is_instance_admin' => false])
+        ->assertRedirect(route('admin.users.index'))
+        ->assertSessionHasErrors(['user' => 'This user is a super-admin through a group (Platform owners). Remove them from the group, or remove the role from the group.'])
+        ->assertInertiaFlashMissing('toast');
+
+    expect($target->holdsSuperAdminRole())->toBeTrue()
+        ->and($target->roles()->count())->toBe($hasDirectRole ? 1 : 0);
+})->with([
+    'deactivated, group only' => [false, false],
+    'active, group only' => [true, false],
+    'deactivated, group and direct' => [false, true],
+]);
+
+test('a group that does not grant super-admin now leaves the direct role revocable', function (array $window, bool $isGroupDeleted): void {
+    $this->freezeSecond();
+    $admin = User::factory()->instanceAdmin()->create();
+    $target = User::factory()->instanceAdmin()->create();
+    $group = UserGroup::factory()->create();
+    accessFixtureWrite($group, fn () => $group->roles()->attach(Role::findByName(RoleEnum::SuperAdmin->value)->id));
+    accessFixtureWrite($group, fn () => $group->users()->attach($target->id, array_map(
+        static fn (int $days) => now()->addDays($days),
+        $window,
+    )));
+
+    if ($isGroupDeleted) {
+        accessFixtureWrite($group, $group->delete(...));
+    }
+
+    $this->actingAs($admin)
+        ->put(route('admin.users.instance-admin.update', $target), ['is_instance_admin' => false])
+        ->assertSessionHasNoErrors()
+        ->assertInertiaFlash('toast.type', 'success');
+
+    expect($target->holdsSuperAdminRole())->toBeFalse();
+})->with([
+    'scheduled membership' => [['starts_at' => 1], false],
+    'expired membership' => [['starts_at' => -2, 'expires_at' => 0], false],
+    'deleted group' => [[], true],
+]);
+
+test('a membership that starts now already counts as granting super-admin', function (): void {
+    $this->freezeSecond();
+    syncPermissions();
+    $target = User::factory()->create();
+    $group = UserGroup::factory()->create(['name' => 'Platform owners']);
+    accessFixtureWrite($group, fn () => $group->roles()->attach(Role::findByName(RoleEnum::SuperAdmin->value)->id));
+    accessFixtureWrite($group, fn () => $group->users()->attach($target->id, ['starts_at' => now(), 'expires_at' => now()->addDay()]));
+
+    expect(app(SuperAdminGuardService::class)->superAdminGroupNames($target))->toBe(['Platform owners']);
 });

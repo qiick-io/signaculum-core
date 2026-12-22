@@ -16,6 +16,7 @@
     "The back-channel logout URI must resolve to an allowed HTTPS destination on port 443.": "L’URI di logout back-channel deve risolversi in una destinazione HTTPS consentita sulla porta 443.",
     "The super-admin role cannot be combined with other roles, and only a super-admin can grant it.": "Il ruolo super-admin non può essere combinato con altri ruoli e solo un super-admin può assegnarlo.",
     "At least one super-admin must remain.": "Deve restare almeno un super-admin.",
+    "This user is a super-admin through a group (:groups). Remove them from the group, or remove the role from the group.": "Questo utente è super-admin tramite un gruppo (:groups). Rimuovilo dal gruppo oppure togli il ruolo al gruppo.",
     "The super-admin role cannot be combined with other roles.": "Il ruolo super-admin non può essere combinato con altri ruoli.",
     "This account is being deleted.": "Questo account è in fase di eliminazione.",
     "Agent created.": "Agente creato.",

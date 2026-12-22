@@ -140,11 +140,20 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
     }
 
     /**
-     * Whether the user holds the super-admin role (direct or via a group).
+     * Whether the user can use super-admin access now: never for a deactivated account.
      */
     public function isSuperAdmin(): bool
     {
         return app(EffectivePermissionResolver::class)->isSuperAdmin($this);
+    }
+
+    /**
+     * Whether the super-admin role is assigned (direct or via a group), also on a deactivated
+     * account, which gets the access back when it is reactivated.
+     */
+    public function holdsSuperAdminRole(): bool
+    {
+        return app(EffectivePermissionResolver::class)->holdsSuperAdminRole($this);
     }
 
     /**

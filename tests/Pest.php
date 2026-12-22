@@ -52,6 +52,10 @@ use Qiick\Outbound\Webhooks\SecretRotator;
 use Tests\BrowserTestCase;
 use Tests\TestCase;
 
+// Before any test: once Timebox has called the global microtime(), PHP keeps using it, and a
+// parallel worker may run another file's failed sign-in first.
+require_once __DIR__.'/Support/FakeTimeboxClock.php';
+
 /*
 |--------------------------------------------------------------------------
 | Test Case

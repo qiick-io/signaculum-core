@@ -5,7 +5,10 @@ declare(strict_types=1);
 use App\Models\User;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Env;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Sleep;
+use Tests\Support\FakeTimeboxClock;
 
 beforeEach(function (): void {
     app(SettingsRepositoryService::class)->save([
@@ -87,3 +90,35 @@ test('an instance admin can clear a lockout', function (): void {
 
     expect($user->fresh()->locked_until)->toBeNull();
 });
+
+test('a rejected sign-in takes the configured minimum time once, whether or not the account exists', function (string $email): void {
+    User::factory()->create(['email' => 'known@example.test']);
+    $clock = FakeTimeboxClock::start();
+
+    try {
+        $this->from('/login')
+            ->post('/login', ['email' => $email, 'password' => 'wrong-password'])
+            ->assertSessionHasErrors('email');
+    } finally {
+        FakeTimeboxClock::stop();
+    }
+
+    // Fortify wraps the authenticator in its own timebox, which has nothing left to wait for.
+    Sleep::assertSequence([Sleep::usleep(500_000)]);
+    expect($clock->seconds)->toBe(0.5);
+})->with(['known account' => 'known@example.test', 'unknown account' => 'nobody@example.test']);
+
+test('the failed sign-in duration stays within the bounds of the Access timebox', function (string $configured, int $expected): void {
+    Env::getRepository()->set('AUTH_TIMEBOX_DURATION', $configured);
+
+    try {
+        expect((require config_path('auth.php'))['timebox_duration'])->toBe($expected);
+    } finally {
+        Env::getRepository()->clear('AUTH_TIMEBOX_DURATION');
+    }
+})->with([
+    'in range' => ['750000', 750_000],
+    'too long' => ['9000000', 5_000_000],
+    'too short' => ['1', 500_000],
+    'blank' => ['', 500_000],
+]);

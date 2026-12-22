@@ -324,3 +324,13 @@ it('never exposes a password hash or a two factor secret in a user payload', fun
             ->not->toContain('remember_token');
     }
 });
+
+it('reports the super-admin role of a deactivated account', function (): void {
+    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::UsersRead->value]);
+    $dormant = User::factory()->instanceAdmin()->create(['is_active' => false]);
+
+    $this->withToken($plain)->getJson('/api/v1/users/'.$dormant->subject)
+        ->assertOk()
+        ->assertJsonPath('data.is_active', false)
+        ->assertJsonPath('data.is_instance_admin', true);
+});

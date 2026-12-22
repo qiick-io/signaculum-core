@@ -13,5 +13,6 @@ final readonly class UserDirectoryEntryData
         public User $user,
         public bool $isWithinManagedPerimeter,
         public bool $hasAccessAssignments,
+        public bool $holdsSuperAdminRole,
     ) {}
 }

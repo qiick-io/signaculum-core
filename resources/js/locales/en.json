@@ -837,7 +837,7 @@
                 "editTitle": "Edit group",
                 "description": "Groups grant roles to their members. Effective permissions are the union of direct and group roles.",
                 "descriptionLabel": "Description",
-                "rolesHint": "Assignable roles only. Super-admin stays reserved for super-admins.",
+                "rolesHint": "Assignable roles only. Super-admin stays reserved for super-admins and cannot be combined with other roles.",
                 "users": "Members",
                 "noRoles": "No assignable roles yet.",
                 "noUsers": "No active users yet.",

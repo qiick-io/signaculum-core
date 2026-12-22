@@ -69,7 +69,9 @@ class UserPolicy
         }
 
         return ($entry->isWithinManagedPerimeter ?? $this->perimeter->canManageUser($actor, $target))
-            && ($entry?->hasAccessAssignments === false || ! $this->superAdminGuard->isProtectedFrom($actor, $target));
+            && ($entry === null
+                ? ! $this->superAdminGuard->isProtectedFrom($actor, $target)
+                : ! $entry->holdsSuperAdminRole || $this->superAdminGuard->canManageSuperAdmins($actor));
     }
 
     /**

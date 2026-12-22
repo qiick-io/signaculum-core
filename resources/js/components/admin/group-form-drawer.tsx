@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { PaginatedMultiSelect } from '@/components/ui/paginated-multi-select';
+import { isRoleExcluded, toggleRoleId } from '@/lib/exclusive-role';
 import { STRING_LIMITS } from '@/lib/string-limits';
 import {
     memberOptions,
@@ -97,20 +98,6 @@ export function GroupFormDrawer({
         // Inertia form identity is unstable across renders.
         // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional
     }, [editing, open]);
-
-    const toggleId = (
-        field: 'role_ids',
-        id: number,
-        isChecked: boolean,
-    ): void => {
-        const current = form.data[field];
-        form.setData(
-            field,
-            isChecked
-                ? [...current, id]
-                : current.filter((value) => value !== id),
-        );
-    };
 
     const submit = (): void => {
         const opts = {
@@ -237,12 +224,22 @@ export function GroupFormDrawer({
                                         >
                                             <Checkbox
                                                 checked={isChecked}
-                                                disabled={readOnly}
+                                                disabled={
+                                                    readOnly ||
+                                                    isRoleExcluded(
+                                                        form.data.role_ids,
+                                                        role,
+                                                        roles,
+                                                    )
+                                                }
                                                 onCheckedChange={(checked) =>
-                                                    toggleId(
+                                                    form.setData(
                                                         'role_ids',
-                                                        role.id,
-                                                        checked === true,
+                                                        toggleRoleId(
+                                                            form.data.role_ids,
+                                                            role,
+                                                            checked === true,
+                                                        ),
                                                     )
                                                 }
                                             />

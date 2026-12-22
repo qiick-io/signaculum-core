@@ -45,6 +45,7 @@ import type { FilterDefinition, FilterValues } from '@/lib/filter-bar';
 import { listPerPageQuery } from '@/lib/list-per-page';
 import { normalizePaginated } from '@/lib/pagination';
 import type { LaravelPaginated } from '@/lib/pagination';
+import { toast } from '@/lib/toast';
 import { update as updateActivation } from '@/routes/admin/users/activation';
 import { store as storeImpersonation } from '@/routes/admin/users/impersonation';
 import { update as updateInstanceAdmin } from '@/routes/admin/users/instance-admin';
@@ -69,6 +70,13 @@ const USER_SORT_FIELDS: UserSortField[] = [
     'created_at',
     'updated_at',
 ];
+
+/** The refusal belongs to a row action, so no form field can show it. */
+function showInstanceAdminError(errors: Record<string, string>): void {
+    if (errors.user) {
+        toast.error(errors.user);
+    }
+}
 
 function isUserSortField(value: string): value is UserSortField {
     return (USER_SORT_FIELDS as string[]).includes(value);
@@ -346,7 +354,7 @@ export default function AdminUsersIndex({
                 router.put(
                     updateInstanceAdmin.url(user.id),
                     { is_instance_admin: true },
-                    { preserveScroll: true },
+                    { preserveScroll: true, onError: showInstanceAdminError },
                 );
 
                 return;
@@ -399,7 +407,7 @@ export default function AdminUsersIndex({
         router.put(
             updateInstanceAdmin.url(pendingAction.user.id),
             { is_instance_admin: false },
-            finish,
+            { ...finish, onError: showInstanceAdminError },
         );
     };
 

@@ -33,8 +33,9 @@ class HandleAppearance
         View::share('accessibilityHighContrast', $request->cookie('accessibility_high_contrast') === '1');
         View::share('accessibilityReduceMotion', $request->cookie('accessibility_reduce_motion') === '1');
         // Organisation brand colours on sign-in and consent; the instance theme everywhere else.
-        View::share('projectThemeCss', app(OrganisationBrandingService::class)->effectiveAppearance($request)['themeCss']);
-        View::share('projectFaviconUrl', $settings->brandingUrls()['faviconUrl']);
+        $projectAppearance = app(OrganisationBrandingService::class)->effectiveAppearance($request);
+        View::share('projectThemeCss', $projectAppearance['themeCss']);
+        View::share('projectFaviconUrl', $projectAppearance['faviconUrl']);
 
         return $next($request);
     }
