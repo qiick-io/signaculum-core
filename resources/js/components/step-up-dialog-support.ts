@@ -1,5 +1,4 @@
 /**
- * Source: https://github.com/qiick-io/app-ui/tree/20b3214cfa31fdfe19c1a520bb4e00cf5b26ca76/registry/src/components
  * Types and WebAuthn helpers for the shared step-up confirmation dialog.
  * Kept beside the form so the dialog file stays under the size tripwire.
  */
@@ -72,40 +71,11 @@ export type StepUpTransport = {
 export const methodLabels = {
     passkey: 'stepUp.passkey',
     totp: 'stepUp.totp',
-    password: 'stepUp.methodPassword',
+    password: 'stepUp.password',
     password_and_totp: 'stepUp.passwordAndTotp',
     identity_provider: 'stepUp.identityProvider',
     recovery_code: 'stepUp.recoveryCode',
 } as const;
-
-export const methodDescriptions = {
-    passkey: 'stepUp.passkeyDescription',
-    totp: 'stepUp.totpDescription',
-    password: 'stepUp.passwordDescription',
-    password_and_totp: 'stepUp.passwordAndTotpDescription',
-    identity_provider: 'stepUp.identityProviderDescription',
-    recovery_code: 'stepUp.recoveryCodeDescription',
-} as const;
-
-/**
- * Preselect the first method the server returned. The list is already ordered
- * by the action's policy; the client never ranks a linked provider above TOTP.
- */
-export function preferredStepUpMethod(
-    methods: readonly StepUpMethod[],
-): StepUpMethod | undefined {
-    return methods[0];
-}
-
-/** True when Continue needs a password, code, or typed name before it can run. */
-export function stepUpMethodNeedsField(method: StepUpMethod): boolean {
-    return (
-        method === 'password' ||
-        method === 'totp' ||
-        method === 'password_and_totp' ||
-        method === 'recovery_code'
-    );
-}
 
 export const problemLabels = {
     blocked: 'stepUp.blocked',

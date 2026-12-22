@@ -8,6 +8,8 @@ Possession of a browser session allows ordinary account operations. Sensitive
 exports and administration require identity confirmation within five minutes.
 Email changes and destructive ownership or account operations use a proof bound
 to the action and draft. An impersonated session cannot use confirmation.
+The [shared confirmation dialog](https://github.com/qiick-io/app-ui/tree/aa56c0ddf05a8eab55851bc537caba719ea10dd4/registry/src/components)
+uses the app-ui registry revision pinned by Signaculum.
 
 The browser runs only scripts bearing the response nonce or loaded by an
 authorized script. Production connection destinations are same-origin. A
