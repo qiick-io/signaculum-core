@@ -14,6 +14,7 @@ use App\Models\OrganisationMembership;
 use App\Models\User;
 use App\Services\ErasureOrchestratorService;
 use App\Services\InstanceAdminDemotionService;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -72,8 +73,9 @@ final class DeleteUserAction
             $memberships = OrganisationMembership::query()->where('organisation_id', $organisationId)
                 ->lockForUpdate()->get(['user_id', 'roles']);
             $others = $memberships->where('user_id', '!=', $user->id);
+            $otherOwnerIds = $others->filter(fn (OrganisationMembership $membership): bool => $membership->hasRole(OrganisationRoleEnum::Owner))->pluck('user_id');
 
-            if ($others->isNotEmpty() && ! $others->contains(fn (OrganisationMembership $membership): bool => $membership->hasRole(OrganisationRoleEnum::Owner))) {
+            if ($others->isNotEmpty() && ! User::query()->useWritePdo()->whereKey($otherOwnerIds->all())->where('is_active', true)->exists()) {
                 throw ValidationException::withMessages([
                     'password' => __('Transfer ownership or delete your organisation before deleting your account.'),
                 ]);
@@ -92,6 +94,12 @@ final class DeleteUserAction
             }
 
             User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
+            if ($isSelfDeletion) {
+                // Logout can rotate the remember token and log the browser metadata.
+                // Do it before the erasers run so those writes are covered too.
+                Auth::logout();
+            }
+
             $this->deactivateUserAction->execute($user);
 
             $apiKeys = ApiKey::query()

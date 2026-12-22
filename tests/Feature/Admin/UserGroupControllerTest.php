@@ -75,10 +75,10 @@ it('gives the page each group with its members, roles and counts, and the choice
             ->where('groups.data.0.users', [['id' => $member->id, 'name' => 'Ada Member', 'email' => 'ada@example.test']])
             ->where('groups.data.0.roles', [['id' => $this->adminRole->id, 'name' => 'admin']])
             ->where('roles', Role::query()->where('is_assignable', true)->orderBy('name')->get(['id', 'name'])->toArray())
-            ->where('users', [
-                ['id' => $member->id, 'name' => 'Ada Member', 'email' => 'ada@example.test'],
-                ['id' => $this->admin->id, 'name' => 'Zed Admin', 'email' => $this->admin->email],
-            ]));
+            ->missing('users'));
+
+    $this->getJson(route('admin.groups.member-options', ['search' => 'Ada']))
+        ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $member->id);
 });
 
 it('answers JSON with counts and without loading members', function (): void {

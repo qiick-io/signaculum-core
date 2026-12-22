@@ -11,14 +11,15 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Qiick\Audit\Models\Activity;
 
 it('keeps self-deletion from leaving an organisation with members and no owner', function (): void {
     $owner = User::factory()->create();
     $organisation = createOrganisationWithOwner($owner);
     organisationMembershipFixture([
         'organisation_id' => $organisation->id,
-        'user_id' => User::factory()->create()->id,
-        'roles' => ['member'],
+        'user_id' => User::factory()->inactive()->create()->id,
+        'roles' => ['owner'],
     ]);
 
     if (method_exists($this, 'withIdentityConfirmationFixture')) {
@@ -114,6 +115,41 @@ it('applies the same email-code allowance across requesting addresses', function
     $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.6'])
         ->post(route('login.email-code.store'), ['email' => 'inbox@example.test'])
         ->assertTooManyRequests();
+});
+
+it('erases logout audit metadata and the previous account profile', function (): void {
+    $user = User::factory()->create(['email' => 'erased-account@example.test', 'remember_token' => 'test-remember-token']);
+    if (method_exists($this, 'withIdentityConfirmationFixture')) {
+        $this->withIdentityConfirmationFixture();
+    }
+
+    $this->actingAs($user)->withHeader('User-Agent', 'Erasure regression browser')
+        ->delete(route('profile.destroy'), ['password' => 'password'])->assertRedirect();
+
+    $logout = Activity::query()->where('event', 'logout')->firstOrFail();
+    expect(json_encode($logout->properties))->not->toContain('Erasure regression browser');
+    expect(Activity::query()->where('event', 'updated')->get()->toJson())->not->toContain('erased-account@example.test');
+});
+
+it('deletes organisation overlays from the configured and legacy disks after offboarding', function (): void {
+    config(['filesystems.default' => 'public']);
+    $configured = Storage::fake('public');
+    $legacy = Storage::fake('local');
+    $owner = User::factory()->create();
+    $organisation = createOrganisationWithOwner($owner);
+    $directory = 'branding/organisations/'.$organisation->id;
+    $configured->put($directory.'/logo.png', 'configured');
+    $legacy->put($directory.'/dark.png', 'legacy');
+    $organisation->forceFill(['logo_path' => $directory.'/logo.png', 'logo_dark_path' => $directory.'/dark.png'])->save();
+
+    if (method_exists($this, 'withIdentityConfirmationFixture')) {
+        $this->withIdentityConfirmationFixture();
+    }
+
+    $this->actingAs($owner)->delete(route('organisations.destroy', $organisation))->assertRedirect();
+
+    $configured->assertMissing($directory.'/logo.png');
+    $legacy->assertMissing($directory.'/dark.png');
 });
 
 it('leaves the unused signed storage routes unregistered', function (): void {

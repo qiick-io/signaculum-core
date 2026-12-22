@@ -19,6 +19,16 @@ use Throwable;
  */
 final class BrandingStorageService
 {
+    /** Remove generated organisation files from both the configured and legacy disks. */
+    public function deleteOrganisationFiles(string $organisationId): void
+    {
+        $directory = 'branding/organisations/'.$organisationId;
+
+        foreach (array_unique([config()->string('filesystems.default'), 'local']) as $disk) {
+            Storage::disk($disk)->deleteDirectory($directory);
+        }
+    }
+
     public function diskFor(string $path): ?FilesystemAdapter
     {
         $disk = Storage::disk();

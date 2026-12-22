@@ -15,7 +15,6 @@ use App\Services\WebhookDispatcherService;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -101,8 +100,6 @@ class ProfileController extends Controller
 
         // `user.deleted` is sent by the erasure when its case closes (ErasureOrchestratorService).
         $deleteUserAction->execute($user, isSelfDeletion: true);
-
-        Auth::logout();
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();
