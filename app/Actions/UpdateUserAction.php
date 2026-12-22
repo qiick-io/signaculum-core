@@ -6,8 +6,10 @@ namespace App\Actions;
 
 use App\Enums\WebhookEventEnum;
 use App\Models\User;
+use App\Services\Access\OrganisationPerimeterService;
 use App\Services\ErasureOrchestratorService;
 use App\Services\WebhookDispatcherService;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Qiick\Access\Passwords\PasswordPolicyService;
@@ -27,6 +29,7 @@ final class UpdateUserAction
         private readonly WebhookDispatcherService $webhookDispatcher,
         private readonly RevokeOnPasswordChangeAction $revokeOnPasswordChangeAction,
         private readonly PasswordPolicyService $passwordPolicy,
+        private readonly OrganisationPerimeterService $perimeter,
     ) {}
 
     /**
@@ -51,11 +54,15 @@ final class UpdateUserAction
         // Every caller (drawer, API) validates too; the action hashes explicitly so the `hashed`
         // cast never stores a caller's value as it is.
         $passwordHash = $password === null ? null : $this->passwordPolicy->validatedHash($password, User::passwordOwner($firstName, $lastName, $email, $hasUsername ? $username : $user->username));
+        $actor = Auth::user();
+        $shouldVerifyEmail = $actor instanceof User && ! $this->perimeter->hasInstanceAccess($actor);
 
         // Under the user lock, refused once the account's erasure began (#220): a webhook queued
         // after the outbound step would keep the person's email past the erasure.
-        DB::transaction(function () use ($user, $firstName, $lastName, $email, $passwordHash, $timezone, $username, $hasUsername): void {
+        DB::transaction(function () use ($user, $firstName, $lastName, $email, $passwordHash, $timezone, $username, $hasUsername, $shouldVerifyEmail): void {
             app(ErasureOrchestratorService::class)->lockLiveUser($user);
+            $requiresVerification = $shouldVerifyEmail
+                && User::query()->useWritePdo()->whereKey($user->id)->value('email') !== $email;
 
             $user->forceFill([
                 'first_name' => $firstName,
@@ -65,6 +72,10 @@ final class UpdateUserAction
 
             if ($hasUsername) {
                 $user->username = $username;
+            }
+
+            if ($requiresVerification) {
+                $user->email_verified_at = null;
             }
 
             if ($timezone !== null) {
@@ -78,6 +89,10 @@ final class UpdateUserAction
             }
 
             $user->save();
+
+            if ($requiresVerification) {
+                DB::afterCommit(fn () => $user->sendEmailVerificationNotification());
+            }
 
             if ($didChangePassword) {
                 $this->revokeOnPasswordChangeAction->execute($user);

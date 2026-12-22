@@ -10,7 +10,8 @@ uses(RefreshDatabase::class);
 
 it('searches organisations the signed-in user may open', function (): void {
     $user = User::factory()->create();
-    $organisation = Organisation::factory()->create(['name' => 'Acme Labs']);
+    $organisation = createOrganisationWithOwner($user, ['name' => 'Acme Labs']);
+    Organisation::factory()->create(['name' => 'Acme Outside']);
 
     $this->actingAs($user)
         ->getJson('/search?query=Acme')
@@ -19,7 +20,30 @@ it('searches organisations the signed-in user may open', function (): void {
             'id' => 'organisations:'.$organisation->id,
             'label' => 'Acme Labs',
             'url' => '/organisations/'.$organisation->id,
-        ]);
+        ])
+        ->assertJsonCount(1, 'groups.0.items');
+});
+
+it('treats search punctuation literally inside the organisation perimeter', function (): void {
+    $user = User::factory()->create();
+    $literalMatch = createOrganisationWithOwner($user, ['name' => 'R&D_100%']);
+    createOrganisationWithOwner($user, ['name' => 'R&D-100X']);
+
+    $this->actingAs($user)
+        ->getJson(route('search', ['query' => 'R&D_100%']))
+        ->assertOk()
+        ->assertJsonCount(1, 'groups.0.items')
+        ->assertJsonPath('groups.0.items.0.id', 'organisations:'.$literalMatch->id);
+});
+
+it('keeps the user search inside the managed organisation perimeter', function (): void {
+    $reader = permissionReader();
+    User::factory()->create(['first_name' => 'DirectoryMatch']);
+
+    $this->actingAs($reader)
+        ->getJson(route('search', ['query' => 'DirectoryMatch']))
+        ->assertOk()
+        ->assertExactJson(['groups' => []]);
 });
 
 it('searches users when the caller may show them', function (): void {

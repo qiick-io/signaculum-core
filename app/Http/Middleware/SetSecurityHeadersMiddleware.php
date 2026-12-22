@@ -7,28 +7,30 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Vite;
+use Qiick\HttpBasics\Security\RequestCspNonceProvider;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Defense headers for Inertia/web HTML. Skips OIDC discovery/API JSON and
  * responses that already set Content-Security-Policy.
  *
- * Copied from externa-core's SetSecurityHeadersMiddleware (app-ui
- * `security-headers.md`); branding assets are same-origin so no files-disk
- * origin is required.
+ * The request nonce covers both Vite assets and the inline theme bootstrap.
  */
 final class SetSecurityHeadersMiddleware
 {
+    public function __construct(private readonly RequestCspNonceProvider $nonces) {}
+
     /**
      * @param  Closure(Request): Response  $next
      */
     public function handle(Request $request, Closure $next): Response
     {
-        $response = $next($request);
-
         if ($request->is('api/*') || $request->is('.well-known/*') || $request->is('oauth/userinfo')) {
-            return $response;
+            return $next($request);
         }
+
+        Vite::useCspNonce($this->nonces->nonceFor($request));
+        $response = $next($request);
 
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set(
@@ -70,9 +72,10 @@ final class SetSecurityHeadersMiddleware
             return trim($override);
         }
 
-        $developmentServerOrigins = $this->originsOf([Vite::devServerUrl()]);
+        $developmentServerOrigins = app()->isLocal() ? $this->originsOf([Vite::devServerUrl()]) : [];
+        $developmentSocketOrigins = array_map(static fn (string $origin): string => 'ws'.substr($origin, 4), $developmentServerOrigins);
 
-        $scriptSources = array_merge(["'self'", "'unsafe-inline'", "'unsafe-eval'"], $developmentServerOrigins);
+        $scriptSources = ["'nonce-".$this->nonces->nonceFor($request)."'", "'strict-dynamic'"];
         $styleSources = array_merge(["'self'", "'unsafe-inline'"], $developmentServerOrigins);
         $fontSources = array_merge(["'self'", 'data:'], $developmentServerOrigins);
         $imageSources = array_merge(["'self'", 'data:', 'blob:', 'https:'], $developmentServerOrigins);
@@ -83,11 +86,11 @@ final class SetSecurityHeadersMiddleware
             'style-src '.implode(' ', $styleSources),
             'img-src '.implode(' ', array_unique($imageSources)),
             'font-src '.implode(' ', $fontSources),
-            "connect-src 'self' ws: wss: http: https:",
+            'connect-src '.implode(' ', ["'self'", ...$developmentServerOrigins, ...$developmentSocketOrigins]),
             "media-src 'self' blob:",
             "worker-src 'self' blob:",
             "frame-ancestors 'none'",
-            "base-uri 'self'",
+            "base-uri 'none'",
             "form-action 'self'",
             "object-src 'none'",
         ];

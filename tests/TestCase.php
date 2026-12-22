@@ -4,10 +4,19 @@ declare(strict_types=1);
 
 namespace Tests;
 
+use App\Models\User;
+use App\Services\StepUp\SignaculumStepUpActionService;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Auth;
 use Laravel\Fortify\Features;
 use Laravel\Passport\Passport;
+use Qiick\Access\Contracts\StepUpProductContract;
+use Qiick\Access\Data\StepUpConfirmationData;
+use Qiick\Access\StepUp\StepUpMethodPolicy;
+use Qiick\Access\StepUp\StepUpSessionService;
+use Qiick\Access\StepUp\StepUpStoreService;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -19,6 +28,65 @@ abstract class TestCase extends BaseTestCase
      * Feature tests leave this false and stub Vite so they need no frontend build.
      */
     protected bool $usesViteAssets = false;
+
+    private bool $hasIdentityFixture = false;
+
+    /**
+     * Opt in for tests of the behavior after confirmation. The dedicated workflow
+     * tests use the real browser authentication endpoints instead.
+     */
+    public function withIdentityConfirmationFixture(): static
+    {
+        $this->hasIdentityFixture = true;
+
+        return $this;
+    }
+
+    public function call($method, $uri, $parameters = [], $cookies = [], $files = [], $server = [], $content = null)
+    {
+        $guard = Auth::guard('web');
+        $actor = $this->hasIdentityFixture ? $guard->user() : null;
+
+        if ($actor instanceof User) {
+            $this->withSession([$guard->getName() => $actor->id]);
+        }
+
+        $response = parent::call($method, $uri, $parameters, $cookies, $files, $server, $content);
+
+        if (! $actor instanceof User || $response->status() !== 423
+            || $response->json('code') !== 'identity_confirmation_required') {
+            return $response;
+        }
+
+        $request = app(Request::class);
+        $proof = $this->confirmedActionFixture($request, $actor);
+        $cookie = $request->session()->getName();
+        $this->withCookie($cookie, $request->session()->getId());
+        $cookies[$cookie] = $this->prepareCookiesForRequest()[$cookie];
+
+        return parent::call($method, $uri, $parameters, $cookies, $files, [
+            ...$server,
+            'HTTP_X_STEP_UP_PROOF' => $proof,
+        ], $content);
+    }
+
+    /** A fixture supplies assurance only when the production route permits the action. */
+    private function confirmedActionFixture(Request $request, User $actor): string
+    {
+        $action = app(SignaculumStepUpActionService::class)->forRequest($request, $actor);
+        self::assertNotNull($action);
+        $factors = app(StepUpProductContract::class)->factors($request, $actor);
+        $method = app(StepUpMethodPolicy::class)->methods($action->requirement, $factors)[0] ?? null;
+        self::assertNotNull($method);
+        $prefix = StepUpSessionService::prefix($request->session()->getId());
+        $proof = bin2hex(random_bytes(32));
+        $key = $action->needsProof() ? 'proof:'.hash('sha256', $proof) : 'recent';
+        $confirmation = new StepUpConfirmationData($method, $factors->credentialVersion, now()->timestamp, $action);
+        app(StepUpStoreService::class)->write((string) $actor->id, fn ($state) => $state
+            ->put($prefix.$key, $confirmation, now()->timestamp + $action->freshness));
+
+        return $proof;
+    }
 
     /**
      * Passport signs access tokens with `storage/oauth-*.key`. They are git-ignored, so a

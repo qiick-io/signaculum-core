@@ -67,6 +67,41 @@ pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature');
 
+// These tests exercise policy, validation or execution after a permitted
+// identity confirmation. IdentityConfirmationTest covers the challenge itself.
+pest()->beforeEach(fn () => $this->withIdentityConfirmationFixture())->in(
+    'Feature/Admin/ActivityLogExportPerimeterTest.php',
+    'Feature/Admin/ActivityLogTest.php',
+    'Feature/Admin/ApiKeyConsoleTest.php',
+    'Feature/Admin/ApiKeyExpiryTest.php',
+    'Feature/Admin/ApiKeyManagementTest.php',
+    'Feature/Admin/ApiKeyRulesTest.php',
+    'Feature/Admin/ApplicationSecretAndDeleteTest.php',
+    'Feature/Admin/InstanceAdminDemotionTest.php',
+    'Feature/Admin/UserActivationTest.php',
+    'Feature/Admin/UserManagementTest.php',
+    'Feature/Admin/UserUsernameTest.php',
+    'Feature/Api/AdminApiAuditTest.php',
+    'Feature/Api/AdminApiTest.php',
+    'Feature/Api/ApiKeyAuthenticationTest.php',
+    'Feature/Auth/SecondFactorChangeNotificationTest.php',
+    'Feature/Authorization/ResourcePerimeterConformanceTest.php',
+    'Feature/Authorization/SuperAdminProtectionTest.php',
+    'Feature/Erasure/ErasureOrchestratorTest.php',
+    'Feature/Organisations/ActivityOrganisationIdTest.php',
+    'Feature/Organisations/OrganisationCrudTest.php',
+    'Feature/Organisations/OrganisationInvitationLifecycleTest.php',
+    'Feature/Organisations/OrganisationMfaTokenRevocationTest.php',
+    'Feature/Organisations/OrganisationOffboardingTest.php',
+    'Feature/Settings/AccountExportTest.php',
+    'Feature/Settings/EmailTemplatesTest.php',
+    'Feature/Settings/InstanceSettingsTest.php',
+    'Feature/Settings/ProfileDeleteRevocationTest.php',
+    'Feature/Settings/UserTimezoneTest.php',
+    'Feature/Webhooks/WebhookSettingsTest.php',
+    'Feature/Webhooks/WebhookStandardDeliveryTest.php',
+);
+
 // Browser tests run outside the default suite: `vendor/bin/pest tests/Browser`.
 pest()->extend(BrowserTestCase::class)
     ->use(RefreshDatabase::class)

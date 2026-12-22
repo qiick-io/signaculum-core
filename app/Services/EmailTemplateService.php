@@ -75,7 +75,7 @@ final class EmailTemplateService
     ): MailMessage {
         $template = $this->resolve($type, $locale);
         $subject = $this->replacePlaceholders($template->subject, $placeholders);
-        $body = $this->replacePlaceholders($template->body, $placeholders);
+        $body = $this->replacePlaceholders($template->body, $placeholders, escapeMarkdown: true);
         $actionLabel = $this->replacePlaceholders($template->actionLabel, $placeholders);
         $url = isset($placeholders['url']) ? (string) $placeholders['url'] : '';
 
@@ -211,12 +211,15 @@ final class EmailTemplateService
     /**
      * @param  array<string, string|int>  $placeholders
      */
-    private function replacePlaceholders(string $text, array $placeholders): string
+    private function replacePlaceholders(string $text, array $placeholders, bool $escapeMarkdown = false): string
     {
         $replacements = [];
 
         foreach ($placeholders as $name => $value) {
-            $replacements['{{'.$name.'}}'] = (string) $value;
+            $plain = preg_replace('/\R/u', ' ', (string) $value) ?? '';
+            $replacements['{{'.$name.'}}'] = $escapeMarkdown
+                ? addcslashes($plain, '\\!`*_{}[]()#+-.|~')
+                : $plain;
         }
 
         return strtr($text, $replacements);

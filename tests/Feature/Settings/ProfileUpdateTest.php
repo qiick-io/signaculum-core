@@ -6,6 +6,7 @@ namespace Tests\Feature\Settings;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Tests\TestCase;
 
 class ProfileUpdateTest extends TestCase
@@ -29,6 +30,7 @@ class ProfileUpdateTest extends TestCase
 
         $response = $this
             ->actingAs($user)
+            ->withIdentityConfirmationFixture()
             ->patch(route('profile.update'), [
                 'first_name' => 'Test',
                 'last_name' => 'User',
@@ -75,9 +77,8 @@ class ProfileUpdateTest extends TestCase
 
         $response = $this
             ->actingAs($user)
-            ->delete(route('profile.destroy'), [
-                'password' => 'password',
-            ]);
+            ->withIdentityConfirmationFixture()
+            ->delete(route('profile.destroy'));
 
         $response
             ->assertSessionHasNoErrors()
@@ -91,16 +92,19 @@ class ProfileUpdateTest extends TestCase
     {
         $user = User::factory()->create();
 
-        $response = $this
-            ->actingAs($user)
-            ->from(route('profile.edit'))
-            ->delete(route('profile.destroy'), [
-                'password' => 'wrong-password',
-            ]);
-
-        $response
-            ->assertSessionHasErrors('password')
-            ->assertRedirect(route('profile.edit'));
+        $this->actingAs($user)->withSession([Auth::guard('web')->getName() => $user->id]);
+        $this->withCredentials()->withCookie(config('session.cookie'), session()->getId());
+        $context = $this->deleteJson(route('profile.destroy'))->assertStatus(423)->json('context');
+        $attempt = $this->postJson(route('access.step-up.begin'), [
+            'context' => $context,
+            'method' => 'password',
+            'typed_name' => $user->name,
+        ])->assertOk()->json('attempt');
+        $this->postJson(route('access.step-up.verify'), [
+            'attempt' => $attempt,
+            'password' => 'wrong-password',
+            'typed_name' => $user->name,
+        ])->assertUnprocessable();
 
         $this->assertNotNull($user->fresh());
     }

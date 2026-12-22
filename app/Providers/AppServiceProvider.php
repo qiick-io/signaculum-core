@@ -14,6 +14,7 @@ use App\Http\Middleware\AddIssuerToAuthorizationResponseMiddleware;
 use App\Http\Middleware\ConsumeOidcConsentMiddleware;
 use App\Http\Middleware\EnforceMaximumAuthenticationAgeMiddleware;
 use App\Http\Middleware\RejectUnsupportedRequestObjectMiddleware;
+use App\Http\Middleware\RequireIdentityConfirmationMiddleware;
 use App\Http\Middleware\ResolvePushedAuthorizationRequestMiddleware;
 use App\Models\ApiKey;
 use App\Models\Client;
@@ -54,6 +55,8 @@ use App\Services\PendingAuthorizationService;
 use App\Services\ResourceIndicatorService;
 use App\Services\SettingsActorService;
 use App\Services\SettingsRepositoryService;
+use App\Services\StepUp\SignaculumStepUpActionService;
+use App\Services\StepUp\SignaculumStepUpService;
 use App\Services\TokenFamilyService;
 use App\Services\UpstreamOidcSettingsService;
 use App\Services\WebhookDispatcherService;
@@ -103,6 +106,7 @@ use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\Contracts\ResourceGrantGovernanceContract;
 use Qiick\Access\Contracts\ResourceRoleDelegationContract;
 use Qiick\Access\Contracts\RoleCatalogContract;
+use Qiick\Access\Contracts\StepUpProductContract;
 use Qiick\Access\Contracts\TeamContextContract;
 use Qiick\Access\Contracts\TwoFactorPolicyContract;
 use Qiick\Access\Contracts\TwoFactorResponderContract;
@@ -212,6 +216,10 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function registerAccess(): void
     {
+        $this->app->scoped(
+            StepUpProductContract::class,
+            SignaculumStepUpService::class,
+        );
         $this->app->singleton(ActorResolverContract::class, ContainerActorResolver::class);
         $this->app->singleton(TeamContextContract::class, SpatieTeamContext::class);
         $this->app->singleton(ResourceRegistryService::class, OrganisationPerimeterService::registry(...));
@@ -253,6 +261,7 @@ class AppServiceProvider extends ServiceProvider
         $this->configureActivityLogging();
         $this->configureApiKeyGuard();
         $this->bindManagedUser();
+        $this->attachIdentityConfirmation();
         $this->registerAuthActivityListeners();
         $this->attachOidcRateLimitMiddleware();
         $this->attachAuthorizationResponseIssuerMiddleware();
@@ -261,6 +270,23 @@ class AppServiceProvider extends ServiceProvider
         $this->attachPushedAuthorizationRequestMiddleware();
         $this->attachMaximumAuthenticationAgeMiddleware();
         $this->configureAuthorizationEndpointPost();
+    }
+
+    /** Package and product routes share the same confirmation policy. */
+    private function attachIdentityConfirmation(): void
+    {
+        $this->app->booted(function (): void {
+            $protected = [
+                ...SignaculumStepUpActionService::RECENT,
+                ...SignaculumStepUpActionService::PROOF,
+            ];
+
+            foreach (Route::getRoutes()->getRoutes() as $route) {
+                if (in_array($route->getName(), $protected, true)) {
+                    $route->middleware(RequireIdentityConfirmationMiddleware::class);
+                }
+            }
+        });
     }
 
     /**

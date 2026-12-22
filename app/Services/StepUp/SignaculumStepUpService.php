@@ -1,0 +1,180 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\StepUp;
+
+use App\Models\User;
+use App\Services\ImpersonationService;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Laravel\Fortify\Fortify;
+use Laravel\Passkeys\Actions\GenerateVerificationOptions;
+use Laravel\Passkeys\Actions\VerifyPasskey;
+use Laravel\Passkeys\Support\WebAuthn;
+use PragmaRX\Google2FA\Google2FA;
+use Qiick\Access\Contracts\StepUpProductContract;
+use Qiick\Access\Data\StepUpActionData;
+use Qiick\Access\Data\StepUpFactorsData;
+use Qiick\Access\Data\StepUpIdentityData;
+use Qiick\Access\Enums\StepUpMethodEnum;
+use Throwable;
+use Webauthn\PublicKeyCredential;
+use Webauthn\PublicKeyCredentialRequestOptions;
+
+/** Adapts the shared Laravel Access confirmation flow to Signaculum's local authenticators. */
+final readonly class SignaculumStepUpService implements StepUpProductContract
+{
+    public function __construct(
+        private SignaculumStepUpActionService $actions,
+        private ImpersonationService $impersonation,
+        private GenerateVerificationOptions $options,
+        private VerifyPasskey $passkey,
+    ) {}
+
+    public function allowsBrowserSession(Request $request): bool
+    {
+        $user = $request->user('web');
+
+        return $request->hasSession() && ! $this->impersonation->isImpersonating($request)
+            && $user instanceof User && $user->is_active;
+    }
+
+    public function action(Request $request, Authenticatable $user, ?string $reference): ?StepUpActionData
+    {
+        if (! $user instanceof User || ! User::query()->useWritePdo()->whereKey($user->id)->where('is_active', true)->exists()) {
+            return null;
+        }
+
+        return $reference === null
+            ? $this->actions->forRequest($request, $user)
+            : $this->actions->fromReference($request, $user, $reference);
+    }
+
+    public function factors(Request $request, Authenticatable $user): StepUpFactorsData
+    {
+        abort_unless($user instanceof User, 403);
+        $live = User::query()->useWritePdo()->findOrFail($user->id);
+        $passkeyIds = $live->passkeys()->useWritePdo()->orderBy('credential_id')->pluck('credential_id')->all();
+        $version = hash_hmac('sha256', serialize([
+            $live->email, $live->password, $live->two_factor_secret,
+            $live->two_factor_confirmed_at?->getTimestamp(), $live->two_factor_recovery_codes, $passkeyIds,
+        ]), Crypt::getKey());
+
+        return new StepUpFactorsData(
+            credentialVersion: $version,
+            hasPassword: $live->password !== null && ! $live->isLdapSourced(),
+            hasTotp: $live->hasEnabledTwoFactorAuthentication(),
+            passkeyIds: $passkeyIds,
+            webauthnHandle: rtrim(strtr(base64_encode($live->getPasskeyUserHandle()), '+/', '-_'), '='),
+            isRecoveredSession: $request->session()->get('identity_confirmation.recovered') === true,
+            totpGeneration: $live->two_factor_secret === null ? null : hash_hmac('sha256', $live->two_factor_secret, Crypt::getKey()),
+        );
+    }
+
+    public function verifiesPassword(Authenticatable $user, #[\SensitiveParameter] string $password): bool
+    {
+        return $user instanceof User && ! $user->isLdapSourced() && $user->password !== null
+            && Hash::check($password, $user->password);
+    }
+
+    public function totpReplayUntil(Authenticatable $user, #[\SensitiveParameter] string $code): ?int
+    {
+        if (! $user instanceof User || ! $user->hasEnabledTwoFactorAuthentication()
+            || $user->two_factor_secret === null || preg_match('/\A[0-9]{6}\z/', $code) !== 1) {
+            return null;
+        }
+
+        $engine = new Google2FA;
+        $window = (int) config('fortify-options.two-factor-authentication.window', $engine->getWindow());
+        $seconds = $engine->getKeyRegeneration();
+        $step = intdiv(now()->timestamp, $seconds);
+        $secret = Fortify::currentEncrypter()->decrypt($user->two_factor_secret);
+
+        for ($candidate = $step + $window; $candidate >= $step - $window; $candidate--) {
+            if ($engine->verifyKey($secret, $code, 0, $candidate)) {
+                return ($candidate + $window + 1) * $seconds;
+            }
+        }
+
+        return null;
+    }
+
+    public function passkeyOptions(Authenticatable $user): array
+    {
+        abort_unless($user instanceof User, 403);
+
+        return WebAuthn::toBrowserArray(($this->options)($user));
+    }
+
+    public function verifiesPasskey(Authenticatable $user, #[\SensitiveParameter] array $assertion, array $options): bool
+    {
+        if (! $user instanceof User) {
+            return false;
+        }
+
+        try {
+            $credential = WebAuthn::fromJson(json_encode($assertion, JSON_THROW_ON_ERROR), PublicKeyCredential::class);
+            $verificationOptions = WebAuthn::fromJson(json_encode($options, JSON_THROW_ON_ERROR), PublicKeyCredentialRequestOptions::class);
+            ($this->passkey)($credential, $verificationOptions, $user);
+
+            return true;
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    /** Signaculum currently publishes no lost-passkey replacement action. */
+    public function consumeRecoveryCode(Authenticatable $user, #[\SensitiveParameter] string $code): bool
+    {
+        return false;
+    }
+
+    /** Upstream local-account sign-in is currently disabled. */
+    public function identityProviderUrl(string $issuer, string $redirectUri, array $parameters): string
+    {
+        abort(403);
+    }
+
+    public function identityProviderClaims(string $issuer, string $redirectUri, #[\SensitiveParameter] string $code, #[\SensitiveParameter] string $verifier): ?StepUpIdentityData
+    {
+        return null;
+    }
+
+    public function acceptsIdentityAssurance(StepUpActionData $action, StepUpIdentityData $identity): bool
+    {
+        return false;
+    }
+
+    public function audit(Request $request, string $event, ?StepUpMethodEnum $method, ?bool $isBackupEligible = null, ?bool $isBackedUp = null): void
+    {
+        $subject = $request->user('web');
+        $actor = $request->hasSession() && $this->impersonation->isImpersonating($request)
+            ? $this->impersonation->actor($request)
+            : $subject;
+        $activity = activity('auth')->event('identity_confirmation')->withProperties([
+            'outcome' => $event, 'method' => $method?->value,
+            'is_backup_eligible' => $isBackupEligible, 'is_backed_up' => $isBackedUp,
+        ]);
+
+        if ($actor instanceof User) {
+            $activity->causedBy($actor);
+        }
+
+        if ($subject instanceof User) {
+            $activity->performedOn($subject);
+        }
+
+        $activity->log('Identity confirmation');
+    }
+
+    public function notifySessionTerminated(Authenticatable $user): void
+    {
+        if ($user instanceof User) {
+            Log::notice('Identity confirmation terminated a browser session.', ['subject' => $user->subject]);
+        }
+    }
+}

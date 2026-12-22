@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import OrganisationController from '@/actions/App/Http/Controllers/OrganisationController';
 import OrganisationBrandingController from '@/actions/App/Http/Controllers/OrganisationBrandingController';
-import { ConfirmDestructiveDialog } from '@/components/confirm-destructive-dialog';
 import Heading from '@/components/heading';
 import { PageLayout } from '@/components/layout/page-layout';
 import {
@@ -57,8 +56,6 @@ export default function OrganisationSettings({
     view,
 }: OrganisationSettingsProps) {
     const { t } = useTranslation();
-    const [isDeleteOpen, setIsDeleteOpen] = useState(false);
-    const [isDeleting, setIsDeleting] = useState(false);
     const [isMfaRequired, setIsMfaRequired] = useState(
         organisation.is_mfa_required,
     );
@@ -77,21 +74,6 @@ export default function OrganisationSettings({
             href: organisationSettings(organisation.id),
         },
     ];
-
-    const confirmDelete = () => {
-        setIsDeleting(true);
-        router.delete(
-            OrganisationController.destroy.url({
-                organisation: organisation.id,
-            }),
-            {
-                onFinish: () => {
-                    setIsDeleting(false);
-                    setIsDeleteOpen(false);
-                },
-            },
-        );
-    };
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -379,7 +361,7 @@ export default function OrganisationSettings({
                                 variant="destructive"
                                 className="w-fit"
                                 data-test="organisation-delete"
-                                onClick={() => setIsDeleteOpen(true)}
+                                onClick={() => router.delete(OrganisationController.destroy.url(organisation.id))}
                             >
                                 {t('common.delete')}
                             </Button>
@@ -388,17 +370,6 @@ export default function OrganisationSettings({
                 </div>
             </PageLayout>
 
-            <ConfirmDestructiveDialog
-                open={isDeleteOpen}
-                onOpenChange={setIsDeleteOpen}
-                title={t('organisations.danger.confirmTitle')}
-                description={t('organisations.danger.confirmDescription')}
-                confirmLabel={t('common.delete')}
-                typedConfirmation={organisation.name}
-                confirming={isDeleting}
-                returnFocusTargetSelector='[data-test="organisation-delete"]'
-                onConfirm={confirmDelete}
-            />
         </AppLayout>
     );
 }

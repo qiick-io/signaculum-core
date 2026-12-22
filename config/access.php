@@ -80,6 +80,13 @@ return [
 
     'permission_enum' => env('ACCESS_PERMISSION_ENUM', PermissionEnum::class),
 
+    'step_up' => [
+        'enabled' => true,
+        'guard' => 'web',
+        'oidc_clock_skew' => 30,
+        'oidc_mfa_acr' => [],
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Package migrations

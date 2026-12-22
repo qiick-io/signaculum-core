@@ -7,7 +7,6 @@ namespace App\Http\Controllers\Settings;
 use App\Actions\DeleteUserAction;
 use App\Enums\WebhookEventEnum;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
 use App\Models\User;
 use App\Services\Authorization\SuperAdminGuardService;
@@ -81,7 +80,7 @@ class ProfileController extends Controller
      * Deactivates (tokens / sessions / principal), revokes API keys, then erases the account
      * (DeleteUserAction), which sends `user.deleted` (the subject only) once it completes.
      */
-    public function destroy(ProfileDeleteRequest $request, DeleteUserAction $deleteUserAction): RedirectResponse
+    public function destroy(Request $request, DeleteUserAction $deleteUserAction): RedirectResponse
     {
         /** @var User $user */
         $user = $request->user();

@@ -3,11 +3,13 @@ import type { ReactNode } from 'react';
 import { AppErrorBoundary } from '@/components/app-error-boundary';
 import { AppToaster } from '@/components/app-toaster';
 import { FocusAfterNavigation } from '@/components/focus-after-navigation';
+import { IdentityConfirmationPrompt } from '@/components/identity-confirmation-prompt';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeAccessibilityPreferences } from '@/hooks/use-accessibility-preferences';
 import { initializeTheme } from '@/hooks/use-appearance';
 import AuthLayout from '@/layouts/auth-layout';
 import { initI18n } from '@/lib/i18n';
+import { identityConfirmationVisit } from '@/lib/identity-confirmation';
 import { routeProgress } from '@/lib/route-progress';
 import { applyThemeCss } from '@/lib/theme-css';
 
@@ -22,6 +24,7 @@ void createInertiaApp({
             ? AuthLayout
             : null,
     strictMode: true,
+    defaults: { visitOptions: identityConfirmationVisit },
     withApp(app: ReactNode, { page }) {
         initI18n(
             typeof page.props.locale === 'string' ? page.props.locale : 'en',
@@ -33,6 +36,7 @@ void createInertiaApp({
                     <FocusAfterNavigation />
                     {app}
                     <AppToaster />
+                    <IdentityConfirmationPrompt />
                 </TooltipProvider>
             </AppErrorBoundary>
         );
