@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\Organisation;
+use App\Rules\BrandingImageRule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -87,7 +88,7 @@ final class OrganisationBrandingService
 
             $path = $organisation->{$column};
 
-            if (! is_string($path) || $path === '') {
+            if (! is_string($path) || BrandingImageRule::contentTypeForPath($path) === null) {
                 return null;
             }
 
@@ -199,7 +200,7 @@ final class OrganisationBrandingService
 
         $path = $organisation->{$column};
 
-        if (! is_string($path) || $path === '' || ! Storage::disk('local')->exists($path)) {
+        if (! is_string($path) || BrandingImageRule::contentTypeForPath($path) === null || ! Storage::disk('local')->exists($path)) {
             return null;
         }
 

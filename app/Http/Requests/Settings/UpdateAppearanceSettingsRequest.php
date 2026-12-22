@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests\Settings;
 
 use App\Enums\ThemePresetEnum;
+use App\Rules\BrandingImageRule;
 use App\Services\SettingsRepositoryService;
 use App\Traits\AuthorizesInstanceSettingsTrait;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -14,7 +15,7 @@ use Illuminate\Validation\Rule;
 
 /**
  * Validates the project Appearance page: theme preset, optional custom brand colours and the
- * default light/dark/system theme. Logo and favicon uploads from externa-core are not ported.
+ * default light/dark/system theme, plus the optional branding logos and favicon.
  */
 final class UpdateAppearanceSettingsRequest extends FormRequest
 {
@@ -30,9 +31,9 @@ final class UpdateAppearanceSettingsRequest extends FormRequest
             'project_color' => ['nullable', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'project_color_dark' => ['nullable', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'default_appearance' => ['required', 'string', Rule::in(SettingsRepositoryService::APPEARANCES)],
-            'project_logo' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp,svg', 'max:1024'],
-            'project_logo_dark' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp,svg', 'max:1024'],
-            'public_favicon' => ['nullable', 'file', 'mimes:ico,png,svg', 'max:512'],
+            'project_logo' => ['bail', 'nullable', 'file', 'max:1024', new BrandingImageRule],
+            'project_logo_dark' => ['bail', 'nullable', 'file', 'max:1024', new BrandingImageRule],
+            'public_favicon' => ['bail', 'nullable', 'file', 'max:512', new BrandingImageRule],
             'remove_files' => ['array'],
             'remove_files.*' => ['string', Rule::in(SettingsRepositoryService::BRANDING_ASSETS)],
         ];

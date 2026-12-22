@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Organisations;
 
+use App\Rules\BrandingImageRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
@@ -26,8 +27,8 @@ final class UpdateOrganisationBrandingRequest extends FormRequest
         return [
             'brand_color' => ['nullable', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'brand_color_dark' => ['nullable', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
-            'logo' => ['nullable', 'file', 'max:2048', 'mimetypes:image/png,image/jpeg,image/webp,image/svg+xml'],
-            'logo_dark' => ['nullable', 'file', 'max:2048', 'mimetypes:image/png,image/jpeg,image/webp,image/svg+xml'],
+            'logo' => ['bail', 'nullable', 'file', 'max:2048', new BrandingImageRule],
+            'logo_dark' => ['bail', 'nullable', 'file', 'max:2048', new BrandingImageRule],
             'remove_files' => ['sometimes', 'array'],
             'remove_files.*' => ['string', Rule::in(['logo', 'logo_dark'])],
         ];

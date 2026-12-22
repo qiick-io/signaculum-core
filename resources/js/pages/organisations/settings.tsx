@@ -332,7 +332,7 @@ export default function OrganisationSettings({
                                                 label={t(
                                                     'organisations.settings.logo',
                                                 )}
-                                                accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                                                accept=".png,.jpg,.jpeg,.webp,.ico"
                                                 savedUrl={organisation.logo_url}
                                                 error={errors.logo}
                                             />
@@ -342,7 +342,7 @@ export default function OrganisationSettings({
                                                 label={t(
                                                     'organisations.settings.logoDark',
                                                 )}
-                                                accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                                                accept=".png,.jpg,.jpeg,.webp,.ico"
                                                 savedUrl={
                                                     organisation.logo_dark_url
                                                 }

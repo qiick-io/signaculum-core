@@ -352,19 +352,19 @@ export default function Appearance({
                                             [
                                                 'project_logo',
                                                 'settings.appearance.projectLogo',
-                                                'image/png,image/jpeg,image/webp,image/svg+xml',
+                                                '.png,.jpg,.jpeg,.webp,.ico',
                                                 appearance.branding.logoUrl,
                                             ],
                                             [
                                                 'project_logo_dark',
                                                 'settings.appearance.projectLogoDark',
-                                                'image/png,image/jpeg,image/webp,image/svg+xml',
+                                                '.png,.jpg,.jpeg,.webp,.ico',
                                                 appearance.branding.logoDarkUrl,
                                             ],
                                             [
                                                 'public_favicon',
                                                 'settings.appearance.publicFavicon',
-                                                'image/x-icon,image/vnd.microsoft.icon,image/png,image/svg+xml,.ico',
+                                                '.png,.jpg,.jpeg,.webp,.ico',
                                                 appearance.branding.faviconUrl,
                                             ],
                                         ] as const

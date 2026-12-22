@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Enums\ThemePresetEnum;
+use App\Rules\BrandingImageRule;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rules\Password;
 use Qiick\Access\Enums\PasswordPolicyEnum;
@@ -175,7 +176,7 @@ final class SettingsRepositoryService
         $url = static function (string $asset) use ($settings): ?string {
             $path = $settings[self::BRANDING_ASSETS[$asset]];
 
-            if (! is_string($path) || trim($path) === '') {
+            if (! is_string($path) || BrandingImageRule::contentTypeForPath(trim($path)) === null) {
                 return null;
             }
 
@@ -188,8 +189,7 @@ final class SettingsRepositoryService
     /**
      * Absolute HTTPS URL of a PNG or JPEG logo that mail clients can fetch without signing in.
      *
-     * WebP and SVG stay in the UI. When no usable logo is stored, including after a settings
-     * reset or when the file is missing, the shipped `apple-touch-icon.png` is used.
+     * The shipped `apple-touch-icon.png` covers missing or unsupported logos.
      */
     public function mailLogoUrl(): string
     {

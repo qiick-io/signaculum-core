@@ -23,6 +23,7 @@ use App\Models\Role;
 use App\Models\SigningKey;
 use App\Models\User;
 use App\Models\UserGroup;
+use App\Notifications\EmailLoginCodeNotification;
 use App\Services\Authorization\SuperAdminGuardService;
 use App\Services\InitialSuperAdminPasswordService;
 use App\Services\LdapSettingsService;
@@ -791,4 +792,11 @@ return [
             return $this->profileRules();
         }
     })->exposedProfileRules()['timezone'],
+
+    // C86: rendered HTML of a real transactional mail, so the header logo check sees the product layout.
+    'transactionalMailHtml' => static function (): string {
+        $recipient = User::factory()->create();
+
+        return (new EmailLoginCodeNotification('123456', 10))->toMail($recipient)->render()->toHtml();
+    },
 ];
