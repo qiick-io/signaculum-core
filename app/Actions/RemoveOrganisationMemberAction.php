@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\Access\ResourceEnrollmentService;
 use App\Services\WebhookDispatcherService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Remove a member from an organisation. Refuses to remove the last owner.
@@ -27,9 +28,10 @@ final class RemoveOrganisationMemberAction
         private readonly ResourceEnrollmentService $enrollment,
     ) {}
 
-    public function execute(Organisation $organisation, User $member): void
+    /** Interactive writes pass the actor to check the owner boundary under the lock. */
+    public function execute(Organisation $organisation, User $member, ?User $actor = null): void
     {
-        DB::transaction(function () use ($organisation, $member): void {
+        DB::transaction(function () use ($organisation, $member, $actor): void {
             Organisation::query()->whereKey($organisation->id)->lockForUpdate()->firstOrFail();
             User::query()->whereKey($member->id)->lockForUpdate()->firstOrFail();
             $membership = OrganisationMembership::query()
@@ -38,6 +40,10 @@ final class RemoveOrganisationMemberAction
                 ->firstOrFail();
 
             if ($membership->hasRole(OrganisationRoleEnum::Owner)) {
+                if ($actor !== null) {
+                    Gate::forUser($actor)->authorize('delete', $organisation);
+                }
+
                 $otherOwners = OrganisationMembership::query()
                     ->where('organisation_id', $organisation->getKey())
                     ->where('user_id', '!=', $member->getKey())

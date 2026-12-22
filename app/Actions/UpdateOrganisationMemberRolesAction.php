@@ -12,6 +12,7 @@ use App\Models\OrganisationMembership;
 use App\Models\User;
 use App\Services\WebhookDispatcherService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Replace a member's roles. Refuses to remove the last owner.
@@ -26,11 +27,13 @@ final class UpdateOrganisationMemberRolesAction
     ) {}
 
     /**
+     * Interactive writes pass the actor to check the owner boundary under the lock.
+     *
      * @param  list<string>  $roles
      */
-    public function execute(Organisation $organisation, User $member, array $roles): OrganisationMembership
+    public function execute(Organisation $organisation, User $member, array $roles, ?User $actor = null): OrganisationMembership
     {
-        $membership = DB::transaction(function () use ($organisation, $member, $roles): OrganisationMembership {
+        $membership = DB::transaction(function () use ($organisation, $member, $roles, $actor): OrganisationMembership {
             Organisation::query()->whereKey($organisation->id)->lockForUpdate()->firstOrFail();
             $membership = OrganisationMembership::query()
                 ->where('organisation_id', $organisation->getKey())
@@ -39,6 +42,10 @@ final class UpdateOrganisationMemberRolesAction
 
             $hadOwner = $membership->hasRole(OrganisationRoleEnum::Owner);
             $willHaveOwner = in_array(OrganisationRoleEnum::Owner->value, $roles, true);
+
+            if ($actor !== null && ($hadOwner || $willHaveOwner)) {
+                Gate::forUser($actor)->authorize('delete', $organisation);
+            }
 
             if ($hadOwner && ! $willHaveOwner) {
                 $otherOwners = OrganisationMembership::query()

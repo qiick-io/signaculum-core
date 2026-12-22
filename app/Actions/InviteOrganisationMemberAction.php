@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
+use App\Enums\OrganisationRoleEnum;
 use App\Jobs\DeliverOrganisationInvitationJob;
 use App\Models\Organisation;
 use App\Models\OrganisationInvitation;
@@ -11,6 +12,7 @@ use App\Models\OrganisationMembership;
 use App\Models\User;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -29,6 +31,12 @@ final class InviteOrganisationMemberAction
         $normalizedEmail = Str::lower(trim($email));
 
         return DB::transaction(function () use ($organisation, $normalizedEmail, $roles, $invitedBy): OrganisationInvitation {
+            Organisation::query()->whereKey($organisation->getKey())->lockForUpdate()->firstOrFail();
+
+            if (in_array(OrganisationRoleEnum::Owner->value, $roles, true)) {
+                Gate::forUser($invitedBy)->authorize('delete', $organisation);
+            }
+
             $existingMember = OrganisationMembership::query()
                 ->where('organisation_id', $organisation->getKey())
                 ->whereHas('user', fn ($query) => $query->whereRaw('lower(email) = ?', [$normalizedEmail]))

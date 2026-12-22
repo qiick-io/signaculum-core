@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Enums\ApiErrorCodeEnum;
 use App\Http\Middleware\AcceptFormBodyAccessTokenMiddleware;
 use App\Http\Middleware\AuthenticateApiKeyMiddleware;
-use App\Http\Middleware\BlockAdminWritesWhileImpersonatingMiddleware;
 use App\Http\Middleware\CaptureOrganisationBrandingMiddleware;
 use App\Http\Middleware\EnsureApiKeyScopeMiddleware;
 use App\Http\Middleware\EnsureOrganisationMfaIsSatisfiedMiddleware;
@@ -13,6 +12,7 @@ use App\Http\Middleware\EnsureUserIsActiveMiddleware;
 use App\Http\Middleware\ExpireImpersonationMiddleware;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\RestrictImpersonationMiddleware;
 use App\Http\Middleware\SetLocaleMiddleware;
 use App\Http\Middleware\SetSecurityHeadersMiddleware;
 use App\Http\Middleware\SetStrictTransportSecurityMiddleware;
@@ -103,7 +103,7 @@ $application = Application::configure(basePath: dirname(__DIR__))
             CaptureOrganisationBrandingMiddleware::class,
             // Before EnsureUserIsActive so an expired target restores the actor first.
             ExpireImpersonationMiddleware::class,
-            BlockAdminWritesWhileImpersonatingMiddleware::class,
+            RestrictImpersonationMiddleware::class,
             EnsureUserIsActiveMiddleware::class,
             SetLocaleMiddleware::class,
             HandleAppearance::class,

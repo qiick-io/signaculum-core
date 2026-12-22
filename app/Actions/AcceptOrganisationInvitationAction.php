@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
+use App\Enums\OrganisationRoleEnum;
 use App\Models\Organisation;
 use App\Models\OrganisationInvitation;
 use App\Models\User;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -33,7 +35,7 @@ final class AcceptOrganisationInvitationAction
             }
 
             $invitation = OrganisationInvitation::query()
-                ->with('organisation')
+                ->with(['organisation', 'invitedBy'])
                 ->forToken($plainToken)
                 ->lockForUpdate()
                 ->first();
@@ -59,6 +61,15 @@ final class AcceptOrganisationInvitationAction
             $organisation = $invitation->organisation;
 
             if ($organisation === null) {
+                throw ValidationException::withMessages([
+                    'token' => __('This invitation is invalid or has already been used.'),
+                ]);
+            }
+
+            // Pending invitations retain the roles originally authorized. An owner
+            // grant still needs a current owner when the invitation is redeemed.
+            if (in_array(OrganisationRoleEnum::Owner->value, $invitation->roles, true)
+                && ($invitation->invitedBy === null || Gate::forUser($invitation->invitedBy)->denies('delete', $organisation))) {
                 throw ValidationException::withMessages([
                     'token' => __('This invitation is invalid or has already been used.'),
                 ]);

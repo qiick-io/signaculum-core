@@ -333,7 +333,7 @@ it('names the person who resent the invitation as its inviter', function (): voi
         ->and($resent?->organisation?->is($organisation))->toBeTrue();
 });
 
-it('lets an instance admin delete an organisation they are not a member of', function (): void {
+it('reserves organisation deletion for its owners', function (): void {
     $owner = User::factory()->create();
     $organisation = createOrganisationWithOwner($owner, ['slug' => 'instance-admin-delete-corp']);
     $outsider = User::factory()->create();
@@ -343,8 +343,8 @@ it('lets an instance admin delete an organisation they are not a member of', fun
 
     expect(Organisation::query()->whereKey($organisation->getKey())->exists())->toBeTrue();
 
-    // An instance admin owns every organisation on the instance.
-    $this->actingAs(instanceAdmin())->delete(route('organisations.destroy', $organisation))->assertRedirect();
+    $this->actingAs(instanceAdmin())->delete(route('organisations.destroy', $organisation))->assertForbidden();
+    $this->actingAs($owner)->delete(route('organisations.destroy', $organisation))->assertRedirect();
 
     expect(Organisation::query()->whereKey($organisation->getKey())->exists())->toBeFalse();
 });

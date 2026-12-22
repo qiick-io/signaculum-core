@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
+use App\Enums\OrganisationRoleEnum;
 use App\Jobs\DeliverOrganisationInvitationJob;
 use App\Models\Organisation;
 use App\Models\OrganisationInvitation;
 use App\Models\User;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -34,6 +36,10 @@ final class ResendOrganisationInvitationAction
             throw ValidationException::withMessages([
                 'invitation' => __('An accepted invitation cannot be resent.'),
             ]);
+        }
+
+        if (in_array(OrganisationRoleEnum::Owner->value, $invitation->roles, true)) {
+            Gate::forUser($invitedBy)->authorize('delete', $organisation);
         }
 
         $plainToken = Str::random(40);

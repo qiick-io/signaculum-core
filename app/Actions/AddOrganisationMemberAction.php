@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
+use App\Enums\OrganisationRoleEnum;
 use App\Enums\WebhookEventEnum;
 use App\Jobs\EndOrganisationMemberOidcSessionsJob;
 use App\Models\Organisation;
@@ -12,6 +13,7 @@ use App\Models\User;
 use App\Services\ErasureOrchestratorService;
 use App\Services\WebhookDispatcherService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -31,17 +33,24 @@ final class AddOrganisationMemberAction
     ) {}
 
     /**
+     * The actor is required for interactive grants. Invitation acceptance and
+     * system work can supply roles already authorized by the caller.
+     *
      * @param  list<string>  $roles
      */
-    public function execute(Organisation $organisation, User $user, array $roles): OrganisationMembership
+    public function execute(Organisation $organisation, User $user, array $roles, ?User $actor = null): OrganisationMembership
     {
-        $membership = DB::transaction(function () use ($organisation, $user, $roles): OrganisationMembership {
+        $membership = DB::transaction(function () use ($organisation, $user, $roles, $actor): OrganisationMembership {
             // Same lock as DeleteOrganisationAction: a request that resolved the organisation
             // before it was deleted must not add a member to it afterwards.
             if (! Organisation::query()->whereKey($organisation->getKey())->lockForUpdate()->exists()) {
                 throw ValidationException::withMessages([
                     'organisation' => __('This organisation no longer exists.'),
                 ]);
+            }
+
+            if ($actor !== null && in_array(OrganisationRoleEnum::Owner->value, $roles, true)) {
+                Gate::forUser($actor)->authorize('delete', $organisation);
             }
 
             // The user-row lock the principal reads the account state under, taken before the
