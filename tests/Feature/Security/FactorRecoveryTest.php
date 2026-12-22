@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use Laravel\Passkeys\Events\PasskeyRegistered;
 use PragmaRX\Google2FA\Google2FA;
 
@@ -91,4 +92,16 @@ it('expires sign-in recovery assurance after five minutes', function (): void {
 
     $this->deleteJson(route('two-factor.disable'))->assertStatus(423);
     expect($account->fresh()->hasEnabledTwoFactorAuthentication())->toBeTrue();
+});
+
+it('rejects a second Fortify redemption even if the caller loaded an older code list', function (): void {
+    $account = User::factory()->withTwoFactor()->create();
+    $stale = $account->fresh();
+    $code = $account->recoveryCodes()[0];
+
+    $account->replaceRecoveryCode($code);
+    $remainingCodes = $account->fresh()->recoveryCodes();
+
+    expect(fn () => $stale->replaceRecoveryCode($code))->toThrow(ValidationException::class)
+        ->and($account->fresh()->recoveryCodes())->toBe($remainingCodes)->not->toContain($code);
 });

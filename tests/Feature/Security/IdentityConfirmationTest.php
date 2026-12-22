@@ -11,15 +11,24 @@ use App\Services\StepUp\SignaculumStepUpService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia;
 use Laravel\Passkeys\Passkey;
 use LdapRecord\Container;
 use LdapRecord\Testing\LdapFake;
+use ParagonIE\ConstantTime\Base64UrlSafe;
 
 /** Exercise the shared browser workflow through real, session-bound HTTP requests. */
 it('requires recent identity for a personal export and expires it after five minutes', function (): void {
     $account = User::factory()->create();
     $this->actingAs($account)->withSession([Auth::guard('web')->getName() => $account->id]);
     $this->withCredentials()->withCookie(config('session.cookie'), session()->getId());
+    $this->get(route('profile.export'), ['Accept' => 'text/html'])
+        ->assertOk()
+        ->assertHeaderMissing('Content-Disposition')
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('auth/confirm-sensitive-action')
+            ->where('challenge.code', 'identity_confirmation_required')
+            ->has('challenge.context'));
     $context = $this->getJson(route('profile.export'))->assertStatus(423)->json('context');
     $session = session();
     $session->save();
@@ -45,7 +54,7 @@ it('requires a strong method for passkey owners managing factors', function (): 
     $account = User::factory()->create();
     $passkey = $account->passkeys()->create([
         'name' => 'Office key',
-        'credential_id' => 'office-credential',
+        'credential_id' => Base64UrlSafe::encodeUnpadded('office-credential'),
         'credential' => ['transports' => ['usb']],
     ]);
     expect($passkey)->toBeInstanceOf(Passkey::class);
@@ -58,6 +67,11 @@ it('requires a strong method for passkey owners managing factors', function (): 
 
     $this->postJson(route('access.step-up.begin'), ['context' => $context])
         ->assertOk()->assertJsonPath('methods', ['passkey']);
+    $this->postJson(route('access.step-up.begin'), ['context' => $context, 'method' => 'passkey'])
+        ->assertOk()
+        ->assertJsonPath('public_key.userVerification', 'required')
+        ->assertJsonCount(1, 'public_key.allowCredentials')
+        ->assertJsonPath('public_key.allowCredentials.0.id', $passkey->credential_id);
     $this->assertModelExists($passkey);
     $this->getJson(route('passkey.registration-options'))->assertStatus(423);
     $this->postJson(route('passkey.store'))->assertForbidden();

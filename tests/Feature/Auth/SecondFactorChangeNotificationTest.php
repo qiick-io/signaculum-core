@@ -7,6 +7,7 @@ use App\Models\OidcSession;
 use App\Models\Principal;
 use App\Models\User;
 use App\Notifications\SecondFactorChangedNotification;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
@@ -159,6 +160,23 @@ test('an admin factor reset removes credentials and sessions and records the act
     expect($user->refresh()->recoveryCodes())->toBe([]);
     Notification::assertNotSentTo($admin, SecondFactorChangedNotification::class);
 })->with(['passkey only' => false, 'passkey and TOTP' => true]);
+
+test('an admin resetting their own factors is signed out of the current browser', function () {
+    $admin = instanceAdmin();
+    $passkey = storedPasskeyFor($admin);
+    PasskeyRegistered::dispatch($admin, $passkey);
+
+    $this->actingAs($admin)
+        ->withSession(['reset-session-marker' => true])
+        ->delete(route('admin.users.two-factor.destroy', $admin))
+        ->assertRedirect(route('login'))
+        ->assertSessionMissing(Auth::guard('web')->getName())
+        ->assertSessionMissing('reset-session-marker');
+
+    $this->assertGuest('web');
+    $this->assertModelMissing($passkey);
+    assertSecondFactorChangeRecorded($admin, ActivityEventEnum::PasskeyDeleted, causer: $admin);
+});
 
 test('an admin API two-factor reset names the key service account as the causer and the key creator', function () {
     $user = User::factory()->withTwoFactor()->create();
