@@ -179,7 +179,8 @@ class SuperAdminGuardService
     {
         return array_values($this->grantingSuperAdmin($user->groups()->getQuery(), now())
             ->orderBy('user_groups.name')
-            ->pluck('user_groups.name')
+            ->get(['user_groups.name'])
+            ->map(static fn (UserGroup $group): string => $group->name)
             ->all());
     }
 

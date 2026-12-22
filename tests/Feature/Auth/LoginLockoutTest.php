@@ -10,8 +10,6 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Sleep;
 use Tests\Support\FakeTimeboxClock;
 
-require_once __DIR__.'/../../Support/FakeTimeboxClock.php';
-
 beforeEach(function (): void {
     app(SettingsRepositoryService::class)->save([
         'login_lockout_threshold' => 3,
