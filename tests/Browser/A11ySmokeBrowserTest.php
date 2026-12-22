@@ -73,7 +73,7 @@ it('has no critical or serious axe issues on email templates and exposes a named
 });
 
 it('returns to the rejected mail template and focuses its subject', function (string $mode): void {
-    $this->actingAs(instanceAdmin());
+    signInForBrowserConfirmation(instanceAdmin());
 
     $page = visitA11y('/settings/mail', $mode)
         ->resize(390, 600)
@@ -150,7 +150,7 @@ it('has no critical or serious axe issues on the dashboard and names overflowing
 
 it('has no critical or serious axe issues on organisations and returns focus after a destructive dialog', function () {
     $admin = instanceAdmin();
-    $this->actingAs($admin);
+    signInForBrowserConfirmation($admin);
     $organisation = createOrganisationWithOwner($admin, [
         'name' => 'A11y Org',
         'slug' => 'a11y-org',
@@ -173,29 +173,12 @@ it('has no critical or serious axe issues on organisations and returns focus aft
 
     $page->keys('[data-slot="alert-dialog-content"]', 'Escape')
         ->assertMissing('[data-slot="alert-dialog-content"]');
-
-    $focusAfterClose = $page->script(<<<'JS'
-        () => {
-            const active = document.activeElement;
-            if (!(active instanceof HTMLElement) || active === document.body) {
-                return { tag: 'body', dataTest: null, text: null };
-            }
-
-            return {
-                tag: active.tagName.toLowerCase(),
-                dataTest: active.getAttribute('data-test'),
-                text: (active.textContent ?? '').trim().slice(0, 80),
-            };
-        }
-        JS);
-
-    expect($focusAfterClose['dataTest'] ?? null)->toBe('organisation-delete')
-        ->and($focusAfterClose['tag'] ?? null)->toBe('button');
+    $page->page()->locator('button[data-test="organisation-delete"]:focus')->waitFor();
 });
 
 it('reopens two-factor setup with fresh credentials when another tab cleared it', function (string $mode): void {
     $user = User::factory()->create();
-    $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()]);
+    signInForBrowserConfirmation($user, hasConfirmedPassword: true);
     $trigger = '#two-factor-setup-trigger';
     $setupKey = Selector::getByRoleSelector('textbox', ['name' => 'Authenticator setup key', 'exact' => true]);
 
@@ -227,8 +210,7 @@ it('reopens two-factor setup with fresh credentials when another tab cleared it'
 })->with(['light', 'dark']);
 
 it('rejects mismatched setup credentials and ignores a late response after cancellation', function (): void {
-    $this->actingAs(User::factory()->create())
-        ->withSession(['auth.password_confirmed_at' => time()]);
+    signInForBrowserConfirmation(User::factory()->create(), hasConfirmedPassword: true);
     $trigger = '#two-factor-setup-trigger';
     $setupKey = Selector::getByRoleSelector('textbox', ['name' => 'Authenticator setup key', 'exact' => true]);
     $page = visit(route('security.edit', absolute: false))->assertVisible($trigger);
@@ -319,8 +301,8 @@ it('rejects mismatched setup credentials and ignores a late response after cance
 });
 
 it('restarts two-factor setup with fresh confirmation after setup expires', function (): void {
-    $this->actingAs(User::factory()->create())
-        ->withSession(['auth.password_confirmed_at' => time() - 120]);
+    config(['auth.password_timeout' => 600]);
+    signInForBrowserConfirmation(User::factory()->create(), hasConfirmedPassword: true);
     $securityPath = route('security.edit', absolute: false);
     $trigger = '#two-factor-setup-trigger';
     $page = visit($securityPath)->assertVisible($trigger);

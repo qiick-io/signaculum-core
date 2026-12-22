@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { AppErrorBoundary } from '@/components/app-error-boundary';
 import { AppToaster } from '@/components/app-toaster';
 import { FocusAfterNavigation } from '@/components/focus-after-navigation';
-import { IdentityConfirmationPrompt } from '@/components/identity-confirmation-prompt';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeAccessibilityPreferences } from '@/hooks/use-accessibility-preferences';
 import { initializeTheme } from '@/hooks/use-appearance';
@@ -35,7 +34,6 @@ void createInertiaApp({
                     <FocusAfterNavigation />
                     {app}
                     <AppToaster />
-                    <IdentityConfirmationPrompt />
                 </TooltipProvider>
             </AppErrorBoundary>
         );

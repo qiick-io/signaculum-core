@@ -43,7 +43,7 @@ it('orders the settings navigation and opens the account API keys console', func
 it('issues a key with localized expiry, shows its secret once and confirms revocation', function (string $mode, string $locale, string $dateFormat): void {
     $admin = instanceAdmin();
     $admin->forceFill(['locale' => $locale, 'timezone' => 'Europe/Rome'])->save();
-    $this->actingAs($admin);
+    signInForBrowserConfirmation($admin);
 
     $path = route('settings.api-keys.index', absolute: false);
     $page = visitA11y($path, $mode);

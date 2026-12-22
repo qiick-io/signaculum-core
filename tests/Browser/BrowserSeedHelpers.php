@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Models\User;
+use Illuminate\Support\Facades\Auth;
+
 /*
  * Shared by the browser accessibility smoke: theme visit helpers and axe contrast proof.
  */
@@ -26,6 +29,16 @@ function confirmBrowserIdentity(mixed $page): mixed
     $prompt->locator('button[type="submit"]')->click();
 
     return $page;
+}
+
+function signInForBrowserConfirmation(User $account, bool $hasConfirmedPassword = false): void
+{
+    $session = [Auth::guard('web')->getName() => $account->id];
+    if ($hasConfirmedPassword) {
+        $session['auth.password_confirmed_at'] = now()->getTimestamp();
+    }
+
+    test()->actingAs($account)->withSession($session);
 }
 
 /**
