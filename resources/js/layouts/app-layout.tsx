@@ -1,3 +1,4 @@
+import { IdentityConfirmationPrompt } from '@/components/identity-confirmation-prompt';
 import AppLayoutTemplate from '@/layouts/app/app-sidebar-layout';
 import type { AppLayoutProps } from '@/types';
 
@@ -19,6 +20,7 @@ export default function AppLayout({
             {...props}
         >
             {children}
+            <IdentityConfirmationPrompt />
         </AppLayoutTemplate>
     );
 }

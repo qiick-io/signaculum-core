@@ -245,7 +245,7 @@ test('joining an already-required organisation revokes earlier grants and queues
         ->assertJsonPath('orgs', []);
 
     sharedOrganisationFixture($this->owner, $member);
-    $this->actingAs($this->owner)
+    $this->withoutToken()->actingAs($this->owner, 'web')
         ->post(route('organisations.members.store', $requiredOrganisation), [
             'user_id' => $member->getKey(),
             'roles' => [OrganisationRoleEnum::Member->value],

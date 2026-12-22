@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Actions\RedeemRecoveryCodeAction;
 use App\Traits\LogsApplicationActivityTrait;
 use App\Traits\NormalisesUserEmailTrait;
 use Database\Factories\UserFactory;
@@ -64,6 +65,21 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
 {
     /** @use HasFactory<UserFactory> */
     use GuardsResourceRoleWritesTrait, HasApiTokens, HasFactory, HasUuids, LogsApplicationActivityTrait, NormalisesUserEmailTrait, Notifiable, PasskeyAuthenticatable, SoftDeletes, TwoFactorAuthenticatable;
+
+    /** Fortify checks the submitted code before arriving here. Recheck under the write lock. */
+    public function replaceRecoveryCode(#[\SensitiveParameter] string $code): void
+    {
+        if (! app(RedeemRecoveryCodeAction::class)->execute($this, $code)) {
+            throw ValidationException::withMessages([
+                'recovery_code' => __('The provided two factor recovery code was invalid.'),
+            ]);
+        }
+    }
+
+    public function hasRecoveryFactor(): bool
+    {
+        return $this->hasEnabledTwoFactorAuthentication() || $this->hasPasskeysEnabled();
+    }
 
     /**
      * The full name travels with the user to the pages (avatar, menus).

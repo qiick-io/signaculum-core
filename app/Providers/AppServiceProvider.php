@@ -13,7 +13,9 @@ use App\Http\Controllers\Oidc\ResourceAuthorizationController;
 use App\Http\Middleware\AddIssuerToAuthorizationResponseMiddleware;
 use App\Http\Middleware\ConsumeOidcConsentMiddleware;
 use App\Http\Middleware\EnforceMaximumAuthenticationAgeMiddleware;
+use App\Http\Middleware\PreservePasswordConfirmationMiddleware;
 use App\Http\Middleware\RejectUnsupportedRequestObjectMiddleware;
+use App\Http\Middleware\RequireIdentityConfirmationMiddleware;
 use App\Http\Middleware\ResolvePushedAuthorizationRequestMiddleware;
 use App\Models\ApiKey;
 use App\Models\Client;
@@ -54,6 +56,9 @@ use App\Services\PendingAuthorizationService;
 use App\Services\ResourceIndicatorService;
 use App\Services\SettingsActorService;
 use App\Services\SettingsRepositoryService;
+use App\Services\StepUp\FactorRecoveryService;
+use App\Services\StepUp\SignaculumStepUpActionService;
+use App\Services\StepUp\SignaculumStepUpService;
 use App\Services\TokenFamilyService;
 use App\Services\UpstreamOidcSettingsService;
 use App\Services\WebhookDispatcherService;
@@ -86,6 +91,7 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
+use Laravel\Fortify\Events\RecoveryCodeReplaced;
 use Laravel\Passport\Bridge\AccessTokenRepository;
 use Laravel\Passport\Bridge\AuthCodeRepository;
 use Laravel\Passport\Bridge\DeviceCodeRepository;
@@ -103,6 +109,7 @@ use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\Contracts\ResourceGrantGovernanceContract;
 use Qiick\Access\Contracts\ResourceRoleDelegationContract;
 use Qiick\Access\Contracts\RoleCatalogContract;
+use Qiick\Access\Contracts\StepUpProductContract;
 use Qiick\Access\Contracts\TeamContextContract;
 use Qiick\Access\Contracts\TwoFactorPolicyContract;
 use Qiick\Access\Contracts\TwoFactorResponderContract;
@@ -195,7 +202,7 @@ class AppServiceProvider extends ServiceProvider
             usageRecorder: $app->make(ApiKeyUsageService::class),
             clock: $app->make(ClockContract::class),
             attemptLimiter: $app->make(AttemptLimiterContract::class),
-            failedAttemptLimiter: $app->make(FailedAttemptLimiterService::class),
+            failedAttemptLimiter: app(FailedAttemptLimiterService::class),
             usageThrottleSeconds: config()->integer('api-keys.usage_throttle_seconds'),
             bypassThrottleOnIpChange: config()->boolean('api-keys.usage_bypass_throttle_on_ip_change'),
             defaultRateLimitPerMinute: config()->integer('api-keys.default_rate_limit_per_minute'),
@@ -212,6 +219,10 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function registerAccess(): void
     {
+        $this->app->scoped(
+            StepUpProductContract::class,
+            SignaculumStepUpService::class,
+        );
         $this->app->singleton(ActorResolverContract::class, ContainerActorResolver::class);
         $this->app->singleton(TeamContextContract::class, SpatieTeamContext::class);
         $this->app->singleton(ResourceRegistryService::class, OrganisationPerimeterService::registry(...));
@@ -253,6 +264,7 @@ class AppServiceProvider extends ServiceProvider
         $this->configureActivityLogging();
         $this->configureApiKeyGuard();
         $this->bindManagedUser();
+        $this->attachIdentityConfirmation();
         $this->registerAuthActivityListeners();
         $this->attachOidcRateLimitMiddleware();
         $this->attachAuthorizationResponseIssuerMiddleware();
@@ -261,6 +273,34 @@ class AppServiceProvider extends ServiceProvider
         $this->attachPushedAuthorizationRequestMiddleware();
         $this->attachMaximumAuthenticationAgeMiddleware();
         $this->configureAuthorizationEndpointPost();
+    }
+
+    /** Package and product routes share the same confirmation policy. */
+    private function attachIdentityConfirmation(): void
+    {
+        $this->app->booted(function (): void {
+            $protected = [
+                ...SignaculumStepUpActionService::RECENT,
+                ...SignaculumStepUpActionService::PROOF,
+                ...RequireIdentityConfirmationMiddleware::TOTP_SETUP_ROUTES,
+                'passkey.store',
+            ];
+
+            foreach (Route::getRoutes()->getRoutes() as $route) {
+                if (in_array($route->getName(), $protected, true)) {
+                    $route->middleware(RequireIdentityConfirmationMiddleware::class);
+                    $route->withoutMiddleware('password.confirm');
+                }
+
+                if (in_array($route->getName(), ['access.step-up.verify', 'access.step-up.callback'], true)) {
+                    $route->middleware(PreservePasswordConfirmationMiddleware::class);
+                }
+
+                if ($route->named('access.step-up.*')) {
+                    $route->middleware('auth');
+                }
+            }
+        });
     }
 
     /**
@@ -855,6 +895,14 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function registerAuthActivityListeners(): void
     {
+        Event::listen(RecoveryCodeReplaced::class, function (RecoveryCodeReplaced $event): void {
+            $request = request();
+
+            if ($event->user instanceof User && $request->hasSession() && $request->routeIs('two-factor.login.store')) {
+                app(FactorRecoveryService::class)->recordSignIn($request, $event->user);
+            }
+        });
+
         Event::listen(Login::class, function (Login $event): void {
             if (! $event->user instanceof User) {
                 return;

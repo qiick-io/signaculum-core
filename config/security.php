@@ -5,7 +5,7 @@ declare(strict_types=1);
 /**
  * Transport and browser defense headers.
  *
- * CSP is pragmatic for Vite; set a custom policy here when needed.
+ * Scripts require a request nonce. Set a custom policy here when needed.
  * Signaculum has no AI voice input, so the microphone stays blocked by default.
  */
 return [
@@ -22,7 +22,7 @@ return [
     'permissions_policy' => 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
 
     /*
-    | Full Content-Security-Policy. Null = built from Vite-friendly defaults.
+    | Full Content-Security-Policy. Null uses the nonce-based policy.
     */
     'csp' => null,
 

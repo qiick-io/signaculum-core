@@ -73,14 +73,15 @@ it('has no critical or serious axe issues on email templates and exposes a named
 });
 
 it('returns to the rejected mail template and focuses its subject', function (string $mode): void {
-    $this->actingAs(instanceAdmin());
+    signInForBrowserConfirmation(instanceAdmin());
 
-    visitA11y('/settings/mail', $mode)
+    $page = visitA11y('/settings/mail', $mode)
         ->resize(390, 600)
         ->click('#email-template-type-reset')
         ->fill('#email-template-subject', str_repeat('x', 201))
         ->click('#email-template-type-verification')
-        ->click('[data-test="instance-email-templates-save"]')
+        ->click('[data-test="instance-email-templates-save"]');
+    confirmBrowserIdentity($page)
         ->assertAttribute('#email-template-type-reset', 'aria-checked', 'true')
         ->assertAttribute('#email-template-subject', 'aria-describedby', 'email-template-subject-error')
         ->assertPresent('#email-template-subject[aria-invalid="true"]:focus')
@@ -149,7 +150,7 @@ it('has no critical or serious axe issues on the dashboard and names overflowing
 
 it('has no critical or serious axe issues on organisations and returns focus after a destructive dialog', function () {
     $admin = instanceAdmin();
-    $this->actingAs($admin);
+    signInForBrowserConfirmation($admin);
     $organisation = createOrganisationWithOwner($admin, [
         'name' => 'A11y Org',
         'slug' => 'a11y-org',
@@ -172,34 +173,34 @@ it('has no critical or serious axe issues on organisations and returns focus aft
 
     $page->keys('[data-slot="alert-dialog-content"]', 'Escape')
         ->assertMissing('[data-slot="alert-dialog-content"]');
+    $page->page()->locator('button[data-test="organisation-delete"]:focus')->waitFor();
+});
 
-    $focusAfterClose = $page->script(<<<'JS'
-        () => {
-            const active = document.activeElement;
-            if (!(active instanceof HTMLElement) || active === document.body) {
-                return { tag: 'body', dataTest: null, text: null };
-            }
+it('offers a saved recovery code when confirming a lost authenticator removal', function (): void {
+    $account = User::factory()->withTwoFactor()->create();
+    signInForBrowserConfirmation($account, hasConfirmedPassword: true);
 
-            return {
-                tag: active.tagName.toLowerCase(),
-                dataTest: active.getAttribute('data-test'),
-                text: (active.textContent ?? '').trim().slice(0, 80),
-            };
-        }
-        JS);
+    $page = visit(route('security.edit', absolute: false));
+    $browser = $page->page();
+    $browser->getByRole('button', ['name' => 'Disable 2FA', 'exact' => true])->click();
+    $dialog = $browser->getByRole('alertdialog');
+    $dialog->getByRole('button', ['name' => 'Use another method', 'exact' => true])->click();
+    $dialog->getByRole('button', ['name' => 'Recovery code', 'exact' => true])->click();
+    $dialog->getByRole('textbox', ['name' => 'Recovery code', 'exact' => true])->fill('recovery-code-1');
+    $dialog->getByRole('button', ['name' => 'Confirm', 'exact' => true])->click();
 
-    expect($focusAfterClose['dataTest'] ?? null)->toBe('organisation-delete')
-        ->and($focusAfterClose['tag'] ?? null)->toBe('button');
+    $page->assertVisible('#two-factor-setup-trigger')->assertNoJavaScriptErrors();
+    expect($account->fresh()->hasEnabledTwoFactorAuthentication())->toBeFalse();
 });
 
 it('reopens two-factor setup with fresh credentials when another tab cleared it', function (string $mode): void {
     $user = User::factory()->create();
-    $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()]);
+    signInForBrowserConfirmation($user, hasConfirmedPassword: true);
     $trigger = '#two-factor-setup-trigger';
     $setupKey = Selector::getByRoleSelector('textbox', ['name' => 'Authenticator setup key', 'exact' => true]);
 
-    $page = visitA11y(route('security.edit', absolute: false), $mode)
-        ->keys($trigger, 'Enter')
+    $page = visitA11y(route('security.edit', absolute: false), $mode)->keys($trigger, 'Enter');
+    confirmBrowserIdentity($page)
         ->assertVisible($setupKey)
         ->assertVisible(Selector::getByRoleSelector('button', ['name' => 'Copy the secret', 'exact' => true]));
     $originalSecret = $user->refresh()->two_factor_secret;
@@ -209,7 +210,8 @@ it('reopens two-factor setup with fresh credentials when another tab cleared it'
         ->keys('#otp', 'Escape')
         ->assertMissing('[role="dialog"]')
         ->assertVisible($trigger.':focus')
-        ->keys($trigger, 'Enter')
+        ->keys($trigger, 'Enter');
+    confirmBrowserIdentity($page)
         ->assertValue($setupKey, Fortify::currentEncrypter()->decrypt($originalSecret))
         ->keys(':focus', 'Escape')
         ->assertMissing('[role="dialog"]');
@@ -217,15 +219,15 @@ it('reopens two-factor setup with fresh credentials when another tab cleared it'
     // This is the action Fortify runs when another Security visit clears pending setup.
     app(DisableTwoFactorAuthentication::class)($user->refresh());
 
-    $page->keys($trigger, 'Enter')->assertVisible($setupKey);
+    $page->keys($trigger, 'Enter');
+    confirmBrowserIdentity($page)->assertVisible($setupKey);
     $newSecret = $user->refresh()->two_factor_secret;
     expect($newSecret)->not->toBeNull()->not->toBe($originalSecret);
     $page->assertValue($setupKey, Fortify::currentEncrypter()->decrypt($newSecret));
 })->with(['light', 'dark']);
 
 it('rejects mismatched setup credentials and ignores a late response after cancellation', function (): void {
-    $this->actingAs(User::factory()->create())
-        ->withSession(['auth.password_confirmed_at' => time()]);
+    signInForBrowserConfirmation(User::factory()->create(), hasConfirmedPassword: true);
     $trigger = '#two-factor-setup-trigger';
     $setupKey = Selector::getByRoleSelector('textbox', ['name' => 'Authenticator setup key', 'exact' => true]);
     $page = visit(route('security.edit', absolute: false))->assertVisible($trigger);
@@ -237,7 +239,8 @@ it('rejects mismatched setup credentials and ignores a late response after cance
             window.setupKeyRequests = 0;
             window.enableRequests = 0;
             document.addEventListener('inertia:start', ({ detail: { visit } }) => {
-                if (visit.url.pathname === '/user/two-factor-authentication' && visit.method === 'post') {
+                if (visit.url.pathname === '/user/two-factor-authentication' && visit.method === 'post'
+                    && visit.headers['X-Step-Up-Proof']) {
                     window.enableRequests += 1;
                 }
             });
@@ -276,7 +279,8 @@ it('rejects mismatched setup credentials and ignores a late response after cance
         }
         JS);
 
-    $page->keys($trigger, 'Enter')
+    $page->keys($trigger, 'Enter');
+    confirmBrowserIdentity($page)
         ->assertScript('() => typeof window.releaseMismatchedKey === "function"')
         ->keys($trigger, 'Tab')
         ->assertSeeIn('button:focus', 'Cancel');
@@ -295,13 +299,14 @@ it('rejects mismatched setup credentials and ignores a late response after cance
         }
         JS);
 
-    $page->assertScript('() => typeof window.releaseSetupKey === "function"')
+    confirmBrowserIdentity($page)->assertScript('() => typeof window.releaseSetupKey === "function"')
         ->assertVisible($trigger.'[aria-busy="true"] svg')
         ->assertMissing('[role="dialog"]')
         ->keys(Selector::getByRoleSelector('button', ['name' => 'Cancel', 'exact' => true]), 'Enter')
         ->assertVisible($trigger.':focus[aria-busy="false"]')
         ->assertScript('() => window.enableRequests === 2 && window.heldSetupSignal.aborted')
-        ->keys($trigger, 'Enter')
+        ->keys($trigger, 'Enter');
+    confirmBrowserIdentity($page)
         ->assertVisible($setupKey)
         ->keys(':focus', 'Escape')
         ->assertMissing('[role="dialog"]');
@@ -312,9 +317,9 @@ it('rejects mismatched setup credentials and ignores a late response after cance
         ->assertScript('() => window.setupKeyRequests === 3 && window.setupReads.length === 6 && window.setupReads.every(Boolean)');
 });
 
-it('returns from expired two-factor setup to password confirmation and Security', function (): void {
-    $this->actingAs(User::factory()->create())
-        ->withSession(['auth.password_confirmed_at' => time() - 120]);
+it('restarts two-factor setup with fresh confirmation after setup expires', function (): void {
+    config(['auth.password_timeout' => 600]);
+    signInForBrowserConfirmation(User::factory()->create(), hasConfirmedPassword: true);
     $securityPath = route('security.edit', absolute: false);
     $trigger = '#two-factor-setup-trigger';
     $page = visit($securityPath)->assertVisible($trigger);
@@ -344,19 +349,17 @@ it('returns from expired two-factor setup to password confirmation and Security'
         }
         JS);
 
-    $page->keys($trigger, 'Enter')
+    $page->keys($trigger, 'Enter');
+    confirmBrowserIdentity($page)
         ->assertScript('() => typeof window.releaseSetupKey === "function"')
         ->assertMissing('[role="dialog"]');
 
-    // Expire only password confirmation. The authenticated session keeps its lifetime.
-    config(['auth.password_timeout' => 60]);
+    $this->travel(301)->seconds();
     expect($page->script('() => window.releaseSetupKey()'))->toBe(423);
 
-    $page->assertPathIs(route('password.confirm', absolute: false))
-        ->assertMissing('[role="dialog"]')
-        ->type('password', 'password')
-        ->click('[data-test="confirm-password-button"]')
-        ->assertPathIs($securityPath)
-        ->keys($trigger, 'Enter')
+    $page->assertPathIs($securityPath)
+        ->assertSee('Could not load two-factor setup. Choose Enable 2FA to try again.')
+        ->keys($trigger, 'Enter');
+    confirmBrowserIdentity($page)
         ->assertVisible(Selector::getByRoleSelector('textbox', ['name' => 'Authenticator setup key', 'exact' => true]));
 });

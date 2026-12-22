@@ -6,19 +6,32 @@ namespace App\Actions;
 
 use App\Models\User;
 use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
+use Laravel\Passkeys\Actions\DeletePasskey;
 
 /**
- * Clear an account's two-factor secret and recovery codes so the person can
- * enrol again. Uses Fortify's disable action to keep the same cleared columns.
+ * Clear second factors, recovery codes and sessions so the person can enrol again.
  */
 final class ResetUserTwoFactorAction
 {
     public function __construct(
         private readonly DisableTwoFactorAuthentication $disableTwoFactorAuthentication,
+        private readonly DeletePasskey $deletePasskey,
+        private readonly RevokeUserOidcGrantsAction $revokeGrants,
+        private readonly EndAllUserBrowserSessionsAction $endBrowserSessions,
     ) {}
 
     public function execute(User $user): void
     {
-        ($this->disableTwoFactorAuthentication)($user);
+        $user->getConnection()->transaction(function () use ($user): void {
+            $live = User::query()->lockForUpdate()->findOrFail($user->id);
+
+            foreach ($live->passkeys()->get() as $passkey) {
+                ($this->deletePasskey)($live, $passkey);
+            }
+
+            ($this->disableTwoFactorAuthentication)($live);
+            $this->revokeGrants->execute($live);
+            $this->endBrowserSessions->execute($live);
+        });
     }
 }

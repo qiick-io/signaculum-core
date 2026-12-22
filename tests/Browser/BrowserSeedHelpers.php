@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Models\User;
+use Illuminate\Support\Facades\Auth;
+
 /*
  * Shared by the browser accessibility smoke: theme visit helpers and axe contrast proof.
  */
@@ -17,6 +20,25 @@ function visitA11y(string $path, string $mode): mixed
     $page = $mode === 'dark' ? visit($path)->inDarkMode() : visit($path)->inLightMode();
 
     return applyA11yMode($page, $mode);
+}
+
+function confirmBrowserIdentity(mixed $page): mixed
+{
+    $prompt = $page->page()->locator('[role="alertdialog"]:has(input[autocomplete="current-password"])');
+    $prompt->locator('input[autocomplete="current-password"]')->fill('password');
+    $prompt->locator('button[type="submit"]')->click();
+
+    return $page;
+}
+
+function signInForBrowserConfirmation(User $account, bool $hasConfirmedPassword = false): void
+{
+    $session = [Auth::guard('web')->getName() => $account->id];
+    if ($hasConfirmedPassword) {
+        $session['auth.password_confirmed_at'] = now()->getTimestamp();
+    }
+
+    test()->actingAs($account)->withSession($session);
 }
 
 /**

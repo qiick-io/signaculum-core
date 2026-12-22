@@ -43,7 +43,7 @@ it('orders the settings navigation and opens the account API keys console', func
 it('issues a key with localized expiry, shows its secret once and confirms revocation', function (string $mode, string $locale, string $dateFormat): void {
     $admin = instanceAdmin();
     $admin->forceFill(['locale' => $locale, 'timezone' => 'Europe/Rome'])->save();
-    $this->actingAs($admin);
+    signInForBrowserConfirmation($admin);
 
     $path = route('settings.api-keys.index', absolute: false);
     $page = visitA11y($path, $mode);
@@ -86,6 +86,7 @@ it('issues a key with localized expiry, shows its secret once and confirms revoc
     expect(ApiKey::query()->where('name', 'Browser integration')->exists())->toBeFalse();
     $expiryInput->fill($expiry->format($dateFormat));
     $submit->click();
+    confirmBrowserIdentity($page);
 
     $secret = $browserPage->locator('[data-test="api-key-secret-value"]');
     $secret->waitFor();
@@ -132,6 +133,7 @@ it('issues a key with localized expiry, shows its secret once and confirms revoc
         JS))->toBeTrue();
 
     $browserPage->locator('[data-test="api-key-rotate"]')->click();
+    confirmBrowserIdentity($page);
     $secret->waitFor();
     expect(hash('sha256', $secret->inputValue()))->not->toBe(hash('sha256', $plainTextKey));
     $browserPage->locator('[data-test="api-key-secret-acknowledge"]')->click();

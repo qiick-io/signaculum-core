@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
+use App\Actions\Fortify\DisableTotpAction;
+use App\Actions\Fortify\EnableTotpAction;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Http\Controllers\Settings\RecoveryCodesController;
 use App\Http\Requests\Auth\ValidateSetupLinkRequest;
 use App\Http\Responses\LogoutResponse;
 use App\Models\User;
@@ -24,9 +27,12 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
+use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
+use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Contracts\LogoutResponse as LogoutResponseContract;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
+use Laravel\Fortify\Http\Controllers\RecoveryCodeController;
 use Laravel\Passkeys\Contracts\PasskeyUser;
 use Laravel\Passkeys\Http\Requests\PasskeyVerificationRequest;
 use Laravel\Passkeys\Passkey;
@@ -46,6 +52,9 @@ class FortifyServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(LogoutResponseContract::class, LogoutResponse::class);
+        $this->app->bind(DisableTwoFactorAuthentication::class, DisableTotpAction::class);
+        $this->app->bind(EnableTwoFactorAuthentication::class, EnableTotpAction::class);
+        $this->app->bind(RecoveryCodeController::class, RecoveryCodesController::class);
     }
 
     /**

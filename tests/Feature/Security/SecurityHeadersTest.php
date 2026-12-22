@@ -33,6 +33,20 @@ test('defense headers are set on web HTML responses', function (): void {
         ->and($response->headers->get('Content-Security-Policy'))->toContain("frame-ancestors 'none'");
 });
 
+test('the login script and its CSP use a fresh request nonce', function (): void {
+    $first = $this->get('/login')->assertOk();
+    $policy = (string) $first->headers->get('Content-Security-Policy');
+    preg_match("/script-src 'nonce-([^']+)' 'strict-dynamic';/", $policy, $matches);
+
+    expect($matches)->toHaveCount(2)
+        ->and($policy)->not->toContain("'unsafe-eval'")
+        ->and($policy)->toContain("connect-src 'self';");
+    $first->assertSee('nonce="'.$matches[1].'"', escape: false);
+
+    $second = $this->get('/login')->assertOk();
+    expect($second->headers->get('Content-Security-Policy'))->not->toContain($matches[1]);
+});
+
 test('HSTS is sent only over production HTTPS and can be disabled', function (): void {
     $this->app['env'] = 'production';
 

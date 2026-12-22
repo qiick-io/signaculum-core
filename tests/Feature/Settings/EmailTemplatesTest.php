@@ -11,6 +11,7 @@ use App\Services\EmailTemplateService;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -22,6 +23,21 @@ function emailTemplatesAdmin(): User
 {
     return User::factory()->instanceAdmin()->create();
 }
+
+it('renders organisation names as text in invitation mail', function (): void {
+    $notification = new OrganisationInvitationNotification(
+        "Acme\n[Office](https://directory.example.test)",
+        'https://signaculum.example.test/accept',
+        'en',
+    );
+    $message = $notification->toMail(new AnonymousNotifiable);
+    $rendered = (string) $message->render();
+
+    expect($message->subject)->not->toContain("\n")
+        ->and($rendered)->toContain('[Office](https://directory.example.test)')
+        ->and($rendered)->not->toContain('href="https://directory.example.test"')
+        ->and($rendered)->toContain('href="https://signaculum.example.test/accept"');
+});
 
 it('exposes branded default templates for every type and locale', function () {
     $service = app(EmailTemplateService::class);

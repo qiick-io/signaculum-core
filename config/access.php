@@ -80,6 +80,13 @@ return [
 
     'permission_enum' => env('ACCESS_PERMISSION_ENUM', PermissionEnum::class),
 
+    'step_up' => [
+        'enabled' => true,
+        'guard' => 'web',
+        'oidc_clock_skew' => 30,
+        'oidc_mfa_acr' => [],
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Package migrations
@@ -185,6 +192,8 @@ return [
             'two-factor.*',
             'passkey.*',
             'password.confirm*',
+            // Factor enrollment uses the same confirmation endpoints as other actions.
+            'access.step-up.*',
             // Signaculum: the password and profile pages a user may need before enrolling.
             'user-password.update',
             'profile.edit',

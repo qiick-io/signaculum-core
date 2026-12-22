@@ -92,6 +92,8 @@ divergence from the app-ui baseline: the identity provider gates its own resourc
 
 - `GET/POST /api/v1/users`, `GET/PATCH /api/v1/users/{id}`
 - `POST /api/v1/users/{id}/deactivate`, `POST /api/v1/users/{id}/reset-two-factor`
+  The factor reset removes passkeys, authenticator enrollment, and recovery codes,
+  revokes database-backed browser sessions and OAuth grants, and notifies the account owner.
 - `GET/POST /api/v1/organisations`, `GET /api/v1/organisations/{organisation_id}`
 - `GET/POST /api/v1/organisations/{organisation_id}/memberships`
 - `PATCH/DELETE /api/v1/organisations/{organisation_id}/memberships/{user_subject}`

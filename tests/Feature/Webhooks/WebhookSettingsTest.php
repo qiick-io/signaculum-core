@@ -362,12 +362,13 @@ it('refuses a malformed private-urls toggle and saves nothing', function (mixed 
 
 it('saves the private-urls toggle and the guard then honours it, on every endpoint', function (): void {
     fakeWebhookNetwork(['loopback.example.com' => ['127.0.0.1']]);
+    $admin = instanceAdmin();
     $webhook = existingWebhook();
     $settings = app(SettingsRepositoryService::class);
 
     expect($settings->areWebhookPrivateUrlsAllowed())->toBeFalse();
 
-    $this->actingAs(instanceAdmin())
+    $this->actingAs($admin)
         ->put(route('instance.webhooks.private-urls.update'), ['webhooks_allow_private_urls' => '1'])
         ->assertRedirect(route('instance.webhooks.index'));
 
@@ -375,8 +376,7 @@ it('saves the private-urls toggle and the guard then honours it, on every endpoi
         ->and(app(WebhookEndpointUrlService::class)->authorization('https://loopback.example.com/hook')[0])->toBeTrue()
         ->and($webhook->fresh()?->allow_private_hosts)->toBeTrue();
 
-    $this->actingAs(instanceAdmin())
-        ->put(route('instance.webhooks.private-urls.update'), ['webhooks_allow_private_urls' => '0'])
+    $this->put(route('instance.webhooks.private-urls.update'), ['webhooks_allow_private_urls' => '0'])
         ->assertRedirect(route('instance.webhooks.index'));
 
     expect(app(SettingsRepositoryService::class)->areWebhookPrivateUrlsAllowed())->toBeFalse()

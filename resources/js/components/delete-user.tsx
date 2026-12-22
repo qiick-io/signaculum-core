@@ -1,28 +1,15 @@
-import { Form } from '@inertiajs/react';
-import { useRef } from 'react';
+import { router } from '@inertiajs/react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
-import { PasswordInput } from '@/components/password-input';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogClose,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogTitle,
-    DialogTrigger,
-} from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
 
-/**
- * Profile settings: irreversible account deletion behind a password confirmation dialog.
- */
+/** Starts account deletion so identity is collected in the shared dialog. */
 export default function DeleteUser() {
     const { t } = useTranslation();
-    const passwordInput = useRef<HTMLInputElement>(null);
+    const [error, setError] = useState('');
 
     return (
         <div className="space-y-6">
@@ -40,86 +27,23 @@ export default function DeleteUser() {
                         {t('settings.deleteAccount.warningDescription')}
                     </p>
                 </div>
-
-                <Dialog>
-                    <DialogTrigger asChild>
-                        <Button
-                            variant="destructive"
-                            data-test="delete-user-button"
-                        >
-                            {t('settings.deleteAccount.title')}
-                        </Button>
-                    </DialogTrigger>
-                    <DialogContent>
-                        <DialogTitle>
-                            {t('settings.deleteAccount.confirmTitle')}
-                        </DialogTitle>
-                        <DialogDescription>
-                            {t('settings.deleteAccount.confirmDescription')}
-                        </DialogDescription>
-
-                        <Form
-                            {...ProfileController.destroy.form()}
-                            options={{
-                                preserveScroll: true,
-                            }}
-                            onError={() => passwordInput.current?.focus()}
-                            resetOnSuccess
-                            className="space-y-6"
-                        >
-                            {({ resetAndClearErrors, processing, errors }) => (
-                                <>
-                                    <div className="grid gap-2">
-                                        <Label
-                                            htmlFor="password"
-                                            className="sr-only"
-                                        >
-                                            {t('common.password')}
-                                        </Label>
-
-                                        <PasswordInput
-                                            id="password"
-                                            name="password"
-                                            ref={passwordInput}
-                                            placeholder={t('common.password')}
-                                            autoComplete="current-password"
-                                        />
-
-                                        <InputError message={errors.password} />
-                                    </div>
-
-                                    <DialogFooter className="gap-2">
-                                        <DialogClose asChild>
-                                            <Button
-                                                variant="secondary"
-                                                onClick={() =>
-                                                    resetAndClearErrors()
-                                                }
-                                            >
-                                                {t('common.cancel')}
-                                            </Button>
-                                        </DialogClose>
-
-                                        <Button
-                                            variant="destructive"
-                                            disabled={processing}
-                                            asChild
-                                        >
-                                            <button
-                                                type="submit"
-                                                data-test="confirm-delete-user-button"
-                                            >
-                                                {t(
-                                                    'settings.deleteAccount.title',
-                                                )}
-                                            </button>
-                                        </Button>
-                                    </DialogFooter>
-                                </>
-                            )}
-                        </Form>
-                    </DialogContent>
-                </Dialog>
+                <Button
+                    variant="destructive"
+                    data-test="delete-user-button"
+                    onClick={() => {
+                        setError('');
+                        router.delete(ProfileController.destroy.url(), {
+                            preserveScroll: true,
+                            onError: (errors) =>
+                                setError(
+                                    errors.password ?? errors.account ?? '',
+                                ),
+                        });
+                    }}
+                >
+                    {t('settings.deleteAccount.title')}
+                </Button>
+                <InputError message={error} />
             </div>
         </div>
     );

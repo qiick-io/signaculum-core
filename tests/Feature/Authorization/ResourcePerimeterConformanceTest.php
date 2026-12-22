@@ -24,6 +24,20 @@ use Qiick\Access\Testing\PerimeterConformanceService;
 use Qiick\ApiKeys\Testing\CredentialCeilingConformanceService;
 use Qiick\Audit\Models\Activity;
 
+it('protects accounts with a higher role in a managed organisation', function (): void {
+    $administrator = permissionAdmin();
+    $owner = User::factory()->create();
+    $organisation = createOrganisationWithOwner($owner);
+    organisationMembershipFixture(['organisation_id' => $organisation->id, 'user_id' => $administrator->id, 'roles' => ['admin']]);
+
+    $this->actingAs($administrator)
+        ->putJson(route('admin.users.update', $owner), [
+            'first_name' => $owner->first_name,
+            'email' => $owner->email,
+        ])->assertForbidden();
+    $this->deleteJson(route('admin.users.two-factor.destroy', $owner))->assertForbidden();
+});
+
 it('keeps neighbouring administration, activity and export records unobservable', function (): void {
     $actor = permissionAdmin();
     $ownOrganisation = createOrganisationWithOwner($actor);

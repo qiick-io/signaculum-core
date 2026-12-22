@@ -15,9 +15,8 @@ use Illuminate\Notifications\Notification;
  * Queued security alert to the account owner when a second factor is enrolled, confirmed,
  * removed or its recovery codes are regenerated (#168).
  *
- * A password alone can manage second factors, so this mail is how the owner learns that
- * someone else did. It names the kind of change only: never a passkey name, secret or code,
- * since those are chosen by (or useful to) whoever made the change.
+ * The mail describes the kind of change. Authenticators and recovery secrets stay
+ * in the user's Security settings.
  */
 final class SecondFactorChangedNotification extends Notification implements ShouldQueue
 {

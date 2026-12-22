@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Access;
 
+use App\Enums\OrganisationRoleEnum;
 use App\Models\ApiKey;
 use App\Models\Organisation;
 use App\Models\OrganisationMembership;
@@ -260,8 +261,8 @@ final class OrganisationPerimeterService implements PerimeterActorResolverContra
         $users = $this->usersInOrganisations($users, $this->directoryOrganisations($actor));
 
         return $users->withExists([
-            'organisationMemberships as directory_has_unmanaged_membership' => fn (Builder $memberships) => $memberships
-                ->whereNotIn('organisation_id', $this->directoryOrganisations($actor)),
+            'organisationMemberships as directory_has_unmanaged_membership' => fn (Builder $memberships) => $this
+                ->outsideManagement($memberships, $actor, $this->directoryOrganisations($actor)),
         ]);
     }
 
@@ -296,8 +297,37 @@ final class OrganisationPerimeterService implements PerimeterActorResolverContra
         // Password, profile, activation and sessions belong to the whole account.
         return User::query()->useWritePdo()->whereKey($target->id)
             ->whereExists((clone $targetMemberships)->whereIn('organisation_id', $managedOrganisations))
-            ->whereNotExists($targetMemberships->whereNotIn('organisation_id', $managedOrganisations))
+            ->whereNotExists($this->outsideManagement($targetMemberships, $actor, $managedOrganisations))
             ->exists();
+    }
+
+    /**
+     * Rank is local to each organisation. Apply it in SQL to share the same rule
+     * between projected directory capabilities and single-account authorization.
+     *
+     * @param  Builder<OrganisationMembership>  $memberships
+     * @param  Builder<Organisation>  $managedOrganisations
+     * @return Builder<OrganisationMembership>
+     */
+    private function outsideManagement(Builder $memberships, User $actor, Builder $managedOrganisations): Builder
+    {
+        $actorMembership = OrganisationMembership::query()->from('organisation_user as actor_membership')
+            ->where('actor_membership.user_id', $actor->id)
+            ->whereColumn('actor_membership.organisation_id', 'organisation_user.organisation_id');
+        $owner = OrganisationRoleEnum::Owner->value;
+        $admin = OrganisationRoleEnum::Admin->value;
+
+        return $memberships->where(function (Builder $outside) use ($managedOrganisations, $actorMembership, $owner, $admin): void {
+            $outside->whereNotIn('organisation_user.organisation_id', $managedOrganisations)
+                ->orWhere(fn (Builder $higher) => $higher
+                    ->whereJsonContains('organisation_user.roles', $owner)
+                    ->whereNotExists((clone $actorMembership)->whereJsonContains('actor_membership.roles', $owner)))
+                ->orWhere(fn (Builder $higher) => $higher
+                    ->whereJsonContains('organisation_user.roles', $admin)
+                    ->whereNotExists((clone $actorMembership)->where(fn (Builder $equalOrHigher) => $equalOrHigher
+                        ->whereJsonContains('actor_membership.roles', $admin)
+                        ->orWhereJsonContains('actor_membership.roles', $owner))));
+        });
     }
 
     private function authorisedRecords(PerimeterActorData $actor, string $boundary, string $action): \Illuminate\Database\Query\Builder

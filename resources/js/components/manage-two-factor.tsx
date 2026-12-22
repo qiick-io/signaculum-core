@@ -2,13 +2,11 @@ import { Form, router, usePage } from '@inertiajs/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Heading from '@/components/heading';
-import TwoFactorRecoveryCodes from '@/components/two-factor-recovery-codes';
 import TwoFactorSetupModal from '@/components/two-factor-setup-modal';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useTwoFactorAuth } from '@/hooks/use-two-factor-auth';
-import { edit as editSecurity } from '@/routes/security';
 import { disable, enable } from '@/routes/two-factor';
 
 export type Props = {
@@ -26,15 +24,7 @@ export default function ManageTwoFactor(props: Props) {
     const requiresConfirmation = props.requiresConfirmation ?? false;
     const twoFactorEnabled = props.twoFactorEnabled ?? false;
 
-    const {
-        setupData,
-        clearSetupData,
-        clearTwoFactorAuthData,
-        fetchSetupData,
-        recoveryCodesList,
-        fetchRecoveryCodes,
-        errors,
-    } = useTwoFactorAuth();
+    const { setupData, clearSetupData, fetchSetupData } = useTwoFactorAuth();
     const [setupPhase, setSetupPhase] = useState<'enabling' | 'loading' | null>(
         null,
     );
@@ -56,12 +46,12 @@ export default function ManageTwoFactor(props: Props) {
     useEffect(() => {
         if (previousTwoFactorEnabled.current && !twoFactorEnabled) {
             stopPreparingSetup();
-            clearTwoFactorAuthData();
+            clearSetupData();
             setHasSetupError(false);
         }
 
         previousTwoFactorEnabled.current = twoFactorEnabled;
-    }, [twoFactorEnabled, clearTwoFactorAuthData, stopPreparingSetup]);
+    }, [twoFactorEnabled, clearSetupData, stopPreparingSetup]);
 
     const loadSetup = async (setupRequest: AbortController): Promise<void> => {
         setSetupPhase('loading');
@@ -77,10 +67,7 @@ export default function ManageTwoFactor(props: Props) {
 
         stopPreparingSetup();
 
-        if (result === 'password-required') {
-            // The protected Security page sets the return URL for password confirmation.
-            router.visit(editSecurity(), { replace: true });
-        } else if (result === 'failed') {
+        if (result === 'failed') {
             setHasSetupError(true);
         }
     };
@@ -169,12 +156,6 @@ export default function ManageTwoFactor(props: Props) {
                             )}
                         </Form>
                     </div>
-
-                    <TwoFactorRecoveryCodes
-                        recoveryCodesList={recoveryCodesList}
-                        fetchRecoveryCodes={fetchRecoveryCodes}
-                        errors={errors}
-                    />
                 </div>
             ) : (
                 <div className="flex flex-col items-start justify-start space-y-4">

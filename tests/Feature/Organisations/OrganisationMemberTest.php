@@ -120,6 +120,7 @@ test('a confirmed platform administrator can appoint an owner of an ownerless or
 });
 
 test('the last owner cannot be removed or demoted', function () {
+    $this->withIdentityConfirmationFixture();
     $owner = User::factory()->create();
     $organisation = organisationOwnedBy($owner, ['slug' => 'last-owner']);
 
@@ -150,6 +151,7 @@ test('the last owner cannot be removed or demoted', function () {
 });
 
 test('a second owner can be removed after another owner remains', function () {
+    $this->withIdentityConfirmationFixture();
     $owner = User::factory()->create();
     $coOwner = User::factory()->create();
     $organisation = organisationOwnedBy($owner, ['slug' => 'two-owners']);

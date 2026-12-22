@@ -39,6 +39,7 @@
             "exports",
             "types"
         ],
+        "resources/js/components/step-up-dialog-parts.tsx": ["exports"],
         "resources/js/components/notifications/use-notifications-feed.ts": [
             "exports",
             "types"

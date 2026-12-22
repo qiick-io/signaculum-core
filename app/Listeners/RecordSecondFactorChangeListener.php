@@ -8,6 +8,7 @@ use App\Enums\ActivityEventEnum;
 use App\Models\User;
 use App\Notifications\SecondFactorChangedNotification;
 use Illuminate\Support\Facades\Auth;
+use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
 use Laravel\Fortify\Events\RecoveryCodesGenerated;
 use Laravel\Fortify\Events\TwoFactorAuthenticationConfirmed;
 use Laravel\Fortify\Events\TwoFactorAuthenticationDisabled;
@@ -20,17 +21,16 @@ use Laravel\Passkeys\Events\PasskeyRegistered;
  * owner, for TOTP enable / confirm / disable, recovery-code regeneration, and passkey
  * registration / deletion (#168).
  *
- * Managing factors needs only the password (`password.confirm`), so someone who knows it can
- * enrol their own factor and then satisfy organisation MFA. This does not stop that; it makes
- * sure the owner hears about it. The admin TOTP reset goes through Fortify's disable action
- * (UI or admin API) and is covered too: the console admin is the causer, and on the Admin API
- * the key's service account, set by the activity hook in AppServiceProvider.
+ * The console admin is the causer for forced resets. On the Admin API the activity
+ * hook attributes the reset to the key's service account.
  *
  * Side effects: writes an activity entry (passkey id and name only, never secrets) and queues
  * SecondFactorChangedNotification.
  */
 final class RecordSecondFactorChangeListener
 {
+    public function __construct(private readonly GenerateNewRecoveryCodes $generateRecoveryCodes) {}
+
     public function handle(
         TwoFactorAuthenticationEnabled|TwoFactorAuthenticationConfirmed|TwoFactorAuthenticationDisabled|RecoveryCodesGenerated|PasskeyRegistered|PasskeyDeleted $event,
     ): void {
@@ -38,6 +38,10 @@ final class RecordSecondFactorChangeListener
 
         if (! $user instanceof User) {
             return;
+        }
+
+        if ($event instanceof PasskeyRegistered || $event instanceof PasskeyDeleted) {
+            $this->updateRecoveryCodes($user, $event instanceof PasskeyRegistered);
         }
 
         $secondFactorChange = match (true) {
@@ -64,6 +68,20 @@ final class RecordSecondFactorChangeListener
             ] : [])
             ->log('Second factor changed');
 
-        $user->notify(new SecondFactorChangedNotification($secondFactorChange));
+        $user->notify((new SecondFactorChangedNotification($secondFactorChange))->afterCommit());
+    }
+
+    private function updateRecoveryCodes(User $user, bool $isRegistration): void
+    {
+        $user->getConnection()->transaction(function () use ($user, $isRegistration): void {
+            $live = User::query()->lockForUpdate()->findOrFail($user->id);
+
+            if ($isRegistration && ! $live->hasRecoveryCodes() && $live->hasPasskeysEnabled()) {
+                ($this->generateRecoveryCodes)($live);
+            } elseif (! $isRegistration && $live->hasRecoveryCodes() && $live->two_factor_secret === null
+                && ! $live->hasPasskeysEnabled()) {
+                $live->forceFill(['two_factor_recovery_codes' => null])->save();
+            }
+        });
     }
 }

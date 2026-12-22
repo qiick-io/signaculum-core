@@ -1,47 +1,22 @@
-import { useHttp } from '@inertiajs/react';
 import { useCallback, useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import { qrCode, recoveryCodes, secretKey } from '@/routes/two-factor';
+import { qrCode, secretKey } from '@/routes/two-factor';
 
 export type TwoFactorSetupData = {
     qrCodeSvg: string;
     manualSetupKey: string;
 };
 
-type SetupLoadResult = 'loaded' | 'failed' | 'cancelled' | 'password-required';
+type SetupLoadResult = 'loaded' | 'failed' | 'cancelled';
 
 export const OTP_MAX_LENGTH = 6;
 
-const PASSWORD_CONFIRMATION_REQUIRED = 423;
-
 /** Holds setup credentials together in component state, outside Inertia's HTTP state. */
 export const useTwoFactorAuth = () => {
-    const { t } = useTranslation();
-    const { submit } = useHttp();
     const [setupData, setSetupData] = useState<TwoFactorSetupData | null>(null);
-    const [recoveryCodesList, setRecoveryCodesList] = useState<string[]>([]);
-    const [errors, setErrors] = useState<string[]>([]);
 
     const clearSetupData = useCallback((): void => {
         setSetupData(null);
     }, []);
-
-    const clearTwoFactorAuthData = useCallback((): void => {
-        clearSetupData();
-        setErrors([]);
-        setRecoveryCodesList([]);
-    }, [clearSetupData]);
-
-    const fetchRecoveryCodes = useCallback(async (): Promise<void> => {
-        try {
-            setErrors([]);
-            const codes = (await submit(recoveryCodes())) as string[];
-            setRecoveryCodesList(codes);
-        } catch {
-            setErrors([t('settings.twoFactor.recoveryCodes.loadFailed')]);
-            setRecoveryCodesList([]);
-        }
-    }, [submit, t]);
 
     const fetchSetupData = async (
         signal: AbortSignal,
@@ -55,10 +30,6 @@ export const useTwoFactorAuth = () => {
         try {
             const qrResponse = await fetch(qrCode.url(), options);
             signal.throwIfAborted();
-
-            if (qrResponse.status === PASSWORD_CONFIRMATION_REQUIRED) {
-                return 'password-required';
-            }
 
             if (!qrResponse.ok) {
                 return 'failed';
@@ -80,10 +51,6 @@ export const useTwoFactorAuth = () => {
 
             const keyResponse = await fetch(secretKey.url(), options);
             signal.throwIfAborted();
-
-            if (keyResponse.status === PASSWORD_CONFIRMATION_REQUIRED) {
-                return 'password-required';
-            }
 
             if (!keyResponse.ok) {
                 return 'failed';
@@ -117,11 +84,7 @@ export const useTwoFactorAuth = () => {
 
     return {
         setupData,
-        recoveryCodesList,
-        errors,
         clearSetupData,
-        clearTwoFactorAuthData,
         fetchSetupData,
-        fetchRecoveryCodes,
     };
 };
