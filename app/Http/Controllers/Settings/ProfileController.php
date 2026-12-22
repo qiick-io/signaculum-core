@@ -99,10 +99,10 @@ class ProfileController extends Controller
             ]);
         }
 
-        Auth::logout();
-
         // `user.deleted` is sent by the erasure when its case closes (ErasureOrchestratorService).
-        $deleteUserAction->execute($user);
+        $deleteUserAction->execute($user, isSelfDeletion: true);
+
+        Auth::logout();
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();

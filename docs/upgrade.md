@@ -66,6 +66,16 @@ Email-code sign-in now has single-factor assurance. Existing email-only sessions
 
 New client registrations include `iss` and `sid` in front-channel logout by default. Existing applications keep their stored choice. For existing `qiick/laravel-oidc` applications with a front-channel logout URI, enable **Front-channel session** if it is currently off.
 
+### Branding storage and list limits
+
+Branding files now use `FILESYSTEM_DISK`. Files already stored on the local
+disk remain readable. Use shared persistent storage when multiple instances
+serve the same database. Local signed upload and download routes are disabled.
+
+Organisation membership consumers should follow the pagination links.
+The web group editor retrieves member options through bounded searches. See the
+[operational trust boundary](operational-trust-boundary.md) for storage and sign-in controls.
+
 ### qiick package release candidates
 
 The current `develop` schema upgrades in place. The migration widens webhook signing columns while retaining existing endpoints and delivery history. Audit and settings already have the required columns and indexes on this baseline. Back up the database, stop HTTP traffic, workers and the scheduler, and keep the old `APP_KEY` and any `APP_PREVIOUS_KEYS` available. Verify the backup before proceeding.

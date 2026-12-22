@@ -26,6 +26,7 @@ import {
     show as organisationsShow,
 } from '@/routes/organisations';
 import type { BreadcrumbItem } from '@/types';
+import type { Paginated } from '@/types/admin';
 
 const ORGANISATION_ROLES = ['owner', 'admin', 'member', 'billing'] as const;
 
@@ -44,7 +45,7 @@ type OrganisationShowProps = {
         name: string;
         slug: string;
     };
-    members: OrganisationMember[];
+    members: Paginated<OrganisationMember>;
     can: {
         manageMembers: boolean;
     };
@@ -64,11 +65,7 @@ export default function OrganisationShow({
     const { t } = useTranslation();
     const [memberRoles, setMemberRoles] = useState<
         Record<number, OrganisationRole[]>
-    >(() =>
-        Object.fromEntries(
-            members.map((member) => [member.user_id, [...member.roles]]),
-        ),
-    );
+    >({});
     const [addRoles, setAddRoles] = useState<OrganisationRole[]>(['member']);
 
     const breadcrumbs: BreadcrumbItem[] = [
@@ -118,7 +115,7 @@ export default function OrganisationShow({
                     <div className="flex flex-wrap gap-3">
                         {ORGANISATION_ROLES.map((role) => {
                             const isChecked = (
-                                memberRoles[member.user_id] ?? []
+                                memberRoles[member.user_id] ?? member.roles
                             ).includes(role);
 
                             return (
@@ -133,7 +130,7 @@ export default function OrganisationShow({
                                                 ...previous,
                                                 [member.user_id]: toggleRole(
                                                     previous[member.user_id] ??
-                                                        [],
+                                                        member.roles,
                                                     role,
                                                     checked === true,
                                                 ),
@@ -187,7 +184,7 @@ export default function OrganisationShow({
                                           {
                                               roles:
                                                   memberRoles[member.user_id] ??
-                                                  [],
+                                                  member.roles,
                                           },
                                           {
                                               preserveScroll: true,
@@ -243,7 +240,8 @@ export default function OrganisationShow({
                     />
 
                     <DataTable
-                        data={members}
+                        data={members.data}
+                        pagination={members}
                         columns={columns}
                         getRowId={(member) => String(member.user_id)}
                         columnPinning={

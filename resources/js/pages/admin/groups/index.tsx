@@ -49,7 +49,6 @@ import {
 import type {
     AdminGroupRow,
     AdminRoleOption,
-    AdminUserRef,
     BreadcrumbItem,
     Paginated,
 } from '@/types';
@@ -89,14 +88,12 @@ export default function AdminGroupsIndex({
     groups: groupsProp,
     filters = {},
     roles = [],
-    users = [],
     organisations = [],
     hasInstanceAccess = false,
 }: {
     groups: LaravelPaginated<AdminGroupRow> | Paginated<AdminGroupRow>;
     filters?: Filters;
     roles?: AdminRoleOption[];
-    users?: AdminUserRef[];
     organisations?: OrganisationOption[];
     hasInstanceAccess?: boolean;
 }) {
@@ -610,7 +607,6 @@ export default function AdminGroupsIndex({
                     open={drawerOpen}
                     readOnly={editing ? !canEdit : !canCreate}
                     roles={roles}
-                    users={users}
                     organisations={organisations}
                     hasInstanceAccess={hasInstanceAccess}
                     onCancel={() => handleDrawerOpenChange(false)}

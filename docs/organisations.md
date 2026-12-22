@@ -24,6 +24,9 @@ Signed-in users manage organisations they belong to under **Organisations**:
 
 Instance admins may also create organisations as part of day-to-day ops; invitations are rate-limited.
 
+A sole owner with other members must grant ownership to another member or
+delete the organisation before deleting their own account.
+
 ## `qiick.orgs` claim
 
 Clients that request scope `qiick.orgs` receive on the `id_token` and userinfo:

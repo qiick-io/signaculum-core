@@ -6,7 +6,6 @@ namespace App\Services;
 
 use App\Enums\ThemePresetEnum;
 use App\Rules\BrandingImageRule;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rules\Password;
 use Qiick\Access\Enums\PasswordPolicyEnum;
 use Qiick\Access\Passwords\PasswordPolicyService;
@@ -50,7 +49,7 @@ final class SettingsRepositoryService
 
     /**
      * Uploaded branding files: the public asset name → the setting holding its path on the
-     * local disk (`branding/`).
+     * configured disk (`branding/`).
      */
     public const array BRANDING_ASSETS = [
         'logo' => 'project_logo',
@@ -198,7 +197,7 @@ final class SettingsRepositoryService
         if (is_string($path)) {
             $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
 
-            if (in_array($extension, ['png', 'jpg', 'jpeg'], true) && Storage::disk('local')->exists($path)) {
+            if (in_array($extension, ['png', 'jpg', 'jpeg'], true) && app(BrandingStorageService::class)->diskFor($path) !== null) {
                 return $this->publicHttpsUrl(route('branding.show', [
                     'asset' => 'logo',
                     'v' => pathinfo($path, PATHINFO_FILENAME),

@@ -177,8 +177,8 @@ test('a member sees the organisation with its members, and an outsider is refuse
         ->assertInertia(fn (Assert $page) => $page
             ->component('organisations/show')
             ->where('organisation.name', 'Acme Corp')
-            ->where('members.0.name', 'Ada Lovelace')
-            ->where('members.0.roles', [OrganisationRoleEnum::Owner->value])
+            ->where('members.data.0.name', 'Ada Lovelace')
+            ->where('members.data.0.roles', [OrganisationRoleEnum::Owner->value])
             ->where('can.manageMembers', true));
 
     $this->actingAs(User::factory()->create())

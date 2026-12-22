@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace App\Actions;
 
 use App\Enums\InstanceAdminDemotionReasonEnum;
+use App\Enums\OrganisationRoleEnum;
 use App\Events\ApiKeyCreatorDeletedEvent;
 use App\Models\ApiKey;
 use App\Models\ErasureRequest;
+use App\Models\Organisation;
+use App\Models\OrganisationMembership;
 use App\Models\User;
 use App\Services\ErasureOrchestratorService;
 use App\Services\InstanceAdminDemotionService;
@@ -46,21 +49,48 @@ final class DeleteUserAction
      *
      * @throws ValidationException when the target is the last active super-admin
      */
-    public function execute(User $user): bool
+    public function execute(User $user, bool $isSelfDeletion = false): bool
     {
         return $this->instanceAdminDemotionService->track(
             [$user->getKey()],
             InstanceAdminDemotionReasonEnum::Deleted,
-            fn (): bool => $this->delete($user),
+            fn (): bool => $this->delete($user, $isSelfDeletion),
         );
     }
 
-    private function delete(User $user): bool
+    /** Lock organisations before user rows, in the same order as membership writes. */
+    private function ensureOrganisationsRetainAnOwner(User $user): void
+    {
+        $organisations = Organisation::query()
+            ->whereHas('memberships', fn ($memberships) => $memberships
+                ->where('user_id', $user->id)->whereJsonContains('roles', OrganisationRoleEnum::Owner->value))
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->pluck('id');
+
+        foreach ($organisations as $organisationId) {
+            $memberships = OrganisationMembership::query()->where('organisation_id', $organisationId)
+                ->lockForUpdate()->get(['user_id', 'roles']);
+            $others = $memberships->where('user_id', '!=', $user->id);
+
+            if ($others->isNotEmpty() && ! $others->contains(fn (OrganisationMembership $membership): bool => $membership->hasRole(OrganisationRoleEnum::Owner))) {
+                throw ValidationException::withMessages([
+                    'password' => __('Transfer ownership or delete your organisation before deleting your account.'),
+                ]);
+            }
+        }
+    }
+
+    private function delete(User $user, bool $isSelfDeletion): bool
     {
         // One transaction under the user lock: the deactivation, the key revocation and the case
         // commit together, so no crash leaves a locked-out person without a case to resume.
         // The deactivation's after-commit work (back-channel logout jobs) follows that commit.
-        [$revokedApiKeyPublicIds, $erasureRequest] = DB::transaction(function () use ($user): array {
+        [$revokedApiKeyPublicIds, $erasureRequest] = DB::transaction(function () use ($user, $isSelfDeletion): array {
+            if ($isSelfDeletion) {
+                $this->ensureOrganisationsRetainAnOwner($user);
+            }
+
             User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
             $this->deactivateUserAction->execute($user);
 

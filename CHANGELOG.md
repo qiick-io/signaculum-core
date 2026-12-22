@@ -15,6 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Breaking: the `organization` spelling is gone from the wire** (audit S10). Admin API paths, key scopes (`organisations:read` / `organisations:write`), the `organisation.membership_changed` webhook event and payload keys, membership `organisation_id`, the `can-manage-organisations` permission and the `{{organisation_name}}` template variable. No alias; see "Organisation spelling on the wire" in `docs/upgrade.md` for the beta database reset.
 
+- Sole owners with other organisation members must transfer ownership before deleting their account.
+- Organisation membership lists are paginated and the group editor searches for active accounts on demand.
+- Branding uploads use the configured disk, validate raster metadata and keep the previous asset until its replacement is saved.
+- Email sign-in code requests have an account-wide limit. Unused local signed storage routes are disabled.
+
 ### Added
 
 - Home: admin-only **instance health** card (#457). Current queue, scheduler, database, cache, disk, version and build. Only a super-admin receives the snapshot. A failed-jobs count that hits the cap shows as `999+`.

@@ -16,10 +16,11 @@ use App\Models\User;
 use App\Services\Access\OrganisationPerimeterService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Qiick\HttpBasics\Http\PaginationLinkHeaderBuilder;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -30,17 +31,23 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final class OrganisationMembershipController extends Controller
 {
-    public function index(Organisation $organisation): AnonymousResourceCollection
+    public function index(Request $request, Organisation $organisation): Response
     {
         Gate::authorize('view', $organisation);
 
+        $perPage = min(max(1, $request->integer('per_page', config()->integer('api.default_per_page'))), config()->integer('api.max_per_page'));
         $memberships = OrganisationMembership::query()
             ->with('user')
             ->where('organisation_id', $organisation->getKey())
             ->orderBy('id')
-            ->get();
+            ->paginate($perPage)->appends(['per_page' => $perPage]);
 
-        return OrganisationMembershipResource::collection($memberships);
+        return PaginationLinkHeaderBuilder::addTo(
+            OrganisationMembershipResource::collection($memberships)->response(),
+            $memberships,
+            config()->string('app.url'),
+            ['per_page'],
+        );
     }
 
     public function store(

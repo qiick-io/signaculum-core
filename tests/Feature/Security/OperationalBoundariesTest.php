@@ -1,0 +1,108 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\ApiKeyScopeEnum;
+use App\Models\User;
+use App\Services\BrandingStorageService;
+use App\Services\SettingsRepositoryService;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
+
+it('keeps self-deletion from leaving an organisation with members and no owner', function (): void {
+    $owner = User::factory()->create();
+    $organisation = createOrganisationWithOwner($owner);
+    organisationMembershipFixture([
+        'organisation_id' => $organisation->id,
+        'user_id' => User::factory()->create()->id,
+        'roles' => ['member'],
+    ]);
+
+    $this->actingAs($owner)
+        ->from(route('profile.edit'))
+        ->delete(route('profile.destroy'), ['password' => 'password'])
+        ->assertRedirect(route('profile.edit'))
+        ->assertSessionHasErrors('password');
+
+    $this->assertAuthenticatedAs($owner);
+    expect($organisation->users()->count())->toBe(2);
+});
+
+it('bounds both organisation member lists by page', function (): void {
+    $owner = User::factory()->create();
+    $organisation = createOrganisationWithOwner($owner);
+
+    foreach (User::factory()->count(10)->create() as $user) {
+        organisationMembershipFixture([
+            'organisation_id' => $organisation->id,
+            'user_id' => $user->id,
+            'roles' => ['member'],
+        ]);
+    }
+
+    $this->actingAs($owner)
+        ->get(route('organisations.show', ['organisation' => $organisation, 'per_page' => 10, 'page' => 2]))
+        ->assertOk()->assertInertia(fn ($page) => $page->has('members.data', 1)->where('members.total', 11));
+
+    ['plain' => $token] = adminApiKey([ApiKeyScopeEnum::OrganisationsRead->value]);
+
+    $this->withToken($token)->getJson(route('api.v1.organisations.memberships.index', [
+        'organisation' => $organisation,
+        'per_page' => 10,
+        'page' => 2,
+    ]))->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('meta.total', 11)->assertHeader('Link');
+});
+
+it('loads bounded member options on demand', function (): void {
+    $staff = instanceAdmin();
+    User::factory()->count(21)->create(['first_name' => 'Selectable']);
+
+    $this->actingAs($staff)->get(route('admin.groups.index'))->assertOk()
+        ->assertInertia(fn ($page) => $page->missing('users'));
+    $this->getJson(route('admin.groups.member-options', ['search' => 'Selectable']))
+        ->assertOk()->assertJsonCount(20, 'data');
+});
+
+it('leaves the previous branding asset available when publishing a replacement fails', function (): void {
+    config(['filesystems.default' => 'public']);
+    $legacy = Storage::fake('local');
+    $configured = Storage::fake('public');
+    $previous = 'branding/previous.png';
+    $legacy->put($previous, 'original');
+    $storage = app(BrandingStorageService::class);
+    $upload = UploadedFile::fake()->image('replacement.png');
+
+    expect(fn () => $storage->replace('branding', ['logo' => $previous], ['logo' => $upload], [], function (array $paths) use ($legacy, $configured, $previous): void {
+        $legacy->assertExists($previous);
+        $configured->assertExists($paths['logo']);
+
+        throw new RuntimeException('Simulated settings write failure.');
+    }))->toThrow(RuntimeException::class, 'Simulated settings write failure.');
+
+    $legacy->assertExists($previous);
+    expect($configured->allFiles())->toBe([]);
+
+    $paths = $storage->replace('branding', ['logo' => $previous], ['logo' => $upload], [], fn () => null);
+    $configured->assertExists($paths['logo']);
+    $legacy->assertMissing($previous);
+});
+
+it('applies the same email-code allowance across requesting addresses', function (): void {
+    app(SettingsRepositoryService::class)->save(['email_code_login_enabled' => true]);
+
+    for ($address = 1; $address <= 5; $address++) {
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.'.$address])
+            ->post(route('login.email-code.store'), ['email' => 'inbox@example.test'])
+            ->assertRedirect();
+    }
+
+    $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.6'])
+        ->post(route('login.email-code.store'), ['email' => 'inbox@example.test'])
+        ->assertTooManyRequests();
+});
+
+it('leaves the unused signed storage routes unregistered', function (): void {
+    expect(Route::has('storage.local'))->toBeFalse()
+        ->and(Route::has('storage.local.upload'))->toBeFalse();
+});

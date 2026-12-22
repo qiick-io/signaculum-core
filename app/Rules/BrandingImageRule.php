@@ -41,6 +41,12 @@ final class BrandingImageRule implements ValidationRule
 
         if ($expectedType === null || $expectedType !== $detectedType) {
             $fail('validation.mimes')->translate(['values' => 'PNG, JPEG, WebP, ICO']);
+
+            return;
+        }
+
+        if (@getimagesize($value->getPathname()) === false) {
+            $fail('validation.image')->translate();
         }
     }
 }
