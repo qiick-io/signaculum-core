@@ -64,7 +64,7 @@ final class OrganisationMembershipController extends Controller
         /** @var list<string> $roles */
         $roles = array_values(array_unique($validated['roles']));
 
-        $membership = $addOrganisationMemberAction->execute($organisation, $member, $roles);
+        $membership = $addOrganisationMemberAction->execute($organisation, $member, $roles, $actor);
         $membership->load('user');
 
         return (new OrganisationMembershipResource($membership))
@@ -79,6 +79,8 @@ final class OrganisationMembershipController extends Controller
         UpdateOrganisationMemberRolesAction $updateOrganisationMemberRolesAction,
     ): OrganisationMembershipResource {
         Gate::authorize('manageMembers', $organisation);
+        $actor = $request->user();
+        abort_unless($actor instanceof User, 403);
 
         $validated = $request->validate([
             'roles' => ['required', 'array', 'min:1'],
@@ -90,22 +92,25 @@ final class OrganisationMembershipController extends Controller
         /** @var list<string> $roles */
         $roles = array_values(array_unique($validated['roles']));
 
-        $membership = $updateOrganisationMemberRolesAction->execute($organisation, $member, $roles);
+        $membership = $updateOrganisationMemberRolesAction->execute($organisation, $member, $roles, $actor);
         $membership->load('user');
 
         return new OrganisationMembershipResource($membership);
     }
 
     public function destroy(
+        Request $request,
         Organisation $organisation,
         string $userId,
         RemoveOrganisationMemberAction $removeOrganisationMemberAction,
     ): JsonResponse {
         Gate::authorize('manageMembers', $organisation);
+        $actor = $request->user();
+        abort_unless($actor instanceof User, 403);
 
         $member = $this->memberBySubject($organisation, $userId);
 
-        $removeOrganisationMemberAction->execute($organisation, $member);
+        $removeOrganisationMemberAction->execute($organisation, $member, $actor);
 
         return response()->json(null, 204);
     }

@@ -11,6 +11,7 @@ use App\Models\OrganisationInvitation;
 use App\Models\OrganisationMembership;
 use App\Models\Principal;
 use App\Models\User;
+use App\Services\Access\OrganisationOwnerAuthorizationService;
 use App\Services\Access\ResourceEnrollmentService;
 use App\Services\WebhookDispatcherService;
 use Illuminate\Support\Facades\Auth;
@@ -67,6 +68,10 @@ final class DeleteOrganisationAction
 
             if (! $isLive) {
                 return null;
+            }
+
+            if ($actor !== null) {
+                app(OrganisationOwnerAuthorizationService::class)->authorize($actor, $organisation);
             }
 
             // Both read the memberships, so they run before the memberships are removed.

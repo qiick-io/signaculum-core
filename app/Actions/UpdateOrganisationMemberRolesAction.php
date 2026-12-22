@@ -10,6 +10,7 @@ use App\Exceptions\LastOrganisationOwnerException;
 use App\Models\Organisation;
 use App\Models\OrganisationMembership;
 use App\Models\User;
+use App\Services\Access\OrganisationOwnerAuthorizationService;
 use App\Services\WebhookDispatcherService;
 use Illuminate\Support\Facades\DB;
 
@@ -26,11 +27,13 @@ final class UpdateOrganisationMemberRolesAction
     ) {}
 
     /**
+     * Interactive writes pass the actor to check the owner boundary under the lock.
+     *
      * @param  list<string>  $roles
      */
-    public function execute(Organisation $organisation, User $member, array $roles): OrganisationMembership
+    public function execute(Organisation $organisation, User $member, array $roles, ?User $actor = null): OrganisationMembership
     {
-        $membership = DB::transaction(function () use ($organisation, $member, $roles): OrganisationMembership {
+        $membership = DB::transaction(function () use ($organisation, $member, $roles, $actor): OrganisationMembership {
             Organisation::query()->whereKey($organisation->id)->lockForUpdate()->firstOrFail();
             $membership = OrganisationMembership::query()
                 ->where('organisation_id', $organisation->getKey())
@@ -39,6 +42,10 @@ final class UpdateOrganisationMemberRolesAction
 
             $hadOwner = $membership->hasRole(OrganisationRoleEnum::Owner);
             $willHaveOwner = in_array(OrganisationRoleEnum::Owner->value, $roles, true);
+
+            if ($actor !== null && ($hadOwner || $willHaveOwner)) {
+                app(OrganisationOwnerAuthorizationService::class)->authorize($actor, $organisation);
+            }
 
             if ($hadOwner && ! $willHaveOwner) {
                 $otherOwners = OrganisationMembership::query()

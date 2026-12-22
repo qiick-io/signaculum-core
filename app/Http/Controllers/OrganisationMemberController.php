@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Services\Access\OrganisationPerimeterService;
 use App\Support\InertiaFlashToast;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -31,7 +32,7 @@ final class OrganisationMemberController extends Controller
         $actor = $request->user();
         $user = app(OrganisationPerimeterService::class)->visibleUsers($actor, 'manage')->whereKey($request->integer('user_id'))->firstOrFail();
 
-        $addOrganisationMemberAction->execute($organisation, $user, $request->roles());
+        $addOrganisationMemberAction->execute($organisation, $user, $request->roles(), $actor);
 
         InertiaFlashToast::flash('success', __('Member added.'));
 
@@ -44,8 +45,11 @@ final class OrganisationMemberController extends Controller
         User $user,
         UpdateOrganisationMemberRolesAction $updateOrganisationMemberRolesAction,
     ): RedirectResponse {
+        $actor = $request->user();
+        abort_unless($actor instanceof User, 403);
+
         try {
-            $updateOrganisationMemberRolesAction->execute($organisation, $user, $request->roles());
+            $updateOrganisationMemberRolesAction->execute($organisation, $user, $request->roles(), $actor);
         } catch (LastOrganisationOwnerException) {
             return back()->withErrors(['roles' => __('An organisation must keep at least one owner.')]);
         }
@@ -56,14 +60,17 @@ final class OrganisationMemberController extends Controller
     }
 
     public function destroy(
+        Request $request,
         Organisation $organisation,
         User $user,
         RemoveOrganisationMemberAction $removeOrganisationMemberAction,
     ): RedirectResponse {
         Gate::authorize('manageMembers', $organisation);
+        $actor = $request->user();
+        abort_unless($actor instanceof User, 403);
 
         try {
-            $removeOrganisationMemberAction->execute($organisation, $user);
+            $removeOrganisationMemberAction->execute($organisation, $user, $actor);
         } catch (LastOrganisationOwnerException) {
             return back()->withErrors(['member' => __('An organisation must keep at least one owner.')]);
         }

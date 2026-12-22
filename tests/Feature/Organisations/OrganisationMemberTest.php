@@ -78,6 +78,47 @@ test('an owner updates member roles', function () {
     ]);
 });
 
+test('the owner role is outside delegated membership management', function () {
+    $owner = User::factory()->create();
+    $administrator = User::factory()->create();
+    $organisation = organisationOwnedBy($owner);
+    organisationMembershipFixture([
+        'organisation_id' => $organisation->id,
+        'user_id' => $administrator->id,
+        'roles' => [OrganisationRoleEnum::Admin->value],
+    ]);
+
+    $this->actingAs($administrator)
+        ->putJson(route('organisations.members.update', [$organisation, $administrator]), [
+            'roles' => [OrganisationRoleEnum::Owner->value],
+        ])->assertForbidden();
+    $this->deleteJson(route('organisations.members.destroy', [$organisation, $owner]))->assertForbidden();
+    $this->deleteJson(route('organisations.destroy', $organisation))->assertForbidden();
+    $this->postJson(route('organisations.invitations.store', $organisation), [
+        'email' => 'invitee@example.test',
+        'roles' => [OrganisationRoleEnum::Owner->value],
+    ])->assertForbidden();
+});
+
+test('a confirmed platform administrator can appoint an owner of an ownerless organisation', function () {
+    $administrator = instanceAdmin();
+    $organisation = Organisation::factory()->create();
+    $successor = User::factory()->create();
+    $payload = ['user_id' => $successor->id, 'roles' => [OrganisationRoleEnum::Owner->value]];
+
+    $this->actingAs($administrator)->postJson(route('organisations.members.store', $organisation), $payload)->assertStatus(423);
+
+    if (method_exists($this, 'withIdentityConfirmationFixture')) {
+        $this->withIdentityConfirmationFixture();
+    }
+
+    $this->withSession(['auth.password_confirmed_at' => now()->getTimestamp()])
+        ->postJson(route('organisations.members.store', $organisation), $payload)->assertRedirect();
+
+    expect($organisation->memberships()->where('user_id', $successor->id)->firstOrFail()->roles)
+        ->toBe([OrganisationRoleEnum::Owner->value]);
+});
+
 test('the last owner cannot be removed or demoted', function () {
     $owner = User::factory()->create();
     $organisation = organisationOwnedBy($owner, ['slug' => 'last-owner']);

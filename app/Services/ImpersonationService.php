@@ -23,6 +23,13 @@ final class ImpersonationService
 
     public const SESSION_EXPIRES_AT = 'impersonation.expires_at';
 
+    private const array CONFIRMATION_SESSION_KEYS = [
+        'auth.password_confirmed_at',
+        'authToken',
+        'authRequest',
+        'deviceCode',
+    ];
+
     /**
      * Whether the current request is acting as someone else.
      */
@@ -89,6 +96,7 @@ final class ImpersonationService
             ? now()->addMinutes($ttlMinutes)
             : null;
 
+        $request->session()->forget(self::CONFIRMATION_SESSION_KEYS);
         $request->session()->put([
             self::SESSION_ACTOR_ID => $actor->id,
             self::SESSION_TARGET_ID => $target->id,
@@ -113,6 +121,7 @@ final class ImpersonationService
             self::SESSION_ACTOR_ID,
             self::SESSION_TARGET_ID,
             self::SESSION_EXPIRES_AT,
+            ...self::CONFIRMATION_SESSION_KEYS,
         ]);
 
         if ($actor instanceof User && $actor->is_active) {

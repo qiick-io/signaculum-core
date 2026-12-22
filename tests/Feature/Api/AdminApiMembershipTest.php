@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Actions\CreateApiKeyAction;
+use App\Data\ApiKeyData;
 use App\Enums\ApiKeyScopeEnum;
 use App\Enums\OrganisationRoleEnum;
 use App\Exceptions\LastOrganisationOwnerException;
@@ -27,6 +29,16 @@ function membershipRolesOf(Organisation $organisation, User $member): ?array
         ->where('organisation_id', $organisation->getKey())
         ->where('user_id', $member->getKey())
         ->first()?->roles;
+}
+
+function organisationMembershipWriteKey(Organisation $organisation, User $issuer): string
+{
+    return app(CreateApiKeyAction::class)->execute($issuer, new ApiKeyData(
+        'Organisation membership key',
+        [ApiKeyScopeEnum::OrganisationsWrite->value],
+        apiKeyExpiry(),
+        organisationId: $organisation->id,
+    ))->plainTextToken;
 }
 
 it('refuses every memberships endpoint without a key, and changes no membership', function (): void {
@@ -319,9 +331,10 @@ it('removes a member who is not the last owner', function (): void {
  * unchanged once the API returns the 422 it should.
  */
 it('keeps the last owner of an organisation on both update and delete', function (): void {
-    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganisationsWrite->value]);
-    $owner = User::factory()->create();
+    $owner = permissionAdmin();
     $organisation = membershipApiOrganisation('last-owner-memberships', $owner);
+    $plain = organisationMembershipWriteKey($organisation, $owner);
+    $this->withHeader('X-Organisation-Id', $organisation->id);
 
     $demotion = $this->withToken($plain)
         ->patchJson('/api/v1/organisations/'.$organisation->id.'/memberships/'.$owner->subject, [
@@ -336,17 +349,22 @@ it('keeps the last owner of an organisation on both update and delete', function
 });
 
 it('lets the last owner be demoted once a second owner exists', function (): void {
-    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganisationsWrite->value]);
-    $owner = User::factory()->create();
+    $owner = permissionAdmin();
     $organisation = membershipApiOrganisation('second-owner-memberships', $owner);
+    $plain = organisationMembershipWriteKey($organisation, $owner);
+    $this->withHeader('X-Organisation-Id', $organisation->id);
     $successor = User::factory()->create();
+    organisationMembershipFixture([
+        'organisation_id' => $organisation->id,
+        'user_id' => $successor->id,
+        'roles' => [OrganisationRoleEnum::Member->value],
+    ]);
 
     $this->withToken($plain)
-        ->postJson('/api/v1/organisations/'.$organisation->id.'/memberships', [
-            'user_id' => $successor->subject,
+        ->patchJson('/api/v1/organisations/'.$organisation->id.'/memberships/'.$successor->subject, [
             'roles' => [OrganisationRoleEnum::Owner->value],
         ])
-        ->assertCreated();
+        ->assertOk();
 
     $this->withToken($plain)
         ->patchJson('/api/v1/organisations/'.$organisation->id.'/memberships/'.$owner->subject, [
@@ -356,4 +374,37 @@ it('lets the last owner be demoted once a second owner exists', function (): voi
 
     expect(membershipRolesOf($organisation, $owner))->toBe([OrganisationRoleEnum::Member->value])
         ->and(membershipRolesOf($organisation, $successor))->toBe([OrganisationRoleEnum::Owner->value]);
+});
+
+it('lets an installation membership key appoint an owner', function (): void {
+    ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganisationsWrite->value]);
+    $organisation = Organisation::factory()->create();
+    $successor = User::factory()->create();
+
+    $this->withToken($plain)->postJson(route('api.v1.organisations.memberships.store', $organisation), [
+        'user_id' => $successor->subject,
+        'roles' => [OrganisationRoleEnum::Owner->value],
+    ])->assertCreated();
+
+    expect(membershipRolesOf($organisation, $successor))->toBe([OrganisationRoleEnum::Owner->value]);
+});
+
+it('denies owner changes to an organisation admin key', function (): void {
+    $owner = User::factory()->create();
+    $organisation = membershipApiOrganisation('delegated-membership-writes', $owner);
+    $administrator = permissionAdmin();
+    organisationMembershipFixture([
+        'organisation_id' => $organisation->id,
+        'user_id' => $administrator->id,
+        'roles' => [OrganisationRoleEnum::Admin->value],
+    ]);
+    $plain = organisationMembershipWriteKey($organisation, $administrator);
+    $this->withHeader('X-Organisation-Id', $organisation->id);
+
+    $this->withToken($plain)
+        ->patchJson(route('api.v1.organisations.memberships.update', [$organisation, $administrator->subject]), [
+            'roles' => [OrganisationRoleEnum::Owner->value],
+        ])->assertForbidden();
+    $this->deleteJson(route('api.v1.organisations.memberships.destroy', [$organisation, $owner->subject]))
+        ->assertForbidden();
 });
