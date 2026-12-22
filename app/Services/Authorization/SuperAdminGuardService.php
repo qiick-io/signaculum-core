@@ -7,6 +7,7 @@ namespace App\Services\Authorization;
 use App\Enums\RoleEnum;
 use App\Models\User;
 use App\Models\UserGroup;
+use Carbon\CarbonInterface;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -139,9 +140,11 @@ class SuperAdminGuardService
      * never counts as a remaining super-admin.
      *
      * @param  list<int>  $exceptUserIds
+     * @param  CarbonInterface|null  $instant  the moment to judge memberships at; now when null
      */
-    public function countActiveSuperAdmins(array $exceptUserIds = []): int
+    public function countActiveSuperAdmins(array $exceptUserIds = [], ?CarbonInterface $instant = null): int
     {
+        $instant ??= now();
         $isSuperAdminRole = fn (Builder $roleQuery) => $roleQuery->where('name', RoleEnum::SuperAdmin->value);
 
         return User::query()
@@ -149,7 +152,7 @@ class SuperAdminGuardService
             ->when($exceptUserIds !== [], fn (Builder $query) => $query->whereKeyNot($exceptUserIds))
             ->where(fn (Builder $userQuery) => $userQuery
                 ->whereHas('roles', $isSuperAdminRole)
-                ->orWhereHas('groups', fn (Builder $groupQuery) => $this->grantingSuperAdmin($groupQuery)))
+                ->orWhereHas('groups', fn (Builder $groupQuery) => $this->grantingSuperAdmin($groupQuery, $instant)))
             ->get()
             ->filter(fn (User $holder): bool => $this->permissionResolver->isSuperAdmin($holder))
             ->count();
@@ -174,7 +177,7 @@ class SuperAdminGuardService
      */
     public function superAdminGroupNames(User $user): array
     {
-        return array_values($this->grantingSuperAdmin($user->groups()->getQuery())
+        return array_values($this->grantingSuperAdmin($user->groups()->getQuery(), now())
             ->orderBy('user_groups.name')
             ->pluck('user_groups.name')
             ->all());
@@ -191,21 +194,22 @@ class SuperAdminGuardService
         ?array $nextUserIds,
         ?array $nextRoleIds,
     ): bool {
-        if ($this->countActiveSuperAdmins() === 0) {
+        $instant = now();
+
+        if ($this->countActiveSuperAdmins(instant: $instant) === 0) {
             return false;
         }
 
-        // sync() keeps a retained member's expires_at and attaches a new one without: after the
-        // edit, the members granting the role are the listed ones minus those already expired.
-        $expiredMemberIds = $group->users()
-            ->whereNotNull('user_group_user.expires_at')
-            ->where('user_group_user.expires_at', '<=', now())
+        // sync() keeps a retained member's window and attaches a new one without: after the edit,
+        // the members granting the role are the listed ones minus those not active now.
+        $inactiveMemberIds = $group->users()
+            ->whereNot(fn (Builder $membershipQuery) => $this->activeMembership($membershipQuery, $instant))
             ->pluck('users.id')
             ->map(fn ($id): int => (int) $id)
             ->all();
         $resolvedUserIds = array_values(array_diff(
             $nextUserIds ?? $group->users()->pluck('users.id')->map(fn ($id): int => (int) $id)->all(),
-            $expiredMemberIds,
+            $inactiveMemberIds,
         ));
         $resolvedRoleIds = $nextRoleIds ?? $group->roles()->pluck('roles.id')->map(fn ($id): int => (int) $id)->all();
         // Only an instance group's super-admin role counts (the package's instanceRoleIdsFor()).
@@ -214,12 +218,12 @@ class SuperAdminGuardService
 
         $remaining = User::query()
             ->where('is_active', true)
-            ->where(function (Builder $userQuery) use ($group, $resolvedUserIds, $groupKeepsSuperAdmin, $isSuperAdminRole): void {
+            ->where(function (Builder $userQuery) use ($group, $resolvedUserIds, $groupKeepsSuperAdmin, $isSuperAdminRole, $instant): void {
                 $userQuery
                     ->whereHas('roles', $isSuperAdminRole)
                     ->orWhereHas(
                         'groups',
-                        fn (Builder $groupQuery) => $this->grantingSuperAdmin($groupQuery->whereKeyNot($group->id)),
+                        fn (Builder $groupQuery) => $this->grantingSuperAdmin($groupQuery->whereKeyNot($group->id), $instant),
                     );
 
                 if ($groupKeepsSuperAdmin && $resolvedUserIds !== []) {
@@ -244,9 +248,10 @@ class SuperAdminGuardService
             return false;
         }
 
+        $instant = now();
         $memberIds = User::query()
             ->where('is_active', true)
-            ->whereHas('groups', fn (Builder $groupQuery) => $this->grantingSuperAdmin($groupQuery->whereIn('user_groups.id', $groupIds)))
+            ->whereHas('groups', fn (Builder $groupQuery) => $this->grantingSuperAdmin($groupQuery->whereIn('user_groups.id', $groupIds), $instant))
             ->pluck('id')
             ->map(fn ($id): int => (int) $id)
             ->all();
@@ -266,7 +271,7 @@ class SuperAdminGuardService
             }
 
             $hasDirect = $member->roles()->where('name', RoleEnum::SuperAdmin->value)->exists();
-            $hasOtherGroup = $this->grantingSuperAdmin($member->groups()->whereNotIn('user_groups.id', $groupIds)->getQuery())->exists();
+            $hasOtherGroup = $this->grantingSuperAdmin($member->groups()->whereNotIn('user_groups.id', $groupIds)->getQuery(), $instant)->exists();
 
             if (! $hasDirect && ! $hasOtherGroup) {
                 $solelyViaTheseGroups++;
@@ -277,7 +282,7 @@ class SuperAdminGuardService
             return false;
         }
 
-        return $this->countActiveSuperAdmins() <= $solelyViaTheseGroups;
+        return $this->countActiveSuperAdmins(instant: $instant) <= $solelyViaTheseGroups;
     }
 
     /**
@@ -291,32 +296,33 @@ class SuperAdminGuardService
      * @param  TBuilder  $groupQuery
      * @return TBuilder
      */
-    private function grantingSuperAdmin(Builder $groupQuery): Builder
+    private function grantingSuperAdmin(Builder $groupQuery, CarbonInterface $instant): Builder
     {
         return $groupQuery
             ->where('user_groups.is_instance', true)
-            ->where(fn (Builder $membershipQuery) => $this->activeMembership($membershipQuery))
+            ->where(fn (Builder $membershipQuery) => $this->activeMembership($membershipQuery, $instant))
             ->whereHas('roles', fn (Builder $roleQuery) => $roleQuery->where('name', RoleEnum::SuperAdmin->value));
     }
 
     /**
-     * A membership active now: started, or without a start, and not expired (the pivot
-     * `user_group_user`).
+     * A membership active at `$instant`: started, or without a start, and not expired (the pivot
+     * `user_group_user`). Each check reads the clock once and passes it here: with two reads, a
+     * membership that ends and one that starts in the same second could both be missed.
      *
      * @template TModel of \Illuminate\Database\Eloquent\Model
      *
      * @param  Builder<TModel>  $membershipQuery
      * @return Builder<TModel>
      */
-    private function activeMembership(Builder $membershipQuery): Builder
+    private function activeMembership(Builder $membershipQuery, CarbonInterface $instant): Builder
     {
         return $membershipQuery
             ->where(fn (Builder $starts) => $starts
                 ->whereNull('user_group_user.starts_at')
-                ->orWhere('user_group_user.starts_at', '<=', now()))
+                ->orWhere('user_group_user.starts_at', '<=', $instant))
             ->where(fn (Builder $expires) => $expires
                 ->whereNull('user_group_user.expires_at')
-                ->orWhere('user_group_user.expires_at', '>', now()));
+                ->orWhere('user_group_user.expires_at', '>', $instant));
     }
 
     /**
@@ -362,11 +368,13 @@ class SuperAdminGuardService
      */
     public function hasSuperAdminUser(array $userIds): bool
     {
+        $instant = now();
+
         return User::query()
             ->whereIn('id', $this->integerIds($userIds))
             ->where(fn (Builder $userQuery) => $userQuery
                 ->whereHas('roles', fn (Builder $roleQuery) => $roleQuery->where('name', RoleEnum::SuperAdmin->value))
-                ->orWhereHas('groups', fn (Builder $groupQuery) => $this->grantingSuperAdmin($groupQuery)))
+                ->orWhereHas('groups', fn (Builder $groupQuery) => $this->grantingSuperAdmin($groupQuery, $instant)))
             ->exists();
     }
 

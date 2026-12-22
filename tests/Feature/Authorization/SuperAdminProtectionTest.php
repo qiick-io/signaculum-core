@@ -12,6 +12,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Models\UserGroup;
 use App\Services\Authorization\SuperAdminGuardService;
+use Illuminate\Support\Carbon;
 use Qiick\Access\EffectivePermissionResolver;
 use Spatie\Permission\Models\Permission;
 
@@ -411,4 +412,58 @@ it('does not count a retained expired member when a group edit removes the last 
         ->and($superAdminGuard->wouldLeaveNoActiveSuperAdminAfterGroupUpdate($group, [$expiredMember->id], null))->toBeTrue()
         ->and($superAdminGuard->wouldLeaveNoActiveSuperAdminAfterGroupUpdate($group, [$groupSuperAdmin->id, $expiredMember->id], null))->toBeFalse()
         ->and($superAdminGuard->wouldLeaveNoActiveSuperAdminAfterGroupUpdate($group, [User::factory()->create()->id], null))->toBeFalse();
+});
+
+// sync() keeps starts_at too: a member whose access is only scheduled is not a super-admin yet.
+it('does not count a retained scheduled member when a group edit removes the last super-admin', function (): void {
+    $groupSuperAdmin = User::factory()->create();
+    $scheduledMember = User::factory()->create();
+    $group = UserGroup::factory()->create();
+    accessFixtureWrite($group, fn () => $group->roles()->attach(Role::findByName(RoleEnum::SuperAdmin->value)->id));
+    accessFixtureWrite($group, fn () => $group->users()->attach($groupSuperAdmin->id));
+    accessFixtureWrite($group, fn () => $group->users()->attach($scheduledMember->id, ['starts_at' => now()->addDay()]));
+    app(EffectivePermissionResolver::class)->forget();
+    $superAdminGuard = app(SuperAdminGuardService::class);
+
+    expect($superAdminGuard->wouldLeaveNoActiveSuperAdminAfterGroupUpdate($group, [$scheduledMember->id], null))->toBeTrue()
+        ->and($superAdminGuard->wouldLeaveNoActiveSuperAdminAfterGroupUpdate($group, [$groupSuperAdmin->id, $scheduledMember->id], null))->toBeFalse();
+
+    $this->travel(2)->days();
+    app(EffectivePermissionResolver::class)->forget();
+
+    expect($superAdminGuard->wouldLeaveNoActiveSuperAdminAfterGroupUpdate($group, [$scheduledMember->id], null))->toBeFalse();
+});
+
+it('finds the super-admin group when one membership ends as another starts', function (): void {
+    $handover = now()->addDay()->startOfSecond();
+    $member = User::factory()->create();
+    $superAdminRoleId = Role::findByName(RoleEnum::SuperAdmin->value)->id;
+
+    foreach (['Outgoing' => ['expires_at' => $handover], 'Incoming' => ['starts_at' => $handover]] as $name => $window) {
+        $group = UserGroup::factory()->create(['name' => $name]);
+        accessFixtureWrite($group, fn () => $group->roles()->attach($superAdminRoleId));
+        accessFixtureWrite($group, fn () => $group->users()->attach($member->id, $window));
+    }
+
+    $superAdminGuard = app(SuperAdminGuardService::class);
+    // The clock passes the handover between the first read and the next.
+    $startTicking = static function () use ($handover): void {
+        $reads = 0;
+        Carbon::setTestNow(static function () use ($handover, &$reads) {
+            return $handover->copy()->addSeconds($reads++ - 1);
+        });
+    };
+
+    try {
+        $startTicking();
+        expect($superAdminGuard->superAdminGroupNames($member))->toBe(['Outgoing']);
+
+        $startTicking();
+        expect($superAdminGuard->hasSuperAdminUser([$member->id]))->toBeTrue();
+    } finally {
+        Carbon::setTestNow();
+    }
+
+    $this->travelTo($handover);
+    expect($superAdminGuard->superAdminGroupNames($member))->toBe(['Incoming']);
 });
