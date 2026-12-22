@@ -113,7 +113,6 @@ const WRITE_ROUTES_WITHOUT_SESSION = [
     'POST oauth/device/code' => 'OAuth client identification (RFC 8628 §3.1)',
     'POST oauth/end-session' => 'RP-initiated logout: id_token_hint or a confirmation page',
     'POST oauth/end-session/confirm' => 'RP-initiated logout confirmation of this browser\'s session',
-    'PUT storage/{path}' => 'Laravel local disk upload: the temporary signed URL is the credential',
     'POST /' => 'redirect to the dashboard or login',
     'PUT /' => 'redirect to the dashboard or login',
     'PATCH /' => 'redirect to the dashboard or login',

@@ -442,7 +442,13 @@ class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('email-login-code', function (Request $request) {
-            return Limit::perMinute(5)->by(strtolower((string) $request->input('email', '')).'|'.$request->ip());
+            $email = strtolower((string) $request->input('email', ''));
+
+            $addressLimit = Limit::perMinute(5)->by('address:'.$email.'|'.$request->ip());
+
+            return $request->routeIs('login.email-code.store')
+                ? [Limit::perMinute(5)->by('account:'.$email), $addressLimit]
+                : [$addressLimit];
         });
     }
 

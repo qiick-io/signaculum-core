@@ -8,10 +8,10 @@ use App\Actions\UpdateOrganisationBrandingAction;
 use App\Http\Requests\Organisations\UpdateOrganisationBrandingRequest;
 use App\Models\Organisation;
 use App\Rules\BrandingImageRule;
+use App\Services\BrandingStorageService;
 use App\Services\OrganisationBrandingService;
 use App\Support\InertiaFlashToast;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -26,6 +26,7 @@ final class OrganisationBrandingController extends Controller
         Organisation $organisation,
         string $asset,
         OrganisationBrandingService $organisationBrandingService,
+        BrandingStorageService $brandingStorage,
     ): StreamedResponse {
         abort_unless(array_key_exists($asset, OrganisationBrandingService::BRANDING_ASSETS), 404);
 
@@ -35,7 +36,10 @@ final class OrganisationBrandingController extends Controller
 
         abort_unless(is_string($path) && $contentType !== null, 404);
 
-        return Storage::disk('local')->response($path, null, [
+        $disk = $brandingStorage->diskFor($path);
+        abort_if($disk === null, 404);
+
+        return $disk->response($path, null, [
             'Content-Type' => $contentType,
             'Cache-Control' => 'public, max-age=31536000, immutable',
             'X-Content-Type-Options' => 'nosniff',

@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Actions\CreateOrganisationAction;
 use App\Actions\DeleteOrganisationAction;
 use App\Actions\UpdateOrganisationAction;
+use App\Http\Requests\Concerns\ValidatesListPerPageTrait;
 use App\Http\Requests\Organisations\StoreOrganisationRequest;
 use App\Http\Requests\Organisations\UpdateOrganisationRequest;
 use App\Models\Organisation;
@@ -25,6 +26,8 @@ use Inertia\Response;
  */
 final class OrganisationController extends Controller
 {
+    use ValidatesListPerPageTrait;
+
     public function index(Request $request, OrganisationPerimeterService $perimeter): Response
     {
         Gate::authorize('viewAny', Organisation::class);
@@ -59,7 +62,8 @@ final class OrganisationController extends Controller
     {
         Gate::authorize('view', $organisation);
 
-        $organisation->load(['memberships.user:id,first_name,last_name,email']);
+        $members = $organisation->memberships()->with('user:id,first_name,last_name,email')
+            ->orderBy('id')->paginate($this->validatedListPerPage($request))->withQueryString();
 
         return Inertia::render('organisations/show', [
             'organisation' => [
@@ -67,7 +71,7 @@ final class OrganisationController extends Controller
                 'name' => $organisation->name,
                 'slug' => $organisation->slug,
             ],
-            'members' => $organisation->memberships->map(function (OrganisationMembership $membership): array {
+            'members' => $members->through(function (OrganisationMembership $membership): array {
                 $member = $membership->user;
 
                 return [
@@ -76,7 +80,7 @@ final class OrganisationController extends Controller
                     'email' => $member?->email,
                     'roles' => $membership->roles,
                 ];
-            })->values(),
+            }),
             'can' => [
                 'manageMembers' => $request->user()?->can('manageMembers', $organisation) ?? false,
             ],

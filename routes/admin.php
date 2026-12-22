@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\ApiKeyController;
 use App\Http\Controllers\Admin\ApiKeySecretController;
 use App\Http\Controllers\Admin\ApplicationController;
 use App\Http\Controllers\Admin\ApplicationSecretController;
+use App\Http\Controllers\Admin\GroupMemberOptionsController;
 use App\Http\Controllers\Admin\InstanceAdminController;
 use App\Http\Controllers\Admin\PreviewApiKeyAccessController;
 use App\Http\Controllers\Admin\UserActivationController;
@@ -47,6 +48,7 @@ Route::middleware(['auth', 'verified'])->prefix('admin')->name('admin.')->group(
     Route::get('activity-logs/export', [ActivityLogController::class, 'export'])->name('activity-logs.export');
 
     Route::get('groups', [UserGroupController::class, 'index'])->name('groups.index');
+    Route::get('groups/member-options', GroupMemberOptionsController::class)->name('groups.member-options');
     Route::post('groups', [UserGroupController::class, 'store'])->name('groups.store');
     Route::put('groups/{group}', [UserGroupController::class, 'update'])->name('groups.update')->middleware('permission:'.PermissionEnum::CanEditGroups->value)->whereNumber('group');
     Route::delete('groups/{group}', [UserGroupController::class, 'destroy'])->name('groups.destroy')->middleware('permission:'.PermissionEnum::CanDeleteGroups->value)->whereNumber('group');

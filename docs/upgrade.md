@@ -110,6 +110,16 @@ Run the standard upgrade to create the OAuth resource and client scope metadata 
 
 If you roll back after issuing resource-bound grants, revoke those grants before serving token requests on the earlier version. Keep the new metadata tables in place.
 
+### Branding storage and list limits
+
+Branding files now use `FILESYSTEM_DISK`. Files already stored on the local
+disk remain readable. Use shared persistent storage when multiple instances
+serve the same database. Local signed upload and download routes are disabled.
+
+Organisation membership consumers should follow the pagination links.
+The web group editor retrieves member options through bounded searches. See the
+[operational trust boundary](operational-trust-boundary.md) for storage and sign-in controls.
+
 ### Earlier beta releases
 
 For `1.0.0-beta.1` (first tagged release):

@@ -13,10 +13,10 @@ use App\Models\Principal;
 use App\Models\User;
 use App\Services\Access\OrganisationOwnerAuthorizationService;
 use App\Services\Access\ResourceEnrollmentService;
+use App\Services\BrandingStorageService;
 use App\Services\WebhookDispatcherService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\Enums\DeactivationReasonEnum;
 use Qiick\Settings\Cache\SettingsGroupMemo;
@@ -54,6 +54,7 @@ final class DeleteOrganisationAction
         private readonly WebhookDispatcherService $webhookDispatcher,
         private readonly PrincipalDirectoryContract $principalDirectory,
         private readonly ResourceEnrollmentService $enrollment,
+        private readonly BrandingStorageService $brandingStorage,
     ) {}
 
     public function execute(Organisation $organisation): void
@@ -136,13 +137,7 @@ final class DeleteOrganisationAction
             return;
         }
 
-        foreach ([$organisation->logo_path, $organisation->logo_dark_path] as $path) {
-            if (is_string($path) && $path !== '') {
-                Storage::disk('local')->delete($path);
-            }
-        }
-
-        Storage::disk('local')->deleteDirectory('branding/organisations/'.$organisationId);
+        DB::afterCommit(fn () => $this->brandingStorage->deleteOrganisationFiles($organisationId));
     }
 
     /**

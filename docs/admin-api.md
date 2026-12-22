@@ -104,6 +104,9 @@ organisation key or an installation key with `organisations:write`.
 - `GET/POST /api/v1/applications`, `GET /api/v1/applications/{id}`
 - `POST /api/v1/applications/{id}/rotate-secret`
 
+The membership list accepts `page` and `per_page` and returns pagination metadata
+and an RFC 8288 `Link` header.
+
 Lists accept `page`, `per_page` (max 100), and where noted `search` / `sort` / `direction`.
 `GET /api/v1/applications` accepts `registration_origin` as an exact-match filter for the 64-character lowercase hexadecimal fingerprint returned in application responses. Manually registered applications have a `null` fingerprint.
 The paginated lists (users, organisations, applications) also send an RFC 8288 `Link` header

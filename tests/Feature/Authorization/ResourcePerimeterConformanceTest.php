@@ -146,17 +146,18 @@ it('refuses global account changes when the target is also in an unmanaged organ
 
 it('shows admin directory details only for organisations the actor manages', function (): void {
     $actor = permissionAdmin();
-    $unmanagedUser = User::factory()->create();
+    $unmanagedUser = User::factory()->create(['first_name' => 'Picker Unmanaged']);
     $unmanagedOrganisation = createOrganisationWithOwner($unmanagedUser);
     organisationMembershipFixture(['organisation_id' => $unmanagedOrganisation->id, 'user_id' => $actor->id, 'roles' => ['member']]);
-    $managedUser = User::factory()->create();
+    $managedUser = User::factory()->create(['first_name' => 'Picker Managed']);
     sharedOrganisationFixture($actor, $managedUser);
 
     $this->actingAs($actor)->get(route('admin.users.index'))->assertOk()
         ->assertInertia(fn ($page) => $page->has('users.data', 2)
             ->where('users.meta.total', 2));
     $listedUsers = $this->get(route('admin.users.index'))->assertOk()->viewData('page')['props']['users']['data'];
-    $pickerUsers = $this->get(route('admin.groups.index'))->assertOk()->viewData('page')['props']['users'];
+    $this->get(route('admin.groups.index'))->assertOk()->assertInertia(fn ($page) => $page->missing('users'));
+    $pickerUsers = $this->getJson(route('admin.groups.member-options', ['search' => 'Picker']))->assertOk()->json('data');
 
     expect(array_column($listedUsers, 'id'))->toContain($managedUser->id)->not->toContain($unmanagedUser->id)
         ->and(array_column($pickerUsers, 'id'))->toContain($managedUser->id)->not->toContain($unmanagedUser->id)

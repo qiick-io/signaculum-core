@@ -24,15 +24,16 @@ import {
     FieldLabel,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { PaginatedMultiSelect } from '@/components/ui/paginated-multi-select';
 import { STRING_LIMITS } from '@/lib/string-limits';
 import {
+    memberOptions,
     store as storeGroup,
     update as updateGroup,
 } from '@/routes/admin/groups';
 import type {
     AdminGroupRow,
     AdminRoleOption,
-    AdminUserRef,
 } from '@/types/admin';
 
 const EMPTY_GROUP_FORM = {
@@ -46,7 +47,6 @@ const EMPTY_GROUP_FORM = {
 export type GroupFormDrawerProps = {
     editing: AdminGroupRow | null;
     roles: AdminRoleOption[];
-    users: AdminUserRef[];
     organisations: OrganisationOption[];
     hasInstanceAccess: boolean;
     readOnly?: boolean;
@@ -56,13 +56,11 @@ export type GroupFormDrawerProps = {
 };
 
 /**
- * Drawer form for creating and editing user groups (externa-core shape, adapted
- * to Signaculum without paginated multi-selects).
+ * Drawer form for creating and editing user groups with bounded member search.
  */
 export function GroupFormDrawer({
     editing,
     roles,
-    users,
     organisations,
     hasInstanceAccess,
     readOnly = false,
@@ -72,8 +70,6 @@ export function GroupFormDrawer({
 }: GroupFormDrawerProps) {
     const { t } = useTranslation();
     const form = useForm({ ...EMPTY_GROUP_FORM });
-
-
     useEffect(() => {
         if (!open) {
             return;
@@ -103,7 +99,7 @@ export function GroupFormDrawer({
     }, [editing, open]);
 
     const toggleId = (
-        field: 'role_ids' | 'user_ids',
+        field: 'role_ids',
         id: number,
         isChecked: boolean,
     ): void => {
@@ -271,42 +267,20 @@ export function GroupFormDrawer({
                             <FieldLabel>
                                 {t('admin.groups.form.users')}
                             </FieldLabel>
-                            <div className="mt-2 flex max-h-48 flex-col gap-2 overflow-y-auto rounded-md border p-3">
-                                {users.map((user) => {
-                                    const isChecked =
-                                        form.data.user_ids.includes(user.id);
-
-                                    return (
-                                        <label
-                                            key={user.id}
-                                            className="flex items-center gap-2 text-sm"
-                                        >
-                                            <Checkbox
-                                                checked={isChecked}
-                                                disabled={readOnly}
-                                                onCheckedChange={(checked) =>
-                                                    toggleId(
-                                                        'user_ids',
-                                                        user.id,
-                                                        checked === true,
-                                                    )
-                                                }
-                                            />
-                                            <span>
-                                                {user.name}{' '}
-                                                <span className="text-muted-foreground">
-                                                    ({user.email})
-                                                </span>
-                                            </span>
-                                        </label>
-                                    );
-                                })}
-                                {users.length === 0 ? (
-                                    <span className="text-muted-foreground text-sm">
-                                        {t('admin.groups.form.noUsers')}
-                                    </span>
-                                ) : null}
-                            </div>
+                            <PaginatedMultiSelect
+                                fetchUrl={memberOptions.url()}
+                                value={form.data.user_ids}
+                                onChange={(ids) => form.setData('user_ids', ids.filter((id) => typeof id === 'number'))}
+                                initialOptions={editing?.users?.map((user) => ({
+                                    id: user.id,
+                                    label: user.name,
+                                    email: user.email,
+                                }))}
+                                placeholder={t('common.search')}
+                                aria-label={t('admin.groups.form.users')}
+                                disabled={readOnly}
+                                showUserDetails
+                            />
                             <FieldError>{form.errors.user_ids}</FieldError>
                         </Field>
                     </FieldGroup>

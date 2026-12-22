@@ -22,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`queue:work` stays up through a MySQL restart** (#464). With a database cache or queue, the daemon no longer exits when MySQL drops while it reads the restart key or maintenance state, including server shutdown (1053). It keeps the last readable restart signal, waits while maintenance status is unreadable, backs off, checks SIGTERM and `queue:restart` immediately before every reservation and after every restart-key lookup, resets the failure count after a healthy poll, and exits after eight failed iterations so the supervisor can replace the process. Schema errors still surface. Delivery stays at-least-once. No migration or configuration change.
 
+- Sole owners with other organisation members must transfer ownership before deleting their account.
+- Organisation membership lists are paginated and the group editor searches for active accounts on demand.
+- Branding uploads use the configured disk, validate raster metadata and keep the previous asset until its replacement is saved.
+- Email sign-in code requests have an account-wide limit. Unused local signed storage routes are disabled.
+
 ### Changed
 
 - **Breaking: the `organization` spelling is gone from the wire** (audit S10). Admin API paths, key scopes (`organisations:read` / `organisations:write`), the `organisation.membership_changed` webhook event and payload keys, membership `organisation_id`, the `can-manage-organisations` permission and the `{{organisation_name}}` template variable. No alias; see "Organisation spelling on the wire" in `docs/upgrade.md` for the beta database reset.
