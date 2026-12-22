@@ -21,6 +21,10 @@ it('keeps self-deletion from leaving an organisation with members and no owner',
         'roles' => ['member'],
     ]);
 
+    if (method_exists($this, 'withIdentityConfirmationFixture')) {
+        $this->withIdentityConfirmationFixture();
+    }
+
     $this->actingAs($owner)
         ->from(route('profile.edit'))
         ->delete(route('profile.destroy'), ['password' => 'password'])
