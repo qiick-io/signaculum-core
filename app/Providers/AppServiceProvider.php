@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Console\ResilientQueueWorkCommand;
 use App\Enums\EmailTemplateTypeEnum;
 use App\Enums\OidcScopeEnum;
 use App\Enums\WebhookEventEnum;
@@ -71,6 +72,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Queue\Console\WorkCommand;
 use Illuminate\Routing\Route as MatchedRoute;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
@@ -142,6 +144,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->extend(WorkCommand::class, fn (): WorkCommand => new ResilientQueueWorkCommand(
+            $this->app->make('queue.worker'), $this->app->make('cache.store'),
+        ));
+
         // Device authorization (RFC 8628) is enabled; Passport registers the grant and routes.
         Passport::$deviceCodeGrantEnabled = true;
 
