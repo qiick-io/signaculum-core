@@ -336,6 +336,7 @@ it('gives no grace to a secret its row already makes invalid', function (string 
 
     assertInvalidToken($this->withToken($oldToken)->getJson('/api/v1/users'), 'The API key is not valid.');
 
+    $this->withoutHeader('Authorization');
     $this->actingAs($admin, 'web')->put(route('admin.api-keys.secret.update', $apiKey->public_id), ['expires_at' => apiKeyExpiryInput()])->assertRedirect();
     $newToken = $this->get(route('settings.api-keys.index'))->viewData('page')['flash']['plain_text_api_key'];
 

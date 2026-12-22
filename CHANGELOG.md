@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Breaking: the `organization` spelling is gone from the wire** (audit S10). Admin API paths, key scopes (`organisations:read` / `organisations:write`), the `organisation.membership_changed` webhook event and payload keys, membership `organisation_id`, the `can-manage-organisations` permission and the `{{organisation_name}}` template variable. No alias; see "Organisation spelling on the wire" in `docs/upgrade.md` for the beta database reset.
 
+- Command palette results follow organisation access. Delegated admins cannot change accounts that outrank them in a managed organisation. A delegated email change requires verification at the new address.
+- Sensitive browser actions use Laravel Access identity confirmation with a five-minute window. Self-service email changes and deletions require a single-use proof. Changing a sign-in email revokes other sessions and grants and alerts the previous address.
+- Transactional mail renders template values as text. Web scripts require a request nonce, and production connections stay same-origin.
+
 ### Added
 
 - Home: admin-only **instance health** card (#457). Current queue, scheduler, database, cache, disk, version and build. Only a super-admin receives the snapshot. A failed-jobs count that hits the cap shows as `999+`.

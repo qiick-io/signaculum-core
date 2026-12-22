@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Log;
 use Laravel\Fortify\Fortify;
 use Laravel\Passkeys\Actions\GenerateVerificationOptions;
 use Laravel\Passkeys\Actions\VerifyPasskey;
+use Laravel\Passkeys\Passkey;
 use Laravel\Passkeys\Support\WebAuthn;
 use PragmaRX\Google2FA\Google2FA;
 use Qiick\Access\Contracts\StepUpProductContract;
@@ -58,7 +59,8 @@ final readonly class SignaculumStepUpService implements StepUpProductContract
     {
         abort_unless($user instanceof User, 403);
         $live = User::query()->useWritePdo()->findOrFail($user->id);
-        $passkeyIds = $live->passkeys()->useWritePdo()->orderBy('credential_id')->pluck('credential_id')->all();
+        $passkeyIds = $live->passkeys()->useWritePdo()->orderBy('credential_id')->get(['credential_id'])
+            ->map(static fn (Passkey $passkey): string => $passkey->credential_id)->all();
         $version = hash_hmac('sha256', serialize([
             $live->email, $live->password, $live->two_factor_secret,
             $live->two_factor_confirmed_at?->getTimestamp(), $live->two_factor_recovery_codes, $passkeyIds,
@@ -68,7 +70,7 @@ final readonly class SignaculumStepUpService implements StepUpProductContract
             credentialVersion: $version,
             hasPassword: $live->password !== null && ! $live->isLdapSourced(),
             hasTotp: $live->hasEnabledTwoFactorAuthentication(),
-            passkeyIds: $passkeyIds,
+            passkeyIds: array_values($passkeyIds),
             webauthnHandle: rtrim(strtr(base64_encode($live->getPasskeyUserHandle()), '+/', '-_'), '='),
             isRecoveredSession: $request->session()->get('identity_confirmation.recovered') === true,
             totpGeneration: $live->two_factor_secret === null ? null : hash_hmac('sha256', $live->two_factor_secret, Crypt::getKey()),
@@ -91,7 +93,7 @@ final readonly class SignaculumStepUpService implements StepUpProductContract
         $engine = new Google2FA;
         $window = (int) config('fortify-options.two-factor-authentication.window', $engine->getWindow());
         $seconds = $engine->getKeyRegeneration();
-        $step = intdiv(now()->timestamp, $seconds);
+        $step = intdiv(now()->getTimestamp(), $seconds);
         $secret = Fortify::currentEncrypter()->decrypt($user->two_factor_secret);
 
         for ($candidate = $step + $window; $candidate >= $step - $window; $candidate--) {

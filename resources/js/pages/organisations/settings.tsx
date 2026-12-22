@@ -361,7 +361,13 @@ export default function OrganisationSettings({
                                 variant="destructive"
                                 className="w-fit"
                                 data-test="organisation-delete"
-                                onClick={() => router.delete(OrganisationController.destroy.url(organisation.id))}
+                                onClick={() =>
+                                    router.delete(
+                                        OrganisationController.destroy.url(
+                                            organisation.id,
+                                        ),
+                                    )
+                                }
                             >
                                 {t('common.delete')}
                             </Button>
@@ -369,7 +375,6 @@ export default function OrganisationSettings({
                     ) : null}
                 </div>
             </PageLayout>
-
         </AppLayout>
     );
 }

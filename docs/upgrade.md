@@ -66,6 +66,13 @@ Email-code sign-in now has single-factor assurance. Existing email-only sessions
 
 New client registrations include `iss` and `sid` in front-channel logout by default. Existing applications keep their stored choice. For existing `qiick/laravel-oidc` applications with a front-channel logout URI, enable **Front-channel session** if it is currently off.
 
+### Identity confirmation and browser security
+
+Run `php artisan signaculum:upgrade --force` when deploying this update to install
+the Laravel Access identity-confirmation table. Use a server-side session driver
+and align any custom CSP with the application’s per-request script nonce.
+See the [browser trust boundary](browser-trust-boundary.md) for what the controls protect.
+
 ### qiick package release candidates
 
 The current `develop` schema upgrades in place. The migration widens webhook signing columns while retaining existing endpoints and delivery history. Audit and settings already have the required columns and indexes on this baseline. Back up the database, stop HTTP traffic, workers and the scheduler, and keep the old `APP_KEY` and any `APP_PREVIOUS_KEYS` available. Verify the backup before proceeding.

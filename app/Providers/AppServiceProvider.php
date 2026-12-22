@@ -13,6 +13,7 @@ use App\Http\Controllers\Oidc\ResourceAuthorizationController;
 use App\Http\Middleware\AddIssuerToAuthorizationResponseMiddleware;
 use App\Http\Middleware\ConsumeOidcConsentMiddleware;
 use App\Http\Middleware\EnforceMaximumAuthenticationAgeMiddleware;
+use App\Http\Middleware\PreservePasswordConfirmationMiddleware;
 use App\Http\Middleware\RejectUnsupportedRequestObjectMiddleware;
 use App\Http\Middleware\RequireIdentityConfirmationMiddleware;
 use App\Http\Middleware\ResolvePushedAuthorizationRequestMiddleware;
@@ -284,6 +285,10 @@ class AppServiceProvider extends ServiceProvider
             foreach (Route::getRoutes()->getRoutes() as $route) {
                 if (in_array($route->getName(), $protected, true)) {
                     $route->middleware(RequireIdentityConfirmationMiddleware::class);
+                }
+
+                if (in_array($route->getName(), ['access.step-up.verify', 'access.step-up.callback'], true)) {
+                    $route->middleware(PreservePasswordConfirmationMiddleware::class);
                 }
             }
         });

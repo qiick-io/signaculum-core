@@ -49,11 +49,12 @@ final class SignaculumStepUpActionService
     public function requiresConfirmation(Request $request, User $user): bool
     {
         $email = $request->input('email');
+        $target = $request->route('user');
 
         return match ($request->route()?->getName()) {
             'profile.update' => is_string($email) && $email !== $user->email,
             'admin.users.update' => $request->filled('password')
-                || (is_string($email) && $email !== $request->route('user')?->email),
+                || (is_string($email) && $target instanceof User && $email !== $target->email),
             default => true,
         };
     }
@@ -90,7 +91,7 @@ final class SignaculumStepUpActionService
 
         $parameters = array_map(static fn (mixed $value): mixed => $value instanceof Model
             ? [$value->getKey(), $value->getRawOriginal('updated_at')]
-            : $value, $request->route()?->parameters() ?? []);
+            : $value, $request->route()->parameters());
         $fingerprint = hash_hmac('sha256', serialize([
             $actor->id, $request->method(), $parameters, $request->except(['_token', '_method']),
         ]), Crypt::getKey());
@@ -115,7 +116,7 @@ final class SignaculumStepUpActionService
         $request->session()->put(self::PENDING, [
             'reference' => $reference,
             'user' => $actor->id,
-            'expires' => now()->timestamp + StepUpService::FRESHNESS,
+            'expires' => now()->getTimestamp() + StepUpService::FRESHNESS,
             'action' => $action,
         ]);
 
@@ -127,7 +128,7 @@ final class SignaculumStepUpActionService
         $pending = $request->session()->get(self::PENDING);
 
         if (! is_array($pending) || $pending['reference'] !== $reference || $pending['user'] !== $actor->id
-            || $pending['expires'] <= now()->timestamp) {
+            || $pending['expires'] <= now()->getTimestamp()) {
             return null;
         }
 

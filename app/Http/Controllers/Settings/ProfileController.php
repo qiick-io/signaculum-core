@@ -5,16 +5,20 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Settings;
 
 use App\Actions\DeleteUserAction;
+use App\Actions\RevokeOnPasswordChangeAction;
 use App\Enums\WebhookEventEnum;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
 use App\Models\User;
+use App\Notifications\AccountEmailChangedNotification;
 use App\Services\Authorization\SuperAdminGuardService;
 use App\Services\WebhookDispatcherService;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -48,16 +52,27 @@ class ProfileController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
+        $previousEmail = $user->email;
 
         $user->fill($request->validated());
+        $hasChangedEmail = $user->isDirty('email');
 
-        if ($user->isDirty('email')) {
+        if ($hasChangedEmail) {
             $user->email_verified_at = null;
         }
 
         $localeChanged = $user->isDirty('locale');
         $locale = $user->locale;
         $user->save();
+
+        if ($hasChangedEmail) {
+            app(RevokeOnPasswordChangeAction::class)->execute($user, $request->session()->getId());
+            DB::afterCommit(function () use ($previousEmail, $user): void {
+                rescue(fn () => Notification::route('mail', $previousEmail)
+                    ->notify((new AccountEmailChangedNotification)->locale($user->preferredLocale() ?? app()->getLocale())));
+                rescue(fn () => $user->sendEmailVerificationNotification());
+            });
+        }
 
         app(WebhookDispatcherService::class)->dispatch(WebhookEventEnum::UserUpdated, [
             'id' => $user->subject,

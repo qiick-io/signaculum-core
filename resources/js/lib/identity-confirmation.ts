@@ -41,15 +41,23 @@ export function identityConfirmationVisit(
                         challenge: {
                             code: 'identity_confirmation_required',
                             context: challenge.context,
-                            purpose: typeof challenge.purpose === 'string' ? challenge.purpose : null,
-                            typedName: typeof challenge.typedName === 'string' ? challenge.typedName : null,
+                            purpose:
+                                typeof challenge.purpose === 'string'
+                                    ? challenge.purpose
+                                    : null,
+                            typedName:
+                                typeof challenge.typedName === 'string'
+                                    ? challenge.typedName
+                                    : null,
                         },
                         resume: (proof) => {
                             router.visit(href, {
                                 ...options,
                                 headers: {
                                     ...options.headers,
-                                    ...(proof ? { 'X-Step-Up-Proof': proof } : {}),
+                                    ...(proof
+                                        ? { 'X-Step-Up-Proof': proof }
+                                        : {}),
                                 },
                             });
                         },
@@ -91,11 +99,9 @@ export function identityConfirmationTransport(
 
     return {
         methods: async (canUsePasskey, signal) => {
-            const response = await post<{ methods: Awaited<ReturnType<StepUpTransport['methods']>> }>(
-                'begin',
-                { can_use_passkey: canUsePasskey },
-                signal,
-            );
+            const response = await post<{
+                methods: Awaited<ReturnType<StepUpTransport['methods']>>;
+            }>('begin', { can_use_passkey: canUsePasskey }, signal);
 
             return response.methods;
         },

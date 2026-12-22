@@ -17,6 +17,7 @@ use Qiick\Access\Data\StepUpConfirmationData;
 use Qiick\Access\StepUp\StepUpMethodPolicy;
 use Qiick\Access\StepUp\StepUpSessionService;
 use Qiick\Access\StepUp\StepUpStoreService;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -44,16 +45,22 @@ abstract class TestCase extends BaseTestCase
 
     public function call($method, $uri, $parameters = [], $cookies = [], $files = [], $server = [], $content = null)
     {
+        if (! $this->hasIdentityFixture || ! $this->isIdentityProtectedRequest($method, $uri)) {
+            return parent::call($method, $uri, $parameters, $cookies, $files, $server, $content);
+        }
+
         $guard = Auth::guard('web');
-        $actor = $this->hasIdentityFixture ? $guard->user() : null;
+        $actor = $guard->user();
+        $probeHeaders = $server;
 
         if ($actor instanceof User) {
             $this->withSession([$guard->getName() => $actor->id]);
+            $probeHeaders['HTTP_X_INERTIA'] = 'true';
         }
 
-        $response = parent::call($method, $uri, $parameters, $cookies, $files, $server, $content);
+        $response = parent::call($method, $uri, $parameters, $cookies, $files, $probeHeaders, $content);
 
-        if (! $actor instanceof User || $response->status() !== 423
+        if (! $actor instanceof User || $response->getStatusCode() !== 423
             || $response->json('code') !== 'identity_confirmation_required') {
             return $response;
         }
@@ -68,6 +75,19 @@ abstract class TestCase extends BaseTestCase
             ...$server,
             'HTTP_X_STEP_UP_PROOF' => $proof,
         ], $content);
+    }
+
+    private function isIdentityProtectedRequest(string $method, string $uri): bool
+    {
+        try {
+            $route = app('router')->getRoutes()->match(Request::create($uri, $method));
+        } catch (HttpExceptionInterface) {
+            return false;
+        }
+
+        return in_array($route->getName(), [
+            ...SignaculumStepUpActionService::RECENT, ...SignaculumStepUpActionService::PROOF,
+        ], true);
     }
 
     /** A fixture supplies assurance only when the production route permits the action. */

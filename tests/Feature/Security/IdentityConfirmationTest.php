@@ -20,7 +20,7 @@ it('requires recent identity for a personal export and expires it after five min
     $this->postJson(route('access.step-up.verify'), [
         'attempt' => $attempt,
         'password' => 'password',
-    ])->assertOk()->assertJsonMissingPath('proof');
+    ])->assertOk()->assertJsonMissingPath('proof')->assertSessionMissing('auth.password_confirmed_at');
 
     $this->getJson(route('profile.export'))->assertOk();
     $this->travel(301)->seconds();

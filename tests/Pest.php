@@ -95,6 +95,7 @@ pest()->beforeEach(fn () => $this->withIdentityConfirmationFixture())->in(
     'Feature/Organisations/OrganisationOffboardingTest.php',
     'Feature/Settings/AccountExportTest.php',
     'Feature/Settings/EmailTemplatesTest.php',
+    'Feature/Settings/FormsCatalogueDriftTest.php',
     'Feature/Settings/InstanceSettingsTest.php',
     'Feature/Settings/ProfileDeleteRevocationTest.php',
     'Feature/Settings/UserTimezoneTest.php',
