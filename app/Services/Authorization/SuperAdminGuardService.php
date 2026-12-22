@@ -168,6 +168,19 @@ class SuperAdminGuardService
     }
 
     /**
+     * The groups that give the user the super-admin role. Only a group edit takes that away.
+     *
+     * @return list<string>
+     */
+    public function superAdminGroupNames(User $user): array
+    {
+        return array_values($this->grantingSuperAdmin($user->groups()->getQuery())
+            ->orderBy('user_groups.name')
+            ->pluck('user_groups.name')
+            ->all());
+    }
+
+    /**
      * Whether applying the next membership and roles on `$group` would leave zero active super-admins.
      *
      * @param  list<int>|null  $nextUserIds  null keeps the current members

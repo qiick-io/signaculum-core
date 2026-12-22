@@ -3,10 +3,12 @@
 declare(strict_types=1);
 
 use App\Actions\SetInstanceAdminAction;
+use App\Enums\RoleEnum;
 use App\Models\User;
 use App\Models\UserGroup;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
+use Spatie\Permission\Models\Role;
 
 /**
  * Admin users list and create/edit (#21). Activation toggles are out of scope here.
@@ -199,3 +201,30 @@ test('a deactivated super-admin still shows the role in the directory, so it can
 
     expect($dormant->holdsSuperAdminRole())->toBeFalse();
 });
+
+test('revoking super-admin that comes from a group is refused and names the group', function (bool $isActive, bool $hasDirectRole): void {
+    $admin = User::factory()->instanceAdmin()->create();
+    $target = User::factory()->create(['is_active' => $isActive]);
+    $group = UserGroup::factory()->create(['name' => 'Platform owners']);
+    $superAdminRole = Role::findByName(RoleEnum::SuperAdmin->value);
+    accessFixtureWrite($group, fn () => $group->roles()->attach($superAdminRole->id));
+    accessFixtureWrite($group, fn () => $group->users()->attach($target->id));
+
+    if ($hasDirectRole) {
+        accessFixtureWrite($target, fn () => $target->assignRole($superAdminRole));
+    }
+
+    $this->actingAs($admin)
+        ->from(route('admin.users.index'))
+        ->put(route('admin.users.instance-admin.update', $target), ['is_instance_admin' => false])
+        ->assertRedirect(route('admin.users.index'))
+        ->assertSessionHasErrors(['user' => 'This user is a super-admin through a group (Platform owners). Remove them from the group, or remove the role from the group.'])
+        ->assertInertiaFlashMissing('toast');
+
+    expect($target->holdsSuperAdminRole())->toBeTrue()
+        ->and($target->roles()->count())->toBe($hasDirectRole ? 1 : 0);
+})->with([
+    'deactivated, group only' => [false, false],
+    'active, group only' => [true, false],
+    'deactivated, group and direct' => [false, true],
+]);

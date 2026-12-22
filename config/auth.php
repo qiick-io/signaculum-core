@@ -134,13 +134,14 @@ return [
     | Failed sign-in duration
     |--------------------------------------------------------------------------
     |
-    | Minimum time a rejected password sign-in takes, in microseconds (500 ms
-    | to 5 s). Raise it when two Argon2id checks, or an LDAP bind, take longer
+    | Minimum time a rejected password sign-in takes, in microseconds. Kept
+    | within the bounds of PasswordSignInTimeboxService (500 ms to 5 s), since
+    | Fortify and the session guard use this value as it is. Raise it when two Argon2id checks, or an LDAP bind, take longer
     | on this server: a check that overruns it is not padded.
     |
     */
 
-    'timebox_duration' => (int) env('AUTH_TIMEBOX_DURATION', 500_000),
+    'timebox_duration' => max(500_000, min((int) env('AUTH_TIMEBOX_DURATION', 500_000), 5_000_000)),
 
     /*
     |--------------------------------------------------------------------------

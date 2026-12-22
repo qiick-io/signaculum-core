@@ -837,7 +837,7 @@
                 "editTitle": "Gruppe bearbeiten",
                 "description": "Gruppen vergeben Rollen an ihre Mitglieder. Effektive Berechtigungen sind die Vereinigung direkter und Gruppenrollen.",
                 "descriptionLabel": "Beschreibung",
-                "rolesHint": "Nur zuweisbare Rollen. Super-Admin bleibt Super-Admins vorbehalten.",
+                "rolesHint": "Nur zuweisbare Rollen. Super-Admin bleibt Super-Admins vorbehalten und kann nicht mit anderen Rollen kombiniert werden.",
                 "users": "Mitglieder",
                 "noRoles": "Keine zuweisbaren Rollen.",
                 "noUsers": "Keine aktiven Benutzer.",

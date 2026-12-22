@@ -16,7 +16,8 @@ use Qiick\Access\Resources\ResourceRoleWriteContextService;
 
 /**
  * Grants or revokes the `super-admin` role (replaces the former `is_instance_admin` flag).
- * Only a super-admin may call this; refuses to remove the last active super-admin.
+ * Only a super-admin may call this; refuses to remove the last active super-admin, and to revoke
+ * a role that also comes from a group: the user would stay a super-admin.
  *
  * Side effects: a revocation that ends the user's instance admin status raises
  * InstanceAdminDemotedEvent (`role_revoked`) through {@see InstanceAdminDemotionService}.
@@ -32,7 +33,7 @@ final class SetInstanceAdminAction
 
     /**
      * @throws AuthorizationException when the actor may not manage super-admins
-     * @throws ValidationException when revoking the last active super-admin, or promoting a user who holds another role
+     * @throws ValidationException when revoking the last active super-admin or a role a group grants, or promoting a user who holds another role
      */
     public function execute(User $user, bool $isInstanceAdmin, ?User $actor = null): void
     {
@@ -47,6 +48,16 @@ final class SetInstanceAdminAction
         if (! $isInstanceAdmin && $holdsSuperAdmin && $this->superAdminGuard->isLastActiveSuperAdmin($user)) {
             throw ValidationException::withMessages([
                 'user' => __('At least one super-admin must remain.'),
+            ]);
+        }
+
+        $grantingGroups = $isInstanceAdmin ? [] : $this->superAdminGuard->superAdminGroupNames($user);
+
+        if ($grantingGroups !== []) {
+            throw ValidationException::withMessages([
+                'user' => __('This user is a super-admin through a group (:groups). Remove them from the group, or remove the role from the group.', [
+                    'groups' => implode(', ', $grantingGroups),
+                ]),
             ]);
         }
 

@@ -13,7 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Organisation administrators cannot grant ownership, modify owner memberships or delete their organisation. Confirmed instance super-admins can recover ownership, and scoped installation keys retain owner appointment access.
 - Package release candidates of 22 December fix GHSA-qj3x-j89x-fcwg, GHSA-72jm-hh6w-4m54, GHSA-8x9w-22g5-6xwx and GHSA-m87h-48h8-j552. `league/commonmark` 2.11.1 fixes GHSA-3jp3-hwvj-8g9p.
 - Rejected password sign-ins take the same minimum time whether or not the account exists (`AUTH_TIMEBOX_DURATION`, 500 ms by default).
-- Deactivated accounts have no effective permissions, including super-admin access. The users list and the Admin API still report the assigned super-admin role, so it can be revoked.
+- Deactivated accounts have no effective permissions, including super-admin access. The users list and the Admin API still report the assigned super-admin role, so it can be revoked. Revoking a role that comes from a group is refused and names the group.
+- The group form no longer lets super-admin be combined with other roles.
 
 ### Fixed
 

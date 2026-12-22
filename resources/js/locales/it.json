@@ -844,7 +844,7 @@
                 "editTitle": "Modifica gruppo",
                 "description": "I gruppi assegnano ruoli ai membri. I permessi effettivi sono l’unione di ruoli diretti e di gruppo.",
                 "descriptionLabel": "Descrizione",
-                "rolesHint": "Solo ruoli assegnabili. Super-admin resta riservato ai super-admin.",
+                "rolesHint": "Solo ruoli assegnabili. Super-admin resta riservato ai super-admin e non si combina con altri ruoli.",
                 "users": "Membri",
                 "noRoles": "Nessun ruolo assegnabile.",
                 "noUsers": "Nessun utente attivo.",
