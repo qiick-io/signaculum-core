@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use App\Models\User;
+use App\Services\StepUp\FactorRecoveryService;
 use App\Services\StepUp\SignaculumStepUpActionService;
 use Closure;
 use Illuminate\Http\Request;
@@ -29,6 +30,7 @@ final readonly class RequireIdentityConfirmationMiddleware
         private SignaculumStepUpActionService $actions,
         private StepUpProtectionService $protection,
         private StepUpProductContract $product,
+        private FactorRecoveryService $recovery,
     ) {}
 
     /** @param Closure(Request): Response $next */
@@ -50,7 +52,12 @@ final readonly class RequireIdentityConfirmationMiddleware
                 && ($enrollment['expires'] ?? 0) > now()->getTimestamp()
                 && ($enrollment['credential_version'] ?? null) === $factors->credentialVersion, 423);
 
-            return $next($request);
+            $response = $next($request);
+            if ($request->routeIs('two-factor.confirm') && $user->refresh()->hasEnabledTwoFactorAuthentication()) {
+                $this->recovery->restored($request);
+            }
+
+            return $response;
         }
 
         if (! $this->actions->requiresConfirmation($request, $user)) {
@@ -65,33 +72,18 @@ final readonly class RequireIdentityConfirmationMiddleware
             return $this->runConfirmed($request, $next);
         }
 
+        $execute = function (StepUpConfirmationData $confirmation) use ($request, $next, $user): Response {
+            return $this->executeConfirmed($request, $next, $user, $confirmation);
+        };
+        $recovered = $this->recovery->consume($request, $user, $action, $execute);
+        if ($recovered !== null) {
+            return $recovered;
+        }
+
         $proof = $request->header('X-Step-Up-Proof');
         if ($action->needsProof() && is_string($proof) && $proof !== '') {
             try {
-                return $this->protection->consume($request, $proof, function (StepUpConfirmationData $confirmation) use ($request, $next, $user): Response {
-                    $response = $this->runConfirmed($request, $next);
-
-                    if ($request->routeIs('passkey.registration-options') && $response->isSuccessful()) {
-                        $options = $request->session()->get('passkey.registration_options');
-                        abort_unless(is_string($options), 403);
-                        $request->session()->put(self::PASSKEY_ENROLLMENT, [
-                            'user' => $user->id,
-                            'options' => hash('sha256', $options),
-                            'credential_version' => $confirmation->version,
-                            'expires' => $confirmation->verifiedAt + StepUpService::FRESHNESS,
-                        ]);
-                    }
-
-                    if ($request->routeIs('two-factor.enable') && ($response->isSuccessful() || $response->isRedirection())) {
-                        $request->session()->put(self::TOTP_ENROLLMENT, [
-                            'user' => $user->id,
-                            'credential_version' => $this->product->factors($request, $user)->credentialVersion,
-                            'expires' => $confirmation->verifiedAt + StepUpService::FRESHNESS,
-                        ]);
-                    }
-
-                    return $response;
-                });
+                return $this->protection->consume($request, $proof, $execute);
             } catch (HttpException $exception) {
                 if ($exception->getStatusCode() !== 423) {
                     throw $exception;
@@ -105,6 +97,9 @@ final readonly class RequireIdentityConfirmationMiddleware
             'purpose' => $action->purpose,
             'typedName' => $action->typedName,
         ];
+        if ($this->recovery->canOffer($request, $user, $action)) {
+            $challenge['canUseRecoveryCode'] = true;
+        }
 
         if ($request->isMethod('GET') && in_array('text/html', $request->getAcceptableContentTypes(), true)
             && ! $request->expectsJson() && ! $request->headers->has('X-Inertia')) {
@@ -114,6 +109,34 @@ final readonly class RequireIdentityConfirmationMiddleware
         }
 
         return response()->json($challenge, 423, ['Cache-Control' => 'no-store']);
+    }
+
+    /** @param Closure(Request): Response $next */
+    private function executeConfirmed(Request $request, Closure $next, User $user, StepUpConfirmationData $confirmation): Response
+    {
+        $response = $this->runConfirmed($request, $next);
+        $expires = $confirmation->verifiedAt + StepUpService::FRESHNESS;
+
+        if ($request->routeIs('passkey.registration-options') && $response->isSuccessful()) {
+            $options = $request->session()->get('passkey.registration_options');
+            abort_unless(is_string($options), 403);
+            $request->session()->put(self::PASSKEY_ENROLLMENT, [
+                'user' => $user->id,
+                'options' => hash('sha256', $options),
+                'credential_version' => $confirmation->version,
+                'expires' => $expires,
+            ]);
+        }
+
+        if ($request->routeIs('two-factor.enable') && ($response->isSuccessful() || $response->isRedirection())) {
+            $request->session()->put(self::TOTP_ENROLLMENT, [
+                'user' => $user->id,
+                'credential_version' => $this->product->factors($request, $user)->credentialVersion,
+                'expires' => $expires,
+            ]);
+        }
+
+        return $response;
     }
 
     /** @param Closure(Request): Response $next */
@@ -144,6 +167,11 @@ final readonly class RequireIdentityConfirmationMiddleware
             && ($enrollment['options'] ?? null) === hash('sha256', $options)
             && ($enrollment['credential_version'] ?? null) === $this->product->factors($request, $user)->credentialVersion, 403);
 
-        return $next($request);
+        $response = $next($request);
+        if ($response->isSuccessful()) {
+            $this->recovery->restored($request);
+        }
+
+        return $response;
     }
 }

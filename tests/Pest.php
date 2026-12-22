@@ -87,6 +87,7 @@ pest()->beforeEach(fn () => $this->withIdentityConfirmationFixture())->in(
     'Feature/Api/AdminApiTest.php',
     'Feature/Api/ApiKeyAuthenticationTest.php',
     'Feature/Auth/SecondFactorChangeNotificationTest.php',
+    'Feature/Authorization/ExclusiveSuperAdminWriteTest.php',
     'Feature/Authorization/ResourcePerimeterConformanceTest.php',
     'Feature/Authorization/SuperAdminProtectionTest.php',
     'Feature/Erasure/ErasureOrchestratorTest.php',

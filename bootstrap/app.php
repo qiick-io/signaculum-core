@@ -120,7 +120,7 @@ $application = Application::configure(basePath: dirname(__DIR__))
         $middleware->api(append: [SetLocaleMiddleware::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->dontFlash(['setup_token', 'typed_name', 'assertion', 'code']);
+        $exceptions->dontFlash(['setup_token', 'typed_name', 'assertion', 'code', 'recovery_code']);
 
         $isMachineDoor = static fn (Request $request): bool => $request->is('api/*', 'mcp', 'mcp/*');
         $isJsonDoor = static fn (Request $request): bool => $isMachineDoor($request)

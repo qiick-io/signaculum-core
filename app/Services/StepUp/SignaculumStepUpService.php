@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\StepUp;
 
+use App\Actions\RedeemRecoveryCodeAction;
 use App\Enums\ActivityEventEnum;
 use App\Models\User;
 use App\Services\ImpersonationService;
@@ -76,6 +77,7 @@ final readonly class SignaculumStepUpService implements StepUpProductContract
             hasTotp: $live->hasEnabledTwoFactorAuthentication(),
             passkeyIds: array_values($passkeyIds),
             webauthnHandle: rtrim(strtr(base64_encode($live->getPasskeyUserHandle()), '+/', '-_'), '='),
+            hasRecoveryCode: $live->hasEnabledTwoFactorAuthentication() && $live->recoveryCodes() !== [],
             isRecoveredSession: $request->session()->get(self::RECOVERED_SESSION) === true,
             totpGeneration: $live->two_factor_secret === null ? null : hash_hmac('sha256', $live->two_factor_secret, Crypt::getKey()),
         );
@@ -133,10 +135,9 @@ final readonly class SignaculumStepUpService implements StepUpProductContract
         }
     }
 
-    /** Signaculum currently publishes no lost-passkey replacement action. */
     public function consumeRecoveryCode(Authenticatable $user, #[\SensitiveParameter] string $code): bool
     {
-        return false;
+        return $user instanceof User && app(RedeemRecoveryCodeAction::class)->execute($user, $code);
     }
 
     /** Upstream local-account sign-in is currently disabled. */

@@ -84,9 +84,17 @@ export default function ManagePasskeys({
                         const response = await fetch(
                             registrationOptions.url(),
                             {
-                                headers: { Accept: 'application/json' },
+                                headers: {
+                                    Accept: 'application/json',
+                                    'X-Step-Up-Preflight': '1',
+                                },
                             },
                         );
+                        if (response.status === 204) {
+                            await registerPasskey(name);
+                            return;
+                        }
+
                         const proof = await identityProof(response);
 
                         if (!proof) {

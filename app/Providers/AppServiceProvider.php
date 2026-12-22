@@ -56,6 +56,7 @@ use App\Services\PendingAuthorizationService;
 use App\Services\ResourceIndicatorService;
 use App\Services\SettingsActorService;
 use App\Services\SettingsRepositoryService;
+use App\Services\StepUp\FactorRecoveryService;
 use App\Services\StepUp\SignaculumStepUpActionService;
 use App\Services\StepUp\SignaculumStepUpService;
 use App\Services\TokenFamilyService;
@@ -894,11 +895,11 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function registerAuthActivityListeners(): void
     {
-        Event::listen(RecoveryCodeReplaced::class, function (): void {
+        Event::listen(RecoveryCodeReplaced::class, function (RecoveryCodeReplaced $event): void {
             $request = request();
 
-            if ($request->hasSession() && $request->routeIs('two-factor.login.store')) {
-                $request->session()->put(SignaculumStepUpService::RECOVERED_SESSION, true);
+            if ($event->user instanceof User && $request->hasSession() && $request->routeIs('two-factor.login.store')) {
+                app(FactorRecoveryService::class)->recordSignIn($request, $event->user);
             }
         });
 

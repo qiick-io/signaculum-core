@@ -5,12 +5,14 @@ import type {
     StepUpAttempt,
     StepUpTransport,
 } from '@/components/step-up-dialog-support';
+import { begin, recoverFactor, verify } from '@/routes/access/step-up';
 
 export type IdentityChallenge = {
     code: 'identity_confirmation_required';
     context: string;
     purpose: string | null;
     typedName: string | null;
+    canUseRecoveryCode?: boolean;
 };
 
 export type IdentityPrompt = {
@@ -65,6 +67,8 @@ function readChallenge(
             'typedName' in data && typeof data.typedName === 'string'
                 ? data.typedName
                 : null,
+        canUseRecoveryCode:
+            'canUseRecoveryCode' in data && data.canUseRecoveryCode === true,
     };
 }
 
@@ -151,13 +155,13 @@ export function identityConfirmationTransport(
     challenge: IdentityChallenge,
 ): StepUpTransport {
     async function post<Result>(
-        endpoint: 'begin' | 'verify',
+        url: string,
         data: object,
         signal: AbortSignal,
     ): Promise<Result> {
         const response = await http.getClient().request({
             method: 'post',
-            url: '/user/step-up/' + endpoint,
+            url,
             data: { context: challenge.context, ...data },
             headers: { Accept: 'application/json' },
             signal,
@@ -168,20 +172,36 @@ export function identityConfirmationTransport(
 
     return {
         methods: async (canUsePasskey, signal) => {
-            const response = await post<{
-                methods: Awaited<ReturnType<StepUpTransport['methods']>>;
-            }>('begin', { can_use_passkey: canUsePasskey }, signal);
-
-            return response.methods;
+            try {
+                const response = await post<{
+                    methods: Awaited<ReturnType<StepUpTransport['methods']>>;
+                }>(begin.url(), { can_use_passkey: canUsePasskey }, signal);
+                return challenge.canUseRecoveryCode
+                    ? [...response.methods, 'recovery_code']
+                    : response.methods;
+            } catch (error) {
+                if (
+                    challenge.canUseRecoveryCode &&
+                    error instanceof HttpResponseError &&
+                    error.response.status === 403
+                ) {
+                    return ['recovery_code'];
+                }
+                throw error;
+            }
         },
         begin: (method, typedName, signal) =>
-            post<StepUpAttempt>(
-                'begin',
-                { method, typed_name: typedName },
-                signal,
-            ),
+            method === 'recovery_code'
+                ? Promise.resolve({ attempt: challenge.context })
+                : post<StepUpAttempt>(
+                      begin.url(),
+                      { method, typed_name: typedName },
+                      signal,
+                  ),
         verify: (attempt, credentials, signal) =>
-            post('verify', { attempt, ...credentials }, signal),
+            attempt === challenge.context
+                ? post(recoverFactor.url(), { code: credentials.code }, signal)
+                : post(verify.url(), { attempt, ...credentials }, signal),
         followProvider: (url) => window.location.assign(url),
         problem: (error) => {
             switch (

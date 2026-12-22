@@ -176,6 +176,23 @@ it('has no critical or serious axe issues on organisations and returns focus aft
     $page->page()->locator('button[data-test="organisation-delete"]:focus')->waitFor();
 });
 
+it('offers a saved recovery code when confirming a lost authenticator removal', function (): void {
+    $account = User::factory()->withTwoFactor()->create();
+    signInForBrowserConfirmation($account, hasConfirmedPassword: true);
+
+    $page = visit(route('security.edit', absolute: false));
+    $browser = $page->page();
+    $browser->getByRole('button', ['name' => 'Disable 2FA', 'exact' => true])->click();
+    $dialog = $browser->getByRole('alertdialog');
+    $dialog->getByRole('button', ['name' => 'Use another method', 'exact' => true])->click();
+    $dialog->getByRole('button', ['name' => 'Recovery code', 'exact' => true])->click();
+    $dialog->getByRole('textbox', ['name' => 'Recovery code', 'exact' => true])->fill('recovery-code-1');
+    $dialog->getByRole('button', ['name' => 'Confirm', 'exact' => true])->click();
+
+    $page->assertVisible('#two-factor-setup-trigger')->assertNoJavaScriptErrors();
+    expect($account->fresh()->hasEnabledTwoFactorAuthentication())->toBeFalse();
+});
+
 it('reopens two-factor setup with fresh credentials when another tab cleared it', function (string $mode): void {
     $user = User::factory()->create();
     signInForBrowserConfirmation($user, hasConfirmedPassword: true);

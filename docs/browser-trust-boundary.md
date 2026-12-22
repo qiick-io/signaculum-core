@@ -10,6 +10,9 @@ Email changes and destructive ownership or account operations use a proof bound
 to the action and draft. Changes to client routes, webhook destinations,
 super-admin group assignments and authentication factors also require
 confirmation. A passkey holder confirms with a passkey or password plus TOTP.
+A saved recovery code or a fresh recovery-code sign-in can authorize one lost-factor
+recovery. Removing a lost factor opens a short enrollment window for its replacement.
+Recovery assurance cannot approve account, organisation, or administration changes.
 Directory accounts confirm their password by binding to LDAP. An impersonated
 session cannot use confirmation.
 The [shared confirmation dialog](https://github.com/qiick-io/app-ui/tree/aa56c0ddf05a8eab55851bc537caba719ea10dd4/registry/src/components)

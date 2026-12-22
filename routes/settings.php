@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\ApiKeyController;
 use App\Http\Controllers\Settings\AccountExportController;
 use App\Http\Controllers\Settings\AppearanceSettingsController;
 use App\Http\Controllers\Settings\BrowserSessionController;
+use App\Http\Controllers\Settings\ConfirmFactorRecoveryController;
 use App\Http\Controllers\Settings\ConnectedApplicationController;
 use App\Http\Controllers\Settings\InstanceEmailTemplatesController;
 use App\Http\Controllers\Settings\InstanceLocalizationSettingsController;
@@ -26,6 +27,8 @@ use Illuminate\Support\Facades\Route;
 use Qiick\Settings\Models\Setting;
 
 Route::middleware(['auth'])->group(function () {
+    Route::post('user/step-up/recover-factor', ConfirmFactorRecoveryController::class)->name('access.step-up.recover-factor');
+
     Route::redirect('settings', '/settings/profile');
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
