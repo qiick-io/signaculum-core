@@ -1,4 +1,4 @@
-import type { VisitOptions } from '@inertiajs/core';
+import type { ActiveVisit, VisitOptions } from '@inertiajs/core';
 import { HttpResponseError } from '@inertiajs/core';
 import { http, router } from '@inertiajs/react';
 import type {
@@ -68,8 +68,27 @@ function readChallenge(
     };
 }
 
-/** Wait for the shared dialog before resuming the original browser action. */
-export function identityConfirmationVisit(
+/** Keep the callbacks for the actual visit so the original form can resume. */
+export function installIdentityConfirmation(): void {
+    router.on('start', ({ detail: { visit } }) => {
+        if (visit.prefetch) {
+            return;
+        }
+
+        const {
+            url,
+            id: _id,
+            cancelled: _cancelled,
+            completed: _completed,
+            interrupted: _interrupted,
+            ...options
+        } = visit as ActiveVisit;
+        // The router applies per-visit callbacks after defaults.visitOptions.
+        Object.assign(visit, identityConfirmationVisit(url.href, options));
+    });
+}
+
+function identityConfirmationVisit(
     href: string,
     options: VisitOptions,
 ): VisitOptions {

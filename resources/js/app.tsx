@@ -9,7 +9,7 @@ import { initializeAccessibilityPreferences } from '@/hooks/use-accessibility-pr
 import { initializeTheme } from '@/hooks/use-appearance';
 import AuthLayout from '@/layouts/auth-layout';
 import { initI18n } from '@/lib/i18n';
-import { identityConfirmationVisit } from '@/lib/identity-confirmation';
+import { installIdentityConfirmation } from '@/lib/identity-confirmation';
 import { routeProgress } from '@/lib/route-progress';
 import { applyThemeCss } from '@/lib/theme-css';
 
@@ -24,7 +24,6 @@ void createInertiaApp({
             ? AuthLayout
             : null,
     strictMode: true,
-    defaults: { visitOptions: identityConfirmationVisit },
     withApp(app: ReactNode, { page }) {
         initI18n(
             typeof page.props.locale === 'string' ? page.props.locale : 'en',
@@ -46,6 +45,7 @@ void createInertiaApp({
 
 initializeTheme();
 initializeAccessibilityPreferences();
+installIdentityConfirmation();
 
 // The server renders the theme CSS once per full page load. Organisation brand colours
 // apply only on sign-in and consent, so re-apply the shared theme on every Inertia visit:

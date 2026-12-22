@@ -65,8 +65,10 @@ test('enabling, confirming and disabling TOTP each mail the owner and log an eve
     assertSecondFactorChangeRecorded($this->user, ActivityEventEnum::TwoFactorEnabled);
 
     $secret = decrypt($this->user->refresh()->two_factor_secret);
+    $this->getJson(route('two-factor.secret-key'))->assertOk()->assertJsonPath('secretKey', $secret);
     $this->post(route('two-factor.confirm'), ['code' => app(Google2FA::class)->getCurrentOtp($secret)])->assertRedirect();
     assertSecondFactorChangeRecorded($this->user, ActivityEventEnum::TwoFactorConfirmed);
+    $this->getJson(route('two-factor.secret-key'))->assertForbidden();
 
     $this->delete(route('two-factor.disable'))->assertRedirect();
     assertSecondFactorChangeRecorded($this->user, ActivityEventEnum::TwoFactorDisabled);
