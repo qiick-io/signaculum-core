@@ -168,7 +168,7 @@ class SuperAdminGuardService
     }
 
     /**
-     * The groups that give the user the super-admin role. Only a group edit takes that away.
+     * The groups that give the user the super-admin role now. Only a group edit takes that away.
      *
      * @return list<string>
      */
@@ -283,8 +283,8 @@ class SuperAdminGuardService
     /**
      * Groups through which a member is a super-admin, by the same rules as qiick/laravel-access'
      * resolver (EloquentGroupRoleSource::instanceRoleIdsFor()): a live instance group holding
-     * the role, with a membership that has not expired. Soft-deleted groups are left out by the
-     * model's scope. For a query on the user's `groups` relation (the pivot is joined).
+     * the role, with a membership that has started and has not expired. Soft-deleted groups are
+     * left out by the model's scope. For a query on the user's `groups` relation (the pivot is joined).
      *
      * @template TBuilder of Builder
      *
@@ -295,23 +295,28 @@ class SuperAdminGuardService
     {
         return $groupQuery
             ->where('user_groups.is_instance', true)
-            ->where(fn (Builder $membershipQuery) => $this->unexpiredMembership($membershipQuery))
+            ->where(fn (Builder $membershipQuery) => $this->activeMembership($membershipQuery))
             ->whereHas('roles', fn (Builder $roleQuery) => $roleQuery->where('name', RoleEnum::SuperAdmin->value));
     }
 
     /**
-     * A membership with no expiry, or one still in the future (the pivot `user_group_user`).
+     * A membership active now: started, or without a start, and not expired (the pivot
+     * `user_group_user`).
      *
      * @template TModel of \Illuminate\Database\Eloquent\Model
      *
      * @param  Builder<TModel>  $membershipQuery
      * @return Builder<TModel>
      */
-    private function unexpiredMembership(Builder $membershipQuery): Builder
+    private function activeMembership(Builder $membershipQuery): Builder
     {
         return $membershipQuery
-            ->whereNull('user_group_user.expires_at')
-            ->orWhere('user_group_user.expires_at', '>', now());
+            ->where(fn (Builder $starts) => $starts
+                ->whereNull('user_group_user.starts_at')
+                ->orWhere('user_group_user.starts_at', '<=', now()))
+            ->where(fn (Builder $expires) => $expires
+                ->whereNull('user_group_user.expires_at')
+                ->orWhere('user_group_user.expires_at', '>', now()));
     }
 
     /**
