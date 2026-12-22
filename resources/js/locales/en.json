@@ -894,6 +894,7 @@
             "updated": "Updated",
             "deleted": "Deleted",
             "login": "Login",
+            "identity_confirmation": "Identity confirmation",
             "logout": "Logout",
             "failed": "Failed login",
             "two_factor_enabled": "Two-factor setup started",

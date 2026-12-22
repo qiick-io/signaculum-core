@@ -55,6 +55,7 @@ export function IdentityConfirmationDialog({
             description={description}
             typedName={prompt.challenge.typedName ?? undefined}
             transport={transport}
+            recoveryHref="/settings/security"
             onCancel={onClose}
             onConfirmed={({ proof }) => {
                 onClose();

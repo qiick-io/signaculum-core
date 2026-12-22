@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use App\Services\StepUp\SignaculumStepUpService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Notification;
 
@@ -57,4 +58,16 @@ it('binds email-change confirmation to the submitted profile', function (): void
 
     expect($account->fresh()->email)->toBe($profile['email'])
         ->and($account->fresh()->email_verified_at)->toBeNull();
+});
+
+it('requires a recovered browser to restore a factor before confirming a sensitive action', function (): void {
+    $account = User::factory()->create();
+    $this->actingAs($account)->withSession([
+        Auth::guard('web')->getName() => $account->id,
+        SignaculumStepUpService::RECOVERED_SESSION => true,
+    ]);
+    $this->withCredentials()->withCookie(config('session.cookie'), session()->getId());
+    $context = $this->getJson(route('profile.export'))->assertStatus(423)->json('context');
+
+    $this->postJson(route('access.step-up.begin'), ['context' => $context])->assertForbidden();
 });

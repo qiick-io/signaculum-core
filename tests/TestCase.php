@@ -45,7 +45,7 @@ abstract class TestCase extends BaseTestCase
 
     public function call($method, $uri, $parameters = [], $cookies = [], $files = [], $server = [], $content = null)
     {
-        if (! $this->hasIdentityFixture || ! $this->isIdentityProtectedRequest($method, $uri)) {
+        if (! $this->hasIdentityFixture || ! $this->isIdentityProtectedRequest($method, $this->prepareUrlForRequest($uri))) {
             return parent::call($method, $uri, $parameters, $cookies, $files, $server, $content);
         }
 
@@ -55,7 +55,9 @@ abstract class TestCase extends BaseTestCase
 
         if ($actor instanceof User) {
             $this->withSession([$guard->getName() => $actor->id]);
-            $probeHeaders['HTTP_X_INERTIA'] = 'true';
+            if ($method === 'GET') {
+                $probeHeaders['HTTP_ACCEPT'] = 'application/json';
+            }
         }
 
         $response = parent::call($method, $uri, $parameters, $cookies, $files, $probeHeaders, $content);

@@ -5,20 +5,15 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Settings;
 
 use App\Actions\DeleteUserAction;
-use App\Actions\RevokeOnPasswordChangeAction;
-use App\Enums\WebhookEventEnum;
+use App\Actions\UpdateOwnProfileAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
 use App\Models\User;
-use App\Notifications\AccountEmailChangedNotification;
 use App\Services\Authorization\SuperAdminGuardService;
-use App\Services\WebhookDispatcherService;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -48,38 +43,12 @@ class ProfileController extends Controller
     /**
      * Update the user's profile information.
      */
-    public function update(ProfileUpdateRequest $request): RedirectResponse
+    public function update(ProfileUpdateRequest $request, UpdateOwnProfileAction $updateOwnProfile): RedirectResponse
     {
         /** @var User $user */
         $user = $request->user();
-        $previousEmail = $user->email;
-
-        $user->fill($request->validated());
-        $hasChangedEmail = $user->isDirty('email');
-
-        if ($hasChangedEmail) {
-            $user->email_verified_at = null;
-        }
-
-        $localeChanged = $user->isDirty('locale');
+        $localeChanged = $updateOwnProfile->execute($user, $request->validated(), $request->session()->getId());
         $locale = $user->locale;
-        $user->save();
-
-        if ($hasChangedEmail) {
-            app(RevokeOnPasswordChangeAction::class)->execute($user, $request->session()->getId());
-            DB::afterCommit(function () use ($previousEmail, $user): void {
-                rescue(fn () => Notification::route('mail', $previousEmail)
-                    ->notify((new AccountEmailChangedNotification)->locale($user->preferredLocale() ?? app()->getLocale())));
-                rescue(fn () => $user->sendEmailVerificationNotification());
-            });
-        }
-
-        app(WebhookDispatcherService::class)->dispatch(WebhookEventEnum::UserUpdated, [
-            'id' => $user->subject,
-            'email' => $user->email,
-            'name' => $user->name,
-        ]);
-
         $redirect = to_route('profile.edit');
 
         if ($localeChanged && is_string($locale) && $locale !== '') {

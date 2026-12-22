@@ -894,6 +894,7 @@
             "updated": "Aktualisiert",
             "deleted": "Gelöscht",
             "login": "Anmeldung",
+            "identity_confirmation": "Identitätsbestätigung",
             "logout": "Abmeldung",
             "failed": "Fehlgeschlagene Anmeldung",
             "two_factor_enabled": "Zwei-Faktor-Einrichtung gestartet",

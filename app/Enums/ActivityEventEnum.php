@@ -18,6 +18,7 @@ enum ActivityEventEnum: string
     case Updated = 'updated';
     case Deleted = 'deleted';
     case Login = 'login';
+    case IdentityConfirmation = 'identity_confirmation';
     case Logout = 'logout';
     case Failed = 'failed';
     case Locked = 'locked';

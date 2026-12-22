@@ -90,6 +90,7 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
+use Laravel\Fortify\Events\RecoveryCodeReplaced;
 use Laravel\Passport\Bridge\AccessTokenRepository;
 use Laravel\Passport\Bridge\AuthCodeRepository;
 use Laravel\Passport\Bridge\DeviceCodeRepository;
@@ -200,7 +201,7 @@ class AppServiceProvider extends ServiceProvider
             usageRecorder: $app->make(ApiKeyUsageService::class),
             clock: $app->make(ClockContract::class),
             attemptLimiter: $app->make(AttemptLimiterContract::class),
-            failedAttemptLimiter: $app->make(FailedAttemptLimiterService::class),
+            failedAttemptLimiter: app(FailedAttemptLimiterService::class),
             usageThrottleSeconds: config()->integer('api-keys.usage_throttle_seconds'),
             bypassThrottleOnIpChange: config()->boolean('api-keys.usage_bypass_throttle_on_ip_change'),
             defaultRateLimitPerMinute: config()->integer('api-keys.default_rate_limit_per_minute'),
@@ -289,6 +290,10 @@ class AppServiceProvider extends ServiceProvider
 
                 if (in_array($route->getName(), ['access.step-up.verify', 'access.step-up.callback'], true)) {
                     $route->middleware(PreservePasswordConfirmationMiddleware::class);
+                }
+
+                if ($route->named('access.step-up.*')) {
+                    $route->middleware('auth');
                 }
             }
         });
@@ -886,6 +891,14 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function registerAuthActivityListeners(): void
     {
+        Event::listen(RecoveryCodeReplaced::class, function (): void {
+            $request = request();
+
+            if ($request->hasSession() && $request->routeIs('two-factor.login.store')) {
+                $request->session()->put(SignaculumStepUpService::RECOVERED_SESSION, true);
+            }
+        });
+
         Event::listen(Login::class, function (Login $event): void {
             if (! $event->user instanceof User) {
                 return;

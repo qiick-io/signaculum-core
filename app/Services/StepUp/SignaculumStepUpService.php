@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\StepUp;
 
+use App\Enums\ActivityEventEnum;
 use App\Models\User;
 use App\Services\ImpersonationService;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -29,6 +30,8 @@ use Webauthn\PublicKeyCredentialRequestOptions;
 /** Adapts the shared Laravel Access confirmation flow to Signaculum's local authenticators. */
 final readonly class SignaculumStepUpService implements StepUpProductContract
 {
+    public const string RECOVERED_SESSION = 'identity_confirmation.recovered';
+
     public function __construct(
         private SignaculumStepUpActionService $actions,
         private ImpersonationService $impersonation,
@@ -72,7 +75,7 @@ final readonly class SignaculumStepUpService implements StepUpProductContract
             hasTotp: $live->hasEnabledTwoFactorAuthentication(),
             passkeyIds: array_values($passkeyIds),
             webauthnHandle: rtrim(strtr(base64_encode($live->getPasskeyUserHandle()), '+/', '-_'), '='),
-            isRecoveredSession: $request->session()->get('identity_confirmation.recovered') === true,
+            isRecoveredSession: $request->session()->get(self::RECOVERED_SESSION) === true,
             totpGeneration: $live->two_factor_secret === null ? null : hash_hmac('sha256', $live->two_factor_secret, Crypt::getKey()),
         );
     }
@@ -157,7 +160,7 @@ final readonly class SignaculumStepUpService implements StepUpProductContract
         $actor = $request->hasSession() && $this->impersonation->isImpersonating($request)
             ? $this->impersonation->actor($request)
             : $subject;
-        $activity = activity('auth')->event('identity_confirmation')->withProperties([
+        $activity = activity('auth')->event(ActivityEventEnum::IdentityConfirmation->value)->withProperties([
             'outcome' => $event, 'method' => $method?->value,
             'is_backup_eligible' => $isBackupEligible, 'is_backed_up' => $isBackedUp,
         ]);

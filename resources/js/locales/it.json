@@ -903,6 +903,7 @@
             "updated": "Aggiornato",
             "deleted": "Eliminato",
             "login": "Accesso",
+            "identity_confirmation": "Conferma identità",
             "logout": "Uscita",
             "failed": "Accesso non riuscito",
             "two_factor_enabled": "Configurazione due fattori avviata",
