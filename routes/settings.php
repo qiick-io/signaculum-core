@@ -17,6 +17,7 @@ use App\Http\Controllers\Settings\LocaleController;
 use App\Http\Controllers\Settings\PerformanceSettingsController;
 use App\Http\Controllers\Settings\PermissionsSettingsController;
 use App\Http\Controllers\Settings\ProfileController;
+use App\Http\Controllers\Settings\RecoveryCodesController;
 use App\Http\Controllers\Settings\RolesSettingsController;
 use App\Http\Controllers\Settings\SecurityController;
 use App\Http\Controllers\Settings\SettingsPlaceholderController;
@@ -24,10 +25,16 @@ use App\Http\Controllers\Settings\SidebarSettingsController;
 use App\Http\Controllers\Settings\WebhookController;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
+use Laravel\Fortify\Features;
 use Qiick\Settings\Models\Setting;
 
 Route::middleware(['auth'])->group(function () {
     Route::post('user/step-up/recover-factor', ConfirmFactorRecoveryController::class)->name('access.step-up.recover-factor');
+
+    if (! Features::canManageTwoFactorAuthentication() && Features::canManagePasskeys()) {
+        Route::get('user/two-factor-recovery-codes', [RecoveryCodesController::class, 'index'])->name('two-factor.recovery-codes');
+        Route::post('user/two-factor-recovery-codes', [RecoveryCodesController::class, 'store'])->name('two-factor.regenerate-recovery-codes');
+    }
 
     Route::redirect('settings', '/settings/profile');
 

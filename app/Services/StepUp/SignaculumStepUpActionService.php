@@ -103,6 +103,7 @@ final class SignaculumStepUpActionService
             'organisations.members.destroy', 'organisations.invitations.store', 'organisations.invitations.update' => $organisation instanceof Organisation && $gate->allows('delete', $organisation),
             'passkey.destroy' => $request->route('passkey') instanceof Passkey
                 && $request->route('passkey')->user_id === $actor->id,
+            'two-factor.recovery-codes', 'two-factor.regenerate-recovery-codes' => $actor->hasRecoveryFactor(),
             'profile.destroy' => ! $actor->isLdapSourced(),
             default => true,
         };

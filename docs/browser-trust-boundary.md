@@ -12,6 +12,8 @@ super-admin group assignments and authentication factors also require
 confirmation. A passkey holder confirms with a passkey or password plus TOTP.
 A saved recovery code or a fresh recovery-code sign-in can authorize one lost-factor
 recovery. Removing a lost factor opens a short enrollment window for its replacement.
+Passkey-only users can save recovery codes in Security after confirming with their passkey.
+They can use a code to enrol a replacement before removing a lost passkey.
 Recovery assurance cannot approve account, organisation, or administration changes.
 Directory accounts confirm their password by binding to LDAP. An impersonated
 session cannot use confirmation.

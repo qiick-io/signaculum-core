@@ -179,7 +179,8 @@ final readonly class FactorRecoveryService
     private function canRecover(StepUpActionData $action, StepUpFactorsData $factors): bool
     {
         return match ($action->purpose) {
-            'passkey.destroy', 'passkey.registration-options' => $factors->passkeyIds !== [],
+            'passkey.registration-options' => $factors->passkeyIds !== [],
+            'passkey.destroy' => $factors->passkeyIds !== [] && $factors->hasTotp,
             'two-factor.disable' => $factors->hasTotp,
             default => false,
         };

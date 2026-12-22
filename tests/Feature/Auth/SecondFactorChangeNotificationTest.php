@@ -3,10 +3,14 @@
 declare(strict_types=1);
 
 use App\Enums\ActivityEventEnum;
+use App\Models\OidcSession;
 use App\Models\Principal;
 use App\Models\User;
 use App\Notifications\SecondFactorChangedNotification;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia;
 use Laravel\Fortify\Features;
 use Laravel\Passkeys\Events\PasskeyRegistered;
 use Laravel\Passkeys\Passkey;
@@ -14,9 +18,7 @@ use PragmaRX\Google2FA\Google2FA;
 use Spatie\Activitylog\Models\Activity;
 
 /**
- * A password alone can manage second factors (#168), so every change mails the account owner
- * and writes an `auth` activity entry: TOTP enable / confirm / disable, recovery-code
- * regeneration, passkey registration and deletion, and the admin TOTP reset.
+ * Factor changes mail the account owner and write an `auth` activity entry.
  */
 beforeEach(function () {
     Notification::fake();
@@ -99,6 +101,16 @@ test('registering a passkey mails the owner and logs its id and name', function 
         'passkey_id' => $passkey->getKey(),
         'passkey_name' => 'New laptop',
     ]);
+    expect($this->user->refresh()->recoveryCodes())->toHaveCount(8);
+
+    $codes = $this->user->recoveryCodes();
+    $this->withSession(['auth.password_confirmed_at' => time()])
+        ->get(route('security.edit'))->assertOk();
+    expect($this->user->refresh()->recoveryCodes())->toBe($codes);
+    $this->getJson(route('two-factor.recovery-codes'))->assertOk()->assertExactJson($codes);
+    $this->postJson(route('two-factor.enable'))->assertOk();
+    $this->deleteJson(route('two-factor.disable'))->assertOk();
+    expect($this->user->refresh()->recoveryCodes())->toBe($codes);
 });
 
 test('deleting a passkey mails the owner and logs an event', function () {
@@ -113,20 +125,44 @@ test('deleting a passkey mails the owner and logs an event', function () {
     assertSecondFactorChangeRecorded($this->user, ActivityEventEnum::PasskeyDeleted);
 });
 
-test('an admin two-factor reset mails the owner and names the admin as the causer', function () {
-    $user = User::factory()->withTwoFactor()->create();
+test('an admin factor reset removes credentials and sessions and records the actor', function (bool $hasTotp) {
+    $user = $hasTotp ? User::factory()->withTwoFactor()->create() : User::factory()->create();
+    $passkey = storedPasskeyFor($user);
+    PasskeyRegistered::dispatch($user, $passkey);
     $admin = instanceAdmin();
+    $oidcSession = OidcSession::query()->create([
+        'user_id' => $user->id,
+        'laravel_session_id' => 'target-browser-session',
+        'oidc_session_id' => (string) Str::uuid(),
+    ]);
+    DB::table(config('session.table'))->insert([
+        'id' => 'target-browser-session',
+        'user_id' => $user->id,
+        'payload' => '',
+        'last_activity' => now()->timestamp,
+    ]);
 
-    $this->actingAs($admin)
-        ->delete(route('admin.users.two-factor.destroy', $user))
+    $this->actingAs($admin)->get(route('admin.users.index', ['search' => $user->email]))
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('users.data.0.has_two_factor', true));
+
+    $this->delete(route('admin.users.two-factor.destroy', $user))
         ->assertRedirect(route('admin.users.index'));
 
-    assertSecondFactorChangeRecorded($user, ActivityEventEnum::TwoFactorDisabled, causer: $admin);
+    if ($hasTotp) {
+        assertSecondFactorChangeRecorded($user, ActivityEventEnum::TwoFactorDisabled, causer: $admin);
+    }
+
+    assertSecondFactorChangeRecorded($user, ActivityEventEnum::PasskeyDeleted, causer: $admin);
+    $this->assertModelMissing($passkey);
+    $this->assertDatabaseMissing(config('session.table'), ['id' => 'target-browser-session']);
+    expect($oidcSession->refresh()->isOpen())->toBeFalse();
+    expect($user->refresh()->recoveryCodes())->toBe([]);
     Notification::assertNotSentTo($admin, SecondFactorChangedNotification::class);
-});
+})->with(['passkey only' => false, 'passkey and TOTP' => true]);
 
 test('an admin API two-factor reset names the key service account as the causer and the key creator', function () {
     $user = User::factory()->withTwoFactor()->create();
+    $passkey = storedPasskeyFor($user);
     ['admin' => $admin, 'plain' => $plainApiKey, 'apiKey' => $apiKey] = adminApiKey();
 
     $this->withToken($plainApiKey)
@@ -134,6 +170,8 @@ test('an admin API two-factor reset names the key service account as the causer 
         ->assertOk();
 
     $activity = assertSecondFactorChangeRecorded($user, ActivityEventEnum::TwoFactorDisabled, causer: $apiKey->ownerPrincipal);
+    assertSecondFactorChangeRecorded($user, ActivityEventEnum::PasskeyDeleted, causer: $apiKey->ownerPrincipal);
+    $this->assertModelMissing($passkey);
 
     expect($activity->properties?->get('api_key_created_by'))->toBe($admin->subject);
 });

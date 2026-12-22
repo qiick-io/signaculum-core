@@ -51,6 +51,7 @@ final class UserQueryService
         ]);
         // A group with no roles is still displayed, but cannot change a user's access.
         $query->withExists([
+            'passkeys',
             'groups as directory_has_group_roles' => static fn (Builder $groups) => $groups->whereHas('roles'),
             'permissions as directory_has_direct_permissions',
         ]);

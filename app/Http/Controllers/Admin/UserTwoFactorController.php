@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Support\InertiaFlashToast;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -22,6 +23,14 @@ final class UserTwoFactorController extends Controller
         Gate::authorize('update', $user);
 
         $resetUserTwoFactorAction->execute($user);
+
+        if ($request->user()?->getAuthIdentifier() === $user->getAuthIdentifier()) {
+            Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return to_route('login');
+        }
 
         InertiaFlashToast::flash('success', __('Two-factor authentication was reset.'));
 

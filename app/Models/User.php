@@ -76,6 +76,11 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
         }
     }
 
+    public function hasRecoveryFactor(): bool
+    {
+        return $this->hasEnabledTwoFactorAuthentication() || $this->hasPasskeysEnabled();
+    }
+
     /**
      * The full name travels with the user to the pages (avatar, menus).
      *

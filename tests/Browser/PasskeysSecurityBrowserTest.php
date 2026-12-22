@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Models\User;
 use Laravel\Fortify\Features;
 
+require_once __DIR__.'/BrowserSeedHelpers.php';
+
 it('shows the passkeys empty state and register controls in light and dark', function (string $scheme): void {
     $this->skipUnlessFortifyHas(Features::passkeys());
 
@@ -58,6 +60,25 @@ it('shows the passkeys empty state and register controls in light and dark', fun
 
     expect($descriptionCount)->toBe(1);
 })->with(['light', 'dark']);
+
+it('offers recovery codes for a passkey-only account and asks for its passkey', function (): void {
+    $user = User::factory()->create();
+    $user->passkeys()->create([
+        'name' => 'Browser Test Key',
+        'credential_id' => 'passkey-only-key',
+        'credential' => ['aaguid' => '00000000-0000-0000-0000-000000000000', 'transports' => ['usb']],
+    ]);
+    signInForBrowserConfirmation($user, hasConfirmedPassword: true);
+
+    $page = visit(route('security.edit', absolute: false));
+    $browser = $page->page();
+    $browser->getByRole('button', ['name' => 'View recovery codes', 'exact' => true])->click();
+    $dialog = $browser->getByRole('alertdialog');
+    $dialog->getByRole('button', ['name' => 'Passkey', 'exact' => true])->waitFor();
+
+    expect($dialog->locator('input[autocomplete="current-password"]')->count())->toBe(0);
+    $page->assertNoJavaScriptErrors();
+});
 
 it('cancels passkey deletion without removing the credential in light and dark', function (string $scheme): void {
     $this->skipUnlessFortifyHas(Features::passkeys());

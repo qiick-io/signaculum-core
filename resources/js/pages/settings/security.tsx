@@ -8,6 +8,7 @@ import ManagePasskeys from '@/components/manage-passkeys';
 import type { Props as ManageTwoFactorProps } from '@/components/manage-two-factor';
 import ManageTwoFactor from '@/components/manage-two-factor';
 import { PasswordInput } from '@/components/password-input';
+import TwoFactorRecoveryCodes from '@/components/two-factor-recovery-codes';
 import { Button } from '@/components/ui/button';
 import {
     Field,
@@ -249,6 +250,10 @@ export default function Security({ passwordRules, ...props }: Props) {
                         canManagePasskeys={props.canManagePasskeys}
                         passkeys={props.passkeys}
                     />
+                    {(props.twoFactorEnabled ||
+                        Boolean(props.passkeys?.length)) && (
+                        <TwoFactorRecoveryCodes />
+                    )}
                 </div>
             </SettingsLayout>
         </AppLayout>

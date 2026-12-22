@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Laravel\Passkeys\Events\PasskeyRegistered;
 use PragmaRX\Google2FA\Google2FA;
 
 function signInWithRecoveryCode(User $account): void
@@ -32,22 +33,29 @@ it('lets the sole super-admin recover TOTP once after signing in with a recovery
     $this->postJson(route('two-factor.enable'))->assertStatus(423);
 });
 
-it('uses a saved code from the dialog for a single lost-passkey enrollment', function (): void {
-    $account = User::factory()->withTwoFactor()->create();
+it('uses a saved code from the dialog for a single lost-passkey enrollment', function (bool $hasTotp): void {
+    $account = $hasTotp ? User::factory()->withTwoFactor()->create() : User::factory()->create();
     $passkey = $account->passkeys()->create([
         'name' => 'Lost key',
         'credential_id' => 'lost-key',
         'credential' => ['transports' => ['usb']],
     ]);
+    PasskeyRegistered::dispatch($account, $passkey);
+    $code = $account->refresh()->recoveryCodes()[0];
     $this->actingAs($account)->withSession([Auth::guard('web')->getName() => $account->id]);
     $this->withCredentials()->withCookie(config('session.cookie'), session()->getId());
+    if (! $hasTotp) {
+        $this->deleteJson(route('passkey.destroy', $passkey))->assertStatus(423)
+            ->assertJsonMissingPath('canUseRecoveryCode');
+    }
+
     $options = route('passkey.registration-options');
     $context = $this->getJson($options)->assertStatus(423)
         ->assertJsonPath('canUseRecoveryCode', true)->json('context');
 
     $proof = $this->postJson(route('access.step-up.recover-factor'), [
         'context' => $context,
-        'code' => 'recovery-code-1',
+        'code' => $code,
     ])->assertOk()->json('proof');
     $this->deleteJson(route('passkey.destroy', $passkey), headers: ['X-Step-Up-Proof' => $proof])
         ->assertStatus(423);
@@ -56,10 +64,10 @@ it('uses a saved code from the dialog for a single lost-passkey enrollment', fun
         ->assertStatus(423)->json('context');
     $this->postJson(route('access.step-up.recover-factor'), [
         'context' => $nextContext,
-        'code' => 'recovery-code-1',
+        'code' => $code,
     ])->assertUnprocessable();
-    expect($account->fresh()->recoveryCodes())->not->toContain('recovery-code-1');
-});
+    expect($account->fresh()->recoveryCodes())->not->toContain($code);
+})->with(['passkey only' => false, 'passkey and TOTP' => true]);
 
 it('honours fresh recovery sign-in when passkey setup checks before requesting options', function (): void {
     $account = User::factory()->withTwoFactor()->create();

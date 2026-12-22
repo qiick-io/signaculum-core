@@ -346,14 +346,14 @@
             "disable": "Disable 2FA",
             "recoveryCodes": {
                 "loadFailed": "Could not load recovery codes.",
-                "title": "2FA recovery codes",
-                "description": "Recovery codes let you regain access if you lose your 2FA device. Store them in a secure password manager.",
+                "title": "Recovery codes",
+                "description": "Use a recovery code if you lose a passkey or an authenticator. Store the codes in a secure password manager.",
                 "view": "View recovery codes",
                 "hide": "Hide recovery codes",
-                "regenerate": "Regenerate codes",
+                "regenerate": "Generate new codes",
                 "listLabel": "Recovery codes",
                 "loading": "Loading recovery codes",
-                "regenerateHint": "Each recovery code can be used once to access your account and will be removed after use. If you need more, click <bold>Regenerate codes</bold> above."
+                "regenerateHint": "Each recovery code works once. <bold>Generate new codes</bold> replaces every previous code."
             },
             "setup": {
                 "loadFailed": "Could not load two-factor setup. Choose Enable 2FA to try again.",
@@ -637,7 +637,7 @@
                 "edit": "Edit user",
                 "deactivate": "Deactivate",
                 "reactivate": "Reactivate",
-                "resetTwoFactor": "Reset two-factor",
+                "resetTwoFactor": "Reset authentication factors",
                 "grantInstanceAdmin": "Make instance admin",
                 "revokeInstanceAdmin": "Remove instance admin",
                 "unlock": "Clear lockout",
@@ -646,8 +646,8 @@
             "confirm": {
                 "deactivateTitle": "Deactivate {{name}}?",
                 "deactivateDescription": "They cannot sign in. Their tokens are revoked and connected apps receive a back-channel logout.",
-                "resetTwoFactorTitle": "Reset two-factor for {{name}}?",
-                "resetTwoFactorDescription": "Their authenticator and recovery codes stop working. They must enrol again.",
+                "resetTwoFactorTitle": "Reset authentication factors for {{name}}?",
+                "resetTwoFactorDescription": "This removes their passkeys, authenticator and recovery codes, and signs them out. They must enrol again.",
                 "revokeInstanceAdminTitle": "Remove instance admin from {{name}}?",
                 "revokeInstanceAdminDescription": "They lose access to Admin and instance settings. At least one instance admin must remain."
             },

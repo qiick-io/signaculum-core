@@ -44,20 +44,22 @@ final readonly class RequireIdentityConfirmationMiddleware
         }
 
         if ($request->routeIs(...self::TOTP_SETUP_ROUTES)) {
-            abort_if($user->hasEnabledTwoFactorAuthentication(), 403);
-            $enrollment = $request->session()->get(self::TOTP_ENROLLMENT);
-            $factors = $this->product->factors($request, $user);
-            abort_unless($this->product->allowsBrowserSession($request) && $factors->totpGeneration !== null
-                && is_array($enrollment) && ($enrollment['user'] ?? null) === $user->id
-                && ($enrollment['expires'] ?? 0) > now()->getTimestamp()
-                && ($enrollment['credential_version'] ?? null) === $factors->credentialVersion, 423);
+            return $this->withLockedCredentialOwner($user, function () use ($request, $next, $user): Response {
+                abort_if($user->hasEnabledTwoFactorAuthentication(), 403);
+                $enrollment = $request->session()->get(self::TOTP_ENROLLMENT);
+                $factors = $this->product->factors($request, $user);
+                abort_unless($this->product->allowsBrowserSession($request) && $factors->totpGeneration !== null
+                    && is_array($enrollment) && ($enrollment['user'] ?? null) === $user->id
+                    && ($enrollment['expires'] ?? 0) > now()->getTimestamp()
+                    && ($enrollment['credential_version'] ?? null) === $factors->credentialVersion, 423);
 
-            $response = $next($request);
-            if ($request->routeIs('two-factor.confirm') && $user->refresh()->hasEnabledTwoFactorAuthentication()) {
-                $this->recovery->restored($request);
-            }
+                $response = $next($request);
+                if ($request->routeIs('two-factor.confirm') && $user->refresh()->hasEnabledTwoFactorAuthentication()) {
+                    $this->recovery->restored($request);
+                }
 
-            return $response;
+                return $response;
+            });
         }
 
         if (! $this->actions->requiresConfirmation($request, $user)) {
@@ -73,7 +75,15 @@ final readonly class RequireIdentityConfirmationMiddleware
         }
 
         $execute = function (StepUpConfirmationData $confirmation) use ($request, $next, $user): Response {
-            return $this->executeConfirmed($request, $next, $user, $confirmation);
+            if (! $request->routeIs('passkey.*', 'two-factor.*')) {
+                return $this->executeConfirmed($request, $next, $user, $confirmation);
+            }
+
+            return $this->withLockedCredentialOwner($user, function () use ($request, $next, $user, $confirmation): Response {
+                abort_unless($confirmation->version === $this->product->factors($request, $user)->credentialVersion, 423);
+
+                return $this->executeConfirmed($request, $next, $user, $confirmation);
+            });
         };
         $recovered = $this->recovery->consume($request, $user, $action, $execute);
         if ($recovered !== null) {
@@ -161,17 +171,33 @@ final readonly class RequireIdentityConfirmationMiddleware
         abort_unless($this->product->allowsBrowserSession($request), 403);
         $enrollment = $request->session()->pull(self::PASSKEY_ENROLLMENT);
         $options = $request->session()->get('passkey.registration_options');
-        abort_unless(is_array($enrollment) && is_string($options)
-            && ($enrollment['user'] ?? null) === $user->id
-            && ($enrollment['expires'] ?? 0) > now()->getTimestamp()
-            && ($enrollment['options'] ?? null) === hash('sha256', $options)
-            && ($enrollment['credential_version'] ?? null) === $this->product->factors($request, $user)->credentialVersion, 403);
 
-        $response = $next($request);
-        if ($response->isSuccessful()) {
-            $this->recovery->restored($request);
-        }
+        return $this->withLockedCredentialOwner($user, function () use ($request, $next, $user, $enrollment, $options): Response {
+            $version = $this->product->factors($request, $user)->credentialVersion;
+            abort_unless(is_array($enrollment) && is_string($options)
+                && ($enrollment['user'] ?? null) === $user->id
+                && ($enrollment['expires'] ?? 0) > now()->getTimestamp()
+                && ($enrollment['options'] ?? null) === hash('sha256', $options)
+                && ($enrollment['credential_version'] ?? null) === $version, 403);
 
-        return $response;
+            $response = $next($request);
+            if ($this->product->factors($request, $user)->credentialVersion !== $version) {
+                $this->recovery->restored($request);
+            }
+
+            return $response;
+        });
+    }
+
+    /** @param Closure(): Response $operation */
+    private function withLockedCredentialOwner(User $user, Closure $operation): Response
+    {
+        return $user->getConnection()->transaction(function () use ($user, $operation): Response {
+            $live = User::query()->lockForUpdate()->findOrFail($user->id);
+            abort_unless($live->is_active, 403);
+            $user->setRawAttributes($live->getAttributes(), true);
+
+            return $operation();
+        });
     }
 }

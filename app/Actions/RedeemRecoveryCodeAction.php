@@ -16,7 +16,7 @@ final class RedeemRecoveryCodeAction
     {
         return $user->getConnection()->transaction(function () use ($user, $code): bool {
             $live = User::query()->lockForUpdate()->findOrFail($user->id);
-            if (! $live->is_active || ! $live->hasEnabledTwoFactorAuthentication()) {
+            if (! $live->is_active || ! $live->hasRecoveryFactor()) {
                 return false;
             }
 

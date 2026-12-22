@@ -346,14 +346,14 @@
             "disable": "2FA deaktivieren",
             "recoveryCodes": {
                 "loadFailed": "Die Wiederherstellungscodes konnten nicht geladen werden.",
-                "title": "2FA-Wiederherstellungscodes",
-                "description": "Mit Wiederherstellungscodes erhalten Sie wieder Zugriff, wenn Sie Ihr 2FA-Gerät verlieren. Bewahren Sie sie in einem sicheren Passwortmanager auf.",
+                "title": "Wiederherstellungscodes",
+                "description": "Verwenden Sie einen Wiederherstellungscode, wenn Sie einen Passkey oder Authenticator verlieren. Bewahren Sie die Codes in einem sicheren Passwortmanager auf.",
                 "view": "Wiederherstellungscodes anzeigen",
                 "hide": "Wiederherstellungscodes ausblenden",
                 "regenerate": "Codes neu erzeugen",
                 "listLabel": "Wiederherstellungscodes",
                 "loading": "Wiederherstellungscodes werden geladen",
-                "regenerateHint": "Jeder Wiederherstellungscode kann einmal für den Zugriff auf Ihr Konto verwendet werden und wird danach entfernt. Wenn Sie weitere benötigen, klicken Sie oben auf <bold>Codes neu erzeugen</bold>."
+                "regenerateHint": "Jeder Wiederherstellungscode funktioniert einmal. <bold>Codes neu erzeugen</bold> ersetzt alle bisherigen Codes."
             },
             "setup": {
                 "loadFailed": "Die Zwei-Faktor-Einrichtung konnte nicht geladen werden. Wählen Sie „2FA aktivieren“, um es erneut zu versuchen.",
@@ -637,7 +637,7 @@
                 "edit": "Benutzer bearbeiten",
                 "deactivate": "Deaktivieren",
                 "reactivate": "Reaktivieren",
-                "resetTwoFactor": "Zwei-Faktor zurücksetzen",
+                "resetTwoFactor": "Authentifizierungsfaktoren zurücksetzen",
                 "grantInstanceAdmin": "Zum Instanz-Admin machen",
                 "revokeInstanceAdmin": "Instanz-Admin entziehen",
                 "unlock": "Sperre aufheben",
@@ -646,8 +646,8 @@
             "confirm": {
                 "deactivateTitle": "{{name}} deaktivieren?",
                 "deactivateDescription": "Anmeldung ist nicht mehr möglich. Tokens werden widerrufen und verbundene Apps erhalten einen Back-Channel-Logout.",
-                "resetTwoFactorTitle": "Zwei-Faktor für {{name}} zurücksetzen?",
-                "resetTwoFactorDescription": "Authenticator und Wiederherstellungscodes funktionieren nicht mehr. Die Person muss sie erneut einrichten.",
+                "resetTwoFactorTitle": "Authentifizierungsfaktoren für {{name}} zurücksetzen?",
+                "resetTwoFactorDescription": "Passkeys, Authenticator und Wiederherstellungscodes werden entfernt. Die Person wird abgemeldet und muss ihre Faktoren erneut einrichten.",
                 "revokeInstanceAdminTitle": "Instanz-Admin von {{name}} entfernen?",
                 "revokeInstanceAdminDescription": "Der Zugang zu Admin und Instanz-Einstellungen entfällt. Mindestens ein Instanz-Admin muss bleiben."
             },

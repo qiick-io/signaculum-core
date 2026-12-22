@@ -351,14 +351,14 @@
             "disable": "Disattiva 2FA",
             "recoveryCodes": {
                 "loadFailed": "Impossibile caricare i codici di recupero.",
-                "title": "Codici di recupero 2FA",
-                "description": "I codici di recupero ti permettono di riottenere l’accesso se perdi il dispositivo 2FA. Conservali in un password manager sicuro.",
+                "title": "Codici di recupero",
+                "description": "Usa un codice di recupero se perdi una passkey o il dispositivo di autenticazione. Conserva i codici in un gestore di password sicuro.",
                 "view": "Mostra i codici di recupero",
                 "hide": "Nascondi i codici di recupero",
                 "regenerate": "Rigenera i codici",
                 "listLabel": "Codici di recupero",
                 "loading": "Caricamento dei codici di recupero",
-                "regenerateHint": "Ogni codice di recupero può essere usato una sola volta per accedere al tuo account e viene poi rimosso. Se te ne servono altri, fai clic su <bold>Rigenera i codici</bold> qui sopra."
+                "regenerateHint": "Ogni codice di recupero funziona una sola volta. <bold>Rigenera i codici</bold> sostituisce tutti i codici precedenti."
             },
             "setup": {
                 "loadFailed": "Impossibile caricare la configurazione a due fattori. Seleziona Attiva 2FA per riprovare.",
@@ -643,7 +643,7 @@
                 "edit": "Modifica utente",
                 "deactivate": "Disattiva",
                 "reactivate": "Riattiva",
-                "resetTwoFactor": "Reimposta il 2FA",
+                "resetTwoFactor": "Reimposta i fattori di autenticazione",
                 "grantInstanceAdmin": "Rendi admin dell'istanza",
                 "revokeInstanceAdmin": "Togli admin dell'istanza",
                 "unlock": "Sblocca accesso",
@@ -652,8 +652,8 @@
             "confirm": {
                 "deactivateTitle": "Disattivare {{name}}?",
                 "deactivateDescription": "Non potrà accedere. I token vengono revocati e le app collegate ricevono un back-channel logout.",
-                "resetTwoFactorTitle": "Reimpostare il 2FA di {{name}}?",
-                "resetTwoFactorDescription": "L'autenticatore e i codici di recupero smettono di funzionare. Dovrà registrarli di nuovo.",
+                "resetTwoFactorTitle": "Reimpostare i fattori di autenticazione di {{name}}?",
+                "resetTwoFactorDescription": "Passkey, autenticatore e codici di recupero verranno rimossi. La persona verrà disconnessa e dovrà configurarli di nuovo.",
                 "revokeInstanceAdminTitle": "Togliere admin dell'istanza a {{name}}?",
                 "revokeInstanceAdminDescription": "Perde l'accesso ad Admin e alle impostazioni dell'istanza. Deve restare almeno un admin."
             },
