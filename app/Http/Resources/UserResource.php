@@ -75,7 +75,7 @@ final class UserResource extends JsonResource
             'username' => $user->username,
             'is_active' => (bool) $user->is_active,
             'is_locked' => $user->locked_until !== null && $user->locked_until->isFuture(),
-            'is_instance_admin' => $entry->hasAccessAssignments && $user->isSuperAdmin(),
+            'is_instance_admin' => $entry->hasAccessAssignments && $user->holdsSuperAdminRole(),
             'has_two_factor' => $user->hasEnabledTwoFactorAuthentication() || (bool) $user->getAttribute('passkeys_exists'),
             'email_verified_at' => $user->email_verified_at?->toIso8601String(),
             'created_at' => $user->created_at?->toIso8601String(),

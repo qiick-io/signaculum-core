@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Sleep;
 
 beforeEach(function (): void {
     app(SettingsRepositoryService::class)->save([
@@ -87,3 +88,16 @@ test('an instance admin can clear a lockout', function (): void {
 
     expect($user->fresh()->locked_until)->toBeNull();
 });
+
+test('a rejected sign-in is padded within the package bounds whether or not the account exists', function (string $email): void {
+    User::factory()->create(['email' => 'known@example.test']);
+    // Fortify pads to this value as it is; PasswordSignInTimeboxService caps it at five seconds.
+    config(['auth.timebox_duration' => 9_000_000]);
+    Sleep::fake();
+
+    $this->from('/login')
+        ->post('/login', ['email' => $email, 'password' => 'wrong-password'])
+        ->assertSessionHasErrors('email');
+
+    Sleep::assertSlept(fn ($duration): bool => $duration->totalSeconds > 1 && $duration->totalSeconds <= 5, 1);
+})->with(['known account' => 'known@example.test', 'unknown account' => 'nobody@example.test']);

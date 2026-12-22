@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Staff impersonation is read-only. Credential management, sensitive exports and OAuth authorization require a regular session.
 - Organisation administrators cannot grant ownership, modify owner memberships or delete their organisation. Confirmed instance super-admins can recover ownership, and scoped installation keys retain owner appointment access.
+- Package release candidates of 22 December fix GHSA-qj3x-j89x-fcwg, GHSA-72jm-hh6w-4m54, GHSA-8x9w-22g5-6xwx and GHSA-m87h-48h8-j552. `league/commonmark` 2.11.1 fixes GHSA-3jp3-hwvj-8g9p.
+- Rejected password sign-ins take the same minimum time whether or not the account exists (`AUTH_TIMEBOX_DURATION`, 500 ms by default).
+- Deactivated accounts have no effective permissions, including super-admin access. The users list and the Admin API still report the assigned super-admin role, so it can be revoked.
 
 ### Fixed
 
@@ -50,6 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **qiick packages at the 22 December release candidates.** Access and MCP OAuth `1.0.0-rc.7`, Audit, OIDC and Settings `rc.5`, API Keys, HTTP Basics and Outbound `rc.4`. No migration. Some invalid environment values now stop the boot; see [22 December release candidates](docs/upgrade.md#22-december-release-candidates).
 - **qiick packages at the 17 December release candidates.** Access `1.0.0-rc.4`, OIDC `rc.3`, API Keys `rc.2`, MCP OAuth `rc.4`, Outbound `rc.2`, Audit `rc.2`, Settings `rc.3` and HTTP Basics `rc.2`, with Guzzle already at 8.8.1, which meets the new 7.19.1 floor (PKSA-m2sm-vwsc-j9wy). Signaculum does not enable Access step-up (`access.step_up`), so the rc.3 linked-account checks and the rc.4 recovery-code path for lost passkeys do not apply to it. Its personal-data export does not read the Settings, HTTP Basics or Audit exporters, so the export shape is unchanged. See the [upgrade notes](docs/upgrade.md#qiick-package-release-candidates).
 - **Passkeys security section** (Team Leader item). Account → Security uses `@qiick/manage-passkeys`: one-line empty state, list with confirmed delete, always-visible name + Add passkey. Thin Fortify wrapper keeps the `passkeys` scroll target. WebAuthn options, user verification and step-up unchanged. See ADR 0013.
 

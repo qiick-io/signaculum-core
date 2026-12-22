@@ -31,7 +31,7 @@ final class UserResource extends JsonResource
             'email' => $user->email,
             'timezone' => $user->timezone,
             'is_active' => (bool) $user->is_active,
-            'is_instance_admin' => $user->isSuperAdmin(), // derived from super-admin role (#206)
+            'is_instance_admin' => $user->holdsSuperAdminRole(), // derived from super-admin role (#206)
             'has_two_factor' => $user->hasEnabledTwoFactorAuthentication(),
             'email_verified_at' => $user->email_verified_at?->toIso8601String(),
             'created_at' => $user->created_at?->toIso8601String(),

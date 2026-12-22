@@ -84,7 +84,21 @@ The current `develop` schema upgrades in place. The migration widens webhook sig
 
 After re-encrypting settings or re-sealing audit rows, rollback to the old code requires the pre-upgrade database backup and its matching key configuration. Record the cutover time with that backup so any writes made after the cutover can be accounted for before a restore.
 
-From `1.0.0-rc.1` packages, run `composer install` and `php artisan signaculum:upgrade --force`; the later release candidates add no schema or configuration change for Signaculum. Guzzle must be 7.19.1 or 8.8.1 or later. Signaculum does not enable `access.step_up`, so the Access rc.3 and rc.4 step-up and recovery-code changes have no effect on it.
+From `1.0.0-rc.1` packages, run `composer install` and `php artisan signaculum:upgrade --force`; the later release candidates add no schema change for Signaculum. Guzzle must be 7.19.1 or 8.8.1 or later.
+
+#### 22 December release candidates
+
+There is no migration. Before deploying:
+
+1. Check the environment values these packages now refuse at boot. Leave `AUDIT_CHAIN_KEY` unset or give it a 32-byte key; a blank value stops the application. The `OUTBOUND_*` timeouts, payload limit and signature limit must be positive integers, and `OUTBOUND_WEBHOOK_RETRY_AFTER_CAP_SECONDS` cannot be negative. The `HTTP_BASICS_*` numbers must be whole numbers.
+2. Let running webhook deliveries finish and stop the queue workers. Jobs queued by the old build may contain an audit row's personal salt, so let the queue drain, and purge failed jobs that hold audit models (`php artisan queue:flush` removes all failed jobs).
+3. Deploy, then run `php artisan signaculum:upgrade --force`. It clears the application cache, runs the package checks and restarts the queue. Restart workers and the scheduler together.
+
+Webhook endpoints that point at cloud metadata services are refused even when private webhook URLs are allowed.
+
+A rejected password sign-in takes at least 500 ms. If the password check or the LDAP bind takes longer on your server, raise `AUTH_TIMEBOX_DURATION` (microseconds, up to 5000000).
+
+The daily `passport:purge` job needs no change. Signaculum's version of the command keeps rotated refresh tokens until they have expired and the retention has passed.
 
 #### Laravel Cloud variables to remove
 

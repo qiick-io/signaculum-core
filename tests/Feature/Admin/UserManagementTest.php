@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Actions\SetInstanceAdminAction;
 use App\Models\User;
 use App\Models\UserGroup;
 use Illuminate\Support\Facades\DB;
@@ -179,4 +180,22 @@ test('an instance admin updates a user and keeps the password when empty', funct
 
 test('a guest is redirected to login from the users list', function () {
     $this->get(route('admin.users.index'))->assertRedirect(route('login'));
+});
+
+test('a deactivated super-admin still shows the role in the directory, so it can be revoked', function (): void {
+    $admin = User::factory()->instanceAdmin()->create();
+    $dormant = User::factory()->instanceAdmin()->create(['first_name' => 'Dormant', 'is_active' => false]);
+
+    expect($dormant->isSuperAdmin())->toBeFalse();
+
+    $this->actingAs($admin)
+        ->get(route('admin.users.index', ['search' => 'Dormant']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('users.data', 1)
+            ->where('users.data.0.is_active', false)
+            ->where('users.data.0.is_instance_admin', true));
+
+    app(SetInstanceAdminAction::class)->execute($dormant, false, $admin);
+
+    expect($dormant->holdsSuperAdminRole())->toBeFalse();
 });

@@ -20,6 +20,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Laravel\Passport\Passport;
+use Qiick\Access\EffectivePermissionResolver;
 use Qiick\Audit\AuditContext;
 use Qiick\Audit\Contracts\AuditAnonymiserContract;
 use Qiick\Audit\Data\ErasureSubjectData;
@@ -365,4 +366,15 @@ it('records the webhook endpoints the person was sent to, for Art. 19', function
     $audit = Activity::query()->where('event', ActivityEventEnum::ErasureCompleted->value)->sole();
 
     expect($audit->properties['webhook_recipient_endpoint_ids'])->toBe([$recipient->public_id]);
+});
+
+it('ends the permissions of a user locked out for erasure within the same request', function (): void {
+    $user = erasableUser();
+    $resolver = app(EffectivePermissionResolver::class);
+
+    expect($resolver->isSuperAdmin($user))->toBeTrue();
+
+    DB::transaction(fn () => app(ErasureOrchestratorService::class)->begin($user));
+
+    expect($resolver->isSuperAdmin($user))->toBeFalse();
 });

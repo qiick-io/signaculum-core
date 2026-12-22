@@ -19,6 +19,7 @@ use Illuminate\Validation\ValidationException;
 use Laravel\Passport\Passport;
 use LogicException;
 use Qiick\Access\Contracts\PrincipalDirectoryContract;
+use Qiick\Access\EffectivePermissionResolver;
 use Qiick\Access\Erasure\AccessEraser;
 use Qiick\ApiKeys\Erasure\ApiKeysEraser;
 use Qiick\Audit\Erasure\AuditEraser;
@@ -129,6 +130,8 @@ final class ErasureOrchestratorService
 
         // From here on no login path accepts the user, and no key of their principals works.
         $user->forceFill(['is_active' => false, 'password' => Str::random(64), 'remember_token' => null])->saveQuietly();
+        // A quiet save raises no model event, so the resolver would keep the account active.
+        app(EffectivePermissionResolver::class)->forget($user);
         DB::connection(config('session.connection'))->table(config()->string('session.table'))->where('user_id', $user->getKey())->delete();
 
         foreach ($principals as $principal) {
