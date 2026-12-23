@@ -24,6 +24,35 @@ test('upgrade refuses production without --force', function () {
         ->assertFailed();
 });
 
+test('upgrade refuses an API key quota store that is not shared in production', function (string $defaultStore, ?string $quotaStore) {
+    $this->app['env'] = 'production';
+    fakeUpgradeProcesses();
+    config([
+        'cache.default' => $defaultStore,
+        'api-keys.cache_store' => $quotaStore,
+        'cache.stores.fallback' => ['driver' => 'failover', 'stores' => ['database', 'array']],
+    ]);
+
+    $this->artisan(UpgradeCommand::class, ['--force' => true])
+        ->expectsOutputToContain('API key quotas use a cache store that is not shared')
+        ->doesntExpectOutputToContain('Running migrations…')
+        ->assertFailed();
+})->with([
+    'the override wins over a shared default' => ['database', 'array'],
+    'the default applies without an override' => ['array', null],
+    'a failover store that falls back to one' => ['database', 'fallback'],
+]);
+
+test('upgrade accepts a shared API key quota store in production', function () {
+    $this->app['env'] = 'production';
+    fakeUpgradeProcesses();
+    config(['cache.default' => 'database', 'api-keys.cache_store' => null]);
+
+    $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true])
+        ->expectsOutputToContain('Upgrade complete.')
+        ->assertSuccessful();
+});
+
 test('upgrade clears a stale config cache, checks packages and restarts queues', function () {
     fakeUpgradeProcesses();
 

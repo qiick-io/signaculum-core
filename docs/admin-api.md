@@ -40,8 +40,8 @@ rotation and expiry notices are the fleet's, and Signaculum adds its owner rule 
    positive values.
    After `API_KEYS_FAILED_ATTEMPTS_PER_MINUTE` (20) failed attempts from one address in a minute,
    every key from that address, the right one included, is `429` until the minute ends.
-   The counters use Laravel's rate limiter on the default cache store (`database` by default,
-   Redis when configured; `php artisan api-keys:check` names the active one). An unreachable
+   The counters use the cache store in `API_KEYS_CACHE_STORE`, or `CACHE_STORE` (`database` by
+   default) when it is unset; `php artisan api-keys:check` names the active one. An unreachable
    store answers `503 service_unavailable`, never an open door.
 6. **Rotation** issues a new secret for the same key (same prefix, scopes and audit trail). The
    old token keeps working for `api-keys.rotation_grace_hours` (`API_KEYS_ROTATION_GRACE_HOURS`, 24 by default). Revoking ends both.

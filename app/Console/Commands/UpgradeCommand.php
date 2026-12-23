@@ -75,6 +75,13 @@ final class UpgradeCommand extends Command
             return $exitCode;
         }
 
+        // api-keys:check only warns about a store that counts per process.
+        if ($this->laravel->isProduction() && ! $this->hasSharedApiKeyQuotaStore()) {
+            $this->components->error('The API key quotas use a cache store that is not shared between processes, so they do not hold. Unset API_KEYS_CACHE_STORE to use CACHE_STORE, and set the store that applies to database or redis.');
+
+            return self::FAILURE;
+        }
+
         $this->components->warn('signaculum:upgrade does not run Composer or npm.');
         $this->line('After the new code is in place: composer install --no-dev --optimize-autoloader && npm ci && npm run build');
         $this->newLine();
@@ -154,6 +161,15 @@ final class UpgradeCommand extends Command
     protected function upgradeRerunOptionNames(): array
     {
         return ['force', 'no-migrate'];
+    }
+
+    /** A failover store counts per process too once it falls back to one of these. */
+    private function hasSharedApiKeyQuotaStore(): bool
+    {
+        $storeName = config('api-keys.cache_store') ?? config()->string('cache.default');
+        $storeNames = [$storeName, ...config()->array("cache.stores.{$storeName}.stores", [])];
+
+        return array_all($storeNames, static fn (string $name): bool => ! in_array(config("cache.stores.{$name}.driver"), ['array', 'null'], true));
     }
 
     private function runVersionSteps(): int

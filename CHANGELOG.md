@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
-- `qiick/laravel-api-keys` 1.0.0-rc.5 fixes GHSA-xv4f-7x24-x8gj (quota enforcement and erasure). The quota cache store must be `database` or `redis`; see [22 December release candidates](docs/upgrade.md#22-december-release-candidates).
+- `qiick/laravel-api-keys` 1.0.0-rc.5 fixes GHSA-xv4f-7x24-x8gj (quota enforcement and erasure). In production, `signaculum:upgrade` now refuses a quota cache store that is not shared between processes (`API_KEYS_CACHE_STORE`, or `CACHE_STORE` when it is unset); see [22 December release candidates](docs/upgrade.md#22-december-release-candidates).
 - Rotating an API key without changing its expiry no longer sends the expiry notice again.
 - Staff impersonation is read-only. Credential management, sensitive exports and OAuth authorization require a regular session.
 - Organisation administrators cannot grant ownership, modify owner memberships or delete their organisation. Confirmed instance super-admins can recover ownership, and scoped installation keys retain owner appointment access.
