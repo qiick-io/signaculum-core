@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 use App\Actions\PurgeActivityLogAction;
 use App\Enums\ActivityEventEnum;
+use App\Exceptions\ActivityPurgeStoppedException;
 use App\Models\User;
 use App\Services\ActivityRetentionService;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\WithConsoleEvents;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -115,6 +117,25 @@ it('gives the package the saved limits without raising its minimum ages', functi
         ->and(Audit::retentionPolicy('auth'))->toMatchObject(['minimumAgeDays' => 730, 'maxAgeDays' => 730]);
 });
 
+it('starts no delete once the search for entries has used the time limit', function (): void {
+    config(['audit.prune.max_seconds_per_run' => 1]);
+    app(SettingsRepositoryService::class)->save(['activity_keep_latest' => 0]);
+    agedActivity('default', 400);
+    $statements = [];
+    DB::listen(function (QueryExecuted $query) use (&$statements): void {
+        if (str_contains($query->sql, 'activity_log') && ! str_starts_with($query->sql, 'insert')) {
+            $statements[] = $query->sql;
+            usleep(count($statements) === 1 ? 1_100_000 : 0);
+        }
+    });
+
+    expect(fn () => app(PurgeActivityLogAction::class)->execute())->toThrow(ActivityPurgeStoppedException::class)
+        ->and($statements)->toHaveCount(1)
+        ->and(Activity::query()->where('description', 'default-400')->exists())->toBeTrue()
+        ->and(app(ActivityRetentionService::class)->lastPurge())->toMatchArray(['isSuccessful' => false, 'hasRemainingWork' => true])
+        ->and(DB::table('cache_locks')->where('key', 'like', '%retention-purge%')->exists())->toBeFalse();
+});
+
 it('shows the limits, the readiness and the result of the scheduled purge', function (): void {
     $this->actingAs(instanceAdmin());
 
@@ -136,6 +157,7 @@ it('shows the limits, the readiness and the result of the scheduled purge', func
         ->and($purge->timezone)->toBe('UTC')
         ->and($purge->onOneServer)->toBeTrue()
         ->and($purge->withoutOverlapping)->toBeTrue()
+        ->and($purge->expiresAt)->toBe(10)
         // One purge only: the package's own schedule stays off.
         ->and(collect(app(Schedule::class)->events())->contains(fn ($event): bool => str_contains((string) $event->command, 'audit:prune')))->toBeFalse();
 

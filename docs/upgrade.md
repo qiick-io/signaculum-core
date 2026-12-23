@@ -66,7 +66,8 @@ There is no migration. With the default `CACHE_STORE=database` there is no manua
 
 - **Cache store.** The purge now requires a cache store with shared locks: `database` or `redis`, with the same backend and `CACHE_PREFIX` on every server. With `array`, `null` or a `failover` store that contains one of them, `audit:check` fails and stops `signaculum:upgrade`.
 - **More entries are kept.** The saved maximum age stays. The purge now also keeps the newest 10,000 entries of each log past that age. To delete by age only, as before, set **Latest entries kept per log** to 0 in **Settings → General**.
-- **Bounded runs.** One run deletes at most 20,000 entries. A larger backlog takes several days, or several runs of `php artisan audit:prune`.
+- **Deploy away from 03:00 UTC.** The previous version schedules the purge under a different lock name, so an old and a new scheduler that both run at 03:00 UTC would each start one. Do not deploy between 02:50 and 03:10 UTC, or stop the old scheduler before the new one starts.
+- **Bounded runs.** One run deletes at most 20,000 entries, and a scheduled run stops when it is blocked or takes too long. A larger backlog takes several days, or several runs of `php artisan audit:prune`.
 - **External cron.** Replace `activitylog:clean --days=… --force` with `audit:prune`. Both now apply the saved settings.
 - **Failed sign-ins** store a keyed hash instead of the typed email. Search exports for `identifier_hash`. Older entries keep the typed email until they are purged or the account is erased.
 - **Rollback.** Deploy the previous version. It ignores the new settings and deletes by age only. It cannot match the hashed sign-ins, so do not delete accounts while it runs.

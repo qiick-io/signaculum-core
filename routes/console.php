@@ -18,8 +18,10 @@ Artisan::command('inspire', function () {
 
 // Activity log retention: qiick/laravel-audit's purge with the policy of Settings → General. The
 // package's own schedule is off (config/audit.php), so that the action can record each result.
+// It runs in the scheduler process, so ActivityPurgeLimitService stops a run that is slow or blocked.
+// The overlap lock expires after 10 minutes, well past the longest run, in case a run is killed.
 Schedule::call(fn () => app(PurgeActivityLogAction::class)->execute())
-    ->name('activity:purge')->dailyAt('03:00')->timezone('UTC')->withoutOverlapping()->onOneServer();
+    ->name('activity:purge')->dailyAt('03:00')->timezone('UTC')->withoutOverlapping(10)->onOneServer();
 
 Schedule::command('model:prune', [
     '--model' => [EmailLoginCode::class, PushedAuthorizationRequest::class],

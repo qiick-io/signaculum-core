@@ -181,7 +181,7 @@ export function ActivityRetentionSection({
                         {lastPurge?.hasRemainingWork && (
                             <p>
                                 {t(
-                                    'settings.activityRetention.lastPurgeIncomplete',
+                                    'settings.activityRetention.lastPurgeRemaining',
                                 )}
                             </p>
                         )}

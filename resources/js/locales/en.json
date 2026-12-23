@@ -136,7 +136,7 @@
             "lastPurgeSucceeded": "{{date}}. Entries deleted: {{deleted}}.",
             "lastPurgeFailed": "{{date}}. The purge failed. Check the readiness below and the application log.",
             "lastPurgeOverLimit": "The log is still above the maximum entries, because the remaining entries are protected.",
-            "lastPurgeIncomplete": "The run stopped at its limit. The next daily purge deletes the rest.",
+            "lastPurgeRemaining": "The purge reached its limit for one run. The next daily run continues.",
             "readiness": "Readiness",
             "readinessChecking": "Checking…",
             "readinessReady": "Ready to purge.",

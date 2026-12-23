@@ -27,7 +27,9 @@ The log can therefore stay above the maximum number of entries. The settings pag
 
 The scheduler purges the log every day at 03:00 UTC, on one server, and adds one `activity_purged` entry with the result. The settings page shows the last result and whether the purge can run.
 
-One run deletes at most 20,000 entries and takes about 30 seconds at most. When entries are left over, the settings page says so and the next daily run continues. To finish sooner, run `php artisan audit:prune` again.
+One run deletes at most 20,000 entries and starts no new delete after 30 seconds. When entries are left over, the settings page says so and the next daily run continues. To finish sooner, run `php artisan audit:prune` again.
+
+The scheduled run also stops when it waits 5 seconds for a lock or when a query takes 10 seconds, so that it does not hold up other scheduled tasks. On MySQL, a delete that is already running has no time limit. A stopped run is recorded as failed, and the next daily run tries again.
 
 | Command                             | Purpose                                                                        |
 | ----------------------------------- | ------------------------------------------------------------------------------ |
