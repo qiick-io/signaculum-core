@@ -64,7 +64,7 @@ final class RotateApiKeyAction
             );
 
             // The package's contract: write every field the rotation returns, unconditionally.
-            // A new expiry earns a new expiry notice, so the notice stamps are cleared too.
+            // Only a changed expiry earns a new expiry notice.
             $lockedApiKey->forceFill([
                 'key_prefix' => $rotation->newKeyPrefix,
                 'key_hash' => $rotation->newKeyHash,
@@ -74,10 +74,12 @@ final class RotateApiKeyAction
                 'previous_key_hash' => $rotation->previousKeyHash,
                 'previous_key_valid_until' => $rotation->previousKeyValidUntil,
                 'last_rotated_at' => $rotation->lastRotatedAt,
-                'expires_at' => $expiresAt,
-                'expiry_notified_at' => null,
-                'expiry_notice_claimed_at' => null,
-                'expiry_notice_claim_token' => null,
+                'expires_at' => $rotation->expiresAt,
+                ...($rotation->shouldResetExpiryNotice ? [
+                    'expiry_notified_at' => null,
+                    'expiry_notice_claimed_at' => null,
+                    'expiry_notice_claim_token' => null,
+                ] : []),
             ])->save();
 
             activity('api-keys')
