@@ -43,5 +43,6 @@
     "view application details": "Anwendungsdetails ansehen",
     "create applications": "Anwendungen erstellen",
     "rotate application secrets": "Anwendungsgeheimnisse rotieren",
-    "manage API keys, change installation settings or impersonate users": "API-Schlüssel verwalten, Installationseinstellungen ändern oder sich als Benutzer ausgeben"
+    "manage API keys, change installation settings or impersonate users": "API-Schlüssel verwalten, Installationseinstellungen ändern oder sich als Benutzer ausgeben",
+    "The page expired. Try again.": "Die Seite ist abgelaufen. Versuchen Sie es erneut."
 }
