@@ -171,3 +171,13 @@ it('announces rejected credentials and associates the alert with the email field
 
     $page->assertSeeIn('#login-email-error[role="alert"]', 'These credentials do not match our records.');
 })->with(['light', 'dark']);
+
+it('starts the profile trail at a linked Settings crumb', function (string $mode): void {
+    $this->actingAs(User::factory()->create(['locale' => 'en']));
+    $profile = route('profile.edit', absolute: false);
+
+    visitA11y($profile, $mode)
+        ->assertSeeIn('nav[aria-label="Breadcrumb"] li:first-child a[href="'.$profile.'"]', 'Settings')
+        ->assertSeeIn('nav[aria-label="Breadcrumb"] [aria-current="page"]', 'Profile')
+        ->assertNoJavaScriptErrors();
+})->with(['light', 'dark']);
