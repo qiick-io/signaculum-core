@@ -876,12 +876,13 @@ class AppServiceProvider extends ServiceProvider
             $field = $route->bindingFieldFor('user') ?? 'id';
             $name = $route->getName() ?? '';
 
+            abort_if($field === 'subject' && ! Str::isUuid($identifier), 404);
+            abort_if($field === 'id' && ! ctype_digit($identifier), 404);
+
             if (! str_starts_with($name, 'admin.users.') && ! str_starts_with($name, 'api.v1.users.')) {
                 return User::query()->where($field, $identifier)->firstOrFail();
             }
 
-            abort_if($field === 'subject' && ! Str::isUuid($identifier), 404);
-            abort_if($field === 'id' && ! ctype_digit($identifier), 404);
             $actor = request()->user();
             abort_unless($actor instanceof User, 403);
             $action = $name === 'api.v1.users.show' ? 'manage' : 'read';

@@ -8,6 +8,7 @@ use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Reflector;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 it('constrains application route parameters used as record IDs', function (): void {
     $identifierPatterns = (new RoutingRoute('GET', '{number}/{uuid}', []))
@@ -15,7 +16,6 @@ it('constrains application route parameters used as record IDs', function (): vo
         ->whereUuid('uuid')
         ->wheres;
     $unconstrained = [];
-    $untypedIdentifiers = [];
 
     foreach (Route::getRoutes() as $route) {
         $controller = ltrim($route->getControllerClass() ?? '', '\\');
@@ -25,7 +25,8 @@ it('constrains application route parameters used as record IDs', function (): vo
             continue;
         }
 
-        $identifierParameters = [];
+        // The global user binder also runs for endpoints with an untyped user parameter.
+        $identifierParameters = ['user'];
         foreach ($route->signatureParameters(['subClass' => Model::class]) as $argument) {
             $parameter = $argument->getName();
             if (! in_array($parameter, $route->parameterNames(), true)) {
@@ -44,13 +45,15 @@ it('constrains application route parameters used as record IDs', function (): vo
         }
 
         foreach ($route->parameterNames() as $parameter) {
-            if (! in_array($parameter, [...$identifierParameters, ...$untypedIdentifiers], true)
+            if (! in_array($parameter, $identifierParameters, true)
                 && preg_match('/^(?:id|uuid)$|(?:_id|_uuid|Id|Uuid)$/', $parameter) !== 1) {
                 continue;
             }
 
-            if (in_array($route->wheres[$parameter] ?? null, $identifierPatterns, true)
-                || (! $isPasskeyDeletion && Route::getBindingCallback($parameter) !== null)) {
+            $isSessionIdentifier = $route->named('sessions.destroy') && $parameter === 'publicId';
+            $allowedPatterns = $isSessionIdentifier ? ['[0-9a-f]{64}'] : $identifierPatterns;
+
+            if (in_array($route->wheres[$parameter] ?? null, $allowedPatterns, true)) {
                 continue;
             }
 
@@ -59,4 +62,12 @@ it('constrains application route parameters used as record IDs', function (): vo
     }
 
     expect($unconstrained)->toBe([]);
+});
+
+it('rejects a malformed member ID in the user binder before lookup', function (): void {
+    $route = Route::getRoutes()->getByName('organisations.members.update');
+    $bindUser = Route::getBindingCallback('user');
+    $this->expectsDatabaseQueryCount(0);
+
+    expect(fn () => $bindUser('invalid-id', $route))->toThrow(NotFoundHttpException::class);
 });
