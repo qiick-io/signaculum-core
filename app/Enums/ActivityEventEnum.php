@@ -44,6 +44,7 @@ enum ActivityEventEnum: string
     case OrganisationMemberRolesUpdated = 'organisation_member_roles_updated';
     case OrganisationInvitationCreated = 'organisation_invitation_created';
     case OrganisationInvitationResent = 'organisation_invitation_resent';
+    case OrganisationInvitationAccepted = 'organisation_invitation_accepted';
     case OrganisationInvitationRevoked = 'organisation_invitation_revoked';
     case OrganisationMfaRequirementUpdated = 'organisation_mfa_requirement_updated';
     case OrganisationMemberTokensRevoked = 'organisation_member_tokens_revoked';
@@ -57,6 +58,16 @@ enum ActivityEventEnum: string
     case ActivityExported = 'activity_exported';
     case ActivityPurged = 'activity_purged';
     case LegacyAuditChainCheckpoint = 'legacy_chain_checkpoint';
+
+    /**
+     * The events whose entries hold the invited email.
+     *
+     * @return list<string>
+     */
+    public static function withInvitedEmail(): array
+    {
+        return [self::OrganisationInvitationCreated->value, self::OrganisationInvitationResent->value, self::OrganisationInvitationRevoked->value];
+    }
 
     /**
      * @return list<string>

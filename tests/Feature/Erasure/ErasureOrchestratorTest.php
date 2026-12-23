@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Actions\AcceptOrganisationInvitationAction;
 use App\Actions\AddOrganisationMemberAction;
+use App\Actions\DeleteOrganisationAction;
 use App\Actions\DeleteUserAction;
 use App\Actions\EraseActivityAction;
 use App\Actions\InviteOrganisationMemberAction;
@@ -287,7 +288,7 @@ it('keeps an account with an open case locked and frozen, and announces nothing 
         ->and(WebhookDelivery::query()->where('event_type', 'user.updated')->count())->toBe(0);
 });
 
-it('scrubs the email from the invitations the person accepted, and from no other', function (): void {
+it('scrubs the email from the invitations the person accepted, and from no other', function (bool $isOrganisationDeleted, bool $isAcceptancePurged): void {
     Notification::fake();
     $organisation = Organisation::factory()->create();
     $inviter = User::factory()->instanceAdmin()->create();
@@ -298,7 +299,7 @@ it('scrubs the email from the invitations the person accepted, and from no other
         return $invitation;
     };
     $accept = fn (OrganisationInvitation $invitation, User $user) => app(AcceptOrganisationInvitationAction::class)->execute($invitation->public_id, $user);
-    $entry = fn (OrganisationInvitation $invitation): Activity => Activity::query()->where('properties->invitation_id', $invitation->public_id)->sole();
+    $entry = fn (OrganisationInvitation $invitation): Activity => Activity::query()->where('event', 'organisation_invitation_created')->where('properties->invitation_id', $invitation->public_id)->sole();
     AuditContext::rememberHttpRequest(Request::create('/invite', 'POST', server: ['REMOTE_ADDR' => '203.0.113.8']));
 
     // The previous owner of the address accepted one, then moved to another address and stays.
@@ -314,14 +315,25 @@ it('scrubs the email from the invitations the person accepted, and from no other
     $user = erasableUser();
     $accept($ownInvitation, $user);
 
+    if ($isOrganisationDeleted) {
+        app(DeleteOrganisationAction::class)->execute($organisation);
+    }
+    if ($isAcceptancePurged) {
+        DB::table('activity_log')->where('event', 'organisation_invitation_accepted')->delete();
+    }
+
     app(DeleteUserAction::class)->execute($user);
 
     expect($entry($ownInvitation)->properties['email'])->toBe('[erased]')
         // The request data belongs to whoever acted.
         ->and($entry($ownInvitation)->properties['ip'])->toBe('203.0.113.8')
         ->and($entry($previousInvitation)->properties['email'])->toBe('erase-me@example.test')
-        ->and(OrganisationInvitation::query()->pluck('public_id')->all())->toBe([$previousInvitation->public_id]);
-});
+        ->and(OrganisationInvitation::query()->pluck('public_id')->all())->toBe($isOrganisationDeleted ? [] : [$previousInvitation->public_id]);
+})->with([
+    'organisation and log intact' => [false, false],
+    'organisation deleted' => [true, false],
+    'acceptance purged from the log' => [false, true],
+]);
 
 it('scrubs anonymous login references without breaking the audit chain and respects legal holds', function (): void {
     $user = User::factory()->createQuietly();

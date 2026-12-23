@@ -11,8 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Failed sign-ins store a keyed hash of the typed email in the activity log instead of the email. Account erasure still scrubs older entries with the typed email. The personal data export lists when those sign-ins failed.
 - An account being erased keeps its email until the erasure frees it: profile edits and the LDAP sync no longer change it.
-- The daily purge clears the IP address, browser and email identifier from sign-in entries older than 730 days or the maximum age, even when the entry itself is kept.
-- Account erasure scrubs the email from an invitation entry only when the account accepted that invitation.
+- The daily purge clears the IP address, browser and email identifier from sign-in entries, and the invited email from invitation entries, older than 730 days or the maximum age, even when the entry itself is kept.
+- Account erasure scrubs the email from an invitation entry only when the account accepted that invitation. Accepting one is now logged (`organisation_invitation_accepted`).
 - Account erasure now also reaches activity under a legal hold, once the hold has ended.
 - `qiick/laravel-api-keys` 1.0.0-rc.5 fixes GHSA-xv4f-7x24-x8gj (quota enforcement and erasure). In production, `signaculum:upgrade` now refuses a quota cache store that is not shared between processes (`API_KEYS_CACHE_STORE`, or `CACHE_STORE` when it is unset); see [22 December release candidates](docs/upgrade.md#22-december-release-candidates).
 - Rotating an API key without changing its expiry no longer sends the expiry notice again.

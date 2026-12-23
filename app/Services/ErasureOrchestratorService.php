@@ -132,7 +132,7 @@ final class ErasureOrchestratorService
                 ))),
                 'email' => $user->email,
                 'emailAssignedAt' => $user->email_assigned_at?->toIso8601String(),
-                'invitationIds' => array_values(OrganisationInvitation::query()->where('accepted_by_user_id', $user->getKey())->pluck('public_id')->all()),
+                'invitationIds' => $this->acceptedInvitationIds($user),
                 'apiKeyIdsByPublicId' => $apiKeyIdsByPublicId,
             ],
             'user_id' => $user->getKey(),
@@ -152,6 +152,26 @@ final class ErasureOrchestratorService
         }
 
         return $erasureRequest;
+    }
+
+    /**
+     * From the activity log, which outlives a deleted organisation, and from the invitations, which
+     * outlive the entry of the acceptance once that is purged.
+     *
+     * @return list<string>
+     */
+    private function acceptedInvitationIds(User $user): array
+    {
+        $loggedIds = Activity::query()
+            ->where('event', ActivityEventEnum::OrganisationInvitationAccepted->value)
+            ->where('causer_type', $user->getMorphClass())
+            ->where('causer_id', (string) $user->getKey())
+            ->get(['id', 'properties'])
+            ->map(static fn (Activity $entry): mixed => $entry->properties?->get('invitation_id'))
+            ->filter(static fn (mixed $invitationId): bool => is_string($invitationId));
+        $storedIds = OrganisationInvitation::query()->where('accepted_by_user_id', $user->getKey())->pluck('public_id');
+
+        return array_values(array_unique([...$loggedIds->all(), ...$storedIds->all()]));
     }
 
     /**

@@ -152,6 +152,27 @@ it('clears the personal context of expired sign-ins it keeps, never under a lega
     $this->artisan('audit:verify')->assertSuccessful();
 })->with(['security minimum' => [365, 731], 'longer maximum age' => [1000, 1001]]);
 
+it('clears the invited email of expired invitations it keeps, never under a legal hold', function (): void {
+    foreach (['created' => 731, 'resent' => 731, 'revoked' => 1100, 'held' => 1100, 'recent' => 729] as $description => $ageInDays) {
+        $event = in_array($description, ['held', 'recent'], true) ? 'created' : $description;
+        activity('organisations')->event("organisation_invitation_{$event}")
+            ->withProperties(['invitation_id' => 'kept', 'email' => 'invited@example.test'])->log($description);
+        DB::table('activity_log')->where('description', $description)->update([
+            'created_at' => now('UTC')->subDays($ageInDays),
+            'retain_until' => $description === 'held' ? now('UTC')->addDay() : null,
+        ]);
+    }
+    $this->artisan('audit:seal')->assertSuccessful();
+
+    app(PurgeActivityLogAction::class)->execute();
+
+    $entries = Activity::query()->where('log_name', 'organisations')->get();
+    expect($entries->filter(fn (Activity $entry): bool => $entry->properties->has('email'))->pluck('description')->sort()->values()->all())->toBe(['held', 'recent'])
+        ->and($entries->every(fn (Activity $entry): bool => $entry->properties->get('invitation_id') === 'kept'))->toBeTrue()
+        ->and($entries)->toHaveCount(5);
+    $this->artisan('audit:verify')->assertSuccessful();
+});
+
 it('leaves the rest of the expired sign-ins to the next run', function (): void {
     config(['audit.prune.max_rows_per_run' => 1]);
     foreach ([800, 801] as $age) {

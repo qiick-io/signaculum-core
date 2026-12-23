@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
+use App\Enums\ActivityEventEnum;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Date;
@@ -12,16 +13,19 @@ use Qiick\Audit\Models\Activity;
 use Qiick\Audit\Services\ActivityChainService;
 
 /**
- * Data minimisation for the sign-in log: an entry past its maximum age that the purge keeps, because
- * it is one of the newest, loses what identifies the visitor. The entry itself stays. Each change is
+ * Data minimisation for entries past their maximum age that the purge keeps, because they are among
+ * the newest: a sign-in loses what identifies the visitor and an invitation the invited email. The
+ * entry itself stays. Each change is
  * recorded as an erasure in the audit chain, so audit:verify accepts it.
  */
-final readonly class ClearExpiredSignInContextAction
+final readonly class ClearExpiredPersonalContextAction
 {
-    private const string LOG_NAME = 'auth';
+    private const string SIGN_IN_LOG = 'auth';
 
     /** The request, and the email typed at a failed sign-in or its keyed hash. */
-    private const array CONTEXT_KEYS = ['ip', 'ip_address', 'user_agent', 'identifier', 'identifier_hash'];
+    private const array SIGN_IN_KEYS = ['ip', 'ip_address', 'user_agent', 'identifier', 'identifier_hash'];
+
+    private const string INVITED_EMAIL_KEY = 'email';
 
     private const int CHUNK_SIZE = 500;
 
@@ -30,7 +34,7 @@ final readonly class ClearExpiredSignInContextAction
     public function __construct(private Repository $config) {}
 
     /**
-     * Applies the retention policy in the config, within the budget of one purge.
+     * Applies the retention policy in the config, within its own budget of the size of one purge.
      *
      * @return bool whether entries are left for the next run
      */
@@ -65,13 +69,13 @@ final readonly class ClearExpiredSignInContextAction
 
         $connection->transaction(function () use ($activity, $connection, $ids): void {
             // Selected again under the lock: a legal hold can have started since.
-            $entries = $this->expiredEntries()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get(['id', 'public_id', 'properties']);
+            $entries = $this->expiredEntries()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get(['id', 'public_id', 'log_name', 'properties']);
             $clearedIds = [];
 
             foreach ($entries as $entry) {
                 $properties = json_decode((string) $entry->properties, flags: JSON_THROW_ON_ERROR);
 
-                foreach (self::CONTEXT_KEYS as $key) {
+                foreach ($entry->log_name === self::SIGN_IN_LOG ? self::SIGN_IN_KEYS : [self::INVITED_EMAIL_KEY] as $key) {
                     unset($properties->{$key});
                 }
 
@@ -94,17 +98,23 @@ final readonly class ClearExpiredSignInContextAction
         $activity = Activity::newConfiguredModel();
         $now = Date::now('UTC');
         // The larger of the saved maximum age and the security minimum.
-        $expiresBefore = $now->subDays(Audit::retentionPolicy(self::LOG_NAME)->maxAgeDays);
+        $expiresBefore = $now->subDays(Audit::retentionPolicy(self::SIGN_IN_LOG)->maxAgeDays);
 
         return $activity->getConnection()->table($activity->getTable())->useWritePdo()
-            ->where('log_name', self::LOG_NAME)
             ->where('is_erasure_record', false)
             ->where('created_at', '<', $activity->fromDateTime($expiresBefore))
             ->where(fn (Builder $holds) => $holds->whereNull('retain_until')->orWhere('retain_until', '<=', $activity->fromDateTime($now)))
-            ->where(function (Builder $context): void {
-                foreach (self::CONTEXT_KEYS as $key) {
-                    $context->orWhereNotNull('properties->'.$key);
-                }
-            });
+            ->where(fn (Builder $personal) => $personal
+                ->where(fn (Builder $signIns) => $signIns
+                    ->where('log_name', self::SIGN_IN_LOG)
+                    ->where(function (Builder $context): void {
+                        foreach (self::SIGN_IN_KEYS as $key) {
+                            $context->orWhereNotNull('properties->'.$key);
+                        }
+                    }))
+                ->orWhere(fn (Builder $invitations) => $invitations
+                    ->where('log_name', '!=', self::SIGN_IN_LOG)
+                    ->whereIn('event', ActivityEventEnum::withInvitedEmail())
+                    ->whereNotNull('properties->'.self::INVITED_EMAIL_KEY)));
     }
 }

@@ -83,6 +83,20 @@ final class AcceptOrganisationInvitationAction
 
             $invitation->forceFill(['accepted_at' => Date::now(), 'accepted_by_user_id' => $user->getKey(), 'delivery_secret' => null, 'delivery_encryption' => null])->save();
 
+            // Erasure finds the invitations of an account by this entry, also once the organisation
+            // and its invitations are deleted.
+            activity()
+                ->performedOn($organisation)
+                ->causedBy($user)
+                ->useLog('organisations')
+                ->event('organisation_invitation_accepted')
+                ->withProperties([
+                    'organisation_id' => $organisation->getKey(),
+                    'invitation_id' => $invitation->public_id,
+                    'user_id' => $user->subject,
+                ])
+                ->log('Organisation invitation accepted');
+
             return $invitation->fresh(['organisation']) ?? $invitation;
         });
     }

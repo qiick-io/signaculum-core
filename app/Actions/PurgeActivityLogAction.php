@@ -15,7 +15,7 @@ use Throwable;
 
 /**
  * The daily activity log purge with the policy of Settings → General, which also clears the personal
- * context of the expired sign-ins it keeps. Each run leaves one entry in
+ * context of the expired sign-ins and invitations it keeps. The two parts have a budget each. Each run leaves one entry in
  * the activity log, where the settings page reads the last result.
  */
 final readonly class PurgeActivityLogAction
@@ -23,7 +23,7 @@ final readonly class PurgeActivityLogAction
     public function __construct(
         private ActivityRetentionService $retention,
         private ActivityPurgeLimitService $limits,
-        private ClearExpiredSignInContextAction $clearExpiredSignInContext,
+        private ClearExpiredPersonalContextAction $clearExpiredPersonalContext,
     ) {}
 
     /** @throws Throwable the failure of the purge, after recording it */
@@ -32,7 +32,7 @@ final readonly class PurgeActivityLogAction
         try {
             $this->retention->applyPolicy();
             $result = $this->limits->run(static fn (): RetentionPurgeResultData => Audit::prune());
-            $hasRemainingContext = $this->limits->run($this->clearExpiredSignInContext->execute(...));
+            $hasRemainingContext = $this->limits->run($this->clearExpiredPersonalContext->execute(...));
         } catch (Throwable $purgeFailure) {
             $this->record(null, $purgeFailure instanceof ActivityPurgeStoppedException);
 

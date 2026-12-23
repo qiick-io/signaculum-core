@@ -138,9 +138,7 @@ final readonly class ActivityAnonymiserService implements AuditAnonymiserContrac
         return $activity->getConnection()->table($activity->getTable())
             ->whereIn('event', [
                 ActivityEventEnum::Failed->value,
-                ActivityEventEnum::OrganisationInvitationCreated->value,
-                ActivityEventEnum::OrganisationInvitationResent->value,
-                ActivityEventEnum::OrganisationInvitationRevoked->value,
+                ...ActivityEventEnum::withInvitedEmail(),
             ])
             ->whereNotNull('properties')
             ->when($this->lastReferenceId !== null, fn (Builder $query) => $query

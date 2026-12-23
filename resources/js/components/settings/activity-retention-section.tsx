@@ -158,7 +158,9 @@ export function ActivityRetentionSection({
                             logs: retention.securityLogNames.join(', '),
                         })}
                         <p>
-                            {t('settings.activityRetention.signInContextText')}
+                            {t(
+                                'settings.activityRetention.personalContextText',
+                            )}
                         </p>
                     </dd>
                 </div>

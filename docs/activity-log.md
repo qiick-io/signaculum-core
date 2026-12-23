@@ -27,7 +27,7 @@ The log can therefore stay above the maximum number of entries. The settings pag
 
 The scheduler purges the log every day at 03:00 UTC, on one server, and adds one `activity_purged` entry with the result. The settings page shows the last result and whether the purge can run.
 
-One run deletes at most 20,000 entries and starts no new delete after 30 seconds. When entries are left over, the settings page says so and the next daily run continues. To finish sooner, run `php artisan audit:prune` again.
+One run deletes at most 20,000 entries and starts no new delete after 30 seconds. Clearing the [personal context of old entries](#personal-context-of-old-entries) then has its own budget of the same size. When entries are left over, the settings page says so and the next daily run continues. To finish sooner, run `php artisan audit:prune` again.
 
 The scheduled run also stops when it waits 5 seconds for a lock or when a query takes 10 seconds, so that it does not hold up other scheduled tasks. On MySQL, a delete that is already running has no time limit. A stopped run is recorded as failed, and the next daily run tries again.
 
@@ -37,9 +37,11 @@ The scheduled run also stops when it waits 5 seconds for a lock or when a query 
 | `php artisan audit:prune --dry-run` | Shows what a purge would delete                                                |
 | `php artisan audit:check`           | Checks the configuration, the cache locks and the table; runs at every upgrade |
 
-### Personal context of old sign-ins
+### Personal context of old entries
 
-**Latest entries kept per log** can keep a sign-in entry for years. The scheduled purge therefore also clears the personal context of entries in the `auth` log that are older than the maximum age or 730 days, whichever is longer: the IP address, the browser, and the email typed at a failed sign-in or its hash. The entry itself stays, with its date, its event and the account. Entries under a legal hold are not changed until the hold ends.
+**Latest entries kept per log** can keep an entry for years. The scheduled purge therefore also clears the personal context of entries in the `auth` log that are older than the maximum age or 730 days, whichever is longer: the IP address, the browser, and the email typed at a failed sign-in or its hash. At the same age, invitation entries lose the invited email. The entry itself stays, with its date, its event and the account. Entries under a legal hold are not changed until the hold ends.
+
+This cleanup and the deletion of entries each have their own budget of 20,000 entries and 30 seconds, so one scheduled run can use both.
 
 The audit chain records each change as an erasure, so `audit:verify` still passes. `php artisan audit:prune` run by hand does not clear this context.
 
@@ -49,8 +51,8 @@ The purge requires a cache store with shared locks. Keep `CACHE_STORE=database` 
 
 ## Legal holds and account erasure
 
-Erasing an account never changes entries under a legal hold. If the person has such entries, Signaculum keeps what it needs to find them in `held_activity_erasures`, encrypted. A daily task erases each entry after its hold ends and deletes the record when no hold is left. Of the failed sign-ins that still have the typed email, erasure covers only those from the time the account had the email, because the others can be about another account. Invitation entries are erased only for an invitation that the account accepted. Other entries that name the email stay until the purge. Keep old application keys in `APP_PREVIOUS_KEYS` until then: without the key, the task logs an error every day and the entries stay.
+Erasing an account never changes entries under a legal hold. If the person has such entries, Signaculum keeps what it needs to find them in `held_activity_erasures`, encrypted. A daily task erases each entry after its hold ends and deletes the record when no hold is left. Of the failed sign-ins that still have the typed email, erasure covers only those from the time the account had the email, because the others can be about another account. Invitation entries are erased only for an invitation that the account accepted. An invitation nobody accepted loses the email with its [age](#personal-context-of-old-entries). Keep old application keys in `APP_PREVIOUS_KEYS` until then: without the key, the task logs an error every day and the entries stay.
 
 ## Failed sign-ins
 
-A failed sign-in stores a keyed hash of the typed email (`identifier_hash`), never the email itself. Attempts on the same account have the same hash. The key comes from `APP_KEY`: after you rotate it, keep the old key in `APP_PREVIOUS_KEYS`, so that the personal data export still finds the older entries. Account erasure leaves these entries unchanged, because the hash is a pseudonym. Their personal context expires instead: see [Personal context of old sign-ins](#personal-context-of-old-sign-ins). The export lists when a sign-in with the person's email failed, without the hash, IP address or browser. It covers only attempts after the account got the email and confirmed it, because the address can have belonged to someone else before.
+A failed sign-in stores a keyed hash of the typed email (`identifier_hash`), never the email itself. Attempts on the same account have the same hash. The key comes from `APP_KEY`: after you rotate it, keep the old key in `APP_PREVIOUS_KEYS`, so that the personal data export still finds the older entries. Account erasure leaves these entries unchanged, because the hash is a pseudonym. Their personal context expires instead: see [Personal context of old entries](#personal-context-of-old-entries). The export lists when a sign-in with the person's email failed, without the hash, IP address or browser. It covers only attempts after the account got the email and confirmed it, because the address can have belonged to someone else before.
