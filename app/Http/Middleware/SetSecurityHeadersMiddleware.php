@@ -6,6 +6,7 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Vite;
 use Qiick\HttpBasics\Security\RequestCspNonceProvider;
 use Symfony\Component\HttpFoundation\Response;
@@ -33,10 +34,10 @@ final class SetSecurityHeadersMiddleware
         }
 
         Vite::useCspNonce($this->nonces->nonceFor($request));
-        $isSignedIn = $request->user('web') !== null;
+        $wasSignedIn = Auth::guard('web')->check();
         $response = $next($request);
 
-        if (($isSignedIn || $request->user('web') !== null)
+        if (($wasSignedIn || Auth::guard('web')->check())
             && ! $response->headers->hasCacheControlDirective('public')
             && ! $response->headers->hasCacheControlDirective('max-age')) {
             $response->headers->set('Cache-Control', 'no-store, private');
