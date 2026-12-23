@@ -5,10 +5,8 @@ declare(strict_types=1);
 namespace App\Actions;
 
 use App\Enums\ActivityEventEnum;
-use Illuminate\Contracts\Config\Repository;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Date;
-use Qiick\Audit\Actions\ClearExpiredContextAction;
 use Qiick\Audit\Audit;
 use Qiick\Audit\Models\Activity;
 
@@ -26,8 +24,6 @@ final readonly class ClearExpiredInvitedEmailAction
 
     private const int NANOSECONDS_PER_SECOND = 1_000_000_000;
 
-    public function __construct(private Repository $config) {}
-
     /**
      * Applies the retention policy in the config, within its own budget of the size of one purge.
      *
@@ -37,7 +33,6 @@ final readonly class ClearExpiredInvitedEmailAction
     {
         $deadline = hrtime(true) + config()->integer('audit.prune.max_seconds_per_run') * self::NANOSECONDS_PER_SECOND;
         $remainingRows = config()->integer('audit.prune.max_rows_per_run');
-        $clearEmail = new ClearExpiredContextAction($this->config, [self::INVITED_EMAIL_KEY]);
         $clearedRows = 0;
         $lastId = 0;
 
@@ -51,7 +46,7 @@ final readonly class ClearExpiredInvitedEmailAction
             }
 
             // Selects the entries again under a lock, and records the change in the audit chain.
-            $clearedRows += $clearEmail->execute($this->expiredEntries(), $ids);
+            $clearedRows += Audit::clearExpiredContext($this->expiredEntries(), $ids, [self::INVITED_EMAIL_KEY]);
             $lastId = end($ids);
             $remainingRows -= count($ids);
         }

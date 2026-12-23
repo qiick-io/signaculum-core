@@ -6,13 +6,10 @@ namespace App\Actions;
 
 use App\Enums\ActivityEventEnum;
 use App\Services\ActivityRetentionService;
-use Closure;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Log;
 use Qiick\Audit\Audit;
 use Qiick\Audit\Data\RetentionPurgeResultData;
-use Qiick\Audit\Models\Activity;
-use Qiick\Audit\Services\RetentionStatementLimitService;
 use Throwable;
 
 /**
@@ -33,7 +30,7 @@ final readonly class PurgeActivityLogAction
         try {
             $this->retention->applyPolicy();
             $result = Audit::prune();
-            $invitations = $this->withStatementLimits($this->clearExpiredInvitedEmail->execute(...));
+            $invitations = Audit::withStatementLimits($this->clearExpiredInvitedEmail->execute(...));
         } catch (Throwable $purgeFailure) {
             // A query failure is normally a statement at its database timeout: the next run continues.
             $this->record(null, null, $purgeFailure instanceof QueryException);
@@ -61,7 +58,7 @@ final readonly class PurgeActivityLogAction
         ];
 
         try {
-            $this->withStatementLimits(static fn () => activity()
+            Audit::withStatementLimits(static fn () => activity()
                 ->causedByAnonymous()
                 ->useLog('default')
                 ->event(ActivityEventEnum::ActivityPurged->value)
@@ -70,24 +67,5 @@ final readonly class PurgeActivityLogAction
         } catch (Throwable $recordFailure) {
             rescue(static fn () => Log::error('The outcome of the activity log purge could not be recorded.', [...$outcome, 'exception' => $recordFailure]), report: false);
         }
-    }
-
-    /**
-     * The limits the package gives its own purge, for the statements it does not run. Without them a
-     * locked table could hold the scheduler for as long as the database allows.
-     *
-     * @template TResult
-     *
-     * @param  Closure(): TResult  $work
-     * @return TResult
-     */
-    private function withStatementLimits(Closure $work): mixed
-    {
-        /** @var array{lock_timeout_seconds: int|null, statement_timeout_seconds: int|null} $limits */
-        $limits = config()->array('audit.prune');
-        $activity = Activity::newConfiguredModel();
-
-        // No deadline: the work bounds itself.
-        return new RetentionStatementLimitService($activity->getConnection(), $activity->getTable(), INF, $limits['lock_timeout_seconds'], $limits['statement_timeout_seconds'])->run($work);
     }
 }

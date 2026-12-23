@@ -1,7 +1,11 @@
 ### Changed
 
-- **Old activity log entries of every log lose their visitor details.** The daily purge already removed the IP address, user agent and sign-in identifier from old sign-in entries. It now does so in every log, for entries that "Latest entries kept per log" keeps past the maximum age, and never before 730 days. Old invitation entries still lose the invited email. The entry itself stays, and entries under a legal hold are not touched. Settings → General says so and shows how many entries the last purge changed. `php artisan audit:prune` run by hand now removes the visitor details too and has the same time and database limits. Requires `qiick/laravel-audit` 1.0.0-rc.8.
+- **Old activity log entries of every log lose their visitor details.** The daily purge already removed the IP address, user agent and sign-in identifier from old sign-in entries. It now does so in every log, for entries that "Latest entries kept per log" keeps past the maximum age, and never before 730 days. Old invitation entries still lose the invited email. The entry itself stays, and entries under a legal hold are not touched. Settings → General says so and shows how many entries the last purge changed. `php artisan audit:prune` run by hand now removes the visitor details too and has the same time and database limits. Requires `qiick/laravel-audit` 1.0.0-rc.9.
 - `qiick/laravel-api-keys` 1.0.0-rc.6: `api-keys:check` checks the cache store that the limiter really uses.
+
+### Security
+
+- `qiick/laravel-mcp-oauth` 1.0.0-rc.8 fixes GHSA-hfwj-wjw8-8w2w: `prompt=none` returns its error to the client only when the signed-in user has an active grant for that client. Other requests get HTTP 400 `interaction_required`. No migration.
 
 ### Upgrade notes
 
