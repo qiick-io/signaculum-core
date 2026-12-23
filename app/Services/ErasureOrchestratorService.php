@@ -274,9 +274,14 @@ final class ErasureOrchestratorService
             $recipients = $step === 'outbound'
                 ? array_values(array_unique([...($stored->steps[$step]['recipients'] ?? []), ...$this->webhookRecipientsOf($subject['userPublicId'])]))
                 : null;
-            $changed = $earlierChanged + $this->runStep($erasureRequest, $step, $subject);
+            $changed = $earlierChanged + $this->runStep($stored, $step, $subject);
+            // The access step frees the email. Until its commit no other account can have it, so later
+            // activity that only names the email is someone else's. A replay keeps the first value.
+            $lastActivityId = $step === 'access'
+                ? $stored->steps[$step]['last_activity_id'] ?? (int) Activity::query()->useWritePdo()->max('id')
+                : null;
             $stored->forceFill([
-                'steps' => [...$stored->steps, $step => ['status' => 'committed', 'changed' => $changed, ...($recipients === null ? [] : ['recipients' => $recipients])]],
+                'steps' => [...$stored->steps, $step => ['status' => 'committed', 'changed' => $changed, ...($recipients === null ? [] : ['recipients' => $recipients]), ...($lastActivityId === null ? [] : ['last_activity_id' => $lastActivityId])]],
                 'claimed_until' => now()->addMinutes(self::LEASE_MINUTES),
             ])->save();
             $erasureRequest->setRawAttributes($stored->getAttributes(), true);
@@ -387,7 +392,7 @@ final class ErasureOrchestratorService
                 'userPublicId' => $userPublicId,
                 'publicIds' => $publicIds,
                 'identifiers' => [$subject['email'], ...$identifiers],
-            ]),
+            ], $erasureRequest->steps['access']['last_activity_id'] ?? throw new LogicException('The access step runs before the audit step.')),
             default => throw new LogicException('Unknown erasure step.'),
         };
     }
@@ -466,6 +471,7 @@ final class ErasureOrchestratorService
             'ldap_dn' => null,
             'is_active' => false,
             'email_verified_at' => null,
+            'email_assigned_at' => null,
             'failed_login_attempts' => 0,
             'locked_until' => null,
             'password' => Str::random(64),

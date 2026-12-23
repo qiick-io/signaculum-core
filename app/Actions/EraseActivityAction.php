@@ -7,7 +7,6 @@ namespace App\Actions;
 use App\Models\HeldActivityErasure;
 use App\Models\User;
 use App\Services\ActivityAnonymiserService;
-use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -31,14 +30,15 @@ final readonly class EraseActivityAction
      * Call it inside the transaction of the erasure step, so a replay keeps one record per case.
      *
      * @param  HeldSubject  $subject
+     * @param  int  $lastActivityId  the newest activity when the erasure freed the email, the same on every replay
      * @return int rows changed
      */
-    public function execute(string $erasureRequestId, array $subject): int
+    public function execute(string $erasureRequestId, array $subject, int $lastActivityId): int
     {
-        [$changedRows, $hasHeldRows] = $this->eraseFreeRows($subject, Date::now('UTC'));
+        [$changedRows, $hasHeldRows] = $this->eraseFreeRows($subject, $lastActivityId);
 
         if ($hasHeldRows) {
-            HeldActivityErasure::query()->updateOrCreate(['id' => $erasureRequestId], ['subject' => $subject]);
+            HeldActivityErasure::query()->updateOrCreate(['id' => $erasureRequestId], ['subject' => $subject, 'last_activity_id' => $lastActivityId]);
         }
 
         return $changedRows;
@@ -52,7 +52,7 @@ final readonly class EraseActivityAction
                 DB::transaction(function () use ($id): void {
                     $erasure = HeldActivityErasure::query()->whereKey($id)->lockForUpdate()->first();
 
-                    if ($erasure !== null && ! $this->eraseFreeRows($erasure->subject, $erasure->created_at)[1]) {
+                    if ($erasure !== null && ! $this->eraseFreeRows($erasure->subject, $erasure->last_activity_id)[1]) {
                         $erasure->delete();
                     }
                 });
@@ -65,12 +65,11 @@ final readonly class EraseActivityAction
 
     /**
      * @param  HeldSubject  $subject
-     * @param  CarbonInterface  $erasedAt  later sign-ins with the email may be those of a new account
      * @return array{int, bool} rows changed, and whether rows of the person remain under legal hold
      */
-    private function eraseFreeRows(array $subject, CarbonInterface $erasedAt): array
+    private function eraseFreeRows(array $subject, int $lastActivityId): array
     {
-        $anonymiser = $this->anonymiser->withReferencesUntil($erasedAt);
+        $anonymiser = $this->anonymiser->withReferencesUntil($lastActivityId);
         // Looked up before and after, so a hold that ends or starts in between is not forgotten.
         $hadHeldRows = $this->hasHeldRows($anonymiser, $subject);
         $changedRows = new AuditEraser($anonymiser)

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\OrganisationRoleEnum;
 use App\Models\Organisation;
 use App\Models\User;
+use App\Services\AccountExportService;
 use App\Services\SignInIdentifierService;
 use Illuminate\Http\Request;
 use Qiick\Audit\AuditContext;
@@ -54,6 +55,7 @@ test('the export lists failed sign-ins with the email, without the request behin
     config(['app.key' => $currentKey, 'app.previous_keys' => [$previousKey]]);
     $currentKeyHash = $signInIdentifiers->hash('export@example.test');
 
+    $this->travel(1)->minutes();
     $this->freezeSecond();
     AuditContext::rememberHttpRequest(Request::create('/login', 'POST', server: ['REMOTE_ADDR' => '203.0.113.5']));
     foreach ([
@@ -72,6 +74,42 @@ test('the export lists failed sign-ins with the email, without the request behin
         ->and($payload)->not->toContain($currentKeyHash)
         ->and($payload)->not->toContain($previousKeyHash)
         ->and($payload)->not->toContain('203.0.113.5');
+});
+
+test('the export leaves out failed sign-ins from before the account got and confirmed its email', function (bool $isNewAccount) {
+    $this->freezeSecond();
+    $identifierHash = app(SignInIdentifierService::class)->hash('reused@example.test');
+    $failedSignIn = fn () => activity('auth')->causedByAnonymous()->event('failed')->withProperties(['identifier_hash' => $identifierHash])->log('Failed login attempt');
+    $user = User::factory()->create(['email' => 'first@example.test']);
+
+    // Attempts on the previous owner of the address, the last one in the second it changes hands.
+    $this->travel(1)->minutes();
+    $failedSignIn();
+    $this->travel(1)->minutes();
+    $failedSignIn();
+
+    if ($isNewAccount) {
+        $user = User::factory()->create(['email' => 'reused@example.test']);
+    } else {
+        $user->update(['email' => 'reused@example.test']);
+    }
+
+    $failedSignInTimes = fn (): array => json_decode($this->actingAs($user)->get(route('profile.export'))->assertOk()->streamedContent(), true)['failed_sign_ins'];
+    expect($failedSignInTimes())->toBe([]);
+
+    $this->travel(1)->minutes();
+    $failedSignIn();
+    expect($failedSignInTimes())->toBe([now()->toIso8601String()]);
+})->with(['a new account' => true, 'an account that changed its email' => false]);
+
+test('the export lists no failed sign-ins for an email that is not confirmed', function () {
+    $user = User::factory()->create(['email' => 'unconfirmed@example.test']);
+    $user->forceFill(['email_verified_at' => null])->save();
+    $this->travel(1)->minutes();
+    activity('auth')->causedByAnonymous()->event('failed')
+        ->withProperties(['identifier_hash' => app(SignInIdentifierService::class)->hash('unconfirmed@example.test')])->log('Failed login attempt');
+
+    expect(app(AccountExportService::class)->exportFor($user, 'session')['failed_sign_ins'])->toBe([]);
 });
 
 test('guests cannot export account data', function () {

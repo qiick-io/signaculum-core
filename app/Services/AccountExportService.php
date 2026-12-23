@@ -108,23 +108,32 @@ final class AccountExportService
             'organisations' => $organisations,
             'sessions' => $sessions,
             'connected_applications' => $connectedApplications,
-            'failed_sign_ins' => $this->failedSignIns($user->email),
+            'failed_sign_ins' => $this->failedSignIns($user),
             'upstream_oidc' => $this->oidcExporter->export((string) $user->getKey(), $user->subject),
         ];
     }
 
     /**
      * When a sign-in with the person's email failed. The attempts are anonymous, so the export leaves
-     * out who made them: the IP address, the browser and the hash itself.
+     * out who made them: the IP address, the browser and the hash itself. Only attempts after the
+     * account got the email and confirmed it count, because the address can have been another
+     * person's before. One in the same second is ambiguous and left out.
      *
      * @return list<string>
      */
-    private function failedSignIns(string $email): array
+    private function failedSignIns(User $user): array
     {
+        if ($user->email_assigned_at === null || $user->email_verified_at === null) {
+            return [];
+        }
+
+        $email = $user->email;
+        $activity = Activity::newConfiguredModel();
         $identifierHashes = $this->signInIdentifiers->knownHashes($email);
-        $attempts = Activity::newConfiguredModel()->newQuery()->toBase()
+        $attempts = $activity->newQuery()->toBase()
             ->where('log_name', 'auth')
             ->where('event', ActivityEventEnum::Failed->value)
+            ->where('created_at', '>', $activity->fromDateTime($user->email_assigned_at->max($user->email_verified_at)))
             ->select(['id', 'properties', 'created_at'])
             ->lazyById();
         $times = [];

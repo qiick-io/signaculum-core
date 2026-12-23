@@ -398,6 +398,7 @@ it('ends the permissions of a user locked out for erasure within the same reques
 });
 
 it('finishes the erasure of held activity when the hold ends, without touching a new account with the same email', function (): void {
+    $this->freezeSecond();
     $user = erasableUser();
     $identifierHash = app(SignInIdentifierService::class)->hash($user->email);
     $failedSignIn = fn () => activity('auth')->causedByAnonymous()->event('failed')->withProperties(['identifier_hash' => $identifierHash])->log('Failed login attempt');
@@ -413,9 +414,9 @@ it('finishes the erasure of held activity when the hold ends, without touching a
         ->and(HeldActivityErasure::query()->sole()->id)->toBe(ErasureRequest::query()->sole()->id)
         ->and((string) DB::table('held_activity_erasures')->sole()->subject)->not->toContain('erase-me');
 
-    // The email is free again: its new owner mistypes a password.
-    $this->travel(2)->months();
+    // The email is free again: its new owner mistypes a password in the very same second.
     $laterSignIn = $failedSignIn();
+    $this->travel(2)->months();
     app(EraseActivityAction::class)->resume();
 
     expect($heldSignIn->refresh()->properties['identifier_hash'])->toBe('[erased]')
@@ -442,3 +443,48 @@ it('keeps no record of an erasure when only activity of others is under legal ho
 
     expect(HeldActivityErasure::query()->count())->toBe(0);
 });
+
+it('leaves the sign-ins of a new account with the same email alone when a committed step runs again', function (string $interruptedStep): void {
+    $this->freezeSecond();
+    $user = erasableUser();
+    $identifierHash = app(SignInIdentifierService::class)->hash($user->email);
+    $failedSignIn = fn () => activity('auth')->causedByAnonymous()->event('failed')->withProperties(['identifier_hash' => $identifierHash])->log('Failed login attempt');
+    $ownSignIn = $failedSignIn();
+    $heldSignIn = $failedSignIn();
+    DB::table('activity_log')->where('id', $heldSignIn->id)->update(['retain_until' => now('UTC')->addMonth()]);
+    $erasureRequest = DB::transaction(fn (): ErasureRequest => app(ErasureOrchestratorService::class)->begin($user));
+
+    // The step commits, but marking it `done` fails.
+    $hasFailed = false;
+    DB::connection()->beforeExecuting(function (string $query, array $bindings) use (&$hasFailed, $interruptedStep): void {
+        if (! $hasFailed && str_starts_with(strtolower($query), 'update') && str_contains($query, 'erasure_requests')
+            && array_any($bindings, static fn (mixed $binding): bool => is_string($binding) && (json_decode($binding, true)[$interruptedStep]['status'] ?? null) === 'done')) {
+            $hasFailed = true;
+
+            throw new RuntimeException('case unavailable');
+        }
+    });
+    expect(app(ErasureOrchestratorService::class)->run($erasureRequest))->toBeFalse()
+        ->and($erasureRequest->fresh()?->steps[$interruptedStep]['status'])->toBe('committed');
+
+    $successor = User::factory()->create(['email' => 'erase-me@example.test']);
+    $successorSignIn = $failedSignIn();
+    $this->travel(1)->hours();
+    $laterSignIn = $failedSignIn();
+    $this->artisan('signaculum:resume-erasures')->assertSuccessful();
+
+    expect($erasureRequest->fresh()?->status)->toBe(ErasureRequest::STATUS_COMPLETED)
+        ->and($ownSignIn->refresh()->properties['identifier_hash'])->toBe('[erased]')
+        ->and($successorSignIn->refresh()->properties['identifier_hash'])->toBe($identifierHash)
+        ->and($laterSignIn->refresh()->properties['identifier_hash'])->toBe($identifierHash)
+        ->and($successor->fresh()?->email)->toBe('erase-me@example.test')
+        ->and(HeldActivityErasure::query()->count())->toBe(1);
+
+    $this->travel(2)->months();
+    app(EraseActivityAction::class)->resume();
+
+    expect($heldSignIn->refresh()->properties['identifier_hash'])->toBe('[erased]')
+        ->and($successorSignIn->refresh()->properties['identifier_hash'])->toBe($identifierHash)
+        ->and($laterSignIn->refresh()->properties['identifier_hash'])->toBe($identifierHash)
+        ->and(HeldActivityErasure::query()->count())->toBe(0);
+})->with(['access', 'audit']);

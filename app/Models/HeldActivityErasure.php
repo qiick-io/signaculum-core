@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Carbon;
 
 /**
  * A user erasure that still has to reach activity under legal hold. The id is that of the erasure
@@ -16,7 +15,7 @@ use Illuminate\Support\Carbon;
  *
  * @property string $id
  * @property HeldSubject $subject
- * @property Carbon $created_at
+ * @property int $last_activity_id later activity that only names the email is someone else's
  */
 final class HeldActivityErasure extends Model
 {
@@ -24,11 +23,11 @@ final class HeldActivityErasure extends Model
 
     protected $keyType = 'string';
 
-    protected $fillable = ['id', 'subject'];
+    protected $fillable = ['id', 'subject', 'last_activity_id'];
 
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['subject' => 'encrypted:array'];
+        return ['subject' => 'encrypted:array', 'last_activity_id' => 'integer'];
     }
 }

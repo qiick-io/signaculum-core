@@ -14,6 +14,8 @@ return new class extends Migration
             $table->uuid('id')->primary();
             // Encrypted by the model.
             $table->longText('subject');
+            // The newest activity when the erasure freed the email for another account.
+            $table->unsignedBigInteger('last_activity_id');
             $table->datetimes();
         });
     }

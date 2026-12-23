@@ -43,8 +43,8 @@ The purge requires a cache store with shared locks. Keep `CACHE_STORE=database` 
 
 ## Legal holds and account erasure
 
-Erasing an account never changes entries under a legal hold. If the person has such entries, Signaculum keeps what it needs to find them in `held_activity_erasures`, encrypted. A daily task erases each entry after its hold ends and deletes the record when no hold is left. Keep old application keys in `APP_PREVIOUS_KEYS` until then: without the key, the task logs an error every day and the entries stay.
+Erasing an account never changes entries under a legal hold. If the person has such entries, Signaculum keeps what it needs to find them in `held_activity_erasures`, encrypted. A daily task erases each entry after its hold ends and deletes the record when no hold is left. Failed sign-ins recorded after the erasure freed the email are never touched, because they can be about a new account. Keep old application keys in `APP_PREVIOUS_KEYS` until then: without the key, the task logs an error every day and the entries stay.
 
 ## Failed sign-ins
 
-A failed sign-in stores a keyed hash of the typed email (`identifier_hash`), never the email itself. Attempts on the same account have the same hash. The key comes from `APP_KEY`: after you rotate it, keep the old key in `APP_PREVIOUS_KEYS`, so that account erasure and the personal data export still find the older entries. The export lists when a sign-in with the person's email failed, without the hash, IP address or browser.
+A failed sign-in stores a keyed hash of the typed email (`identifier_hash`), never the email itself. Attempts on the same account have the same hash. The key comes from `APP_KEY`: after you rotate it, keep the old key in `APP_PREVIOUS_KEYS`, so that account erasure and the personal data export still find the older entries. The export lists when a sign-in with the person's email failed, without the hash, IP address or browser. It covers only attempts after the account got the email and confirmed it, because the address can have belonged to someone else before.

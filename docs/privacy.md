@@ -63,7 +63,7 @@ What Signaculum does out of the box (Art. 25):
 
 ## Export and erasure
 
-- **Export:** Settings → Profile → export (`GET /settings/profile/export`, throttled) returns one JSON document with the person's account, organisations, sessions, grants, upstream OIDC records attributable to that account and the times of failed sign-ins with the person's email. Secrets (password and token hashes, keys) are left out.
+- **Export:** Settings → Profile → export (`GET /settings/profile/export`, throttled) returns one JSON document with the person's account, organisations, sessions, grants, upstream OIDC records attributable to that account and the times of failed sign-ins with the person's confirmed email, from when the account got it. Secrets (password and token hashes, keys) are left out.
 - **Erasure:** Settings → Profile → delete account. The resumable erasure (`ErasureOrchestratorService`, conformance C17) writes an `erasure_requests` case, locks the person out, then runs the API keys, outbound, product, settings, access and audit erasers; `signaculum:resume-erasures` (hourly) finishes a case a failure interrupted. What is kept afterwards and why:
     - the user row, as a soft-deleted tombstone with every personal column replaced: API keys and audit rows reference it, and the audit trail must stay intact;
     - activity log rows, with the person's values replaced by `[erased]`: security audit. Rows under a legal hold stay unchanged until the hold ends, then a daily task erases them;

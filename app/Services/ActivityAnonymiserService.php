@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Enums\ActivityEventEnum;
-use Carbon\CarbonInterface;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Date;
@@ -30,13 +29,13 @@ final readonly class ActivityAnonymiserService implements AuditAnonymiserContrac
         private ActivityAnonymiser $packageAnonymiser,
         private Repository $config,
         private SignInIdentifierService $signInIdentifiers,
-        private ?CarbonInterface $referencesUntil = null,
+        private ?int $lastReferenceId = null,
     ) {}
 
-    /** Ignores rows after this moment that only name the email, which another account can use by then. */
-    public function withReferencesUntil(CarbonInterface $moment): self
+    /** Ignores rows after this id that only name the email, which another account can use by then. */
+    public function withReferencesUntil(int $activityId): self
     {
-        return new self($this->packageAnonymiser, $this->config, $this->signInIdentifiers, $moment);
+        return new self($this->packageAnonymiser, $this->config, $this->signInIdentifiers, $activityId);
     }
 
     public function anonymise(ErasureSubjectData $subject): AnonymisationReportData
@@ -136,7 +135,7 @@ final readonly class ActivityAnonymiserService implements AuditAnonymiserContrac
                 ActivityEventEnum::OrganisationInvitationRevoked->value,
             ])
             ->whereNotNull('properties')
-            ->when($this->referencesUntil !== null, fn (Builder $query) => $query->where('created_at', '<=', $activity->fromDateTime($this->referencesUntil)))
+            ->when($this->lastReferenceId !== null, fn (Builder $query) => $query->where('id', '<=', $this->lastReferenceId))
             ->when($organisationId !== null, fn (Builder $query) => $query->where('organisation_id', $organisationId));
     }
 
