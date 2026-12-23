@@ -67,6 +67,7 @@ What Signaculum does out of the box (Art. 25):
 - **Erasure:** Settings → Profile → delete account. The resumable erasure (`ErasureOrchestratorService`, conformance C17) writes an `erasure_requests` case, locks the person out, then runs the API keys, outbound, product, settings, access and audit erasers; `signaculum:resume-erasures` (hourly) finishes a case a failure interrupted. What is kept afterwards and why:
     - the user row, as a soft-deleted tombstone with every personal column replaced: API keys and audit rows reference it, and the audit trail must stay intact;
     - activity log rows, with the person's values replaced by `[erased]`: security audit. Rows under a legal hold stay unchanged until the hold ends, then a daily task erases them;
+    - invitations the person sent: erasing the sender also removes the invited email from the activity log entries of the sender. The invitation itself can still be accepted, unless it grants the owner role, which needs a current owner as the sender;
     - their API keys, revoked and anonymised: audit links.
 - **Telling recipients (Art. 19):** subscribed webhook endpoints receive `user.deleted` (the subject only) when the erasure completes. The completion entry in the activity log (`erasure_completed`) lists `webhook_recipient_endpoint_ids`, the endpoints that were sent data about the person and are still known (delivery rows are pruned after 90 days), so the operator can tell them. Relying parties hold their own copies of the claims; the operator tells them.
 
