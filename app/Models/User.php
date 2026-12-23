@@ -259,6 +259,11 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
                 // Login stamps only; never an "updated" activity row or audit noise.
                 'last_login_at',
                 'last_login_ip',
+                // Sign-in counters: `failed`, `locked` and `unlocked` entries tell the same.
+                'failed_login_attempts',
+                'locked_until',
+                // Alone it is one of the stamps above; next to another change it says nothing new.
+                'updated_at',
             ]);
     }
 
