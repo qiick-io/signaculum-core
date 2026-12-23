@@ -36,8 +36,8 @@ The upgrade never trusts a configuration cache left by an earlier build: it clea
 If your tree is a git clone of your own remote and you want to pull official release files:
 
 ```bash
-php artisan signaculum:upgrade --sync-upstream=v1.0.0-beta.1 --dry-run
-php artisan signaculum:upgrade --sync-upstream=v1.0.0-beta.1 --yes
+php artisan signaculum:upgrade --sync-upstream=vX.Y.Z --dry-run
+php artisan signaculum:upgrade --sync-upstream=vX.Y.Z --yes
 ```
 
 `--sync-upstream` may overwrite local files. Use `--dry-run` first. A dirty working tree needs `--force`.

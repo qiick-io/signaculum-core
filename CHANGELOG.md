@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The README no longer copies the working version. Install docs use Node 24, `qiick/laravel-oidc:^1.0@rc`, and say Packagist does not publish `qiick/signaculum-core` yet. Upgrade examples use `vX.Y.Z`.
+
 ### Security
 
 - Failed sign-ins store a keyed hash of the typed email in the activity log instead of the email. Account erasure still scrubs older entries with the typed email. The personal data export lists when those sign-ins failed.
