@@ -23,7 +23,7 @@ jobs:
     uses: qiick-io/app-ui/.github/workflows/pr-title.yml@0d9d5b5415c9eb764ff827590f10bdeba12fdbcb # app-ui develop after #352
 
   app-ui-drift:
-    uses: qiick-io/app-ui/.github/workflows/drift-check.yml@0d9d5b5415c9eb764ff827590f10bdeba12fdbcb # app-ui develop after #352
+    uses: qiick-io/app-ui/.github/workflows/drift-check.yml@94a9bb9d3948f8f07d472854e0a58002745d18cd # app-ui develop after #503
     with:
       standards: true
 
