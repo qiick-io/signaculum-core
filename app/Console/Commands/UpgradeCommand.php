@@ -76,7 +76,7 @@ final class UpgradeCommand extends Command
         }
 
         // api-keys:check only warns about a store that counts per process.
-        if ($this->laravel->isProduction() && ! $this->hasSharedApiKeyQuotaStore()) {
+        if ($this->laravel->isProduction() && ! $this->isSharedCacheStore(config('api-keys.cache_store') ?? config('cache.default') ?? 'null')) {
             $this->components->error('The API key quotas use a cache store that is not shared between processes, so they do not hold. Unset API_KEYS_CACHE_STORE to use CACHE_STORE, and set the store that applies to database or redis.');
 
             return self::FAILURE;
@@ -163,13 +163,27 @@ final class UpgradeCommand extends Command
         return ['force', 'no-migrate'];
     }
 
-    /** A failover store counts per process too once it falls back to one of these. */
-    private function hasSharedApiKeyQuotaStore(): bool
+    /**
+     * Whether the store, and every store a failover can fall back to at any depth, keeps one count
+     * for all processes.
+     *
+     * @param  list<string>  $parentStores  the failover stores that lead here; a cycle has no usable store
+     */
+    private function isSharedCacheStore(string $storeName, array $parentStores = []): bool
     {
-        $storeName = config('api-keys.cache_store') ?? config()->string('cache.default');
-        $storeNames = [$storeName, ...config()->array("cache.stores.{$storeName}.stores", [])];
+        // Laravel provides the store named null without an entry in cache.stores.
+        $driver = $storeName === 'null' ? 'null' : config("cache.stores.{$storeName}.driver");
 
-        return array_all($storeNames, static fn (string $name): bool => ! in_array(config("cache.stores.{$name}.driver"), ['array', 'null'], true));
+        if ($driver !== 'failover') {
+            return ! in_array($driver, ['array', 'null'], true);
+        }
+
+        $parentStores[] = $storeName;
+
+        return array_all(
+            config()->array("cache.stores.{$storeName}.stores"),
+            fn (string $memberStore): bool => ! in_array($memberStore, $parentStores, true) && $this->isSharedCacheStore($memberStore, $parentStores),
+        );
     }
 
     private function runVersionSteps(): int
