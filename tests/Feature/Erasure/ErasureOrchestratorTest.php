@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Actions\AddOrganisationMemberAction;
 use App\Actions\DeleteUserAction;
+use App\Actions\EraseActivityAction;
 use App\Actions\ReactivateUserAction;
 use App\Actions\UpdateUserAction;
 use App\Enums\ActivityEventEnum;
@@ -11,6 +12,7 @@ use App\Enums\OrganisationRoleEnum;
 use App\Enums\WebhookEventEnum;
 use App\Models\ApiKey;
 use App\Models\ErasureRequest;
+use App\Models\HeldActivityErasure;
 use App\Models\Organisation;
 use App\Models\OrganisationMembership;
 use App\Models\User;
@@ -393,4 +395,50 @@ it('ends the permissions of a user locked out for erasure within the same reques
     DB::transaction(fn () => app(ErasureOrchestratorService::class)->begin($user));
 
     expect($resolver->isSuperAdmin($user))->toBeFalse();
+});
+
+it('finishes the erasure of held activity when the hold ends, without touching a new account with the same email', function (): void {
+    $user = erasableUser();
+    $identifierHash = app(SignInIdentifierService::class)->hash($user->email);
+    $failedSignIn = fn () => activity('auth')->causedByAnonymous()->event('failed')->withProperties(['identifier_hash' => $identifierHash])->log('Failed login attempt');
+    $heldSignIn = $failedSignIn();
+    $heldChange = activity('default')->causedBy($user)->event('held')->withProperties(['email' => $user->email])->log('held');
+    DB::table('activity_log')->where('id', $heldSignIn->id)->update(['retain_until' => now('UTC')->addMonth()]);
+    DB::table('activity_log')->where('id', $heldChange->id)->update(['retain_until' => now('UTC')->addYear()]);
+
+    app(DeleteUserAction::class)->execute($user);
+
+    expect(ErasureRequest::query()->sole()->status)->toBe(ErasureRequest::STATUS_COMPLETED)
+        ->and($heldSignIn->refresh()->properties['identifier_hash'])->toBe($identifierHash)
+        ->and(HeldActivityErasure::query()->sole()->id)->toBe(ErasureRequest::query()->sole()->id)
+        ->and((string) DB::table('held_activity_erasures')->sole()->subject)->not->toContain('erase-me');
+
+    // The email is free again: its new owner mistypes a password.
+    $this->travel(2)->months();
+    $laterSignIn = $failedSignIn();
+    app(EraseActivityAction::class)->resume();
+
+    expect($heldSignIn->refresh()->properties['identifier_hash'])->toBe('[erased]')
+        ->and($heldChange->refresh()->properties['email'])->toBe('erase-me@example.test')
+        ->and($laterSignIn->refresh()->properties['identifier_hash'])->toBe($identifierHash)
+        ->and(HeldActivityErasure::query()->count())->toBe(1);
+
+    $this->travel(1)->year();
+    app(EraseActivityAction::class)->resume();
+
+    expect($heldChange->refresh()->properties['email'])->toBe('[erased]')
+        ->and($laterSignIn->refresh()->properties['identifier_hash'])->toBe($identifierHash)
+        ->and(HeldActivityErasure::query()->count())->toBe(0);
+    $this->artisan('audit:seal')->assertSuccessful();
+    $this->artisan('audit:verify')->assertSuccessful();
+});
+
+it('keeps no record of an erasure when only activity of others is under legal hold', function (): void {
+    $user = erasableUser();
+    $other = activity('default')->causedBy(User::factory()->create())->event('held')->log('held');
+    DB::table('activity_log')->where('id', $other->id)->update(['retain_until' => now('UTC')->addYear()]);
+
+    app(DeleteUserAction::class)->execute($user);
+
+    expect(HeldActivityErasure::query()->count())->toBe(0);
 });

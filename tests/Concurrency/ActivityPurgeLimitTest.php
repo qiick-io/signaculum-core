@@ -6,6 +6,7 @@ use App\Actions\PurgeActivityLogAction;
 use App\Exceptions\ActivityPurgeStoppedException;
 use App\Services\ActivityRetentionService;
 use App\Services\SettingsRepositoryService;
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -154,6 +155,38 @@ it('leaves no limit active when only some of them could be set', function (): vo
         ->and($limitsAtRelease)->toBe([$originalLimits])
         ->and(sessionLimits())->toBe($originalLimits)
         ->and(isPurgeLockHeld())->toBeFalse();
+});
+
+it('drops the connection when its limits cannot be restored, even if that cannot be reported', function (): void {
+    purgeableActivity('default', 400);
+    $originalLimits = sessionLimits();
+    $pdo = DB::getPdo();
+    $this->mock(ExceptionHandler::class)->shouldReceive('report')->andThrow(new RuntimeException('application log unavailable'));
+    $changedSettings = [];
+    $hasFailed = false;
+    DB::connection()->beforeExecuting(function (string $query) use (&$changedSettings, &$hasFailed): void {
+        if ($hasFailed || preg_match('/^set session (\w+)/', $query, $match) !== 1) {
+            return;
+        }
+
+        // Each limit is set once; the first one set again is being restored.
+        if (in_array($match[1], $changedSettings, true)) {
+            $hasFailed = true;
+
+            throw new RuntimeException('restore refused');
+        }
+
+        $changedSettings[] = $match[1];
+    });
+
+    app(PurgeActivityLogAction::class)->execute();
+    DB::select('select 1');
+
+    expect($hasFailed)->toBeTrue()
+        ->and(DB::getPdo())->not->toBe($pdo)
+        ->and(sessionLimits())->toBe($originalLimits)
+        ->and(isPurgeLockHeld())->toBeFalse()
+        ->and(DB::table('activity_log')->where('description', 'default-400')->exists())->toBeFalse();
 });
 
 it('starts no second delete of a batch past the time limit', function (): void {

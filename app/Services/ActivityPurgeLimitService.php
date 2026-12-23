@@ -157,9 +157,10 @@ final readonly class ActivityPurgeLimitService
         try {
             $this->setSession($connection, $originalSettings);
         } catch (Throwable $failure) {
-            // A session that keeps the short limits must not serve other work.
-            report($failure);
+            // A session that keeps the short limits must not serve other work. Disconnect first:
+            // reporting can fail too, and must not hide why the purge failed.
             $connection->disconnect();
+            rescue(static fn () => report($failure), report: false);
         }
     }
 

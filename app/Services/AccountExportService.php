@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\ActivityEventEnum;
 use App\Models\OrganisationMembership;
 use App\Models\User;
 use App\Services\Access\OrganisationPerimeterService;
 use Illuminate\Support\Facades\Date;
+use Qiick\Audit\Models\Activity;
 use Qiick\Oidc\Export\OidcExporter;
 
 /**
@@ -24,6 +26,7 @@ final class AccountExportService
         private readonly ConnectedApplicationService $connectedApplicationService,
         private readonly OrganisationPerimeterService $perimeter,
         private readonly OidcExporter $oidcExporter,
+        private readonly SignInIdentifierService $signInIdentifiers,
     ) {}
 
     /**
@@ -33,6 +36,7 @@ final class AccountExportService
      *     organisations: list<array{id: string, name: string, slug: string, roles: list<string>}>,
      *     sessions: list<array{public_id: string, ip_address: string|null, browser: string, platform: string, is_current_device: bool, last_active_at: string}>,
      *     connected_applications: list<array{client_id: string, name: string, scopes: list<string>, first_authorized_at: string, last_authorized_at: string}>,
+     *     failed_sign_ins: list<string>,
      *     upstream_oidc: array{user_identities: ExportStore, oidc_logout_revocations: ExportStore}
      * }
      */
@@ -104,7 +108,38 @@ final class AccountExportService
             'organisations' => $organisations,
             'sessions' => $sessions,
             'connected_applications' => $connectedApplications,
+            'failed_sign_ins' => $this->failedSignIns($user->email),
             'upstream_oidc' => $this->oidcExporter->export((string) $user->getKey(), $user->subject),
         ];
+    }
+
+    /**
+     * When a sign-in with the person's email failed. The attempts are anonymous, so the export leaves
+     * out who made them: the IP address, the browser and the hash itself.
+     *
+     * @return list<string>
+     */
+    private function failedSignIns(string $email): array
+    {
+        $identifierHashes = $this->signInIdentifiers->knownHashes($email);
+        $attempts = Activity::newConfiguredModel()->newQuery()->toBase()
+            ->where('log_name', 'auth')
+            ->where('event', ActivityEventEnum::Failed->value)
+            ->select(['id', 'properties', 'created_at'])
+            ->lazyById();
+        $times = [];
+
+        foreach ($attempts as $attempt) {
+            $properties = json_decode((string) $attempt->properties, true);
+            // Entries from before the typed value was hashed still hold it.
+            $typedIdentifier = $properties['identifier'] ?? null;
+
+            if (in_array($properties['identifier_hash'] ?? null, $identifierHashes, true)
+                || (is_string($typedIdentifier) && mb_strtolower($typedIdentifier) === mb_strtolower($email))) {
+                $times[] = Date::parse($attempt->created_at, 'UTC')->toIso8601String();
+            }
+        }
+
+        return $times;
     }
 }

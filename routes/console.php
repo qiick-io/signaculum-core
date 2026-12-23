@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Actions\EraseActivityAction;
 use App\Actions\PurgeActivityLogAction;
 use App\Jobs\SyncLdapUsersJob;
 use App\Models\EmailLoginCode;
@@ -55,4 +56,7 @@ Schedule::command('outbound:work-deliveries')->everyMinute()->withoutOverlapping
 
 // Resumable user erasure (#220): retries cases a failed step or a crashed worker left open.
 Schedule::command('signaculum:resume-erasures')->hourly()->withoutOverlapping()->onOneServer();
+// Finishes those erasures in activity that was under legal hold, once the hold has ended.
+Schedule::call(fn () => app(EraseActivityAction::class)->resume())
+    ->name('activity:resume-held-erasures')->daily()->withoutOverlapping()->onOneServer();
 Schedule::call(fn () => InstanceHealthService::recordSchedulerHeartbeat())->everyMinute()->name('instance-health:scheduler-heartbeat');

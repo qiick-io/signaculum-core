@@ -26,6 +26,7 @@ For the cookies, browser-storage keys and third-party origins the browser contac
 | `webhook_deliveries.payload`, `subject_public_id`                                       | event bodies (subject, email, name)                                                               | outbound webhooks                                        | bodies 30 days, delivery rows 90 days (`outbound:prune-deliveries`, daily); bodies cleared when the person is erased                                                                                  |
 | `notifications`                                                                         | notices to the person                                                                             | in-app and mail notices                                  | the account is erased                                                                                                                                                                                 |
 | `erasure_requests.subject`                                                              | encrypted snapshot of the person's ids and identifiers                                            | resumable erasure                                        | the erasure completes (the snapshot is then dropped)                                                                                                                                                  |
+| `held_activity_erasures.subject`                                                        | encrypted ids and identifiers of an erased person                                                 | finishing the erasure of activity under legal hold       | the person's last legal hold ends (daily task)                                                                                                                                                        |
 
 ## Processors and outbound destinations
 
@@ -62,10 +63,10 @@ What Signaculum does out of the box (Art. 25):
 
 ## Export and erasure
 
-- **Export:** Settings → Profile → export (`GET /settings/profile/export`, throttled) returns one JSON document with the person's account, organisations, sessions, grants and upstream OIDC records attributable to that account. Secrets (password and token hashes, keys) are left out.
+- **Export:** Settings → Profile → export (`GET /settings/profile/export`, throttled) returns one JSON document with the person's account, organisations, sessions, grants, upstream OIDC records attributable to that account and the times of failed sign-ins with the person's email. Secrets (password and token hashes, keys) are left out.
 - **Erasure:** Settings → Profile → delete account. The resumable erasure (`ErasureOrchestratorService`, conformance C17) writes an `erasure_requests` case, locks the person out, then runs the API keys, outbound, product, settings, access and audit erasers; `signaculum:resume-erasures` (hourly) finishes a case a failure interrupted. What is kept afterwards and why:
     - the user row, as a soft-deleted tombstone with every personal column replaced: API keys and audit rows reference it, and the audit trail must stay intact;
-    - activity log rows, with the person's values replaced by `[erased]`: security audit;
+    - activity log rows, with the person's values replaced by `[erased]`: security audit. Rows under a legal hold stay unchanged until the hold ends, then a daily task erases them;
     - their API keys, revoked and anonymised: audit links.
 - **Telling recipients (Art. 19):** subscribed webhook endpoints receive `user.deleted` (the subject only) when the erasure completes. The completion entry in the activity log (`erasure_completed`) lists `webhook_recipient_endpoint_ids`, the endpoints that were sent data about the person and are still known (delivery rows are pruned after 90 days), so the operator can tell them. Relying parties hold their own copies of the claims; the operator tells them.
 

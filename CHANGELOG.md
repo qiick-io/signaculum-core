@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
-- Failed sign-ins store a keyed hash of the typed email in the activity log instead of the email. Account erasure matches both forms.
+- Failed sign-ins store a keyed hash of the typed email in the activity log instead of the email. Account erasure matches both forms, and the personal data export lists when those sign-ins failed.
+- Account erasure now also reaches activity under a legal hold, once the hold has ended.
 - Staff impersonation is read-only. Credential management, sensitive exports and OAuth authorization require a regular session.
 - Organisation administrators cannot grant ownership, modify owner memberships or delete their organisation. Confirmed instance super-admins can recover ownership, and scoped installation keys retain owner appointment access.
 - Package release candidates of 22 December fix GHSA-qj3x-j89x-fcwg, GHSA-72jm-hh6w-4m54, GHSA-8x9w-22g5-6xwx and GHSA-m87h-48h8-j552. `league/commonmark` 2.11.1 fixes GHSA-3jp3-hwvj-8g9p.
@@ -42,7 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Activity log retention settings.** Settings → General sets the newest entries kept per log, the maximum age and an optional maximum number of entries. It also shows the fixed security and legal limits, the last purge and whether the purge can run. Requires `qiick/laravel-audit` 1.0.0-rc.7. No migration. The purge requires `CACHE_STORE=database` or `redis` and by default keeps the newest 10,000 entries of each log; see [Activity log retention settings](docs/upgrade.md#activity-log-retention-settings).
+- **Activity log retention settings.** Settings → General sets the newest entries kept per log, the maximum age and an optional maximum number of entries. It also shows the fixed security and legal limits, the last purge and whether the purge can run. Requires `qiick/laravel-audit` 1.0.0-rc.7. The purge requires `CACHE_STORE=database` or `redis` and by default keeps the newest 10,000 entries of each log; see [Activity log retention settings](docs/upgrade.md#activity-log-retention-settings).
 - Home: admin-only **instance health** card (#457). Current queue, scheduler, database, cache, disk, version and build. Only a super-admin receives the snapshot. A failed-jobs count that hits the cap shows as `999+`.
 
 - **Laravel Boost fleet standard** (Team Leader item, 2026-12-16). `laravel/boost` `^2.10` in `require-dev` with shared `boost.json` (`guidelines: false`, `mcp: true`), skills under `.github/skills`, and `docs/agents/laravel-boost.md` linked from `AGENTS.md`. Production installs stay `--no-dev`.

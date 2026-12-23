@@ -19,7 +19,7 @@ No setting shortens these limits:
 - every entry is kept for 365 days;
 - entries in the `auth`, `security`, `access` and `api-keys` logs are kept for 730 days;
 - entries under a legal hold (`activity_log.retain_until` in the future) are kept until it ends;
-- records of user erasures are kept forever.
+- the proof that the audit package adds for each user erasure (`is_erasure_record`) is kept forever, because `audit:verify` needs it. The separate `erasure_completed` entry of the case follows the settings above.
 
 The log can therefore stay above the maximum number of entries. The settings page says so after such a purge.
 
@@ -41,6 +41,10 @@ The scheduled run also stops when it waits 5 seconds for a lock or when a query 
 
 The purge requires a cache store with shared locks. Keep `CACHE_STORE=database` (the default) or use `redis`, with the same backend and `CACHE_PREFIX` on every server. With `array`, `null` or a `failover` store that contains one of them, the purge does not run, the settings page shows **Not ready** and `audit:check` stops `signaculum:upgrade`.
 
+## Legal holds and account erasure
+
+Erasing an account never changes entries under a legal hold. If the person has such entries, Signaculum keeps what it needs to find them in `held_activity_erasures`, encrypted. A daily task erases each entry after its hold ends and deletes the record when no hold is left. Keep old application keys in `APP_PREVIOUS_KEYS` until then: without the key, the task logs an error every day and the entries stay.
+
 ## Failed sign-ins
 
-A failed sign-in stores a keyed hash of the typed email (`identifier_hash`), never the email itself. Attempts on the same account have the same hash. The key comes from `APP_KEY`: after you rotate it, keep the old key in `APP_PREVIOUS_KEYS`, so that account erasure still finds the older entries.
+A failed sign-in stores a keyed hash of the typed email (`identifier_hash`), never the email itself. Attempts on the same account have the same hash. The key comes from `APP_KEY`: after you rotate it, keep the old key in `APP_PREVIOUS_KEYS`, so that account erasure and the personal data export still find the older entries. The export lists when a sign-in with the person's email failed, without the hash, IP address or browser.

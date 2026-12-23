@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Actions\EraseActivityAction;
 use App\Enums\ActivityEventEnum;
 use App\Enums\PrincipalTypeEnum;
 use App\Enums\WebhookEventEnum;
@@ -22,7 +23,6 @@ use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\EffectivePermissionResolver;
 use Qiick\Access\Erasure\AccessEraser;
 use Qiick\ApiKeys\Erasure\ApiKeysEraser;
-use Qiick\Audit\Erasure\AuditEraser;
 use Qiick\Audit\Models\Activity;
 use Qiick\Oidc\Erasure\OidcEraser;
 use Qiick\Outbound\Erasure\OutboundEraser;
@@ -47,7 +47,8 @@ use Throwable;
  * 3. product: passkeys, tokens, codes, sessions, invitations, notifications and upstream OIDC data are erased;
  * 4. settings: SettingsEraser clears the user and last-writer references;
  * 5. access: AccessEraser tombstones principals and removes grants, then the user is tombstoned;
- * 6. audit: AuditEraser anonymises the person while preserving the audit chain and legal holds.
+ * 6. audit: EraseActivityAction anonymises the person while preserving the audit chain. Rows under
+ *    legal hold are finished after their hold ends, from their own encrypted record.
  * The close transaction records the erasure and queues the subject-only deletion event.
  *
  * Deviation from the standard's step 5, as in Excubia: the user row is kept as an anonymised
@@ -78,7 +79,7 @@ final class ErasureOrchestratorService
         private readonly OidcEraser $oidcEraser,
         private readonly AccessEraser $accessEraser,
         private readonly SettingsEraser $settingsEraser,
-        private readonly AuditEraser $auditEraser,
+        private readonly EraseActivityAction $eraseActivityAction,
         private readonly WebhookDispatcherService $webhookDispatcher,
     ) {}
 
@@ -273,7 +274,7 @@ final class ErasureOrchestratorService
             $recipients = $step === 'outbound'
                 ? array_values(array_unique([...($stored->steps[$step]['recipients'] ?? []), ...$this->webhookRecipientsOf($subject['userPublicId'])]))
                 : null;
-            $changed = $earlierChanged + $this->runStep($step, $subject);
+            $changed = $earlierChanged + $this->runStep($erasureRequest, $step, $subject);
             $stored->forceFill([
                 'steps' => [...$stored->steps, $step => ['status' => 'committed', 'changed' => $changed, ...($recipients === null ? [] : ['recipients' => $recipients])]],
                 'claimed_until' => now()->addMinutes(self::LEASE_MINUTES),
@@ -369,7 +370,7 @@ final class ErasureOrchestratorService
      * @param  ErasureSubject  $subject
      * @return int rows changed
      */
-    private function runStep(string $step, array $subject): int
+    private function runStep(ErasureRequest $erasureRequest, string $step, array $subject): int
     {
         ['userId' => $userId, 'userPublicId' => $userPublicId, 'publicIds' => $publicIds, 'identifiers' => $identifiers] = $subject;
 
@@ -381,7 +382,12 @@ final class ErasureOrchestratorService
             'settings' => $this->settingsEraser->erase($userId, $userPublicId, SettingsEraser::ANONYMISE, $publicIds, $identifiers)->changed(),
             'access' => $this->accessEraser->erase($userId, $userPublicId, AccessEraser::ANONYMISE, $publicIds, $identifiers)->changed()
                 + $this->tombstoneUser($userId, $userPublicId),
-            'audit' => $this->auditEraser->erase($userId, $userPublicId, AuditEraser::ANONYMISE, $publicIds, [$subject['email'], ...$identifiers])->changed(),
+            'audit' => $this->eraseActivityAction->execute($erasureRequest->id, [
+                'userId' => $userId,
+                'userPublicId' => $userPublicId,
+                'publicIds' => $publicIds,
+                'identifiers' => [$subject['email'], ...$identifiers],
+            ]),
             default => throw new LogicException('Unknown erasure step.'),
         };
     }

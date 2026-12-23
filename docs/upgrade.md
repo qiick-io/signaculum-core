@@ -62,7 +62,7 @@ Every released version lists **Upgrade notes** under its heading in [CHANGELOG.m
 
 ### Activity log retention settings
 
-There is no migration. With the default `CACHE_STORE=database` there is no manual step.
+One migration adds the `held_activity_erasures` table; `signaculum:upgrade` runs it. With the default `CACHE_STORE=database` there is no manual step.
 
 - **Cache store.** The purge now requires a cache store with shared locks: `database` or `redis`, with the same backend and `CACHE_PREFIX` on every server. With `array`, `null` or a `failover` store that contains one of them, `audit:check` fails and stops `signaculum:upgrade`.
 - **More entries are kept.** The saved maximum age stays. The purge now also keeps the newest 10,000 entries of each log past that age. To delete by age only, as before, set **Latest entries kept per log** to 0 in **Settings → General**.
@@ -70,6 +70,7 @@ There is no migration. With the default `CACHE_STORE=database` there is no manua
 - **Bounded runs.** One run deletes at most 20,000 entries, and a scheduled run stops when it is blocked or takes too long. A larger backlog takes several days, or several runs of `php artisan audit:prune`.
 - **External cron.** Replace `activitylog:clean --days=… --force` with `audit:prune`. Both now apply the saved settings.
 - **Failed sign-ins** store a keyed hash instead of the typed email. Search exports for `identifier_hash`. Older entries keep the typed email until they are purged or the account is erased.
+- **Legal holds.** When a hold ends, a daily task now erases the entries of accounts deleted from this version on. Accounts deleted earlier are not covered: their held entries stay until the purge.
 - **Rollback.** Deploy the previous version. It ignores the new settings and deletes by age only. It cannot match the hashed sign-ins, so do not delete accounts while it runs.
 
 See [Activity log](./activity-log.md).

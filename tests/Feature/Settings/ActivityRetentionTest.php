@@ -14,6 +14,7 @@ use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\WithConsoleEvents;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Inertia\Testing\AssertableInertia as Assert;
 use Qiick\Audit\Audit;
 use Qiick\Audit\Models\Activity;
@@ -136,6 +137,14 @@ it('starts no delete once the search for entries has used the time limit', funct
         ->and(Activity::query()->where('description', 'default-400')->exists())->toBeTrue()
         ->and(app(ActivityRetentionService::class)->lastPurge())->toMatchArray(['isSuccessful' => false, 'hasRemainingWork' => true])
         ->and(DB::table('cache_locks')->where('key', 'like', '%retention-purge%')->exists())->toBeFalse();
+});
+
+it('throws the failure of the purge when neither its outcome nor that failure can be written', function (): void {
+    config(['cache.default' => 'array']);
+    Activity::creating(fn () => throw new RuntimeException('activity log unavailable'));
+    Log::shouldReceive('error')->once()->andThrow(new RuntimeException('application log unavailable'));
+
+    expect(fn () => app(PurgeActivityLogAction::class)->execute())->toThrow(InvalidArgumentException::class, 'array cache store');
 });
 
 it('treats only a database timeout as a stopped purge', function (string $sqlState, int $driverCode, string $expected): void {

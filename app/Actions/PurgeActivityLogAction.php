@@ -8,6 +8,7 @@ use App\Enums\ActivityEventEnum;
 use App\Exceptions\ActivityPurgeStoppedException;
 use App\Services\ActivityPurgeLimitService;
 use App\Services\ActivityRetentionService;
+use Illuminate\Support\Facades\Log;
 use Qiick\Audit\Audit;
 use Qiick\Audit\Data\RetentionPurgeResultData;
 use Throwable;
@@ -30,8 +31,7 @@ final readonly class PurgeActivityLogAction
             $this->retention->applyPolicy();
             $result = $this->limits->run(static fn (): RetentionPurgeResultData => Audit::prune());
         } catch (Throwable $purgeFailure) {
-            // A blocked or broken database fails here too; it must not hide why the purge failed.
-            rescue(fn () => $this->record(null, $purgeFailure instanceof ActivityPurgeStoppedException));
+            $this->record(null, $purgeFailure instanceof ActivityPurgeStoppedException);
 
             throw $purgeFailure;
         }
@@ -39,20 +39,29 @@ final readonly class PurgeActivityLogAction
         $this->record($result, $result->hasRemainingWork);
     }
 
+    /**
+     * Has its own short lock wait, because what blocked the purge can block this entry too. A failure
+     * goes to the application log and, even if that fails too, never replaces the error of the purge.
+     */
     private function record(?RetentionPurgeResultData $result, bool $hasRemainingWork): void
     {
-        // Its own short lock wait: the purge may have failed because the table is locked.
-        $this->limits->run(static fn () => activity()
-            ->causedByAnonymous()
-            ->useLog('default')
-            ->event(ActivityEventEnum::ActivityPurged->value)
-            ->withProperties([
-                'is_successful' => $result !== null,
-                'deleted_rows' => $result === null ? null : $result->generalRows + $result->securityRows,
-                // Until the work is complete, an excess may still be deletable.
-                'is_over_limit' => $result !== null && ! $hasRemainingWork && $result->unmetCaps !== [],
-                'has_remaining_work' => $hasRemainingWork,
-            ])
-            ->log('Activity log purged'));
+        $outcome = [
+            'is_successful' => $result !== null,
+            'deleted_rows' => $result === null ? null : $result->generalRows + $result->securityRows,
+            // Until the work is complete, an excess may still be deletable.
+            'is_over_limit' => $result !== null && ! $hasRemainingWork && $result->unmetCaps !== [],
+            'has_remaining_work' => $hasRemainingWork,
+        ];
+
+        try {
+            $this->limits->run(static fn () => activity()
+                ->causedByAnonymous()
+                ->useLog('default')
+                ->event(ActivityEventEnum::ActivityPurged->value)
+                ->withProperties($outcome)
+                ->log('Activity log purged'));
+        } catch (Throwable $recordFailure) {
+            rescue(static fn () => Log::error('The outcome of the activity log purge could not be recorded.', [...$outcome, 'exception' => $recordFailure]), report: false);
+        }
     }
 }
