@@ -50,6 +50,9 @@ return new class extends Migration
             $table->string('ldap_dn')->nullable();
             $table->string('username')->nullable()->unique();
             $table->dateTime('email_verified_at')->nullable();
+            // When the account got its current email: failed sign-ins name an email and no account, so the
+            // personal data export leaves out attempts from when the address was someone else's.
+            $table->dateTime('email_assigned_at')->nullable();
             $table->boolean('is_active')->default(true);
             // Brute-force lockout: failed password logins and the moment the account unlocks.
             $table->unsignedInteger('failed_login_attempts')->default(0);
