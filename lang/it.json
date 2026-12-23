@@ -1,4 +1,5 @@
 {
+    "The list of redirect URIs is too long.": "L’elenco degli URI di reindirizzamento è troppo lungo.",
     "auth.organisation_mfa_step_up": "La tua organizzazione richiede l’autenticazione a più fattori. I codici di accesso via email non soddisfano questo requisito. Accedi con la password e l’app di autenticazione, oppure usa una passkey con verifica dell’utente.",
     "This account is managed by the identity directory. Ask a directory administrator to disable or remove it.": "Questo account è gestito dalla directory delle identità. Chiedi a un amministratore della directory di disabilitarlo o rimuoverlo.",
     "api_errors.bad_request": "Richiesta non valida.",
@@ -43,6 +44,5 @@
     "view application details": "visualizzare i dettagli delle applicazioni",
     "create applications": "creare applicazioni",
     "rotate application secrets": "ruotare i segreti delle applicazioni",
-    "manage API keys, change installation settings or impersonate users": "gestire chiavi API, modificare le impostazioni dell’installazione o impersonare utenti",
-    "The list of redirect URIs is too long.": "L’elenco degli URI di reindirizzamento è troppo lungo."
+    "manage API keys, change installation settings or impersonate users": "gestire chiavi API, modificare le impostazioni dell’installazione o impersonare utenti"
 }

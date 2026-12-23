@@ -1,4 +1,5 @@
 {
+    "The list of redirect URIs is too long.": "Die Liste der Redirect-URIs ist zu lang.",
     "auth.organisation_mfa_step_up": "Ihre Organisation verlangt eine Mehr-Faktor-Authentifizierung. E-Mail-Anmeldecodes zählen dafür nicht. Melden Sie sich mit Ihrem Passwort und Ihrer Authenticator-App an oder verwenden Sie einen Passkey mit Benutzerverifizierung.",
     "This account is managed by the identity directory. Ask a directory administrator to disable or remove it.": "Dieses Konto wird vom Identitätsverzeichnis verwaltet. Bitten Sie einen Verzeichnisadministrator, es zu deaktivieren oder zu entfernen.",
     "api_errors.bad_request": "Ungültige Anfrage.",
@@ -43,6 +44,5 @@
     "view application details": "Anwendungsdetails ansehen",
     "create applications": "Anwendungen erstellen",
     "rotate application secrets": "Anwendungsgeheimnisse rotieren",
-    "manage API keys, change installation settings or impersonate users": "API-Schlüssel verwalten, Installationseinstellungen ändern oder sich als Benutzer ausgeben",
-    "The list of redirect URIs is too long.": "Die Liste der Redirect-URIs ist zu lang."
+    "manage API keys, change installation settings or impersonate users": "API-Schlüssel verwalten, Installationseinstellungen ändern oder sich als Benutzer ausgeben"
 }

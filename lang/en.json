@@ -1,4 +1,5 @@
 {
+    "The list of redirect URIs is too long.": "The list of redirect URIs is too long.",
     "auth.organisation_mfa_step_up": "Your organisation requires multi-factor authentication. Email sign-in codes do not count toward this requirement. Sign in with your password and authenticator, or use a passkey with user verification.",
     "This account is managed by the identity directory. Ask a directory administrator to disable or remove it.": "This account is managed by the identity directory. Ask a directory administrator to disable or remove it.",
     "api_errors.bad_request": "Bad request.",
@@ -25,6 +26,5 @@
     "Every group member must belong to this organisation.": "Every group member must belong to this organisation.",
     "Select an organisation you manage.": "Select an organisation you manage.",
     "Select roles available to this group.": "Select roles available to this group.",
-    "A group with this name already exists in the organisation.": "A group with this name already exists in the organisation.",
-    "The list of redirect URIs is too long.": "The list of redirect URIs is too long."
+    "A group with this name already exists in the organisation.": "A group with this name already exists in the organisation."
 }
