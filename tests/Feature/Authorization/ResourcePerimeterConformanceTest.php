@@ -328,6 +328,40 @@ it('passes the credential ceiling probe against the real Admin REST perimeter', 
         ->assertJsonPath('meta.total', 1);
 });
 
+it('takes the organisation of a tenant key from the server, never from the header', function (): void {
+    $owner = permissionAdmin();
+    $organisation = createOrganisationWithOwner($owner);
+    $otherOwner = permissionAdmin();
+    $otherOrganisation = createOrganisationWithOwner($otherOwner);
+    organisationMembershipFixture(['organisation_id' => $otherOrganisation->id, 'user_id' => $owner->id, 'roles' => ['owner']]);
+    $issued = app(CreateApiKeyAction::class)->execute($owner, new ApiKeyData(
+        'Tenant key', ['users:read', 'organisations:read'], apiKeyExpiry(), organisationId: $organisation->id,
+    ));
+    $bearer = ['Authorization' => 'Bearer '.$issued->plainTextToken];
+    $foreignHeader = $bearer + ['X-Organisation-Id' => $otherOrganisation->id];
+    $refusal = ['message' => 'The API key is not valid.', 'error' => 'invalid_token'];
+
+    // The owner also owns the other organisation, but the key does not reach it.
+    $this->getJson(route('api.v1.users.index'), $bearer)->assertOk()
+        ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $owner->subject);
+    $this->getJson(route('api.v1.users.show', ['user' => $otherOwner->subject]), $bearer)->assertNotFound();
+    $this->getJson(route('api.v1.organisations.show', $organisation), $bearer)->assertOk();
+    $this->getJson(route('api.v1.organisations.show', $otherOrganisation), $bearer)->assertUnauthorized()->assertExactJson($refusal);
+
+    $this->getJson(route('api.v1.users.index'), $foreignHeader)->assertUnauthorized()->assertExactJson($refusal);
+    $this->getJson(route('api.v1.organisations.show', $organisation), $foreignHeader)->assertUnauthorized();
+    $this->getJson(route('api.v1.organisations.show', $otherOrganisation), $foreignHeader)->assertUnauthorized();
+});
+
+it('keeps an installation key unbound on organisation routes', function (): void {
+    $organisation = createOrganisationWithOwner(User::factory()->create());
+    $issued = app(CreateApiKeyAction::class)->execute(instanceAdmin(), new ApiKeyData('Installation key', ['organisations:read'], apiKeyExpiry()));
+    $bearer = ['Authorization' => 'Bearer '.$issued->plainTextToken];
+
+    $this->getJson(route('api.v1.organisations.show', $organisation), $bearer)->assertOk();
+    $this->getJson(route('api.v1.organisations.show', $organisation), $bearer + ['X-Organisation-Id' => $organisation->id])->assertUnauthorized();
+});
+
 it('rechecks the issuer installation grant independently of the key ceiling', function (): void {
     $issuer = instanceAdmin();
     $issued = app(CreateApiKeyAction::class)->execute($issuer, new ApiKeyData('Installation key', ['users:read'], apiKeyExpiry()));

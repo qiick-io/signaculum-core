@@ -39,6 +39,18 @@ final class ApiKeyRepositoryService implements ApiKeyRepositoryContract
             ->load(['ownerPrincipal', 'creator']);
     }
 
+    /** The organisation every key with this public prefix is bound to; null for installation keys and when they differ. */
+    public function organisationForPrefix(#[\SensitiveParameter] string $keyPrefix): ?string
+    {
+        $organisationIds = ApiKey::query()
+            ->where('key_prefix', $keyPrefix)
+            ->orWhere('previous_key_prefix', $keyPrefix)
+            ->distinct()->limit(2)->pluck('organisation_id');
+        $organisationId = $organisationIds->count() === 1 ? $organisationIds->first() : null;
+
+        return is_string($organisationId) ? $organisationId : null;
+    }
+
     public function findByPublicId(string $publicId): ?ApiKeyRecordContract
     {
         return ApiKey::query()->where('public_id', $publicId)->first();

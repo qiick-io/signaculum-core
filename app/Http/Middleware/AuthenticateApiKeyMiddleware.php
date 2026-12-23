@@ -9,10 +9,10 @@ use App\Models\ApiKey;
 use App\Models\Organisation;
 use App\Services\Access\OrganisationPerimeterService;
 use App\Services\ApiKeyAuthorizerService;
+use App\Services\ApiKeyRepositoryService;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Str;
 use Qiick\Access\Data\ActorContextData;
 use Qiick\Access\Enums\ActorKindEnum;
 use Qiick\Access\Laravel\AccessContext;
@@ -20,6 +20,7 @@ use Qiick\ApiKeys\ApiKeyAuthenticationService;
 use Qiick\ApiKeys\Exceptions\ApiKeyRejectionException;
 use Qiick\ApiKeys\Http\BearerTokenService;
 use Qiick\ApiKeys\Http\KeyContextService;
+use Qiick\ApiKeys\TokenCodecService;
 use Qiick\Audit\AuditContext;
 use Qiick\Audit\Data\AuditActorData;
 use Symfony\Component\HttpFoundation\Response;
@@ -45,6 +46,8 @@ final class AuthenticateApiKeyMiddleware
     public function __construct(
         private readonly ApiKeyAuthenticationService $apiKeyAuthenticator,
         private readonly ApiKeyAuthorizerService $apiKeyAuthorizerService,
+        private readonly ApiKeyRepositoryService $apiKeyRepository,
+        private readonly TokenCodecService $tokenCodec,
         private readonly OrganisationPerimeterService $perimeter,
     ) {}
 
@@ -56,14 +59,11 @@ final class AuthenticateApiKeyMiddleware
             return BearerTokenErrorResponse::invalidToken(__('Missing API key.'));
         }
 
-        $boundary = $request->header('X-Organisation-Id');
-
-        if ($boundary !== null && (! Str::isUuid($boundary) || strtolower($boundary) !== $boundary)) {
-            return BearerTokenErrorResponse::invalidToken(__('API key owner may not use the API.'));
-        }
-
         try {
-            $authentication = $this->apiKeyAuthenticator->authenticate($presentedToken, KeyContextService::fromRequest($request, $boundary));
+            $authentication = $this->apiKeyAuthenticator->authenticate(
+                $presentedToken,
+                KeyContextService::fromRequest($request, $this->organisationId($request, $presentedToken)),
+            );
         } catch (ApiKeyRejectionException $rejection) {
             return $rejection->render();
         }
@@ -77,11 +77,11 @@ final class AuthenticateApiKeyMiddleware
             return BearerTokenErrorResponse::invalidToken(__('API key owner may not use the API.'));
         }
 
-        $organisation = $request->route('organisation');
-        $organisationId = $organisation instanceof Organisation ? $organisation->getKey() : $organisation;
+        // Older clients still name the organisation. The header selects nothing: naming another one is refused.
+        $namedOrganisationId = $request->header('X-Organisation-Id');
 
-        if ($apiKey->organisation_id !== null && $organisationId !== null && $apiKey->organisation_id !== $organisationId) {
-            return BearerTokenErrorResponse::invalidToken(__('API key owner may not use the API.'));
+        if ($namedOrganisationId !== null && $namedOrganisationId !== $apiKey->organisation_id) {
+            return ApiKeyRejectionException::invalidCredentialBinding()->render();
         }
 
         $request->attributes->set('apiKey', $apiKey);
@@ -116,5 +116,23 @@ final class AuthenticateApiKeyMiddleware
         } finally {
             AuditContext::clear();
         }
+    }
+
+    /**
+     * The organisation the request acts in, from the server only: the route's organisation for a
+     * tenant key, otherwise the stored binding, which confines every query of the request. An
+     * installation key has none on any route.
+     */
+    private function organisationId(Request $request, #[\SensitiveParameter] string $presentedToken): ?string
+    {
+        $keyPrefix = $this->tokenCodec->prefixOf($presentedToken, now()->toDateTimeImmutable());
+        $boundOrganisationId = $keyPrefix === null ? null : $this->apiKeyRepository->organisationForPrefix($keyPrefix);
+        $organisation = $request->route('organisation');
+
+        if ($boundOrganisationId === null || $organisation === null) {
+            return $boundOrganisationId;
+        }
+
+        return $organisation instanceof Organisation ? $organisation->id : (string) $organisation;
     }
 }

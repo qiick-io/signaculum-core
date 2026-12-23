@@ -16,8 +16,9 @@ rotation and expiry notices are the fleet's, and Signaculum adds its owner rule 
    membership's live grants. A super-admin can issue an installation key (leave Organisation empty / Installation filter), owned by the
    singleton `instance_service` principal. The issuer must retain live instance access, and the
    installation ceiling and the key's scopes govern each request. The token is shown once.
-2. Send `Authorization: Bearer sig_live_…` (`sig_test_…` outside production). For a tenant key,
-   also send `X-Organisation-Id` with that organisation's lower-case UUID.
+2. Send `Authorization: Bearer sig_live_…` (`sig_test_…` outside production). A tenant key
+   always acts in its own organisation, on every route. `X-Organisation-Id` is no longer needed;
+   a request that sends it with another organisation is refused.
 3. The token is `sig_<live|test>_<id><secret><checksum>`: the public part `sig_<env>_<id>`
    (8-character id) is what the UI, the activity log and support threads show; the 32-character
    secret is never stored, and a 6-character checksum lets scanners drop typos (token version 2).
