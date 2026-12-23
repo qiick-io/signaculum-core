@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import OrganisationMemberController from '@/actions/App/Http/Controllers/OrganisationMemberController';
 import { DataTable, DataTableRowActions } from '@/components/admin/data-table';
+import { TruncatedText } from '@/components/admin/truncated-text';
 import Heading from '@/components/heading';
 import { PageLayout } from '@/components/layout/page-layout';
 import {
@@ -98,7 +99,7 @@ export default function OrganisationShow({
         {
             id: 'name',
             header: t('common.name'),
-            cell: ({ row }) => row.original.name,
+            cell: ({ row }) => <TruncatedText text={row.original.name} />,
         },
         {
             id: 'email',
