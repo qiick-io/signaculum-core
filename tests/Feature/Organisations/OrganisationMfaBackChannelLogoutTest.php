@@ -189,6 +189,8 @@ test('true to true and true to false dispatch no member session jobs', function 
 
     recordOpenOidcClientSession($this->member, $this->clientWithBackchannel->getKey());
     $this->organisation->forceFill(['is_mfa_required' => $isMfaRequiredBefore])->save();
+    // Turning the requirement off asks for an identity confirmation.
+    $this->withIdentityConfirmationFixture();
 
     $this->actingAs($this->owner)
         ->put(route('organisations.update', $this->organisation), [

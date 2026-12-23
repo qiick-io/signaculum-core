@@ -17,8 +17,8 @@ use App\Models\User;
  *
  * Runs on the MFA false → true transition (UpdateOrganisationAction) and inside the
  * offboarding of DeleteOrganisationAction, before the memberships are removed.
- * Organisation creation never sets `is_mfa_required` (DB default false; create form has
- * no MFA field), so create-with-true is out of scope here. Owner is included. The
+ * An organisation created with the requirement has only its creator, whose sign-in is checked at
+ * the next `/oauth/authorize`, so creation dispatches nothing. Owner is included. The
  * acting admin's Signaculum browser session is left alone; only RP sessions are ended.
  *
  * Side effects: queues `EndOrganisationMemberOidcSessionsJob` (never runs the fan-out
