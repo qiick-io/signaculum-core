@@ -14,6 +14,9 @@ use Symfony\Component\HttpFoundation\Response;
  * Defense headers for Inertia/web HTML. Skips OIDC discovery/API JSON and
  * responses that already set Content-Security-Policy.
  *
+ * Pages of a signed-in person are never stored by the browser, so Back after a logout cannot show
+ * them again. Responses that opt in to caching (branding images) keep their own policy.
+ *
  * The request nonce covers both Vite assets and the inline theme bootstrap.
  */
 final class SetSecurityHeadersMiddleware
@@ -30,7 +33,14 @@ final class SetSecurityHeadersMiddleware
         }
 
         Vite::useCspNonce($this->nonces->nonceFor($request));
+        $isSignedIn = $request->user('web') !== null;
         $response = $next($request);
+
+        if (($isSignedIn || $request->user('web') !== null)
+            && ! $response->headers->hasCacheControlDirective('public')
+            && ! $response->headers->hasCacheControlDirective('max-age')) {
+            $response->headers->set('Cache-Control', 'no-store, private');
+        }
 
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set(
