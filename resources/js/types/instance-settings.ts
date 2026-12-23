@@ -14,7 +14,9 @@ export type InstanceSettingsForm = {
     app_name: string | null;
     description: string | null;
     report_bug_url: string | null;
+    activity_keep_latest: number;
     activity_retention_days: number;
+    activity_max_rows: number | null;
     default_language: string;
     default_appearance: DefaultAppearance;
     /** The qiick/laravel-access policy; only `strong` while a password can be the only factor. */
@@ -26,3 +28,20 @@ export type InstanceSettingsForm = {
     two_factor_required: boolean;
     email_code_login_enabled: boolean;
 };
+
+/** The activity log purge as Settings → General shows it (ActivityRetentionService). */
+export type ActivityRetention = {
+    minimumAgeDays: number;
+    securityMinimumAgeDays: number;
+    securityLogNames: string[];
+    lastPurge: {
+        at: string | null;
+        isSuccessful: boolean;
+        deletedRows: number | null;
+        isOverLimit: boolean;
+        hasRemainingWork: boolean;
+    } | null;
+};
+
+/** The result of `audit:check --quick`. */
+export type ActivityRetentionReadiness = { isReady: boolean; message: string };

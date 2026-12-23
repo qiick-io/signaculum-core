@@ -13,6 +13,7 @@ use App\Enums\WebhookEventEnum;
 use App\Ldap\DirectoryUser;
 use App\Models\User;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -39,6 +40,7 @@ final class LdapUserSyncService
         private readonly DeactivateUserAction $deactivateUserAction,
         private readonly ReactivateUserAction $reactivateUserAction,
         private readonly WebhookDispatcherService $webhookDispatcher,
+        private readonly ErasureOrchestratorService $erasureOrchestrator,
     ) {}
 
     /**
@@ -107,7 +109,7 @@ final class LdapUserSyncService
                     continue;
                 }
 
-                if ($this->updateLinkedUser(
+                $isUpdated = $this->updateLinkedUser(
                     $linkedUser,
                     $firstName,
                     $lastName,
@@ -115,7 +117,11 @@ final class LdapUserSyncService
                     $directoryUsername,
                     $distinguishedName,
                     $isDirectoryAccountDisabled,
-                )) {
+                );
+
+                if ($isUpdated === null) {
+                    $skipped++;
+                } elseif ($isUpdated) {
                     $updated++;
                 } else {
                     $conflicts++;
@@ -237,7 +243,7 @@ final class LdapUserSyncService
     }
 
     /**
-     * @return bool false when an email conflict blocked the update
+     * @return bool|null false when an email conflict blocked the update, null when the account is being erased
      */
     private function updateLinkedUser(
         User $user,
@@ -247,33 +253,48 @@ final class LdapUserSyncService
         ?string $directoryUsername,
         ?string $distinguishedName,
         bool $isDirectoryAccountDisabled,
-    ): bool {
-        $emailOwner = User::withTrashed()
-            ->where('email', $email)
-            ->whereKeyNot($user->getKey())
-            ->first();
+    ): ?bool {
+        // Under the user lock: an erasure that is open keeps the address until it is done with it.
+        try {
+            $isUpdated = DB::transaction(function () use ($user, $firstName, $lastName, $email, $directoryUsername, $distinguishedName): bool {
+                $this->erasureOrchestrator->lockLiveUser($user);
 
-        if ($emailOwner !== null) {
-            $this->logConflict($emailOwner, (string) $user->ldap_guid, $email);
+                $emailOwner = User::withTrashed()
+                    ->where('email', $email)
+                    ->whereKeyNot($user->getKey())
+                    ->first();
 
+                if ($emailOwner !== null) {
+                    $this->logConflict($emailOwner, (string) $user->ldap_guid, $email);
+
+                    return false;
+                }
+
+                $attributes = [
+                    'first_name' => $firstName,
+                    'last_name' => $lastName,
+                    'email' => $email,
+                    'ldap_dn' => $distinguishedName,
+                    'password' => null,
+                ];
+
+                $resolvedUsername = $this->resolvedUsernameForSync($directoryUsername, $user->getKey());
+
+                if ($resolvedUsername !== null) {
+                    $attributes['username'] = $resolvedUsername;
+                }
+
+                $user->forceFill($attributes)->save();
+
+                return true;
+            });
+        } catch (ValidationException) {
+            return null;
+        }
+
+        if (! $isUpdated) {
             return false;
         }
-
-        $attributes = [
-            'first_name' => $firstName,
-            'last_name' => $lastName,
-            'email' => $email,
-            'ldap_dn' => $distinguishedName,
-            'password' => null,
-        ];
-
-        $resolvedUsername = $this->resolvedUsernameForSync($directoryUsername, $user->getKey());
-
-        if ($resolvedUsername !== null) {
-            $attributes['username'] = $resolvedUsername;
-        }
-
-        $user->forceFill($attributes)->save();
 
         if ($isDirectoryAccountDisabled) {
             if ($user->is_active) {

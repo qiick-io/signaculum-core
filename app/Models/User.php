@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\PasskeyUser;
@@ -45,6 +46,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string|null $locale UI language, also the OIDC `locale` claim
  * @property string $timezone IANA zone for the account (fleet baseline, default UTC)
  * @property Carbon|null $email_verified_at
+ * @property Carbon|null $email_assigned_at when the account got its current email
  * @property bool $is_active false refuses login (Fortify + EnsureUserIsActiveMiddleware)
  * @property int $failed_login_attempts consecutive wrong passwords since last success
  * @property Carbon|null $locked_until when set in the future, password login is refused
@@ -236,6 +238,15 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
     /**
      * Never log secrets or session tokens on the user row.
      */
+    protected static function booted(): void
+    {
+        static::saving(static function (self $user): void {
+            if ($user->isDirty('email')) {
+                $user->forceFill(['email_assigned_at' => Date::now()]);
+            }
+        });
+    }
+
     public function getActivitylogOptions(): LogOptions
     {
         return $this->applicationActivityLogOptions()
@@ -244,6 +255,7 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
                 'two_factor_secret',
                 'two_factor_recovery_codes',
                 'remember_token',
+                'email_assigned_at',
                 // Login stamps only; never an "updated" activity row or audit noise.
                 'last_login_at',
                 'last_login_ip',
@@ -285,6 +297,7 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
     {
         return [
             'email_verified_at' => 'datetime',
+            'email_assigned_at' => 'datetime',
             'is_active' => 'boolean',
             'failed_login_attempts' => 'integer',
             'locked_until' => 'datetime',

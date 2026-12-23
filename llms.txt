@@ -10,6 +10,7 @@ Base URL: https://github.com/qiick-io/signaculum-core/blob/develop/
 - [Install](docs/install.md): Composer, Docker, first-run setup
 - [Upgrade](docs/upgrade.md): how to update a self-hosted install
 - [OIDC profile](docs/oidc-profile.md): protocol surface and scopes
+- [Activity log](docs/activity-log.md): retention settings, daily purge and failed sign-ins
 - [Privacy](docs/privacy.md): personal data, processors, export and erasure
 - [Beta readiness](docs/beta-readiness.md): fleet checklist for 1.0
 

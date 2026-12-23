@@ -77,6 +77,7 @@ final class InviteOrganisationMemberAction
                 ->event('organisation_invitation_created')
                 ->withProperties([
                     'organisation_id' => $organisation->getKey(),
+                    'invitation_id' => $invitation->public_id,
                     'email' => $normalizedEmail,
                     'roles' => $roles,
                 ])

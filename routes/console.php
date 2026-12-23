@@ -2,12 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Actions\EraseActivityAction;
+use App\Actions\PurgeActivityLogAction;
 use App\Jobs\SyncLdapUsersJob;
 use App\Models\EmailLoginCode;
 use App\Models\OrganisationInvitation;
 use App\Models\PushedAuthorizationRequest;
 use App\Services\InstanceHealthService;
-use App\Services\SettingsRepositoryService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -16,14 +17,12 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-/*
- * Prune activity log rows older than Settings → General → activity retention (days).
- * Reads the setting at run time so a mid-day change applies on the next clean.
- */
-Schedule::call(fn () => Artisan::call('activitylog:clean', [
-    '--days' => app(SettingsRepositoryService::class)->activityRetentionDays(),
-    '--force' => true,
-]))->name('activitylog:clean')->dailyAt('03:00')->timezone('UTC')->withoutOverlapping()->onOneServer();
+// Activity log retention: qiick/laravel-audit's purge with the policy of Settings → General. The
+// package's own schedule is off (config/audit.php), so that the action can record each result.
+// It runs in the scheduler process, so ActivityPurgeLimitService stops a run that is slow or blocked.
+// The overlap lock expires after 10 minutes, well past the longest run, in case a run is killed.
+Schedule::call(fn () => app(PurgeActivityLogAction::class)->execute())
+    ->name('activity:purge')->dailyAt('03:00')->timezone('UTC')->withoutOverlapping(10)->onOneServer();
 
 Schedule::command('model:prune', [
     '--model' => [EmailLoginCode::class, PushedAuthorizationRequest::class],
@@ -57,4 +56,7 @@ Schedule::command('outbound:work-deliveries')->everyMinute()->withoutOverlapping
 
 // Resumable user erasure (#220): retries cases a failed step or a crashed worker left open.
 Schedule::command('signaculum:resume-erasures')->hourly()->withoutOverlapping()->onOneServer();
+// Finishes those erasures in activity that was under legal hold, once the hold has ended.
+Schedule::call(fn () => app(EraseActivityAction::class)->resume())
+    ->name('activity:resume-held-erasures')->daily()->withoutOverlapping()->onOneServer();
 Schedule::call(fn () => InstanceHealthService::recordSchedulerHeartbeat())->everyMinute()->name('instance-health:scheduler-heartbeat');

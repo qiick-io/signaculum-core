@@ -64,6 +64,7 @@ final class ResendOrganisationInvitationAction
             ->event('organisation_invitation_resent')
             ->withProperties([
                 'organisation_id' => $organisation->getKey(),
+                'invitation_id' => $invitation->public_id,
                 'email' => $invitation->email,
             ])
             ->log('Organisation invitation resent');

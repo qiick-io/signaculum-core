@@ -17,6 +17,7 @@ use App\Enums\RoleEnum;
 use App\Enums\WebhookEventEnum;
 use App\Models\ErasureRequest;
 use App\Models\Organisation;
+use App\Models\OrganisationInvitation;
 use App\Models\OrganisationMembership;
 use App\Models\Principal;
 use App\Models\Role;
@@ -116,9 +117,15 @@ return [
         app(WebhookDispatcherService::class)->dispatch(WebhookEventEnum::UserUpdated, ['id' => $subject, 'email' => $email]);
         $delivery = WebhookDelivery::query()->where('subject_public_id', $subject)->sole();
 
-        // A row someone else caused that names the person (an invitation to their email).
-        activity('organisations')->causedBy(User::factory()->create())->performedOn($organisation)
-            ->event('organisation_invitation_created')->withProperties(['email' => $email])->log('Invitation created');
+        // A row someone else caused that names the person (an invitation they accepted).
+        $inviter = User::factory()->create();
+        $invitation = OrganisationInvitation::query()->create([
+            'organisation_id' => $organisation->id, 'email' => $email, 'roles' => [OrganisationRoleEnum::Member->value],
+            'token_hash' => hash('sha256', 'conformance'), 'invited_by_user_id' => $inviter->getKey(), 'expires_at' => now()->addDay(),
+        ]);
+        $invitation->forceFill(['accepted_at' => now(), 'accepted_by_user_id' => $owner->getKey()])->save();
+        activity('organisations')->causedBy($inviter)->performedOn($organisation)
+            ->event('organisation_invitation_created')->withProperties(['invitation_id' => $invitation->public_id, 'email' => $email])->log('Invitation created');
         $otherCausedId = Activity::query()->where('event', 'organisation_invitation_created')->value('id');
 
         $activityIds = Activity::query()

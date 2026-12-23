@@ -6,7 +6,6 @@ return [
     'erasure_tombstone' => '[erased]',
     'personal_keys' => ['identifier', 'last_login_ip', 'ldap_dn', 'ldap_guid'],
 
-    // The product schedule delegates to the package's two-floor clean action,
-    // passing the instance setting as an additional minimum.
+    // routes/console.php schedules the purge instead, to record the result of each run.
     'prune' => ['schedule' => false],
 ];

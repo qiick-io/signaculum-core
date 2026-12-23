@@ -16,9 +16,8 @@ use App\Models\Client;
 use App\Models\Organisation;
 use App\Models\User;
 use App\Models\UserGroup;
-use App\Services\SettingsRepositoryService;
+use App\Services\SignInIdentifierService;
 use App\Traits\LogsApplicationActivityTrait;
-use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -154,7 +153,8 @@ it('logs logins, logouts and failed logins without the password', function () {
 
     expect($failed->log_name)->toBe('auth')
         ->and($failed->causer_id)->toBeNull()
-        ->and($failed->properties['identifier'] ?? null)->toBe('ada@example.com')
+        ->and($failed->properties['identifier_hash'] ?? null)->toBe(app(SignInIdentifierService::class)->hash('ADA@example.com '))
+        ->and(json_encode($failed->properties))->not->toContain('ada@example.com')
         ->and(json_encode($failed->properties))->not->toContain('wrong-password');
 
     $this->post(route('login.store'), ['email' => 'ada@example.com', 'password' => 'password'])
@@ -296,6 +296,7 @@ it('logs instance settings updates with keys only', function () {
         'app_name' => 'Logged HQ',
         'description' => 'Audit me',
         'report_bug_url' => '',
+        'activity_keep_latest' => 10000,
         'activity_retention_days' => 400,
     ])->assertRedirect(route('instance.edit'));
 
@@ -372,28 +373,6 @@ it('ignores an unknown action filter', function () {
     $this->actingAs(activityAdmin())->get(route('admin.activity-logs.index', ['event' => 'ai_prompt']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->where('filters.event', ''));
-});
-
-it('cleans the activity log with the retention setting', function () {
-    Date::setTestNow('2026-11-05 12:00:00');
-    app(SettingsRepositoryService::class)->save(['activity_retention_days' => 400]);
-
-    $this->travel(-10)->days();
-    activity()->log('recent');
-    $this->travel(-410)->days();
-    activity()->log('old');
-    activity('auth')->log('held by the security retention floor');
-    Date::setTestNow('2026-11-05 12:00:00');
-
-    $event = collect(app(Schedule::class)->events())
-        ->first(fn ($scheduledEvent): bool => $scheduledEvent->description === 'activitylog:clean');
-
-    expect($event)->not->toBeNull();
-
-    $event->run(app());
-
-    expect(Activity::query()->where('log_name', 'default')->pluck('description')->all())->toBe(['recent'])
-        ->and(Activity::query()->where('log_name', 'auth')->pluck('description')->all())->toContain('held by the security retention floor');
 });
 
 test('an instance admin can export activity logs as json and csv', function () {

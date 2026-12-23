@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Actions\EraseActivityAction;
 use App\Enums\ActivityEventEnum;
 use App\Enums\PrincipalTypeEnum;
 use App\Enums\WebhookEventEnum;
 use App\Models\ApiKey;
 use App\Models\ErasureRequest;
+use App\Models\OrganisationInvitation;
 use App\Models\Principal;
 use App\Models\User;
 use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -22,7 +26,6 @@ use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\EffectivePermissionResolver;
 use Qiick\Access\Erasure\AccessEraser;
 use Qiick\ApiKeys\Erasure\ApiKeysEraser;
-use Qiick\Audit\Erasure\AuditEraser;
 use Qiick\Audit\Models\Activity;
 use Qiick\Oidc\Erasure\OidcEraser;
 use Qiick\Outbound\Erasure\OutboundEraser;
@@ -47,7 +50,8 @@ use Throwable;
  * 3. product: passkeys, tokens, codes, sessions, invitations, notifications and upstream OIDC data are erased;
  * 4. settings: SettingsEraser clears the user and last-writer references;
  * 5. access: AccessEraser tombstones principals and removes grants, then the user is tombstoned;
- * 6. audit: AuditEraser anonymises the person while preserving the audit chain and legal holds.
+ * 6. audit: EraseActivityAction anonymises the person while preserving the audit chain. Rows under
+ *    legal hold are finished after their hold ends, from their own encrypted record.
  * The close transaction records the erasure and queues the subject-only deletion event.
  *
  * Deviation from the standard's step 5, as in Excubia: the user row is kept as an anonymised
@@ -69,6 +73,11 @@ final class ErasureOrchestratorService
     /** How long one executor holds a case; a crashed executor's case is taken over after it. */
     public const int LEASE_MINUTES = 15;
 
+    /** PostgreSQL, then MySQL and MariaDB: a row lock that is not free at once. */
+    private const array LOCK_HELD_SQL_STATES = ['55P03'];
+
+    private const array LOCK_HELD_ERROR_CODES = [3572, 1205];
+
     private const string ERASED_TEXT = '[erased]';
 
     public function __construct(
@@ -78,7 +87,7 @@ final class ErasureOrchestratorService
         private readonly OidcEraser $oidcEraser,
         private readonly AccessEraser $accessEraser,
         private readonly SettingsEraser $settingsEraser,
-        private readonly AuditEraser $auditEraser,
+        private readonly EraseActivityAction $eraseActivityAction,
         private readonly WebhookDispatcherService $webhookDispatcher,
     ) {}
 
@@ -122,6 +131,8 @@ final class ErasureOrchestratorService
                     static fn (mixed $identifier): bool => is_string($identifier) && mb_strlen(trim($identifier)) >= 3,
                 ))),
                 'email' => $user->email,
+                'emailAssignedAt' => $user->email_assigned_at?->toIso8601String(),
+                'invitationIds' => $this->acceptedInvitationIds($user),
                 'apiKeyIdsByPublicId' => $apiKeyIdsByPublicId,
             ],
             'user_id' => $user->getKey(),
@@ -141,6 +152,26 @@ final class ErasureOrchestratorService
         }
 
         return $erasureRequest;
+    }
+
+    /**
+     * From the activity log, which outlives a deleted organisation, and from the invitations, which
+     * outlive the entry of the acceptance once that is purged.
+     *
+     * @return list<string>
+     */
+    private function acceptedInvitationIds(User $user): array
+    {
+        $loggedIds = Activity::query()
+            ->where('event', ActivityEventEnum::OrganisationInvitationAccepted->value)
+            ->where('causer_type', $user->getMorphClass())
+            ->where('causer_id', (string) $user->getKey())
+            ->get(['id', 'properties'])
+            ->map(static fn (Activity $entry): mixed => $entry->properties?->get('invitation_id'))
+            ->filter(static fn (mixed $invitationId): bool => is_string($invitationId));
+        $storedIds = OrganisationInvitation::query()->where('accepted_by_user_id', $user->getKey())->pluck('public_id');
+
+        return array_values(array_unique([...$loggedIds->all(), ...$storedIds->all()]));
     }
 
     /**
@@ -218,32 +249,41 @@ final class ErasureOrchestratorService
     }
 
     /**
-     * Whether the user's erasure began: an open case, or the tombstone it left. Reactivation and
-     * writes to the person's data refuse such a user (call it under the user's row lock, which
-     * begin() holds too, so a write either commits before the case or is refused).
-     */
-    public function isBeingErased(User $user): bool
-    {
-        return User::withTrashed()->whereKey($user->getKey())->whereNotNull('deleted_at')->exists()
-            || ErasureRequest::query()->where('user_id', $user->getKey())->where('status', '!=', ErasureRequest::STATUS_COMPLETED)->exists();
-    }
-
-    /**
      * Locks the user's row and refuses the write once their erasure began. Call it first in the
      * transaction of a write that would bring the person back or store their data again
      * (reactivation, a profile edit, a new membership): a step already done is never replayed,
-     * so data written after it would outlive the erasure.
+     * so data written after it would outlive the erasure. Every change of an email takes it, so the
+     * address stays taken until the access step frees it.
      *
      * @throws ValidationException when the user is being erased
      */
     public function lockLiveUser(User $user): void
     {
-        User::withTrashed()->whereKey($user->getKey())->lockForUpdate()->first();
+        $lockedUser = User::withTrashed()->whereKey($user->getKey())->lockForUpdate()->first();
 
-        if ($this->isBeingErased($user)) {
+        if ($lockedUser?->trashed() || $this->hasOpenCaseNow($user)) {
             throw ValidationException::withMessages([
                 'user' => __('This account is being deleted.'),
             ]);
+        }
+    }
+
+    /**
+     * A locking read, because on MySQL a transaction that already read something would not see a case
+     * committed since. It never waits: the executor of a step holds its case and may want the user row.
+     */
+    private function hasOpenCaseNow(User $user): bool
+    {
+        try {
+            return ErasureRequest::query()->where('user_id', $user->getKey())->where('status', '!=', ErasureRequest::STATUS_COMPLETED)
+                ->lock('for update nowait')->first(['id']) !== null;
+        } catch (QueryException $exception) {
+            // Another session holds the case: a step is running.
+            if (in_array($exception->errorInfo[0] ?? null, self::LOCK_HELD_SQL_STATES, true) || in_array($exception->errorInfo[1] ?? null, self::LOCK_HELD_ERROR_CODES, true)) {
+                return true;
+            }
+
+            throw $exception;
         }
     }
 
@@ -273,9 +313,14 @@ final class ErasureOrchestratorService
             $recipients = $step === 'outbound'
                 ? array_values(array_unique([...($stored->steps[$step]['recipients'] ?? []), ...$this->webhookRecipientsOf($subject['userPublicId'])]))
                 : null;
-            $changed = $earlierChanged + $this->runStep($step, $subject);
+            $changed = $earlierChanged + $this->runStep($stored, $step, $subject);
+            // The access step frees the email, which lockLiveUser() keeps in place until then. So
+            // later activity that only names the email is someone else's. A replay keeps the first value.
+            $lastActivityId = $step === 'access'
+                ? $stored->steps[$step]['last_activity_id'] ?? (int) Activity::query()->useWritePdo()->max('id')
+                : null;
             $stored->forceFill([
-                'steps' => [...$stored->steps, $step => ['status' => 'committed', 'changed' => $changed, ...($recipients === null ? [] : ['recipients' => $recipients])]],
+                'steps' => [...$stored->steps, $step => ['status' => 'committed', 'changed' => $changed, ...($recipients === null ? [] : ['recipients' => $recipients]), ...($lastActivityId === null ? [] : ['last_activity_id' => $lastActivityId])]],
                 'claimed_until' => now()->addMinutes(self::LEASE_MINUTES),
             ])->save();
             $erasureRequest->setRawAttributes($stored->getAttributes(), true);
@@ -369,7 +414,7 @@ final class ErasureOrchestratorService
      * @param  ErasureSubject  $subject
      * @return int rows changed
      */
-    private function runStep(string $step, array $subject): int
+    private function runStep(ErasureRequest $erasureRequest, string $step, array $subject): int
     {
         ['userId' => $userId, 'userPublicId' => $userPublicId, 'publicIds' => $publicIds, 'identifiers' => $identifiers] = $subject;
 
@@ -381,7 +426,14 @@ final class ErasureOrchestratorService
             'settings' => $this->settingsEraser->erase($userId, $userPublicId, SettingsEraser::ANONYMISE, $publicIds, $identifiers)->changed(),
             'access' => $this->accessEraser->erase($userId, $userPublicId, AccessEraser::ANONYMISE, $publicIds, $identifiers)->changed()
                 + $this->tombstoneUser($userId, $userPublicId),
-            'audit' => $this->auditEraser->erase($userId, $userPublicId, AuditEraser::ANONYMISE, $publicIds, [$subject['email'], ...$identifiers])->changed(),
+            'audit' => $this->eraseActivityAction->execute($erasureRequest->id, [
+                'userId' => $userId,
+                'userPublicId' => $userPublicId,
+                'publicIds' => $publicIds,
+                'identifiers' => [$subject['email'], ...$identifiers],
+                'emailAssignedAt' => $subject['emailAssignedAt'] ?? null,
+                'invitationIds' => $subject['invitationIds'] ?? [],
+            ], $erasureRequest->steps['access']['last_activity_id'] ?? throw new LogicException('The access step runs before the audit step.')),
             default => throw new LogicException('Unknown erasure step.'),
         };
     }
@@ -403,7 +455,9 @@ final class ErasureOrchestratorService
             // another account's email.
             + DB::table('email_login_codes')->where('email', $email)->delete()
             + DB::table('password_reset_tokens')->where('email', $email)->delete()
-            + DB::table('organisation_invitations')->where('email', $email)->delete()
+            // One accepted by another account that had the email before is about that person.
+            + DB::table('organisation_invitations')->where('accepted_by_user_id', $userId)
+                ->orWhere(fn (Builder $pending) => $pending->where('email', $email)->whereNull('accepted_at'))->delete()
             // Rows that exist only for the person: the erased tombstone must not stay a member, an
             // owner the last-owner rule would count, of any organisation.
             + DB::table('organisation_user')->where('user_id', $userId)->delete()
@@ -460,6 +514,7 @@ final class ErasureOrchestratorService
             'ldap_dn' => null,
             'is_active' => false,
             'email_verified_at' => null,
+            'email_assigned_at' => null,
             'failed_login_attempts' => 0,
             'locked_until' => null,
             'password' => Str::random(64),

@@ -13,7 +13,7 @@ How to bring up a new Signaculum instance. Updates use [Upgrade](./upgrade.md) â
 | **HTTPS**        | Required in production for cookies, passkeys and OIDC redirects. Local: [Laravel Herd](https://herd.laravel.com) with `herd secure`.                         |
 | **Queue worker** | Needed for mail (verification, password reset, organisation invitations, email-code login), outbound [webhooks](./webhooks.md) and back-channel logout jobs. |
 
-Queue, cache and session default to the `database` driver. Redis is optional (Horizon when Redis is configured).
+Queue, cache and session default to the `database` driver. The [activity log purge](./activity-log.md#cache-store) requires `CACHE_STORE=database` or `redis`. Redis is optional (Horizon when Redis is configured).
 
 ## Composer (recommended)
 

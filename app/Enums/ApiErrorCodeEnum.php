@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
+use App\Exceptions\ActivityPurgeStoppedException;
 use App\Exceptions\InvalidIdTokenHintException;
 use App\Exceptions\LastOrganisationOwnerException;
 use App\Exceptions\SecondFactorUnavailableException;
@@ -106,6 +107,8 @@ enum ApiErrorCodeEnum: string
     public static function applicationExceptionCodes(): array
     {
         return [
+            // Thrown in the scheduler only, never to an API client.
+            ActivityPurgeStoppedException::class => self::ServerError,
             InvalidIdTokenHintException::class => self::Unauthenticated,
             LastOrganisationOwnerException::class => self::Forbidden,
             SecondFactorUnavailableException::class => self::Forbidden,

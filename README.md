@@ -117,6 +117,7 @@ The list the maintainer sets on `develop` and `main` is in [docs/required-checks
 - [OIDC clients](docs/clients.md) · [Organisations](docs/organisations.md) · [Key rotation and backup](docs/key-rotation-and-backup.md)
 - [Admin REST API](docs/admin-api.md) — Bearer API keys, scopes, OpenAPI at `/api/v1/openapi.json`
 - [Outbound webhooks](docs/webhooks.md) — signed domain events with SSRF guard
+- [Activity log](docs/activity-log.md) — retention settings, daily purge and cache store requirement
 - [Password policy](docs/password-policy.md) — NIST policy, Argon2id and optional HIBP k-anonymity check
 - [Competitive parity](docs/COMPETITIVE-PARITY.md) — Signaculum vs common IdPs for beta scoping
 - [Required checks](docs/required-checks.md) — branch-protection job names for the maintainer

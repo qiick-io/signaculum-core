@@ -60,6 +60,21 @@ Preserve `storage/oauth-*.key` and the database (including the `signing_keys` ta
 
 Every released version lists **Upgrade notes** under its heading in [CHANGELOG.md](../CHANGELOG.md). Read them before you upgrade.
 
+### Activity log retention settings
+
+**Databases built from an earlier `develop` snapshot need a reset:** `create_users_table` has the new `users.email_assigned_at` column, and `create_organisation_invitations_table` has `public_id` and `accepted_by_user_id`. Saving an account or an invitation fails without them. Run `php artisan migrate:fresh --seed` locally, or follow the [beta database cutover](#beta-database-cutover-100-beta2) to keep a backup. The new `held_activity_erasures` table comes with its own migration. With the default `CACHE_STORE=database` there is no other manual step.
+
+- **Cache store.** The purge now requires a cache store with shared locks: `database` or `redis`, with the same backend and `CACHE_PREFIX` on every server. With `array`, `null` or a `failover` store that contains one of them, `audit:check` fails and stops `signaculum:upgrade`.
+- **More entries are kept.** The saved maximum age stays. The purge now also keeps the newest 10,000 entries of each log past that age. To delete by age only, as before, set **Latest entries kept per log** to 0 in **Settings → General**.
+- **Deploy away from 03:00 UTC.** The previous version schedules the purge under a different lock name, so an old and a new scheduler that both run at 03:00 UTC would each start one. Do not deploy between 02:50 and 03:10 UTC, or stop the old scheduler before the new one starts.
+- **Bounded runs.** One run deletes at most 20,000 entries, and a scheduled run stops when it is blocked or takes too long. Clearing old personal context has its own budget of the same size. A larger backlog takes several days, or several runs of `php artisan audit:prune`.
+- **External cron.** Replace `activitylog:clean --days=… --force` with `audit:prune`. Both now apply the saved settings.
+- **Failed sign-ins** store a keyed hash instead of the typed email. The JSON and CSV exports of the activity log have the hash in `identifier_hash`. The personal data export lists only the times of failed sign-ins. The daily purge clears the IP address, browser and email hash from sign-in entries, and the invited email from invitation entries, older than 730 days or the maximum age, whichever is longer. Older entries keep the typed email until they are purged or the account is erased.
+- **Legal holds.** When a hold ends, a daily task now erases the entries of accounts deleted from this version on. Accounts deleted earlier are not covered: their held entries stay until the purge.
+- **Rollback.** Deploy the previous version. It ignores the new settings and deletes by age only. Accounts deleted while it runs keep their entries under a legal hold until the purge.
+
+See [Activity log](./activity-log.md).
+
 ### OIDC assurance and front-channel logout
 
 Email-code sign-in now has single-factor assurance. Existing email-only sessions and pending codes use the `pwd` fallback at the next token issuance. A completed Fortify TOTP or recovery-code challenge still supplies `otp`. If an organisation requires MFA, users with single-factor sessions will be asked to sign in again using a user-verified passkey or a password with Fortify's challenge.

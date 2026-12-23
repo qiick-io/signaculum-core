@@ -2,24 +2,37 @@
 
 declare(strict_types=1);
 
+use App\Actions\AcceptOrganisationInvitationAction;
 use App\Actions\AddOrganisationMemberAction;
+use App\Actions\DeleteOrganisationAction;
 use App\Actions\DeleteUserAction;
+use App\Actions\EraseActivityAction;
+use App\Actions\InviteOrganisationMemberAction;
 use App\Actions\ReactivateUserAction;
+use App\Actions\UpdateOwnProfileAction;
 use App\Actions\UpdateUserAction;
 use App\Enums\ActivityEventEnum;
 use App\Enums\OrganisationRoleEnum;
 use App\Enums\WebhookEventEnum;
+use App\Ldap\DirectoryUser;
 use App\Models\ApiKey;
 use App\Models\ErasureRequest;
+use App\Models\HeldActivityErasure;
 use App\Models\Organisation;
+use App\Models\OrganisationInvitation;
 use App\Models\OrganisationMembership;
 use App\Models\User;
 use App\Services\ErasureOrchestratorService;
+use App\Services\LdapUserSyncService;
+use App\Services\SignInIdentifierService;
 use App\Services\WebhookDispatcherService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Passport\Passport;
+use LdapRecord\Laravel\Testing\DirectoryEmulator;
 use Qiick\Access\EffectivePermissionResolver;
 use Qiick\Audit\AuditContext;
 use Qiick\Audit\Contracts\AuditAnonymiserContract;
@@ -101,9 +114,14 @@ it('deletes the OAuth tokens and OIDC sessions and scrubs failed logins under th
     $client = Passport::client()->newQuery()->create(['name' => 'App', 'secret' => null, 'redirect_uris' => ['https://app.example.com/cb'], 'grant_types' => ['authorization_code'], 'revoked' => false]);
     DB::table('oauth_access_tokens')->insert(['id' => 'token-1', 'user_id' => $user->id, 'client_id' => $client->getKey(), 'scopes' => '[]', 'revoked' => false, 'created_at' => now(), 'updated_at' => now(), 'expires_at' => now()->addHour()]);
     DB::table('oauth_refresh_tokens')->insert(['id' => 'refresh-1', 'access_token_id' => 'token-1', 'revoked' => false, 'expires_at' => now()->addDay()]);
+    // Attempts in the second the account got its email are ambiguous.
+    $this->travel(1)->minutes();
     AuditContext::rememberHttpRequest(Request::create('/login', 'POST', server: ['REMOTE_ADDR' => '203.0.113.5']));
     activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier' => 'Erase-Me@example.test'])->log('Failed login attempt');
     activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier' => 'someone@example.test'])->log('Failed login attempt');
+    // New attempts have a pseudonym, which only the retention removes.
+    $identifierHash = app(SignInIdentifierService::class)->hash('erase-me@example.test');
+    activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier_hash' => $identifierHash])->log('Failed login attempt');
 
     app(DeleteUserAction::class)->execute($user);
 
@@ -113,7 +131,9 @@ it('deletes the OAuth tokens and OIDC sessions and scrubs failed logins under th
         ->and(DB::table('oauth_refresh_tokens')->count())->toBe(0)
         ->and($failedLogins[0]->properties['identifier'])->toBe('[erased]')
         ->and($failedLogins[0]->properties['ip'])->toBe('[erased]')
-        ->and($failedLogins[1]->properties['identifier'])->toBe('someone@example.test');
+        ->and($failedLogins[1]->properties['identifier'])->toBe('someone@example.test')
+        ->and($failedLogins[2]->properties['identifier_hash'])->toBe($identifierHash)
+        ->and($failedLogins[2]->anonymised_at)->toBeNull();
 });
 
 it('cancels pending deliveries about the person and sends user.deleted with the subject only', function (): void {
@@ -268,26 +288,52 @@ it('keeps an account with an open case locked and frozen, and announces nothing 
         ->and(WebhookDelivery::query()->where('event_type', 'user.updated')->count())->toBe(0);
 });
 
-it('scrubs the person from audit rows someone else caused', function (): void {
-    $inviter = User::factory()->create();
-    $user = erasableUser();
+it('scrubs the email from the invitations the person accepted, and from no other', function (bool $isOrganisationDeleted, bool $isAcceptancePurged): void {
+    Notification::fake();
     $organisation = Organisation::factory()->create();
+    $inviter = User::factory()->instanceAdmin()->create();
+    $invite = function () use ($organisation, $inviter): OrganisationInvitation {
+        $invitation = app(InviteOrganisationMemberAction::class)->execute($organisation, 'erase-me@example.test', [OrganisationRoleEnum::Member->value], $inviter);
+        $invitation->forceFill(['token_hash' => hash('sha256', $invitation->public_id)])->save();
+
+        return $invitation;
+    };
+    $accept = fn (OrganisationInvitation $invitation, User $user) => app(AcceptOrganisationInvitationAction::class)->execute($invitation->public_id, $user);
+    $entry = fn (OrganisationInvitation $invitation): Activity => Activity::query()->where('event', 'organisation_invitation_created')->where('properties->invitation_id', $invitation->public_id)->sole();
     AuditContext::rememberHttpRequest(Request::create('/invite', 'POST', server: ['REMOTE_ADDR' => '203.0.113.8']));
-    activity('organisations')->causedBy($inviter)->performedOn($organisation)->event('organisation_invitation_created')
-        ->withProperties(['email' => 'Erase-Me@example.test', 'roles' => ['member']])->log('Invitation created');
-    activity('organisations')->causedBy($inviter)->performedOn($organisation)->event('organisation_invitation_created')
-        ->withProperties(['email' => 'erase_me@example.test'])->log('Invitation created');
+
+    // The previous owner of the address accepted one, then moved to another address and stays.
+    $previousOwner = User::factory()->create(['email' => 'erase-me@example.test']);
+    $previousInvitation = $invite();
+    $accept($previousInvitation, $previousOwner);
+    $previousOwner->update(['email' => 'moved@example.test']);
+    OrganisationMembership::query()->where('user_id', $previousOwner->id)->delete();
+
+    // This one came before the account of the person who accepted it.
+    $ownInvitation = $invite();
+    $this->travel(1)->minutes();
+    $user = erasableUser();
+    $accept($ownInvitation, $user);
+
+    if ($isOrganisationDeleted) {
+        app(DeleteOrganisationAction::class)->execute($organisation);
+    }
+    if ($isAcceptancePurged) {
+        DB::table('activity_log')->where('event', 'organisation_invitation_accepted')->delete();
+    }
 
     app(DeleteUserAction::class)->execute($user);
 
-    $rows = Activity::query()->where('event', 'organisation_invitation_created')->orderBy('id')->get();
-
-    expect($rows[0]->properties['email'])->toBe('[erased]')
+    expect($entry($ownInvitation)->properties['email'])->toBe('[erased]')
         // The request data belongs to whoever acted.
-        ->and($rows[0]->properties['ip'])->toBe('203.0.113.8')
-        // `_` is a LIKE wildcard: a similar address of someone else stays.
-        ->and($rows[1]->properties['email'])->toBe('erase_me@example.test');
-});
+        ->and($entry($ownInvitation)->properties['ip'])->toBe('203.0.113.8')
+        ->and($entry($previousInvitation)->properties['email'])->toBe('erase-me@example.test')
+        ->and(OrganisationInvitation::query()->pluck('public_id')->all())->toBe($isOrganisationDeleted ? [] : [$previousInvitation->public_id]);
+})->with([
+    'organisation and log intact' => [false, false],
+    'organisation deleted' => [true, false],
+    'acceptance purged from the log' => [false, true],
+]);
 
 it('scrubs anonymous login references without breaking the audit chain and respects legal holds', function (): void {
     $user = User::factory()->createQuietly();
@@ -377,4 +423,151 @@ it('ends the permissions of a user locked out for erasure within the same reques
     DB::transaction(fn () => app(ErasureOrchestratorService::class)->begin($user));
 
     expect($resolver->isSuperAdmin($user))->toBeFalse();
+});
+
+it('finishes the erasure of held activity when the hold ends, without touching a new account with the same email', function (): void {
+    $user = erasableUser();
+    $this->travel(1)->minutes();
+    $this->freezeSecond();
+    $email = 'erase-me@example.test';
+    $failedSignIn = fn () => activity('auth')->causedByAnonymous()->event('failed')->withProperties(['identifier' => 'erase-me@example.test'])->log('Failed login attempt');
+    $heldSignIn = $failedSignIn();
+    $heldChange = activity('default')->causedBy($user)->event('held')->withProperties(['email' => $user->email])->log('held');
+    DB::table('activity_log')->where('id', $heldSignIn->id)->update(['retain_until' => now('UTC')->addMonth()]);
+    DB::table('activity_log')->where('id', $heldChange->id)->update(['retain_until' => now('UTC')->addYear()]);
+
+    app(DeleteUserAction::class)->execute($user);
+
+    expect(ErasureRequest::query()->sole()->status)->toBe(ErasureRequest::STATUS_COMPLETED)
+        ->and($heldSignIn->refresh()->properties['identifier'])->toBe($email)
+        ->and(HeldActivityErasure::query()->sole()->id)->toBe(ErasureRequest::query()->sole()->id)
+        ->and((string) DB::table('held_activity_erasures')->sole()->subject)->not->toContain('erase-me');
+
+    // The email is free again: its new owner mistypes a password in the very same second.
+    $laterSignIn = $failedSignIn();
+    $this->travel(2)->months();
+    app(EraseActivityAction::class)->resume();
+
+    expect($heldSignIn->refresh()->properties['identifier'])->toBe('[erased]')
+        ->and($heldChange->refresh()->properties['email'])->toBe('erase-me@example.test')
+        ->and($laterSignIn->refresh()->properties['identifier'])->toBe($email)
+        ->and(HeldActivityErasure::query()->count())->toBe(1);
+
+    $this->travel(1)->year();
+    app(EraseActivityAction::class)->resume();
+
+    expect($heldChange->refresh()->properties['email'])->toBe('[erased]')
+        ->and($laterSignIn->refresh()->properties['identifier'])->toBe($email)
+        ->and(HeldActivityErasure::query()->count())->toBe(0);
+    $this->artisan('audit:seal')->assertSuccessful();
+    $this->artisan('audit:verify')->assertSuccessful();
+});
+
+it('keeps no record of an erasure when only activity of others is under legal hold', function (): void {
+    $user = erasableUser();
+    $other = activity('default')->causedBy(User::factory()->create())->event('held')->log('held');
+    DB::table('activity_log')->where('id', $other->id)->update(['retain_until' => now('UTC')->addYear()]);
+
+    app(DeleteUserAction::class)->execute($user);
+
+    expect(HeldActivityErasure::query()->count())->toBe(0);
+});
+
+it('leaves the sign-ins of a new account with the same email alone when a committed step runs again', function (string $interruptedStep): void {
+    $user = erasableUser();
+    $this->travel(1)->minutes();
+    $this->freezeSecond();
+    $email = 'erase-me@example.test';
+    $failedSignIn = fn () => activity('auth')->causedByAnonymous()->event('failed')->withProperties(['identifier' => 'erase-me@example.test'])->log('Failed login attempt');
+    $ownSignIn = $failedSignIn();
+    $heldSignIn = $failedSignIn();
+    DB::table('activity_log')->where('id', $heldSignIn->id)->update(['retain_until' => now('UTC')->addMonth()]);
+    $erasureRequest = DB::transaction(fn (): ErasureRequest => app(ErasureOrchestratorService::class)->begin($user));
+
+    // The step commits, but marking it `done` fails.
+    $hasFailed = false;
+    DB::connection()->beforeExecuting(function (string $query, array $bindings) use (&$hasFailed, $interruptedStep): void {
+        if (! $hasFailed && str_starts_with(strtolower($query), 'update') && str_contains($query, 'erasure_requests')
+            && array_any($bindings, static fn (mixed $binding): bool => is_string($binding) && (json_decode($binding, true)[$interruptedStep]['status'] ?? null) === 'done')) {
+            $hasFailed = true;
+
+            throw new RuntimeException('case unavailable');
+        }
+    });
+    expect(app(ErasureOrchestratorService::class)->run($erasureRequest))->toBeFalse()
+        ->and($erasureRequest->fresh()?->steps[$interruptedStep]['status'])->toBe('committed');
+
+    $successor = User::factory()->create(['email' => 'erase-me@example.test']);
+    $successorSignIn = $failedSignIn();
+    $this->travel(1)->hours();
+    $laterSignIn = $failedSignIn();
+    $this->artisan('signaculum:resume-erasures')->assertSuccessful();
+
+    expect($erasureRequest->fresh()?->status)->toBe(ErasureRequest::STATUS_COMPLETED)
+        ->and($ownSignIn->refresh()->properties['identifier'])->toBe('[erased]')
+        ->and($successorSignIn->refresh()->properties['identifier'])->toBe($email)
+        ->and($laterSignIn->refresh()->properties['identifier'])->toBe($email)
+        ->and($successor->fresh()?->email)->toBe('erase-me@example.test')
+        ->and(HeldActivityErasure::query()->count())->toBe(1);
+
+    $this->travel(2)->months();
+    app(EraseActivityAction::class)->resume();
+
+    expect($heldSignIn->refresh()->properties['identifier'])->toBe('[erased]')
+        ->and($successorSignIn->refresh()->properties['identifier'])->toBe($email)
+        ->and($laterSignIn->refresh()->properties['identifier'])->toBe($email)
+        ->and(HeldActivityErasure::query()->count())->toBe(0);
+})->with(['access', 'audit']);
+
+it('keeps the failed sign-ins of the previous owner of the email', function (): void {
+    $failedSignIn = fn () => activity('auth')->causedByAnonymous()->event('failed')->withProperties(['identifier' => 'erase-me@example.test'])->log('Failed login attempt');
+    $previousOwner = User::factory()->create(['email' => 'erase-me@example.test']);
+    $this->travel(1)->minutes();
+    $previousSignIn = $failedSignIn();
+    $this->travel(1)->minutes();
+    $this->freezeSecond();
+    $previousOwner->update(['email' => 'moved@example.test']);
+    // In the second the address changes hands: it can be about either of them.
+    $ambiguousSignIn = $failedSignIn();
+    $user = erasableUser();
+    $this->travel(1)->minutes();
+    $ownSignIn = $failedSignIn();
+
+    app(DeleteUserAction::class)->execute($user);
+
+    expect($previousSignIn->refresh()->properties['identifier'])->toBe('erase-me@example.test')
+        ->and($ambiguousSignIn->refresh()->properties['identifier'])->toBe('erase-me@example.test')
+        ->and($ownSignIn->refresh()->properties['identifier'])->toBe('[erased]');
+});
+
+it('keeps the email taken while the erasure is open, whatever the directory or the person asks', function (): void {
+    fakeLdapDirectory();
+    enableLdapSettings();
+    $guid = (string) Str::uuid();
+    DirectoryUser::create(['cn' => 'Erasmus Gone', 'givenname' => 'Erasmus', 'sn' => 'Gone', 'mail' => 'moved@example.test', 'objectguid' => $guid]);
+    $user = erasableUser();
+    $user->forceFill(['ldap_guid' => Str::lower($guid)])->save();
+    $flag = new ArrayObject(['down' => true]);
+    failPasskeysWhile($flag);
+
+    try {
+        expect(app(DeleteUserAction::class)->execute($user))->toBeFalse();
+        $result = app(LdapUserSyncService::class)->sync();
+    } finally {
+        DirectoryEmulator::tearDown();
+    }
+
+    expect($result->skipped)->toBe(1)
+        ->and($result->updated)->toBe(0)
+        ->and(fn () => app(UpdateOwnProfileAction::class)->execute($user->fresh(), ['email' => 'moved@example.test'], 'session'))->toThrow(ValidationException::class)
+        ->and($user->fresh()?->email)->toBe('erase-me@example.test')
+        ->and($user->fresh()?->is_active)->toBeFalse();
+
+    $flag['down'] = false;
+    $this->artisan('signaculum:resume-erasures')->assertSuccessful();
+    $successorSignIn = activity('auth')->causedByAnonymous()->event('failed')->withProperties(['identifier' => 'erase-me@example.test'])->log('Failed login attempt');
+    app(EraseActivityAction::class)->resume();
+
+    expect(ErasureRequest::query()->sole()->status)->toBe(ErasureRequest::STATUS_COMPLETED)
+        ->and($successorSignIn->refresh()->properties['identifier'])->toBe('erase-me@example.test');
 });

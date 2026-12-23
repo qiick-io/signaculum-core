@@ -19,7 +19,7 @@ final readonly class InstanceSettingsSchemaService implements SettingsSchemaCont
         foreach ($this->settings->defaults() as $key => $default) {
             $definition = match (true) {
                 is_bool($default) => Definition::bool($key),
-                is_int($default) => Definition::int($key),
+                is_int($default), $key === SettingsRepositoryService::ACTIVITY_MAX_ROWS => Definition::int($key),
                 is_array($default) => Definition::json($key),
                 default => Definition::string($key),
             };
