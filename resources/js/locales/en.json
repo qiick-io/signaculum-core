@@ -1,5 +1,6 @@
 {
     "a11y": {
+        "backTo": "Back to",
         "breadcrumb": "Breadcrumb",
         "close": "Close",
         "mainNav": "Main navigation",

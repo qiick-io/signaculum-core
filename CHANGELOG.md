@@ -33,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Let users recover a lost passkey or authenticator with a single-use recovery code, including after signing in with one.
 - Issue recovery codes for passkey-only accounts. Administrator factor resets remove passkeys and authenticator enrollment, revoke the account's sessions and grants, and notify the account owner.
 
+- On phones the breadcrumb is a single link back to the parent page. It was squeezed to a few letters or to bare separators. The header keeps room for it, and the page actions scroll.
+
 - Keep browser sessions intact during identity confirmation. Use the directory password for LDAP confirmation and require strong confirmation when passkey holders manage factors.
 - Require identity confirmation for changes to application redirect URIs, webhooks and groups that grant instance administration.
 
