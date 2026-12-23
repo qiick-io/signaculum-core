@@ -13,6 +13,7 @@ use App\Models\ErasureRequest;
 use App\Models\Principal;
 use App\Models\User;
 use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -70,6 +71,11 @@ final class ErasureOrchestratorService
     /** How long one executor holds a case; a crashed executor's case is taken over after it. */
     public const int LEASE_MINUTES = 15;
 
+    /** PostgreSQL, then MySQL and MariaDB: a row lock that is not free at once. */
+    private const array LOCK_HELD_SQL_STATES = ['55P03'];
+
+    private const array LOCK_HELD_ERROR_CODES = [3572, 1205];
+
     private const string ERASED_TEXT = '[erased]';
 
     public function __construct(
@@ -123,6 +129,7 @@ final class ErasureOrchestratorService
                     static fn (mixed $identifier): bool => is_string($identifier) && mb_strlen(trim($identifier)) >= 3,
                 ))),
                 'email' => $user->email,
+                'emailAssignedAt' => $user->email_assigned_at?->toIso8601String(),
                 'apiKeyIdsByPublicId' => $apiKeyIdsByPublicId,
             ],
             'user_id' => $user->getKey(),
@@ -219,32 +226,41 @@ final class ErasureOrchestratorService
     }
 
     /**
-     * Whether the user's erasure began: an open case, or the tombstone it left. Reactivation and
-     * writes to the person's data refuse such a user (call it under the user's row lock, which
-     * begin() holds too, so a write either commits before the case or is refused).
-     */
-    public function isBeingErased(User $user): bool
-    {
-        return User::withTrashed()->whereKey($user->getKey())->whereNotNull('deleted_at')->exists()
-            || ErasureRequest::query()->where('user_id', $user->getKey())->where('status', '!=', ErasureRequest::STATUS_COMPLETED)->exists();
-    }
-
-    /**
      * Locks the user's row and refuses the write once their erasure began. Call it first in the
      * transaction of a write that would bring the person back or store their data again
      * (reactivation, a profile edit, a new membership): a step already done is never replayed,
-     * so data written after it would outlive the erasure.
+     * so data written after it would outlive the erasure. Every change of an email takes it, so the
+     * address stays taken until the access step frees it.
      *
      * @throws ValidationException when the user is being erased
      */
     public function lockLiveUser(User $user): void
     {
-        User::withTrashed()->whereKey($user->getKey())->lockForUpdate()->first();
+        $lockedUser = User::withTrashed()->whereKey($user->getKey())->lockForUpdate()->first();
 
-        if ($this->isBeingErased($user)) {
+        if ($lockedUser?->trashed() || $this->hasOpenCaseNow($user)) {
             throw ValidationException::withMessages([
                 'user' => __('This account is being deleted.'),
             ]);
+        }
+    }
+
+    /**
+     * A locking read, because on MySQL a transaction that already read something would not see a case
+     * committed since. It never waits: the executor of a step holds its case and may want the user row.
+     */
+    private function hasOpenCaseNow(User $user): bool
+    {
+        try {
+            return ErasureRequest::query()->where('user_id', $user->getKey())->where('status', '!=', ErasureRequest::STATUS_COMPLETED)
+                ->lock('for update nowait')->first(['id']) !== null;
+        } catch (QueryException $exception) {
+            // Another session holds the case: a step is running.
+            if (in_array($exception->errorInfo[0] ?? null, self::LOCK_HELD_SQL_STATES, true) || in_array($exception->errorInfo[1] ?? null, self::LOCK_HELD_ERROR_CODES, true)) {
+                return true;
+            }
+
+            throw $exception;
         }
     }
 
@@ -275,8 +291,8 @@ final class ErasureOrchestratorService
                 ? array_values(array_unique([...($stored->steps[$step]['recipients'] ?? []), ...$this->webhookRecipientsOf($subject['userPublicId'])]))
                 : null;
             $changed = $earlierChanged + $this->runStep($stored, $step, $subject);
-            // The access step frees the email. Until its commit no other account can have it, so later
-            // activity that only names the email is someone else's. A replay keeps the first value.
+            // The access step frees the email, which lockLiveUser() keeps in place until then. So
+            // later activity that only names the email is someone else's. A replay keeps the first value.
             $lastActivityId = $step === 'access'
                 ? $stored->steps[$step]['last_activity_id'] ?? (int) Activity::query()->useWritePdo()->max('id')
                 : null;
@@ -392,6 +408,7 @@ final class ErasureOrchestratorService
                 'userPublicId' => $userPublicId,
                 'publicIds' => $publicIds,
                 'identifiers' => [$subject['email'], ...$identifiers],
+                'emailAssignedAt' => $subject['emailAssignedAt'] ?? null,
             ], $erasureRequest->steps['access']['last_activity_id'] ?? throw new LogicException('The access step runs before the audit step.')),
             default => throw new LogicException('Unknown erasure step.'),
         };

@@ -50,7 +50,7 @@ The product's part of the operator's record of processing (GDPR Art. 30). The op
 | Security log                     | detecting and investigating abuse                     | (f) legitimate interest | users, visitors | IP address, browser, hashed sign-in name        | none                             | none                       | 730 days or longer, as set in Settings |
 | Outbound webhooks                | keeping the operator's systems in sync                | (f) legitimate interest | users           | subject, email, name in event bodies            | the operator's webhook endpoints | as the operator configures | 30 days (bodies), 90 days (rows)       |
 
-The daily cleanup applies the longer of the period set in Settings and the applicable minimum. The security minimum applies to authentication, security, access and API key logs. A legal hold can extend either period. By default the newest 10,000 entries of each log stay past the period; set **Latest entries kept per log** to 0 to delete by age only. Failed sign-ins recorded before the keyed hash keep the typed name until they are purged or the account is erased.
+The daily cleanup applies the longer of the period set in Settings and the applicable minimum. The security minimum applies to authentication, security, access and API key logs. A legal hold can extend either period. By default the newest 10,000 entries of each log stay past the period; set **Latest entries kept per log** to 0 to delete by age only. Failed sign-ins recorded before the keyed hash keep the typed name until they are purged or the account is erased. The keyed hash is a pseudonym: account erasure leaves those entries, with their IP address and browser, to the retention.
 
 ## Privacy by default
 

@@ -13,7 +13,7 @@ use Illuminate\Support\Carbon;
  * One user erasure case (#220), driven by ErasureOrchestratorService. The snapshot in `subject`
  * is encrypted and dropped when the case closes.
  *
- * @phpstan-type ErasureSubject array{userId: string, userPublicId: string, publicIds: list<string>, identifiers: list<string>, apiKeyIdsByPublicId: array<string, int>, email: string}
+ * @phpstan-type ErasureSubject array{userId: string, userPublicId: string, publicIds: list<string>, identifiers: list<string>, apiKeyIdsByPublicId: array<string, int>, email: string, emailAssignedAt?: string|null}
  *
  * @property string $id
  * @property string $mode

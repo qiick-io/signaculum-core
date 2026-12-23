@@ -71,7 +71,7 @@ Every released version lists **Upgrade notes** under its heading in [CHANGELOG.m
 - **External cron.** Replace `activitylog:clean --days=… --force` with `audit:prune`. Both now apply the saved settings.
 - **Failed sign-ins** store a keyed hash instead of the typed email. The JSON and CSV exports of the activity log have the hash in `identifier_hash`. The personal data export lists only the times of failed sign-ins. Older entries keep the typed email until they are purged or the account is erased.
 - **Legal holds.** When a hold ends, a daily task now erases the entries of accounts deleted from this version on. Accounts deleted earlier are not covered: their held entries stay until the purge.
-- **Rollback.** Deploy the previous version. It ignores the new settings and deletes by age only. It cannot match the hashed sign-ins, so do not delete accounts while it runs.
+- **Rollback.** Deploy the previous version. It ignores the new settings and deletes by age only. Accounts deleted while it runs keep their entries under a legal hold until the purge.
 
 See [Activity log](./activity-log.md).
 

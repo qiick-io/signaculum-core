@@ -69,7 +69,8 @@ final readonly class EraseActivityAction
      */
     private function eraseFreeRows(array $subject, int $lastActivityId): array
     {
-        $anonymiser = $this->anonymiser->withReferencesUntil($lastActivityId);
+        $emailAssignedAt = $subject['emailAssignedAt'] ?? null;
+        $anonymiser = $this->anonymiser->withinEmailOwnership($emailAssignedAt === null ? null : Date::parse($emailAssignedAt), $lastActivityId);
         // Looked up before and after, so a hold that ends or starts in between is not forgotten.
         $hadHeldRows = $this->hasHeldRows($anonymiser, $subject);
         $changedRows = new AuditEraser($anonymiser)
