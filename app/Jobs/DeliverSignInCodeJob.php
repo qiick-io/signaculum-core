@@ -16,6 +16,12 @@ final class DeliverSignInCodeJob implements ShouldQueueAfterCommit
 {
     use Queueable;
 
+    /** A worker killed in mid-job, or a mail server that is briefly down, must not lose the mail. */
+    public int $tries = 3;
+
+    /** @var list<int> */
+    public array $backoff = [10, 30];
+
     public function __construct(public readonly int $codeId) {}
 
     public function handle(LoginLockoutService $lockout): void
