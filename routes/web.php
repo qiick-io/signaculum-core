@@ -100,9 +100,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('throttle:organisation-invitations')
         ->name('organisations.invitations.store');
     Route::put('organisations/{organisation}/invitations/{invitation}', [OrganisationInvitationController::class, 'update'])
+        ->whereNumber('invitation')
         ->middleware('throttle:organisation-invitations')
         ->name('organisations.invitations.update');
     Route::delete('organisations/{organisation}/invitations/{invitation}', [OrganisationInvitationController::class, 'destroy'])
+        ->whereNumber('invitation')
         ->name('organisations.invitations.destroy');
 
     Route::get('organisations/{organisation}/settings', OrganisationSettingsController::class)
@@ -113,8 +115,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('organisations/{organisation}/members', [OrganisationMemberController::class, 'store'])
         ->name('organisations.members.store');
     Route::put('organisations/{organisation}/members/{user}', [OrganisationMemberController::class, 'update'])
+        ->whereNumber('user')
         ->name('organisations.members.update');
     Route::delete('organisations/{organisation}/members/{user}', [OrganisationMemberController::class, 'destroy'])
+        ->whereNumber('user')
         ->name('organisations.members.destroy');
 });
 
