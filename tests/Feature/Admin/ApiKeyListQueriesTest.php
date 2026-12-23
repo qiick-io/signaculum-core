@@ -25,6 +25,7 @@ it('checks the issuer of the listed API keys once', function (): void {
     $queriesForTwoKeys = $countQueries();
     $addKeys(8);
 
-    // Each key still reads its own ceiling live; the issuer's roles and groups are read once.
-    expect($countQueries() - $queriesForTwoKeys)->toBeLessThanOrEqual(8 * 4);
+    // Each key still reads its own ceiling live, with a transaction check that takes more queries
+    // on MySQL. The issuer's roles and groups, about 30 queries, are read once.
+    expect($countQueries() - $queriesForTwoKeys)->toBeLessThanOrEqual(8 * 8);
 });
