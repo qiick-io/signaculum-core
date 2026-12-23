@@ -10,9 +10,11 @@ use App\Enums\PrincipalTypeEnum;
 use App\Enums\WebhookEventEnum;
 use App\Models\ApiKey;
 use App\Models\ErasureRequest;
+use App\Models\OrganisationInvitation;
 use App\Models\Principal;
 use App\Models\User;
 use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -130,6 +132,7 @@ final class ErasureOrchestratorService
                 ))),
                 'email' => $user->email,
                 'emailAssignedAt' => $user->email_assigned_at?->toIso8601String(),
+                'invitationIds' => array_values(OrganisationInvitation::query()->where('accepted_by_user_id', $user->getKey())->pluck('public_id')->all()),
                 'apiKeyIdsByPublicId' => $apiKeyIdsByPublicId,
             ],
             'user_id' => $user->getKey(),
@@ -409,6 +412,7 @@ final class ErasureOrchestratorService
                 'publicIds' => $publicIds,
                 'identifiers' => [$subject['email'], ...$identifiers],
                 'emailAssignedAt' => $subject['emailAssignedAt'] ?? null,
+                'invitationIds' => $subject['invitationIds'] ?? [],
             ], $erasureRequest->steps['access']['last_activity_id'] ?? throw new LogicException('The access step runs before the audit step.')),
             default => throw new LogicException('Unknown erasure step.'),
         };
@@ -431,7 +435,9 @@ final class ErasureOrchestratorService
             // another account's email.
             + DB::table('email_login_codes')->where('email', $email)->delete()
             + DB::table('password_reset_tokens')->where('email', $email)->delete()
-            + DB::table('organisation_invitations')->where('email', $email)->delete()
+            // One accepted by another account that had the email before is about that person.
+            + DB::table('organisation_invitations')->where('accepted_by_user_id', $userId)
+                ->orWhere(fn (Builder $pending) => $pending->where('email', $email)->whereNull('accepted_at'))->delete()
             // Rows that exist only for the person: the erased tombstone must not stay a member, an
             // owner the last-owner rule would count, of any organisation.
             + DB::table('organisation_user')->where('user_id', $userId)->delete()

@@ -129,6 +129,7 @@
             "maximumEntriesHint": "Optional. Über dieser Gesamtzahl löscht die Bereinigung die ältesten Einträge, die keine andere Regel schützt. Leer lassen für keine Begrenzung.",
             "securityMinimum": "Sicherheitsminimum",
             "securityMinimumText": "Einträge der Sicherheitsprotokolle ({{logs}}) werden mindestens {{days}} Tage aufbewahrt, unabhängig von den Einstellungen oben.",
+            "signInContextText": "Anmeldeeinträge, die älter als dieses Minimum oder das Höchstalter sind (der längere Zeitraum zählt), verlieren IP-Adresse, Browser und E-Mail-Kennung, auch wenn sie zu den neuesten Einträgen gehören.",
             "legalHolds": "Aufbewahrungspflichten",
             "legalHoldsText": "Einträge mit einer rechtlichen Sperre bleiben bis zu deren Ende erhalten. Nachweise über gelöschte Benutzer werden nie gelöscht.",
             "lastPurge": "Letzte Bereinigung",

@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
  * case. The subject is encrypted and holds what the eraser needs to find the rows. The record is
  * deleted as soon as no held row is left.
  *
- * @phpstan-type HeldSubject array{userId: string, userPublicId: string, publicIds: list<string>, identifiers: list<string>, emailAssignedAt: string|null}
+ * @phpstan-type HeldSubject array{userId: string, userPublicId: string, publicIds: list<string>, identifiers: list<string>, emailAssignedAt: string|null, invitationIds: list<string>}
  *
  * @property string $id
  * @property HeldSubject $subject

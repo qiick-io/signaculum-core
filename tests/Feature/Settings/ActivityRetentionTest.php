@@ -110,6 +110,65 @@ it('purges with the saved policy: maximum age, newest entries, security minimum 
     }
 })->with(['scheduled' => null, 'by hand' => 'audit:prune']);
 
+it('clears the personal context of expired sign-ins it keeps, never under a legal hold', function (int $maximumAge, int $expiredAge): void {
+    app(SettingsRepositoryService::class)->save(['activity_retention_days' => $maximumAge]);
+    $signIn = function (string $description, int $ageInDays, string $logName = 'auth', array $identity = ['identifier_hash' => 'pseudonym']): void {
+        activity($logName)->event('failed')->withProperties([...$identity, 'reason' => 'kept'])->log($description);
+        $entry = DB::table('activity_log')->where('description', $description);
+        $properties = [...json_decode((string) $entry->value('properties'), true), 'ip' => '203.0.113.5', 'user_agent' => 'Browser'];
+        $entry->update(['properties' => json_encode($properties), 'created_at' => now('UTC')->subDays($ageInDays)]);
+    };
+    $signIn('expired', $expiredAge);
+    $signIn('expired with the typed email', $expiredAge, identity: ['identifier' => 'typed@example.test']);
+    $signIn('held', $expiredAge);
+    $signIn('hold ended', $expiredAge);
+    $signIn('within the age', $expiredAge - 2);
+    $signIn('other log', $expiredAge, 'default');
+    DB::table('activity_log')->where('description', 'held')->update(['retain_until' => now('UTC')->addDay()]);
+    DB::table('activity_log')->where('description', 'hold ended')->update(['retain_until' => now('UTC')->subDay()]);
+    $this->artisan('audit:seal')->assertSuccessful();
+    $context = fn (string $description): array => array_values(array_intersect(
+        ['ip', 'user_agent', 'identifier', 'identifier_hash', 'reason'],
+        Activity::query()->where('description', $description)->sole()->properties->keys()->all(),
+    ));
+
+    app(PurgeActivityLogAction::class)->execute();
+
+    expect($context('expired'))->toBe(['reason'])
+        ->and($context('expired with the typed email'))->toBe(['reason'])
+        ->and($context('hold ended'))->toBe(['reason'])
+        ->and($context('held'))->toBe(['ip', 'user_agent', 'identifier_hash', 'reason'])
+        ->and($context('within the age'))->toBe(['ip', 'user_agent', 'identifier_hash', 'reason'])
+        ->and($context('other log'))->toBe(['ip', 'user_agent', 'identifier_hash', 'reason'])
+        ->and(app(ActivityRetentionService::class)->lastPurge())->toMatchArray(['isSuccessful' => true, 'deletedRows' => 0, 'hasRemainingWork' => false]);
+
+    // Nothing is left to clear, and the audit chain accepts the change.
+    $erasureRecords = fn (): int => DB::table('activity_log')->where('is_erasure_record', true)->count();
+    expect($erasureRecords())->toBe(1);
+    app(PurgeActivityLogAction::class)->execute();
+    expect($erasureRecords())->toBe(1);
+    $this->travel(10)->minutes();
+    $this->artisan('audit:seal')->assertSuccessful();
+    $this->artisan('audit:verify')->assertSuccessful();
+})->with(['security minimum' => [365, 731], 'longer maximum age' => [1000, 1001]]);
+
+it('leaves the rest of the expired sign-ins to the next run', function (): void {
+    config(['audit.prune.max_rows_per_run' => 1]);
+    foreach ([800, 801] as $age) {
+        activity('auth')->withProperties(['identifier_hash' => 'pseudonym'])->log("auth-{$age}");
+        DB::table('activity_log')->where('description', "auth-{$age}")->update(['created_at' => now('UTC')->subDays($age)]);
+    }
+    $identified = fn (): int => Activity::query()->where('properties->identifier_hash', 'pseudonym')->count();
+
+    app(PurgeActivityLogAction::class)->execute();
+    expect($identified())->toBe(1)
+        ->and(app(ActivityRetentionService::class)->lastPurge())->toMatchArray(['isSuccessful' => true, 'hasRemainingWork' => true]);
+
+    app(PurgeActivityLogAction::class)->execute();
+    expect($identified())->toBe(0)
+        ->and(app(ActivityRetentionService::class)->lastPurge())->toMatchArray(['isSuccessful' => true, 'hasRemainingWork' => false]);
+});
+
 it('gives the package the saved limits without raising its minimum ages', function (): void {
     app(SettingsRepositoryService::class)->save(['activity_retention_days' => 500, 'activity_keep_latest' => 20, 'activity_max_rows' => 300]);
 

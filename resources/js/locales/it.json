@@ -134,6 +134,7 @@
             "maximumEntriesHint": "Facoltativo. Oltre questo totale, la pulizia elimina le voci più vecchie che nessun'altra regola protegge. Lascia vuoto per nessun limite.",
             "securityMinimum": "Minimo di sicurezza",
             "securityMinimumText": "Le voci dei registri di sicurezza ({{logs}}) sono conservate per almeno {{days}} giorni, qualunque sia l'impostazione sopra.",
+            "signInContextText": "Le voci di accesso più vecchie di questo minimo o dell'età massima (vale il periodo più lungo) perdono indirizzo IP, browser e identificativo dell'email, anche se sono tra le ultime voci.",
             "legalHolds": "Blocchi legali",
             "legalHoldsText": "Le voci soggette a un blocco legale restano fino alla fine del blocco. Le registrazioni delle cancellazioni di utenti non vengono mai eliminate.",
             "lastPurge": "Ultima pulizia",

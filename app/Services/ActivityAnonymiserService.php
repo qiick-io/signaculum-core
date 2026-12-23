@@ -21,9 +21,9 @@ use Qiick\Audit\Services\AuditCommitService;
 use stdClass;
 
 /**
- * Preserves the package's ownership erasure and also scrubs the identity typed
- * at login or named in an invitation before an account could be linked. Failed sign-ins now store
- * a keyed hash instead, a pseudonym that only the retention removes; older ones have the typed value.
+ * Preserves the package's ownership erasure and also scrubs the identity typed at a failed sign-in,
+ * and named in an invitation that the person accepted. Failed sign-ins now store a keyed hash instead,
+ * a pseudonym that only the retention removes; older ones have the typed value.
  */
 final readonly class ActivityAnonymiserService implements AuditAnonymiserContract
 {
@@ -32,16 +32,20 @@ final readonly class ActivityAnonymiserService implements AuditAnonymiserContrac
         private Repository $config,
         private ?int $lastReferenceId = null,
         private ?CarbonInterface $emailAssignedAt = null,
+        /** @var list<string> */
+        private array $acceptedInvitationIds = [],
     ) {}
 
     /**
-     * Ignores rows that only name the email from when it may have been another account's: every row
-     * after the erasure freed it, and failed sign-ins until the account got it. One in that same
-     * second is ambiguous and stays. An invitation is about the person even before the account.
+     * Limits the rows without an account to those that are certainly about this person. A failed sign-in
+     * only names the email, so it must fall after the account got it and before the erasure freed it; one
+     * in the second of the change is ambiguous and stays. An invitation must be one the account accepted.
+     *
+     * @param  list<string>  $acceptedInvitationIds
      */
-    public function withinEmailOwnership(?CarbonInterface $emailAssignedAt, int $lastActivityId): self
+    public function forErasure(?CarbonInterface $emailAssignedAt, int $lastActivityId, array $acceptedInvitationIds): self
     {
-        return new self($this->packageAnonymiser, $this->config, $lastActivityId, $emailAssignedAt);
+        return new self($this->packageAnonymiser, $this->config, $lastActivityId, $emailAssignedAt, $acceptedInvitationIds);
     }
 
     public function anonymise(ErasureSubjectData $subject): AnonymisationReportData
@@ -150,18 +154,31 @@ final readonly class ActivityAnonymiserService implements AuditAnonymiserContrac
     /** @return array<string, mixed>|null */
     private function redactedProperties(stdClass $row, ErasureSubjectData $subject): ?array
     {
-        $isFailedLogin = $row->event === ActivityEventEnum::Failed->value;
         $properties = json_decode((string) $row->properties, true);
-        $field = $isFailedLogin ? 'identifier' : 'email';
-        $identifier = is_array($properties) ? ($properties[$field] ?? null) : null;
+
+        if (! is_array($properties)) {
+            return null;
+        }
+
+        if ($row->event !== ActivityEventEnum::Failed->value) {
+            // Never by the email: it can have been another person's when they were invited.
+            if (! in_array($properties['invitation_id'] ?? null, $this->acceptedInvitationIds, true) || ($properties['email'] ?? $subject->tombstone) === $subject->tombstone) {
+                return null;
+            }
+
+            // The request data belongs to whoever sent the invitation.
+            return [...$properties, 'email' => $subject->tombstone];
+        }
+
+        $identifier = $properties['identifier'] ?? null;
 
         if (! is_string($identifier) || ! in_array(mb_strtolower($identifier), array_map(mb_strtolower(...), $subject->identifiers), true)) {
             return null;
         }
 
-        $properties[$field] = $subject->tombstone;
+        $properties['identifier'] = $subject->tombstone;
 
-        if ($isFailedLogin && isset($properties['ip'])) {
+        if (isset($properties['ip'])) {
             $properties['ip'] = $subject->tombstone;
         }
 

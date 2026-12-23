@@ -10,11 +10,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Str;
 
 /**
  * A pending invitation to join an organisation (roles stored as a JSON list).
  *
  * @property int $id
+ * @property string $public_id names the invitation in the activity log
  * @property string $organisation_id
  * @property string $email
  * @property list<string> $roles
@@ -24,6 +26,7 @@ use Illuminate\Support\Facades\Date;
  * @property int $invited_by_user_id
  * @property Carbon $expires_at
  * @property Carbon|null $accepted_at
+ * @property int|null $accepted_by_user_id
  */
 #[Hidden(['token_hash', 'delivery_secret'])]
 class OrganisationInvitation extends Model
@@ -53,6 +56,13 @@ class OrganisationInvitation extends Model
         'expires_at',
         'accepted_at',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(static function (self $invitation): void {
+            $invitation->public_id = Str::uuid7()->toString();
+        });
+    }
 
     /**
      * @return array<string, string>

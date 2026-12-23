@@ -81,7 +81,7 @@ final class AcceptOrganisationInvitationAction
                 $invitation->roles,
             );
 
-            $invitation->forceFill(['accepted_at' => Date::now(), 'delivery_secret' => null, 'delivery_encryption' => null])->save();
+            $invitation->forceFill(['accepted_at' => Date::now(), 'accepted_by_user_id' => $user->getKey(), 'delivery_secret' => null, 'delivery_encryption' => null])->save();
 
             return $invitation->fresh(['organisation']) ?? $invitation;
         });

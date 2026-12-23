@@ -15,6 +15,8 @@ return new class extends Migration
     {
         Schema::create('organisation_invitations', function (Blueprint $table) {
             $table->id();
+            // Names the invitation in the activity log.
+            $table->uuid('public_id')->unique();
             $table->foreignUuid('organisation_id')->constrained('organisations')->cascadeOnDelete();
             $table->string('email');
             $table->json('roles');
@@ -27,6 +29,8 @@ return new class extends Migration
             $table->foreignId('invited_by_user_id')->index()->constrained('users')->cascadeOnDelete();
             $table->dateTime('expires_at');
             $table->dateTime('accepted_at')->nullable();
+            // The proof that activity about this invitation is about that account.
+            $table->foreignId('accepted_by_user_id')->nullable()->index()->constrained('users')->nullOnDelete();
             $table->dateTime('created_at')->nullable();
             $table->dateTime('updated_at')->nullable();
 

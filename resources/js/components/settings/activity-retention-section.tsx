@@ -157,6 +157,9 @@ export function ActivityRetentionSection({
                             days: retention.securityMinimumAgeDays,
                             logs: retention.securityLogNames.join(', '),
                         })}
+                        <p>
+                            {t('settings.activityRetention.signInContextText')}
+                        </p>
                     </dd>
                 </div>
                 <div className="grid gap-1">

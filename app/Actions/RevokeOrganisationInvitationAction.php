@@ -33,6 +33,7 @@ final class RevokeOrganisationInvitationAction
             ->event('organisation_invitation_revoked')
             ->withProperties([
                 'organisation_id' => $organisation->getKey(),
+                'invitation_id' => $invitation->public_id,
                 'email' => $invitation->email,
             ])
             ->log('Organisation invitation revoked');

@@ -14,7 +14,8 @@ use Qiick\Audit\Data\RetentionPurgeResultData;
 use Throwable;
 
 /**
- * The daily activity log purge with the policy of Settings → General. Each run leaves one entry in
+ * The daily activity log purge with the policy of Settings → General, which also clears the personal
+ * context of the expired sign-ins it keeps. Each run leaves one entry in
  * the activity log, where the settings page reads the last result.
  */
 final readonly class PurgeActivityLogAction
@@ -22,6 +23,7 @@ final readonly class PurgeActivityLogAction
     public function __construct(
         private ActivityRetentionService $retention,
         private ActivityPurgeLimitService $limits,
+        private ClearExpiredSignInContextAction $clearExpiredSignInContext,
     ) {}
 
     /** @throws Throwable the failure of the purge, after recording it */
@@ -30,13 +32,14 @@ final readonly class PurgeActivityLogAction
         try {
             $this->retention->applyPolicy();
             $result = $this->limits->run(static fn (): RetentionPurgeResultData => Audit::prune());
+            $hasRemainingContext = $this->limits->run($this->clearExpiredSignInContext->execute(...));
         } catch (Throwable $purgeFailure) {
             $this->record(null, $purgeFailure instanceof ActivityPurgeStoppedException);
 
             throw $purgeFailure;
         }
 
-        $this->record($result, $result->hasRemainingWork);
+        $this->record($result, $result->hasRemainingWork || $hasRemainingContext);
     }
 
     /**
@@ -49,7 +52,7 @@ final readonly class PurgeActivityLogAction
             'is_successful' => $result !== null,
             'deleted_rows' => $result === null ? null : $result->generalRows + $result->securityRows,
             // Until the work is complete, an excess may still be deletable.
-            'is_over_limit' => $result !== null && ! $hasRemainingWork && $result->unmetCaps !== [],
+            'is_over_limit' => $result !== null && ! $result->hasRemainingWork && $result->unmetCaps !== [],
             'has_remaining_work' => $hasRemainingWork,
         ];
 

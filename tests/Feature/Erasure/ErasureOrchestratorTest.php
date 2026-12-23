@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Actions\AcceptOrganisationInvitationAction;
 use App\Actions\AddOrganisationMemberAction;
 use App\Actions\DeleteUserAction;
 use App\Actions\EraseActivityAction;
+use App\Actions\InviteOrganisationMemberAction;
 use App\Actions\ReactivateUserAction;
 use App\Actions\UpdateOwnProfileAction;
 use App\Actions\UpdateUserAction;
@@ -16,6 +18,7 @@ use App\Models\ApiKey;
 use App\Models\ErasureRequest;
 use App\Models\HeldActivityErasure;
 use App\Models\Organisation;
+use App\Models\OrganisationInvitation;
 use App\Models\OrganisationMembership;
 use App\Models\User;
 use App\Services\ErasureOrchestratorService;
@@ -24,6 +27,7 @@ use App\Services\SignInIdentifierService;
 use App\Services\WebhookDispatcherService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Passport\Passport;
@@ -283,25 +287,40 @@ it('keeps an account with an open case locked and frozen, and announces nothing 
         ->and(WebhookDelivery::query()->where('event_type', 'user.updated')->count())->toBe(0);
 });
 
-it('scrubs the person from audit rows someone else caused', function (): void {
-    $inviter = User::factory()->create();
-    $user = erasableUser();
+it('scrubs the email from the invitations the person accepted, and from no other', function (): void {
+    Notification::fake();
     $organisation = Organisation::factory()->create();
+    $inviter = User::factory()->instanceAdmin()->create();
+    $invite = function () use ($organisation, $inviter): OrganisationInvitation {
+        $invitation = app(InviteOrganisationMemberAction::class)->execute($organisation, 'erase-me@example.test', [OrganisationRoleEnum::Member->value], $inviter);
+        $invitation->forceFill(['token_hash' => hash('sha256', $invitation->public_id)])->save();
+
+        return $invitation;
+    };
+    $accept = fn (OrganisationInvitation $invitation, User $user) => app(AcceptOrganisationInvitationAction::class)->execute($invitation->public_id, $user);
+    $entry = fn (OrganisationInvitation $invitation): Activity => Activity::query()->where('properties->invitation_id', $invitation->public_id)->sole();
     AuditContext::rememberHttpRequest(Request::create('/invite', 'POST', server: ['REMOTE_ADDR' => '203.0.113.8']));
-    activity('organisations')->causedBy($inviter)->performedOn($organisation)->event('organisation_invitation_created')
-        ->withProperties(['email' => 'Erase-Me@example.test', 'roles' => ['member']])->log('Invitation created');
-    activity('organisations')->causedBy($inviter)->performedOn($organisation)->event('organisation_invitation_created')
-        ->withProperties(['email' => 'erase_me@example.test'])->log('Invitation created');
+
+    // The previous owner of the address accepted one, then moved to another address and stays.
+    $previousOwner = User::factory()->create(['email' => 'erase-me@example.test']);
+    $previousInvitation = $invite();
+    $accept($previousInvitation, $previousOwner);
+    $previousOwner->update(['email' => 'moved@example.test']);
+    OrganisationMembership::query()->where('user_id', $previousOwner->id)->delete();
+
+    // This one came before the account of the person who accepted it.
+    $ownInvitation = $invite();
+    $this->travel(1)->minutes();
+    $user = erasableUser();
+    $accept($ownInvitation, $user);
 
     app(DeleteUserAction::class)->execute($user);
 
-    $rows = Activity::query()->where('event', 'organisation_invitation_created')->orderBy('id')->get();
-
-    expect($rows[0]->properties['email'])->toBe('[erased]')
+    expect($entry($ownInvitation)->properties['email'])->toBe('[erased]')
         // The request data belongs to whoever acted.
-        ->and($rows[0]->properties['ip'])->toBe('203.0.113.8')
-        // `_` is a LIKE wildcard: a similar address of someone else stays.
-        ->and($rows[1]->properties['email'])->toBe('erase_me@example.test');
+        ->and($entry($ownInvitation)->properties['ip'])->toBe('203.0.113.8')
+        ->and($entry($previousInvitation)->properties['email'])->toBe('erase-me@example.test')
+        ->and(OrganisationInvitation::query()->pluck('public_id')->all())->toBe([$previousInvitation->public_id]);
 });
 
 it('scrubs anonymous login references without breaking the audit chain and respects legal holds', function (): void {

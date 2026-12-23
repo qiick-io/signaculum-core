@@ -129,6 +129,7 @@
             "maximumEntriesHint": "Optional. Above this total, the purge deletes the oldest entries that no other rule protects. Leave empty for no limit.",
             "securityMinimum": "Security minimum",
             "securityMinimumText": "Entries in the security logs ({{logs}}) are kept for at least {{days}} days, whatever the settings above.",
+            "signInContextText": "Sign-in entries older than this or the maximum age, whichever is longer, lose their IP address, browser and email identifier, even when they are among the latest entries.",
             "legalHolds": "Legal holds",
             "legalHoldsText": "Entries under a legal hold stay until the hold ends. Records of user erasures are never deleted.",
             "lastPurge": "Last purge",
