@@ -77,7 +77,7 @@ final class UpgradeCommand extends Command
 
         // api-keys:check only warns about a store that counts per process.
         if ($this->laravel->isProduction() && ! $this->isSharedCacheStore(config('api-keys.cache_store') ?? config('cache.default') ?? 'null')) {
-            $this->components->error('The API key quotas use a cache store that is not shared between processes, so they do not hold. Unset API_KEYS_CACHE_STORE to use CACHE_STORE, and set the store that applies to database or redis.');
+            $this->components->error('The API key quotas use a cache store that is not defined or not shared between processes, so they do not hold. Unset API_KEYS_CACHE_STORE to use CACHE_STORE, and set the store that applies to database or redis.');
 
             return self::FAILURE;
         }
@@ -175,7 +175,8 @@ final class UpgradeCommand extends Command
         $driver = $storeName === 'null' ? 'null' : config("cache.stores.{$storeName}.driver");
 
         if ($driver !== 'failover') {
-            return ! in_array($driver, ['array', 'null'], true);
+            // A store without a definition cannot be used either: Laravel refuses its name.
+            return ! in_array($driver, ['array', 'null', null], true);
         }
 
         $parentStores[] = $storeName;

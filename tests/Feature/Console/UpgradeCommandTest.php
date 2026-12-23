@@ -32,6 +32,7 @@ test('upgrade refuses an API key quota store that is not shared in production', 
         'api-keys.cache_store' => $quotaStore,
         'cache.stores.fallback' => ['driver' => 'failover', 'stores' => ['database', 'array']],
         'cache.stores.null-fallback' => ['driver' => 'failover', 'stores' => ['database', 'null']],
+        'cache.stores.missing-fallback' => ['driver' => 'failover', 'stores' => ['database', 'missing']],
         'cache.stores.nested' => ['driver' => 'failover', 'stores' => ['database', 'middle']],
         'cache.stores.middle' => ['driver' => 'failover', 'stores' => ['redis', 'fallback']],
         'cache.stores.cycle' => ['driver' => 'failover', 'stores' => ['database', 'cycle']],
@@ -39,7 +40,7 @@ test('upgrade refuses an API key quota store that is not shared in production', 
     ]);
 
     $this->artisan(UpgradeCommand::class, ['--force' => true])
-        ->expectsOutputToContain('API key quotas use a cache store that is not shared')
+        ->expectsOutputToContain('API key quotas use a cache store that is not defined or not shared')
         ->doesntExpectOutputToContain('Running migrations…')
         ->assertFailed();
 })->with([
@@ -49,6 +50,9 @@ test('upgrade refuses an API key quota store that is not shared in production', 
     'a failover store that falls back to null' => ['database', 'null-fallback'],
     'an array store inside nested failover stores' => ['database', 'nested'],
     'a failover store that contains itself' => ['database', 'cycle'],
+    'an override without a definition' => ['database', 'missing'],
+    'a default without a definition' => ['missing', null],
+    'a failover member without a definition' => ['database', 'missing-fallback'],
     'the built-in null store as override' => ['database', 'null'],
     'the built-in null store as default' => ['null', null],
     'no default store, which Laravel reads as null' => [null, null],

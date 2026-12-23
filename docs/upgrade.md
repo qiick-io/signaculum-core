@@ -96,7 +96,7 @@ There is no migration. Before deploying:
 
 API Keys `1.0.0-rc.5` fixes GHSA-xv4f-7x24-x8gj. Deploy it to every web server together, because they share the quota counters. The counters need a cache store that all processes share: `database` (the default) or `redis`. `API_KEYS_CACHE_STORE` wins over `CACHE_STORE` when it is set, so leave it unset or point it at the same shared store on every server.
 
-- In production, `signaculum:upgrade` stops before migrating when the store that applies is `array` or `null`, or a `failover` store that contains one of them.
+- In production, `signaculum:upgrade` stops before migrating when the store that applies is not defined, is `array` or `null`, or a `failover` store that contains one of them.
 - `php artisan api-keys:check` on its own only warns about `array`, and exits 0. It names the store that applies.
 - The `file` store works on a single server. Both commands accept it, and `api-keys:check` prints a warning.
 
