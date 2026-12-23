@@ -12,6 +12,11 @@ use Illuminate\Support\Facades\Process;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 
+beforeEach(function (): void {
+    // audit:check requires a cache store with shared locks, as in production.
+    config(['cache.default' => 'database']);
+});
+
 test('signaculum:upgrade is registered', function () {
     expect(Artisan::all())->toHaveKey('signaculum:upgrade');
 });

@@ -118,6 +118,30 @@
         "offline": "Realtime offline"
     },
     "settings": {
+        "activityRetention": {
+            "title": "Aufbewahrung des Aktivitätsprotokolls",
+            "description": "Wie lange Signaculum Einträge des Aktivitätsprotokolls aufbewahrt. Die Bereinigung läuft täglich um 03:00 Uhr UTC.",
+            "keepLatest": "Neueste Einträge je Protokoll",
+            "keepLatestHint": "Die neuesten Einträge jedes Protokolls bleiben auch über das Höchstalter hinaus erhalten. Mit 0 gilt das Höchstalter für alle Einträge.",
+            "maximumAge": "Höchstalter (Tage)",
+            "maximumAgeHint": "Ältere Einträge werden gelöscht. Mindestens {{days}} Tage.",
+            "maximumEntries": "Höchstzahl der Einträge",
+            "maximumEntriesHint": "Optional. Über dieser Gesamtzahl löscht die Bereinigung die ältesten Einträge, die keine andere Regel schützt. Leer lassen für keine Begrenzung.",
+            "securityMinimum": "Sicherheitsminimum",
+            "securityMinimumText": "Einträge der Sicherheitsprotokolle ({{logs}}) werden mindestens {{days}} Tage aufbewahrt, unabhängig von den Einstellungen oben.",
+            "legalHolds": "Aufbewahrungspflichten",
+            "legalHoldsText": "Einträge mit einer rechtlichen Sperre bleiben bis zu deren Ende erhalten. Nachweise über gelöschte Benutzer werden nie gelöscht.",
+            "lastPurge": "Letzte Bereinigung",
+            "lastPurgeNone": "Noch keine Bereinigung aufgezeichnet.",
+            "lastPurgeSucceeded": "{{date}}. Gelöschte Einträge: {{deleted}}.",
+            "lastPurgeFailed": "{{date}}. Die Bereinigung ist fehlgeschlagen. Prüfe den Status unten und das Anwendungsprotokoll.",
+            "lastPurgeOverLimit": "Das Protokoll liegt weiterhin über der Höchstzahl, weil die übrigen Einträge geschützt sind.",
+            "lastPurgeIncomplete": "Der Lauf hat sein Limit erreicht. Die nächste tägliche Bereinigung löscht den Rest.",
+            "readiness": "Status",
+            "readinessChecking": "Wird geprüft…",
+            "readinessReady": "Bereit zur Bereinigung.",
+            "readinessFailed": "Nicht bereit. Die Bereinigung kann erst laufen, wenn dies behoben ist:"
+        },
         "appearance": {
             "brandContrastWarning": "Diese Markenfarbe erfüllt nicht den WCAG-AA-Kontrast (4.5:1 Text / 3:1 UI). Bitte eine dunklere oder hellere Nuance wählen.",
             "brandingDescription": "Markenfarbe für App-Oberfläche und Login",
@@ -214,10 +238,6 @@
             "secondFactorUnavailableTitle": "Keine Methode für einen zweiten Faktor aktiviert",
             "secondFactorUnavailableDescription": "config/fortify.php aktiviert weder TOTP noch Passkeys, daher kann niemand eine Zwei-Faktor-Anforderung erfüllen. Zwei-Faktor-Authentifizierung für alle Benutzer zu verlangen, würde jede Seite sperren.",
             "secondFactorUnavailableOrganisations": "Mitglieder dieser Organisationen werden bei der Anmeldung an Apps abgewiesen: {{names}}",
-            "retentionTitle": "Datenaufbewahrung",
-            "retentionDescription": "Wie lange Signaculum das Aktivitätsprotokoll behält. Ältere Einträge werden täglich gelöscht.",
-            "activityRetentionDays": "Aktivitätsprotokoll (Tage)",
-            "activityRetentionDaysHint": "Allgemeine Aktivitäten werden mindestens 365 Tage gespeichert, Sicherheitsaktivitäten mindestens 730 Tage.",
             "loginLockoutThreshold": "Fehlversuche vor Sperre",
             "loginLockoutThresholdDescription": "Falsche Passwörter für ein Konto, bevor es gesperrt wird.",
             "loginLockoutMinutes": "Sperrdauer (Minuten)",
@@ -931,7 +951,8 @@
             "ldap_sync_completed": "LDAP-Synchronisierung abgeschlossen",
             "ldap_sync_conflict": "LDAP-Synchronisierungskonflikt",
             "erasure_completed": "Benutzer gelöscht",
-            "activity_exported": "Aktivitätsprotokoll exportiert"
+            "activity_exported": "Aktivitätsprotokoll exportiert",
+            "activity_purged": "Aktivitätsprotokoll bereinigt"
         },
         "logs": {
             "audit": "Audit",

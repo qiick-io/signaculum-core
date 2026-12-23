@@ -118,6 +118,30 @@
         "offline": "Realtime offline"
     },
     "settings": {
+        "activityRetention": {
+            "title": "Activity log retention",
+            "description": "How long Signaculum keeps activity log entries. The purge runs daily at 03:00 UTC.",
+            "keepLatest": "Latest entries kept per log",
+            "keepLatestHint": "The newest entries of each log stay even past the maximum age. Enter 0 to apply the maximum age to every entry.",
+            "maximumAge": "Maximum age (days)",
+            "maximumAgeHint": "Older entries are deleted. At least {{days}} days.",
+            "maximumEntries": "Maximum entries",
+            "maximumEntriesHint": "Optional. Above this total, the purge deletes the oldest entries that no other rule protects. Leave empty for no limit.",
+            "securityMinimum": "Security minimum",
+            "securityMinimumText": "Entries in the security logs ({{logs}}) are kept for at least {{days}} days, whatever the settings above.",
+            "legalHolds": "Legal holds",
+            "legalHoldsText": "Entries under a legal hold stay until the hold ends. Records of user erasures are never deleted.",
+            "lastPurge": "Last purge",
+            "lastPurgeNone": "No purge recorded yet.",
+            "lastPurgeSucceeded": "{{date}}. Entries deleted: {{deleted}}.",
+            "lastPurgeFailed": "{{date}}. The purge failed. Check the readiness below and the application log.",
+            "lastPurgeOverLimit": "The log is still above the maximum entries, because the remaining entries are protected.",
+            "lastPurgeIncomplete": "The run stopped at its limit. The next daily purge deletes the rest.",
+            "readiness": "Readiness",
+            "readinessChecking": "Checking…",
+            "readinessReady": "Ready to purge.",
+            "readinessFailed": "Not ready. The purge cannot run until this is fixed:"
+        },
         "appearance": {
             "brandContrastWarning": "This brand colour does not meet WCAG AA contrast (4.5:1 text / 3:1 UI). Try a darker or lighter shade.",
             "brandingDescription": "Brand colour used in the app chrome and on login",
@@ -214,10 +238,6 @@
             "secondFactorUnavailableTitle": "No second-factor method is enabled",
             "secondFactorUnavailableDescription": "config/fortify.php turns on neither TOTP nor passkeys, so nobody can meet a two-factor requirement. Requiring two-factor authentication for all users would refuse every page.",
             "secondFactorUnavailableOrganisations": "Members of these organisations are refused when they sign in to apps: {{names}}",
-            "retentionTitle": "Data retention",
-            "retentionDescription": "How long Signaculum keeps the activity log. Older entries are deleted daily.",
-            "activityRetentionDays": "Activity log (days)",
-            "activityRetentionDaysHint": "General activity is kept at least 365 days and security activity at least 730 days.",
             "loginLockoutThreshold": "Failed attempts before lockout",
             "loginLockoutThresholdDescription": "Wrong passwords for one account before it is locked.",
             "loginLockoutMinutes": "Lockout duration (minutes)",
@@ -931,7 +951,8 @@
             "ldap_sync_completed": "LDAP sync completed",
             "ldap_sync_conflict": "LDAP sync conflict",
             "erasure_completed": "User erased",
-            "activity_exported": "Activity log exported"
+            "activity_exported": "Activity log exported",
+            "activity_purged": "Activity log purged"
         },
         "logs": {
             "audit": "Audit",

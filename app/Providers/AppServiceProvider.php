@@ -43,6 +43,7 @@ use App\Services\Access\ResourceAccessGovernanceService;
 use App\Services\AccessTokenKeyService;
 use App\Services\ActivityAnonymiserService;
 use App\Services\ActivityOrganisationResolverService;
+use App\Services\ActivityRetentionService;
 use App\Services\ApiKeyAuthorizerService;
 use App\Services\ApiKeyErasureRepositoryService;
 use App\Services\ApiKeyExpiryRecipientService;
@@ -56,6 +57,7 @@ use App\Services\PendingAuthorizationService;
 use App\Services\ResourceIndicatorService;
 use App\Services\SettingsActorService;
 use App\Services\SettingsRepositoryService;
+use App\Services\SignInIdentifierService;
 use App\Services\StepUp\FactorRecoveryService;
 use App\Services\StepUp\SignaculumStepUpActionService;
 use App\Services\StepUp\SignaculumStepUpService;
@@ -254,6 +256,11 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(CommandStarting::class, static function (CommandStarting $event): void {
             if ($event->command === 'oidc:configure' && $event->input->hasParameterOption('--write-env')) {
                 throw new \InvalidArgumentException('OIDC_ISSUER is reserved for the Signaculum provider. Run oidc:configure without --write-env.');
+            }
+
+            // A purge run by hand deletes activity with the policy of Settings → General too.
+            if (in_array($event->command, ActivityRetentionService::PURGE_COMMANDS, true)) {
+                app(ActivityRetentionService::class)->applyPolicy();
             }
         });
         $this->configureDefaults();
@@ -946,7 +953,8 @@ class AppServiceProvider extends ServiceProvider
                 ->useLog('auth')
                 ->event('failed')
                 ->withProperties([
-                    'identifier' => is_string($identifier) ? $identifier : null,
+                    // Never the typed value: people also type passwords and other people's addresses here.
+                    'identifier_hash' => is_string($identifier) ? app(SignInIdentifierService::class)->hash($identifier) : null,
                 ])
                 ->log('Failed login attempt');
         });

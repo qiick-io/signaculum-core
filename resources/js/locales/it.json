@@ -123,6 +123,30 @@
         "offline": "Realtime offline"
     },
     "settings": {
+        "activityRetention": {
+            "title": "Conservazione del registro attività",
+            "description": "Per quanto tempo Signaculum conserva le voci del registro attività. La pulizia viene eseguita ogni giorno alle 03:00 UTC.",
+            "keepLatest": "Ultime voci conservate per registro",
+            "keepLatestHint": "Le voci più recenti di ogni registro restano anche oltre l'età massima. Inserisci 0 per applicare l'età massima a tutte le voci.",
+            "maximumAge": "Età massima (giorni)",
+            "maximumAgeHint": "Le voci più vecchie vengono eliminate. Almeno {{days}} giorni.",
+            "maximumEntries": "Numero massimo di voci",
+            "maximumEntriesHint": "Facoltativo. Oltre questo totale, la pulizia elimina le voci più vecchie che nessun'altra regola protegge. Lascia vuoto per nessun limite.",
+            "securityMinimum": "Minimo di sicurezza",
+            "securityMinimumText": "Le voci dei registri di sicurezza ({{logs}}) sono conservate per almeno {{days}} giorni, qualunque sia l'impostazione sopra.",
+            "legalHolds": "Blocchi legali",
+            "legalHoldsText": "Le voci soggette a un blocco legale restano fino alla fine del blocco. Le registrazioni delle cancellazioni di utenti non vengono mai eliminate.",
+            "lastPurge": "Ultima pulizia",
+            "lastPurgeNone": "Nessuna pulizia registrata.",
+            "lastPurgeSucceeded": "{{date}}. Voci eliminate: {{deleted}}.",
+            "lastPurgeFailed": "{{date}}. La pulizia non è riuscita. Controlla lo stato qui sotto e il log dell'applicazione.",
+            "lastPurgeOverLimit": "Il registro supera ancora il numero massimo di voci, perché le voci rimaste sono protette.",
+            "lastPurgeIncomplete": "L'esecuzione si è fermata al suo limite. La prossima pulizia giornaliera elimina il resto.",
+            "readiness": "Stato",
+            "readinessChecking": "Verifica in corso…",
+            "readinessReady": "Pronto per la pulizia.",
+            "readinessFailed": "Non pronto. La pulizia non può essere eseguita finché non risolvi questo problema:"
+        },
         "appearance": {
             "brandContrastWarning": "Questo colore brand non rispetta il contrasto WCAG AA (4.5:1 testo / 3:1 UI). Prova una tonalità più scura o più chiara.",
             "brandingDescription": "Colore usato nell'interfaccia e al login",
@@ -219,10 +243,6 @@
             "secondFactorUnavailableTitle": "Nessun metodo di secondo fattore attivo",
             "secondFactorUnavailableDescription": "config/fortify.php non attiva né TOTP né le passkey, quindi nessuno può soddisfare un requisito di due fattori. Richiedere l'autenticazione a due fattori per tutti gli utenti bloccherebbe ogni pagina.",
             "secondFactorUnavailableOrganisations": "I membri di queste organizzazioni vengono rifiutati quando accedono alle app: {{names}}",
-            "retentionTitle": "Conservazione dati",
-            "retentionDescription": "Per quanto tempo Signaculum conserva il registro attività. Le voci più vecchie vengono eliminate ogni giorno.",
-            "activityRetentionDays": "Registro attività (giorni)",
-            "activityRetentionDaysHint": "Il registro generale viene conservato per almeno 365 giorni e quello di sicurezza per almeno 730 giorni.",
             "loginLockoutThreshold": "Tentativi falliti prima del blocco",
             "loginLockoutThresholdDescription": "Password errate per un account prima che venga bloccato.",
             "loginLockoutMinutes": "Durata del blocco (minuti)",
@@ -940,7 +960,8 @@
             "ldap_sync_completed": "Sincronizzazione LDAP completata",
             "ldap_sync_conflict": "Conflitto sincronizzazione LDAP",
             "erasure_completed": "Utente cancellato",
-            "activity_exported": "Registro attività esportato"
+            "activity_exported": "Registro attività esportato",
+            "activity_purged": "Registro attività ripulito"
         },
         "logs": {
             "audit": "Audit",

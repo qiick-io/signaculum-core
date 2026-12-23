@@ -15,6 +15,7 @@ use App\Models\Organisation;
 use App\Models\OrganisationMembership;
 use App\Models\User;
 use App\Services\ErasureOrchestratorService;
+use App\Services\SignInIdentifierService;
 use App\Services\WebhookDispatcherService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -104,6 +105,16 @@ it('deletes the OAuth tokens and OIDC sessions and scrubs failed logins under th
     AuditContext::rememberHttpRequest(Request::create('/login', 'POST', server: ['REMOTE_ADDR' => '203.0.113.5']));
     activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier' => 'Erase-Me@example.test'])->log('Failed login attempt');
     activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier' => 'someone@example.test'])->log('Failed login attempt');
+    $signInIdentifiers = app(SignInIdentifierService::class);
+    $othersHash = $signInIdentifiers->hash('someone@example.test');
+    $currentKey = config('app.key');
+    $previousKey = 'base64:'.base64_encode(str_repeat('p', 32));
+    config(['app.key' => $previousKey]);
+    $previousKeyHash = $signInIdentifiers->hash('erase-me@example.test');
+    config(['app.key' => $currentKey, 'app.previous_keys' => [$previousKey]]);
+    foreach ([$signInIdentifiers->hash('erase-me@example.test'), $previousKeyHash, $othersHash] as $identifierHash) {
+        activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier_hash' => $identifierHash])->log('Failed login attempt');
+    }
 
     app(DeleteUserAction::class)->execute($user);
 
@@ -113,7 +124,12 @@ it('deletes the OAuth tokens and OIDC sessions and scrubs failed logins under th
         ->and(DB::table('oauth_refresh_tokens')->count())->toBe(0)
         ->and($failedLogins[0]->properties['identifier'])->toBe('[erased]')
         ->and($failedLogins[0]->properties['ip'])->toBe('[erased]')
-        ->and($failedLogins[1]->properties['identifier'])->toBe('someone@example.test');
+        ->and($failedLogins[1]->properties['identifier'])->toBe('someone@example.test')
+        ->and($failedLogins[2]->properties['identifier_hash'])->toBe('[erased]')
+        ->and($failedLogins[2]->properties['ip'])->toBe('[erased]')
+        ->and($failedLogins[3]->properties['identifier_hash'])->toBe('[erased]')
+        ->and($failedLogins[4]->properties['identifier_hash'])->toBe($othersHash)
+        ->and($failedLogins[4]->properties['ip'])->toBe('203.0.113.5');
 });
 
 it('cancels pending deliveries about the person and sends user.deleted with the subject only', function (): void {

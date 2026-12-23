@@ -9,6 +9,7 @@ use App\Rules\BrandingImageRule;
 use Illuminate\Validation\Rules\Password;
 use Qiick\Access\Enums\PasswordPolicyEnum;
 use Qiick\Access\Passwords\PasswordPolicyService;
+use Qiick\Audit\Audit;
 use Qiick\Settings\Cache\SettingsGroupMemo;
 use Qiick\Settings\Contracts\SettingsContract;
 use Qiick\Settings\ScopeRef;
@@ -37,6 +38,9 @@ final class SettingsRepositoryService
     public const string MCP_OAUTH_ALLOWED = 'is_mcp_oauth_allowed';
 
     public const string MCP_CIMD_ALLOWED = 'is_mcp_cimd_allowed';
+
+    /** Entry limit for the whole activity log, or null for none. */
+    public const string ACTIVITY_MAX_ROWS = 'activity_max_rows';
 
     /**
      * Whether every password sign-in also challenges a second factor. It does not: the
@@ -91,7 +95,10 @@ final class SettingsRepositoryService
             'two_factor_required' => false,
             // Passwordless email one-time code (#121). Off by default.
             'email_code_login_enabled' => false,
-            'activity_retention_days' => (int) config('audit.retention_days', 365),
+            // qiick/laravel-audit's own defaults, as literals: a purge overwrites its config.
+            'activity_keep_latest' => 10000,
+            'activity_retention_days' => 365,
+            self::ACTIVITY_MAX_ROWS => null,
             // Nested overrides for verification / reset / invitation × en/it/de; empty = lang defaults.
             'email_templates' => [],
             // Off by default: webhook deliveries must not hit private/loopback hosts (SSRF).
@@ -361,12 +368,22 @@ final class SettingsRepositoryService
         return (bool) $this->all()['email_code_login_enabled'];
     }
 
-    /**
-     * Days to keep activity log rows before the daily `activitylog:clean` schedule deletes them.
-     */
+    /** Newest activity entries of each log kept past the maximum age; 0 keeps none. */
+    public function activityKeepLatest(): int
+    {
+        return $this->integer('activity_keep_latest', 0, PHP_INT_MAX);
+    }
+
+    /** Days activity is kept, never below the general floor of qiick/laravel-audit. */
     public function activityRetentionDays(): int
     {
-        return $this->integer('activity_retention_days', (int) config('audit.retention_days', 365), 3650);
+        return $this->integer('activity_retention_days', Audit::retentionPolicy()->minimumAgeDays, ActivityRetentionService::MAXIMUM_AGE_DAYS);
+    }
+
+    /** Most activity entries kept in total, or null for no limit. */
+    public function activityMaxRows(): ?int
+    {
+        return $this->all()[self::ACTIVITY_MAX_ROWS] === null ? null : $this->integer(self::ACTIVITY_MAX_ROWS, 1, PHP_INT_MAX);
     }
 
     /**

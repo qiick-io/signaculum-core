@@ -1,0 +1,164 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Actions\PurgeActivityLogAction;
+use App\Enums\ActivityEventEnum;
+use App\Models\User;
+use App\Services\ActivityRetentionService;
+use App\Services\SettingsRepositoryService;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Foundation\Testing\WithConsoleEvents;
+use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia as Assert;
+use Qiick\Audit\Audit;
+use Qiick\Audit\Models\Activity;
+
+uses(WithConsoleEvents::class);
+
+/**
+ * Activity log retention (Settings → General): the saved policy, its limits, and the purge of
+ * qiick/laravel-audit that applies it.
+ */
+beforeEach(function (): void {
+    // The purge requires a cache store with shared locks, as in production.
+    config(['cache.default' => 'database']);
+});
+
+/**
+ * @param  array<string, mixed>  $overrides
+ * @return array<string, mixed>
+ */
+function retentionPayload(array $overrides = []): array
+{
+    return [
+        'app_name' => 'Acme ID', 'description' => '', 'report_bug_url' => '',
+        'activity_keep_latest' => 500, 'activity_retention_days' => 400, 'activity_max_rows' => 20000,
+        ...$overrides,
+    ];
+}
+
+/** The logging action always stamps the current time, so the age is set afterwards. */
+function agedActivity(string $logName, int $ageInDays): void
+{
+    activity($logName)->log("{$logName}-{$ageInDays}");
+    DB::table('activity_log')->where('description', "{$logName}-{$ageInDays}")->update(['created_at' => now('UTC')->subDays($ageInDays)]);
+}
+
+it('saves the policy and records each change with its value', function (): void {
+    $admin = instanceAdmin();
+
+    $this->actingAs($admin)->put(route('instance.update'), retentionPayload())
+        ->assertSessionHasNoErrors()->assertRedirect(route('instance.edit'));
+
+    $settings = app(SettingsRepositoryService::class);
+    expect($settings->activityKeepLatest())->toBe(500)
+        ->and($settings->activityRetentionDays())->toBe(400)
+        ->and($settings->activityMaxRows())->toBe(20000);
+
+    $change = Activity::query()->where('log_name', 'settings')->where('properties->setting->key', 'activity_max_rows')->sole();
+    expect($change->causer_id)->toBe((string) $admin->id)
+        ->and($change->attribute_changes['old']['activity_max_rows'])->toBeNull()
+        ->and($change->attribute_changes['attributes']['activity_max_rows'])->toBe(20000);
+
+    $this->put(route('instance.update'), retentionPayload(['activity_keep_latest' => 0, 'activity_max_rows' => '']))
+        ->assertSessionHasNoErrors();
+    expect($settings->activityKeepLatest())->toBe(0)->and($settings->activityMaxRows())->toBeNull();
+});
+
+it('refuses values outside the bounds of the package', function (string $field, mixed $value): void {
+    $this->actingAs(instanceAdmin())->put(route('instance.update'), retentionPayload([$field => $value]))
+        ->assertSessionHasErrors([$field]);
+})->with([
+    ['activity_keep_latest', -1],
+    ['activity_keep_latest', ''],
+    ['activity_retention_days', 364],
+    ['activity_retention_days', 365001],
+    ['activity_max_rows', 0],
+]);
+
+it('refuses a user who is not an instance admin', function (): void {
+    $this->actingAs(User::factory()->create())->put(route('instance.update'), retentionPayload())->assertForbidden();
+
+    expect(app(SettingsRepositoryService::class)->activityRetentionDays())->toBe(365);
+});
+
+it('purges with the saved policy: maximum age, newest entries, security minimum and legal holds', function (?string $command): void {
+    app(SettingsRepositoryService::class)->save(['activity_retention_days' => 500, 'activity_keep_latest' => 1]);
+    DB::table('activity_log')->delete();
+
+    foreach (['default' => [1, 400, 501, 900], 'agents' => [600, 700], 'auth' => [1, 600, 731]] as $logName => $ages) {
+        foreach ($ages as $age) {
+            agedActivity($logName, $age);
+        }
+    }
+    agedActivity('default', 800);
+    DB::table('activity_log')->where('description', 'default-800')->update(['retain_until' => now('UTC')->addDay()]);
+
+    $command === null ? app(PurgeActivityLogAction::class)->execute() : $this->artisan($command)->assertSuccessful();
+
+    expect(Activity::query()->whereNull('event')->orderBy('description')->pluck('description')->all())
+        ->toBe(['agents-600', 'auth-1', 'auth-600', 'default-1', 'default-400', 'default-800']);
+
+    if ($command === null) {
+        expect(Activity::query()->where('event', ActivityEventEnum::ActivityPurged->value)->sole()->properties['deleted_rows'])->toBe(4);
+    }
+})->with(['scheduled' => null, 'by hand' => 'audit:prune']);
+
+it('gives the package the saved limits without raising its minimum ages', function (): void {
+    app(SettingsRepositoryService::class)->save(['activity_retention_days' => 500, 'activity_keep_latest' => 20, 'activity_max_rows' => 300]);
+
+    app(ActivityRetentionService::class)->applyPolicy();
+
+    // The live purge refuses an entry limit inside the transaction of this test.
+    expect(Audit::retentionPolicy())->toMatchObject(['keepLatest' => 20, 'minimumAgeDays' => 365, 'maxAgeDays' => 500, 'totalMaxRows' => 300])
+        ->and(Audit::retentionPolicy('auth'))->toMatchObject(['minimumAgeDays' => 730, 'maxAgeDays' => 730]);
+});
+
+it('shows the limits, the readiness and the result of the scheduled purge', function (): void {
+    $this->actingAs(instanceAdmin());
+
+    $this->get(route('instance.edit'))->assertInertia(fn (Assert $page) => $page
+        ->where('instance.activity_keep_latest', 10000)
+        ->where('instance.activity_retention_days', 365)
+        ->where('instance.activity_max_rows', null)
+        ->where('activityRetention', [
+            'minimumAgeDays' => 365,
+            'securityMinimumAgeDays' => 730,
+            'securityLogNames' => ['auth', 'security', 'access', 'api-keys'],
+            'lastPurge' => null,
+        ])
+        ->missing('activityRetentionReadiness')
+        ->loadDeferredProps(fn (Assert $deferred) => $deferred->where('activityRetentionReadiness', ['isReady' => true, 'message' => ''])));
+
+    $purge = collect(app(Schedule::class)->events())->sole(fn ($event): bool => $event->description === 'activity:purge');
+    expect($purge->expression)->toBe('0 3 * * *')
+        ->and($purge->timezone)->toBe('UTC')
+        ->and($purge->onOneServer)->toBeTrue()
+        ->and($purge->withoutOverlapping)->toBeTrue()
+        // One purge only: the package's own schedule stays off.
+        ->and(collect(app(Schedule::class)->events())->contains(fn ($event): bool => str_contains((string) $event->command, 'audit:prune')))->toBeFalse();
+
+    // More expired entries than one run may delete.
+    app(SettingsRepositoryService::class)->save(['activity_keep_latest' => 0]);
+    config(['audit.prune.max_rows_per_run' => 1]);
+    agedActivity('default', 400);
+    agedActivity('default', 401);
+    $purge->run(app());
+
+    $this->get(route('instance.edit'))->assertInertia(fn (Assert $page) => $page
+        ->where('activityRetention.lastPurge.isSuccessful', true)
+        ->where('activityRetention.lastPurge.deletedRows', 1)
+        ->where('activityRetention.lastPurge.isOverLimit', false)
+        ->where('activityRetention.lastPurge.hasRemainingWork', true));
+
+    config(['cache.default' => 'array']);
+    expect(fn () => app(PurgeActivityLogAction::class)->execute())->toThrow(InvalidArgumentException::class);
+
+    $this->get(route('instance.edit'))->assertInertia(fn (Assert $page) => $page
+        ->where('activityRetention.lastPurge.isSuccessful', false)
+        ->where('activityRetention.lastPurge.deletedRows', null)
+        ->loadDeferredProps(fn (Assert $deferred) => $deferred
+            ->where('activityRetentionReadiness.isReady', false)
+            ->where('activityRetentionReadiness.message', fn (string $message): bool => str_contains($message, 'CACHE_STORE'))));
+});

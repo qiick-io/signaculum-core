@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Settings\Concerns\LogsInstanceSettingsUpdateTrait;
 use App\Http\Requests\Settings\UpdateInstanceSettingsRequest;
+use App\Services\ActivityRetentionService;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -22,15 +23,19 @@ final class InstanceSettingsController extends Controller
 
     public function __construct(private readonly SettingsRepositoryService $settings) {}
 
-    public function edit(): Response
+    public function edit(ActivityRetentionService $retention): Response
     {
         return Inertia::render('settings/general', [
             'instance' => $this->settings->forEditOnly([
                 'app_name',
                 'description',
                 'report_bug_url',
+                'activity_keep_latest',
                 'activity_retention_days',
+                'activity_max_rows',
             ]),
+            'activityRetention' => $retention->floors() + ['lastPurge' => $retention->lastPurge()],
+            'activityRetentionReadiness' => Inertia::defer(fn (): array => $retention->readiness()),
         ]);
     }
 

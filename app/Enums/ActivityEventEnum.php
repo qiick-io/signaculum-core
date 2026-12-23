@@ -55,6 +55,7 @@ enum ActivityEventEnum: string
     case LdapSyncConflict = 'ldap_sync_conflict';
     case ErasureCompleted = 'erasure_completed';
     case ActivityExported = 'activity_exported';
+    case ActivityPurged = 'activity_purged';
     case LegacyAuditChainCheckpoint = 'legacy_chain_checkpoint';
 
     /**

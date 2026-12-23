@@ -60,6 +60,19 @@ Preserve `storage/oauth-*.key` and the database (including the `signing_keys` ta
 
 Every released version lists **Upgrade notes** under its heading in [CHANGELOG.md](../CHANGELOG.md). Read them before you upgrade.
 
+### Activity log retention settings
+
+There is no migration. With the default `CACHE_STORE=database` there is no manual step.
+
+- **Cache store.** The purge now requires a cache store with shared locks: `database` or `redis`, with the same backend and `CACHE_PREFIX` on every server. With `array`, `null` or a `failover` store that contains one of them, `audit:check` fails and stops `signaculum:upgrade`.
+- **More entries are kept.** The saved maximum age stays. The purge now also keeps the newest 10,000 entries of each log past that age. To delete by age only, as before, set **Latest entries kept per log** to 0 in **Settings → General**.
+- **Bounded runs.** One run deletes at most 20,000 entries. A larger backlog takes several days, or several runs of `php artisan audit:prune`.
+- **External cron.** Replace `activitylog:clean --days=… --force` with `audit:prune`. Both now apply the saved settings.
+- **Failed sign-ins** store a keyed hash instead of the typed email. Search exports for `identifier_hash`. Older entries keep the typed email until they are purged or the account is erased.
+- **Rollback.** Deploy the previous version. It ignores the new settings and deletes by age only. It cannot match the hashed sign-ins, so do not delete accounts while it runs.
+
+See [Activity log](./activity-log.md).
+
 ### OIDC assurance and front-channel logout
 
 Email-code sign-in now has single-factor assurance. Existing email-only sessions and pending codes use the `pwd` fallback at the next token issuance. A completed Fortify TOTP or recovery-code challenge still supplies `otp`. If an organisation requires MFA, users with single-factor sessions will be asked to sign in again using a user-verified passkey or a password with Fortify's challenge.
