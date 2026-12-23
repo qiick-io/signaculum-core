@@ -949,7 +949,6 @@
             "organisation_updated": "Organizzazione aggiornata",
             "organisation_deleted": "Organizzazione eliminata",
             "organisation_settings_deleted": "Impostazioni dell’organizzazione eliminate",
-            "legacy_chain_checkpoint": "Punto di controllo della catena di audit precedente",
             "organisation_member_added": "Membro dell'organizzazione aggiunto",
             "organisation_member_removed": "Membro dell'organizzazione rimosso",
             "organisation_member_roles_updated": "Ruoli del membro aggiornati",

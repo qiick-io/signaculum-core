@@ -940,7 +940,6 @@
             "organisation_updated": "Organisation updated",
             "organisation_deleted": "Organisation deleted",
             "organisation_settings_deleted": "Organisation settings deleted",
-            "legacy_chain_checkpoint": "Legacy audit chain checkpoint",
             "organisation_member_added": "Organisation member added",
             "organisation_member_removed": "Organisation member removed",
             "organisation_member_roles_updated": "Organisation member roles updated",
