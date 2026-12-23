@@ -67,11 +67,12 @@ Every released version lists **Upgrade notes** under its heading in [CHANGELOG.m
 - **Cache store.** The purge now requires a cache store with shared locks: `database` or `redis`, with the same backend and `CACHE_PREFIX` on every server. With `array`, `null` or a `failover` store that contains one of them, `audit:check` fails and stops `signaculum:upgrade`.
 - **More entries are kept.** The saved maximum age stays. The purge now also keeps the newest 10,000 entries of each log past that age. To delete by age only, as before, set **Latest entries kept per log** to 0 in **Settings → General**.
 - **Deploy away from 03:00 UTC.** The previous version schedules the purge under a different lock name, so an old and a new scheduler that both run at 03:00 UTC would each start one. Do not deploy between 02:50 and 03:10 UTC, or stop the old scheduler before the new one starts.
-- **Bounded runs.** One run deletes at most 20,000 entries, and a scheduled run stops when it is blocked or takes too long. Clearing old personal context has its own budget of the same size. A larger backlog takes several days, or several runs of `php artisan audit:prune`.
+- **Bounded runs.** One run processes at most 20,000 entries, counting those it deletes and those it reads to remove visitor details, and stops when it is blocked or takes too long. Removing the invited email from old invitations has its own budget of the same size. A larger backlog takes several days, or several runs of `php artisan audit:prune`.
 - **External cron.** Replace `activitylog:clean --days=… --force` with `audit:prune`. Both now apply the saved settings.
-- **Failed sign-ins** store a keyed hash instead of the typed email. The JSON and CSV exports of the activity log have the hash in `identifier_hash`. The personal data export lists only the times of failed sign-ins. The daily purge clears the IP address, browser and email hash from sign-in entries, and the invited email from invitation entries, older than 730 days or the maximum age, whichever is longer. Older entries keep the typed email until they are purged or the account is erased.
+- **Failed sign-ins** store a keyed hash instead of the typed email. The JSON and CSV exports of the activity log have the hash in `identifier_hash`. The personal data export lists only the times of failed sign-ins. Older entries keep the typed email until they are purged or the account is erased.
+- **Old entries lose personal details for good.** The purge removes the IP address, user agent and sign-in identifier from the entries of every log that **Latest entries kept per log** keeps past 730 days or the maximum age, whichever is longer, and the invited email from invitation entries. Entries under a legal hold are not touched. To keep the IP address, user agent and sign-in identifier, set `'retention' => ['context_keys' => []]` in `config/audit.php` in the same deployment, before the first purge at 03:00 UTC. Do not deploy that key earlier: `qiick/laravel-audit` 1.0.0-rc.7 and older refuse to boot with it.
 - **Legal holds.** When a hold ends, a daily task now erases the entries of accounts deleted from this version on. Accounts deleted earlier are not covered: their held entries stay until the purge.
-- **Rollback.** Deploy the previous version. It ignores the new settings and deletes by age only. Accounts deleted while it runs keep their entries under a legal hold until the purge.
+- **Rollback.** If you set `context_keys`, remove it from `config/audit.php` first. Then deploy the previous version. It ignores the new settings and deletes by age only. Details that a purge has removed do not come back: they need the database backup taken before that purge. Accounts deleted while it runs keep their entries under a legal hold until the purge.
 
 See [Activity log](./activity-log.md).
 
@@ -112,8 +113,10 @@ There is no migration. Before deploying:
 API Keys `1.0.0-rc.5` fixes GHSA-xv4f-7x24-x8gj. Deploy it to every web server together, because they share the quota counters. The counters need a cache store that all processes share: `database` (the default) or `redis`. `API_KEYS_CACHE_STORE` wins over `CACHE_STORE` when it is set, so leave it unset or point it at the same shared store on every server.
 
 - In production, `signaculum:upgrade` stops before migrating when the store that applies is not defined, is `array` or `null`, or a `failover` store that contains one of them.
-- `php artisan api-keys:check` on its own only warns about `array`, and exits 0. It names the store that applies.
+- `php artisan api-keys:check` on its own refuses `null` everywhere and `array` in production. It names the store that applies.
 - The `file` store works on a single server. Both commands accept it, and `api-keys:check` prints a warning.
+
+API Keys `1.0.0-rc.6` adds no migration. Its `api-keys:check` now looks at the store that the limiter really uses, behind `failover` and memoized stores, and exits 1 for `array` in production. [API Keys upgrade guide](https://github.com/qiick-io/laravel-api-keys/blob/v1.0.0-rc.6/UPGRADING.md#100-rc6)
 
 Rotating a key without changing its expiry no longer sends the expiry notice again.
 
