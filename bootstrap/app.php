@@ -16,13 +16,16 @@ use App\Http\Middleware\RestrictImpersonationMiddleware;
 use App\Http\Middleware\SetLocaleMiddleware;
 use App\Http\Middleware\SetSecurityHeadersMiddleware;
 use App\Http\Middleware\SetStrictTransportSecurityMiddleware;
+use App\Http\Middleware\StripBidirectionalControlsMiddleware;
 use App\Http\Middleware\ThrottleApiAddressMiddleware;
 use App\Http\Middleware\VerifyCsrfTokenMiddleware;
 use App\Http\Responses\RenderHttpErrorResponse;
 use App\Services\InstallEnvironmentGuardService;
 use App\Services\Upgrade\LegacyMcpOAuthEnvironmentService;
+use App\Support\DuplicateValueError;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Bootstrap\RegisterProviders;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -63,6 +66,8 @@ $application = Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->prepend(SetStrictTransportSecurityMiddleware::class);
+
+        $middleware->append(StripBidirectionalControlsMiddleware::class);
 
         $middleware->alias([
             'permission' => EnsureUserHasPermissionMiddleware::class,
@@ -120,6 +125,8 @@ $application = Application::configure(basePath: dirname(__DIR__))
         $middleware->api(append: [SetLocaleMiddleware::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->map(fn (UniqueConstraintViolationException $violation): Throwable => DuplicateValueError::fromViolation($violation, request()));
+
         $exceptions->dontFlash(['setup_token', 'typed_name', 'assertion', 'code', 'recovery_code']);
 
         $isMachineDoor = static fn (Request $request): bool => $request->is('api/*', 'mcp', 'mcp/*');

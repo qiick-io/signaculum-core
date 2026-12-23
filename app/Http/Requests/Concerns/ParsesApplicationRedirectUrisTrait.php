@@ -32,7 +32,15 @@ trait ParsesApplicationRedirectUrisTrait
      */
     protected function validateParsedPostLogoutRedirectUris(Validator $validator): void
     {
-        foreach (ApplicationData::parseRedirectUris($this->input('post_logout_redirect_uris')) as $uri) {
+        $uris = ApplicationData::parseRedirectUris($this->input('post_logout_redirect_uris'));
+
+        if (ApplicationData::isUriListTooLong($uris)) {
+            $validator->errors()->add('post_logout_redirect_uris', __('The list of redirect URIs is too long.'));
+
+            return;
+        }
+
+        foreach ($uris as $uri) {
             $message = RedirectUriRule::failureMessageFor($uri, isPostLogoutRedirectUri: true);
 
             if ($message !== null) {
@@ -49,6 +57,12 @@ trait ParsesApplicationRedirectUrisTrait
 
         if ($uris === []) {
             $validator->errors()->add('redirect_uris', __('Add at least one redirect URI.'));
+
+            return;
+        }
+
+        if (ApplicationData::isUriListTooLong($uris)) {
+            $validator->errors()->add('redirect_uris', __('The list of redirect URIs is too long.'));
 
             return;
         }
