@@ -74,6 +74,7 @@ Products use the official Laravel React starter kit (Laravel, Inertia, React, Ty
 Signaculum is a self-hosted OpenID Connect provider using PHP 8.4, Laravel 13, Passport 13, Inertia 3, React 19, Node 24, Vite+ and Pest. Keep Passport’s OAuth mechanics and the shared client wire contract. Until `v1.0.0-beta.1`, use forward-only migrations once they are on `develop`.
 
 - Run focused tests with `php artisan test <path>` or `--filter`.
+- For a user-visible change, add a fragment `changelog.d/<pr-or-branch-slug>.md` (see [`changelog.d/README.md`](changelog.d/README.md)). Never add entries to `CHANGELOG.md`.
 - Read [docs/agents/signaculum-oidc.md](docs/agents/signaculum-oidc.md) before changing OIDC, OAuth, administration, migrations or the product stack.
 - Read [docs/agents/signaculum-workflow.md](docs/agents/signaculum-workflow.md) before working on a PR, workflow, repository settings or a release.
 
