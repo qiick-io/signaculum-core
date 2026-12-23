@@ -5,6 +5,7 @@
     "api_errors.forbidden": "Accesso negato.",
     "api_errors.method_not_allowed": "Metodo non consentito.",
     "api_errors.not_found": "Risorsa non trovata.",
+    "The page expired. Try again.": "La pagina è scaduta. Riprova.",
     "api_errors.server_error": "Errore del server.",
     "api_errors.too_many_requests": "Troppe richieste.",
     "api_errors.unauthenticated": "Autenticazione richiesta.",
@@ -43,6 +44,5 @@
     "view application details": "visualizzare i dettagli delle applicazioni",
     "create applications": "creare applicazioni",
     "rotate application secrets": "ruotare i segreti delle applicazioni",
-    "manage API keys, change installation settings or impersonate users": "gestire chiavi API, modificare le impostazioni dell’installazione o impersonare utenti",
-    "The page expired. Try again.": "La pagina è scaduta. Riprova."
+    "manage API keys, change installation settings or impersonate users": "gestire chiavi API, modificare le impostazioni dell’installazione o impersonare utenti"
 }
