@@ -6,10 +6,12 @@ use App\Actions\PurgeActivityLogAction;
 use App\Enums\ActivityEventEnum;
 use App\Exceptions\ActivityPurgeStoppedException;
 use App\Models\User;
+use App\Services\ActivityPurgeLimitService;
 use App\Services\ActivityRetentionService;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\WithConsoleEvents;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -135,6 +137,18 @@ it('starts no delete once the search for entries has used the time limit', funct
         ->and(app(ActivityRetentionService::class)->lastPurge())->toMatchArray(['isSuccessful' => false, 'hasRemainingWork' => true])
         ->and(DB::table('cache_locks')->where('key', 'like', '%retention-purge%')->exists())->toBeFalse();
 });
+
+it('treats only a database timeout as a stopped purge', function (string $sqlState, int $driverCode, string $expected): void {
+    $driverFailure = new PDOException('statement failed');
+    $driverFailure->errorInfo = [$sqlState, $driverCode, 'statement failed'];
+    $failure = new QueryException('purge', 'delete from activity_log', [], $driverFailure);
+
+    expect(fn () => app(ActivityPurgeLimitService::class)->run(fn () => throw $failure))->toThrow($expected);
+})->with([
+    'MySQL lock wait' => ['HY000', 1205, ActivityPurgeStoppedException::class],
+    'PostgreSQL statement timeout' => ['57014', 7, ActivityPurgeStoppedException::class],
+    'missing table' => ['42S02', 1146, QueryException::class],
+]);
 
 it('shows the limits, the readiness and the result of the scheduled purge', function (): void {
     $this->actingAs(instanceAdmin());
