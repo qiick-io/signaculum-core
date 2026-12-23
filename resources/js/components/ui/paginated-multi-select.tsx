@@ -317,6 +317,7 @@ export function PaginatedMultiSelect({
                 </Button>
             </PopoverTrigger>
             <PopoverContent
+                aria-label={ariaLabel ?? placeholder ?? t('picker.placeholder')}
                 className="w-(--radix-popover-trigger-width) p-0"
                 align="start"
             >

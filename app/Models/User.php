@@ -12,6 +12,8 @@ use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -233,6 +235,25 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
         }
 
         parent::sendPasswordResetNotification($token);
+    }
+
+    /**
+     * Every word of the search is in the first name, the last name or the email, so a full name
+     * finds its person. Matches the text literally: `%` and `_` are no wildcards.
+     *
+     * @param  Builder<User>  $query
+     */
+    #[Scope]
+    protected function matchingSearch(Builder $query, string $search): void
+    {
+        foreach (preg_split('/\s+/u', $search, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
+            $term = '%'.strtr($word, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+
+            $query->where(fn (Builder $matches) => $matches
+                ->whereRaw("lower(first_name) LIKE lower(?) ESCAPE '!'", [$term])
+                ->orWhereRaw("lower(last_name) LIKE lower(?) ESCAPE '!'", [$term])
+                ->orWhereRaw("lower(email) LIKE lower(?) ESCAPE '!'", [$term]));
+        }
     }
 
     /**

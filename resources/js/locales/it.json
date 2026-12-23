@@ -1048,6 +1048,7 @@
         "title": "Organizzazioni",
         "description": "Organizzazioni di cui fai parte. Creane una per gestire membri e ruoli.",
         "slug": "Slug",
+        "search": "Cerca organizzazioni…",
         "nameRequired": "Nome *",
         "requiredHint": "I campi contrassegnati con * sono obbligatori.",
         "create": "Crea organizzazione",
@@ -1058,7 +1059,9 @@
             "title": "Membri",
             "description": "Ogni membro può avere uno o più ruoli. Un’organizzazione mantiene sempre almeno un owner.",
             "rolesLabel": "Ruoli",
-            "userId": "ID utente",
+            "search": "Cerca membri…",
+            "person": "Persona",
+            "personHint": "Cerca per nome o email tra le persone che gestisci. Per aggiungere chiunque altro, invia un invito.",
             "add": "Aggiungi membro",
             "remove": "Rimuovi",
             "roles": {
@@ -1083,6 +1086,7 @@
         "invitations": {
             "head": "Inviti — {{name}}",
             "title": "Inviti",
+            "search": "Cerca inviti…",
             "description": "Invita persone via email. Entrano con i ruoli che scegli quando accettano.",
             "expires": "Scade",
             "expired": "Scaduto",

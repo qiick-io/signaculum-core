@@ -1039,6 +1039,7 @@
         "title": "Organisationen",
         "description": "Organisationen, denen Sie angehören. Erstellen Sie eine, um Mitglieder und Rollen zu verwalten.",
         "slug": "Slug",
+        "search": "Organisationen suchen…",
         "nameRequired": "Name *",
         "requiredHint": "Mit * markierte Felder sind erforderlich.",
         "create": "Organisation erstellen",
@@ -1049,7 +1050,9 @@
             "title": "Mitglieder",
             "description": "Jedes Mitglied kann eine oder mehrere Rollen haben. Eine Organisation behält immer mindestens einen Owner.",
             "rolesLabel": "Rollen",
-            "userId": "Benutzer-ID",
+            "search": "Mitglieder suchen…",
+            "person": "Person",
+            "personHint": "Suchen Sie die von Ihnen verwalteten Personen nach Name oder E-Mail. Alle anderen fügen Sie mit einer Einladung hinzu.",
             "add": "Mitglied hinzufügen",
             "remove": "Entfernen",
             "roles": {
@@ -1074,6 +1077,7 @@
         "invitations": {
             "head": "Einladungen — {{name}}",
             "title": "Einladungen",
+            "search": "Einladungen suchen…",
             "description": "Laden Sie Personen per E-Mail ein. Sie treten mit den von Ihnen gewählten Rollen bei, wenn sie annehmen.",
             "expires": "Läuft ab",
             "expired": "Abgelaufen",
