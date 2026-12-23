@@ -24,6 +24,56 @@ test('upgrade refuses production without --force', function () {
         ->assertFailed();
 });
 
+test('upgrade refuses an API key quota store that is not shared in production', function (?string $defaultStore, ?string $quotaStore) {
+    $this->app['env'] = 'production';
+    fakeUpgradeProcesses();
+    config([
+        'cache.default' => $defaultStore,
+        'api-keys.cache_store' => $quotaStore,
+        'cache.stores.fallback' => ['driver' => 'failover', 'stores' => ['database', 'array']],
+        'cache.stores.null-fallback' => ['driver' => 'failover', 'stores' => ['database', 'null']],
+        'cache.stores.missing-fallback' => ['driver' => 'failover', 'stores' => ['database', 'missing']],
+        'cache.stores.nested' => ['driver' => 'failover', 'stores' => ['database', 'middle']],
+        'cache.stores.middle' => ['driver' => 'failover', 'stores' => ['redis', 'fallback']],
+        'cache.stores.cycle' => ['driver' => 'failover', 'stores' => ['database', 'cycle']],
+        'cache.stores.named' => ['driver' => 'null'],
+    ]);
+
+    $this->artisan(UpgradeCommand::class, ['--force' => true])
+        ->expectsOutputToContain('API key quotas use a cache store that is not defined or not shared')
+        ->doesntExpectOutputToContain('Running migrations…')
+        ->assertFailed();
+})->with([
+    'the override wins over a shared default' => ['database', 'array'],
+    'the default applies without an override' => ['array', null],
+    'a failover store that falls back to array' => ['database', 'fallback'],
+    'a failover store that falls back to null' => ['database', 'null-fallback'],
+    'an array store inside nested failover stores' => ['database', 'nested'],
+    'a failover store that contains itself' => ['database', 'cycle'],
+    'an override without a definition' => ['database', 'missing'],
+    'a default without a definition' => ['missing', null],
+    'a failover member without a definition' => ['database', 'missing-fallback'],
+    'the built-in null store as override' => ['database', 'null'],
+    'the built-in null store as default' => ['null', null],
+    'no default store, which Laravel reads as null' => [null, null],
+    'a store with the null driver under another name' => ['database', 'named'],
+]);
+
+test('upgrade accepts a shared API key quota store in production', function (?string $quotaStore) {
+    $this->app['env'] = 'production';
+    fakeUpgradeProcesses();
+    config([
+        'cache.default' => 'database',
+        'api-keys.cache_store' => $quotaStore,
+        'cache.stores.outer' => ['driver' => 'failover', 'stores' => ['database', 'inner']],
+        'cache.stores.inner' => ['driver' => 'failover', 'stores' => ['database', 'redis']],
+    ]);
+
+    $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true])
+        ->expectsOutputToContain('Upgrade complete.')
+        ->assertSuccessful();
+})->with(['the default' => null, 'nested failover stores that are all shared' => 'outer']);
+
 test('upgrade clears a stale config cache, checks packages and restarts queues', function () {
     fakeUpgradeProcesses();
 
