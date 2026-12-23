@@ -132,6 +132,15 @@ it('sets the expiry chosen at rotation, up to the maximum counted from the rotat
     expect($apiKey->fresh()?->expires_at->equalTo(now()->addDays(365)))->toBeTrue();
 });
 
+it('asks for a new expiry notice only when a rotation changes the expiry', function (int $addedDays, bool $isNoticeKept): void {
+    $apiKey = issuedKeyToRotate($this->admin);
+    $apiKey->forceFill(['expiry_notified_at' => now()])->save();
+
+    app(RotateApiKeyAction::class)->execute($apiKey, $this->admin, CarbonImmutable::instance($apiKey->expires_at)->addDays($addedDays));
+
+    expect($apiKey->fresh()?->expiry_notified_at !== null)->toBe($isNoticeKept);
+})->with(['same expiry' => [0, true], 'later expiry' => [1, false]]);
+
 it('refuses a rotation without an expiry or past the maximum', function (array $payload, string $message): void {
     $apiKey = issuedKeyToRotate($this->admin);
     $keyHashBefore = $apiKey->key_hash;

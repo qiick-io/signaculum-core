@@ -94,6 +94,8 @@ There is no migration. Before deploying:
 2. Let running webhook deliveries finish and stop the queue workers. Jobs queued by the old build may contain an audit row's personal salt, so let the queue drain, and purge failed jobs that hold audit models (`php artisan queue:flush` removes all failed jobs).
 3. Deploy, then run `php artisan signaculum:upgrade --force`. It clears the application cache, runs the package checks and restarts the queue. Restart workers and the scheduler together.
 
+API Keys `1.0.0-rc.5` fixes GHSA-xv4f-7x24-x8gj. Deploy it to every web server together, because they share the quota counters. The quota store must support shared locks: keep `CACHE_STORE=database` or use `redis`. `php artisan api-keys:check` fails otherwise and stops the upgrade. Rotating a key without changing its expiry no longer sends the expiry notice again.
+
 Webhook endpoints that point at cloud metadata services are refused even when private webhook URLs are allowed.
 
 A rejected password sign-in takes at least 500 ms. If the password check or the LDAP bind takes longer on your server, raise `AUTH_TIMEBOX_DURATION` (microseconds, up to 5000000).
