@@ -27,7 +27,7 @@ Every qiick app keeps working standalone with local login. Signaculum is one sta
 
 |              |                                                                                                                                                                           |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Install**  | `composer create-project --no-dev qiick/signaculum-core` · [Install](./docs/install.md) · [Upgrade](./docs/upgrade.md)                                                    |
+| **Install**  | Git clone or Docker until Packagist publishes the package · [Install](./docs/install.md) · [Upgrade](./docs/upgrade.md)                                                    |
 | **OIDC**     | [Protocol profile](./docs/oidc-profile.md) · [Clients](./docs/clients.md) · [Organisations](./docs/organisations.md) · [Keys & backup](./docs/key-rotation-and-backup.md) |
 | **Security** | [SECURITY.md](./SECURITY.md) · [Password policy](./docs/password-policy.md) · [LDAP sync](./docs/ldap.md)                                                                 |
 | **Issues**   | [GitHub Issues](https://github.com/qiick-io/signaculum-core/issues)                                                                                                       |
@@ -56,7 +56,7 @@ Password rules follow the shared NIST SP 800-63B-4 policy, shown under Settings 
 | ---------------- | ------------------------------------------------------------------------------------------------------------------ |
 | **PHP 8.4+**     | `.php-version` / `composer.json`; `ext-ldap` when using LDAP sync                                                  |
 | **Composer 2**   |                                                                                                                    |
-| **Node.js 24**   | `.nvmrc`                                                                                                           |
+| **Node.js 26**   | `.nvmrc`                                                                                                           |
 | **Database**     | SQLite (default); MySQL 8 or PostgreSQL 17 supported                                                               |
 | **Queue worker** | Required for outbound webhooks, email (verification, reset, invitations, email-code login) and back-channel logout |
 
@@ -92,7 +92,7 @@ GHCR images (`ghcr.io/qiick-io/signaculum-core`) publish on `v*` tags after the 
 2. On the Laravel app:
 
 ```bash
-composer require qiick/laravel-oidc:^1.0@rc
+composer require 'qiick/laravel-oidc:^1.0@rc' 'qiick/laravel-outbound:^1.0@rc'
 php artisan oidc:configure --issuer=https://your-signaculum.example --client-id=... --client-secret=...
 ```
 

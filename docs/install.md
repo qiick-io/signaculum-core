@@ -8,7 +8,7 @@ How to bring up a new Signaculum instance. Updates use [Upgrade](./upgrade.md) â
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **PHP 8.4+**     | Pinned in `.php-version` / `composer.json` (`^8.4`).                                                                                                         |
 | **Composer 2**   | PHP dependencies.                                                                                                                                            |
-| **Node.js 24**   | Pinned in `.nvmrc` and `package.json` `engines`.                                                                                                             |
+| **Node.js 26**   | Pinned in `.nvmrc` and `package.json` `engines`.                                                                                                             |
 | **Database**     | **SQLite** (default for install, tests and CI); **MySQL 8** or **PostgreSQL 17** for production if you prefer.                                               |
 | **HTTPS**        | Required in production for cookies, passkeys and OIDC redirects. Local: [Laravel Herd](https://herd.laravel.com) with `herd secure`.                         |
 | **Queue worker** | Needed for mail (verification, password reset, organisation invitations, email-code login), outbound [webhooks](./webhooks.md) and back-channel logout jobs. |
@@ -22,7 +22,7 @@ Packagist does not publish `qiick/signaculum-core` yet. Until it does, clone the
 ```bash
 composer create-project --no-dev qiick/signaculum-core my-signaculum
 cd my-signaculum
-nvm use   # Node 24
+nvm use   # Node 26
 php artisan signaculum:install
 ```
 

@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The README no longer copies the working version. Install docs use Node 24, `qiick/laravel-oidc:^1.0@rc`, and say Packagist does not publish `qiick/signaculum-core` yet. Upgrade examples use `vX.Y.Z`.
+- The README no longer copies the working version. Install docs use Node 26, list `qiick/laravel-oidc:^1.0@rc` with `qiick/laravel-outbound:^1.0@rc`, and point install at Git or Docker until Packagist publishes `qiick/signaculum-core`. Upgrade examples use `vX.Y.Z`.
 
 ### Security
 
