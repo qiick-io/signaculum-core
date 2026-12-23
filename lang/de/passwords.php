@@ -7,9 +7,10 @@
 return [
 
     'reset' => 'Ihr Passwort wurde zurückgesetzt.',
-    'sent' => 'Wir haben Ihnen den Link zum Zurücksetzen des Passworts per E-Mail gesendet.',
+    'sent' => 'Falls ein Konto für diese E-Mail-Adresse existiert, haben wir einen Link zum Zurücksetzen des Passworts gesendet.',
     'throttled' => 'Bitte warten Sie, bevor Sie es erneut versuchen.',
     'token' => 'Dieser Token zum Zurücksetzen des Passworts ist ungültig.',
-    'user' => 'Wir können keinen Benutzer mit dieser E-Mail-Adresse finden.',
+    // The same text as `token`, so the reset form does not reveal who has an account.
+    'user' => 'Dieser Token zum Zurücksetzen des Passworts ist ungültig.',
 
 ];
