@@ -15,10 +15,11 @@ PHPStan at `max` runs as an advisory check for PHP alongside the existing PHP qu
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![PHP](https://img.shields.io/badge/PHP-%5E8.4-777BB4?logo=php&logoColor=white)](./composer.json)
 [![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20?logo=laravel&logoColor=white)](./composer.json)
+[![GitHub release](https://img.shields.io/github/v/release/qiick-io/signaculum-core?include_prereleases)](https://github.com/qiick-io/signaculum-core/releases)
 
-**Version:** `1.0.0-beta.1` (from `composer.json`; mirrored in `package.json`). See [CHANGELOG.md](./CHANGELOG.md).
+See [CHANGELOG.md](./CHANGELOG.md). The working version lives in `composer.json` and `package.json`.
 
-> **Status:** `v1.0.0-beta.1` — first public beta. Fine for evaluation and wiring qiick apps; not a hardened production IdP. An external security review is planned before **1.0.0**.
+> **Status:** first public beta. Fine for evaluation and wiring qiick apps; not a hardened production IdP. An external security review is planned before **1.0.0**.
 
 **Signaculum** is the optional, open-source, self-hosted **OpenID Connect identity provider** of the [qiick](https://qiick.io) suite. It gives qiick apps such as Externa and Excubia App single sign-on with organisations and roles, and it is the identity layer of qiick Cloud.
 
@@ -26,7 +27,7 @@ Every qiick app keeps working standalone with local login. Signaculum is one sta
 
 |              |                                                                                                                                                                           |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Install**  | `composer create-project --no-dev qiick/signaculum-core` · [Install](./docs/install.md) · [Upgrade](./docs/upgrade.md)                                                    |
+| **Install**  | Git clone or Docker until Packagist publishes the package · [Install](./docs/install.md) · [Upgrade](./docs/upgrade.md)                                                   |
 | **OIDC**     | [Protocol profile](./docs/oidc-profile.md) · [Clients](./docs/clients.md) · [Organisations](./docs/organisations.md) · [Keys & backup](./docs/key-rotation-and-backup.md) |
 | **Security** | [SECURITY.md](./SECURITY.md) · [Password policy](./docs/password-policy.md) · [LDAP sync](./docs/ldap.md)                                                                 |
 | **Issues**   | [GitHub Issues](https://github.com/qiick-io/signaculum-core/issues)                                                                                                       |
@@ -55,11 +56,13 @@ Password rules follow the shared NIST SP 800-63B-4 policy, shown under Settings 
 | ---------------- | ------------------------------------------------------------------------------------------------------------------ |
 | **PHP 8.4+**     | `.php-version` / `composer.json`; `ext-ldap` when using LDAP sync                                                  |
 | **Composer 2**   |                                                                                                                    |
-| **Node.js 24**   | `.nvmrc`                                                                                                           |
+| **Node.js 26**   | `.nvmrc`                                                                                                           |
 | **Database**     | SQLite (default); MySQL 8 or PostgreSQL 17 supported                                                               |
 | **Queue worker** | Required for outbound webhooks, email (verification, reset, invitations, email-code login) and back-channel logout |
 
 ## Quick start
+
+Packagist does not publish `qiick/signaculum-core` yet. Until it does, clone the repository or use Docker. When Packagist has the package:
 
 ```bash
 composer create-project --no-dev qiick/signaculum-core my-signaculum
@@ -89,7 +92,7 @@ GHCR images (`ghcr.io/qiick-io/signaculum-core`) publish on `v*` tags after the 
 2. On the Laravel app:
 
 ```bash
-composer require qiick/laravel-oidc
+composer require 'qiick/laravel-oidc:^1.0@rc' 'qiick/laravel-outbound:^1.0@rc'
 php artisan oidc:configure --issuer=https://your-signaculum.example --client-id=... --client-secret=...
 ```
 

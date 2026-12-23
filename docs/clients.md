@@ -46,7 +46,7 @@ For incident response, open **Admin → Applications → Filters → Registratio
 On the application:
 
 ```bash
-composer require qiick/laravel-oidc
+composer require 'qiick/laravel-oidc:^1.0@rc' 'qiick/laravel-outbound:^1.0@rc'
 php artisan vendor:publish --tag=oidc-config
 php artisan migrate
 php artisan oidc:configure \

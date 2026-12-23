@@ -8,7 +8,7 @@ How to bring up a new Signaculum instance. Updates use [Upgrade](./upgrade.md) â
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **PHP 8.4+**     | Pinned in `.php-version` / `composer.json` (`^8.4`).                                                                                                         |
 | **Composer 2**   | PHP dependencies.                                                                                                                                            |
-| **Node.js 24**   | Pinned in `.nvmrc` and `package.json` `engines`.                                                                                                             |
+| **Node.js 26**   | Pinned in `.nvmrc` and `package.json` `engines`.                                                                                                             |
 | **Database**     | **SQLite** (default for install, tests and CI); **MySQL 8** or **PostgreSQL 17** for production if you prefer.                                               |
 | **HTTPS**        | Required in production for cookies, passkeys and OIDC redirects. Local: [Laravel Herd](https://herd.laravel.com) with `herd secure`.                         |
 | **Queue worker** | Needed for mail (verification, password reset, organisation invitations, email-code login), outbound [webhooks](./webhooks.md) and back-channel logout jobs. |
@@ -17,6 +17,8 @@ Queue, cache and session default to the `database` driver. The [activity log pur
 
 ## Composer (recommended)
 
+Packagist does not publish `qiick/signaculum-core` yet. Until it does, clone the repository or use Docker. When Packagist has the package:
+
 ```bash
 composer create-project --no-dev qiick/signaculum-core my-signaculum
 cd my-signaculum
@@ -24,7 +26,7 @@ nvm use   # Node 26
 php artisan signaculum:install
 ```
 
-Pin a release when Packagist has it: `qiick/signaculum-core:1.0.0-beta.1`. Pre-tag smoke from git: `composer create-project --no-dev qiick/signaculum-core:dev-develop my-signaculum` (needs `"minimum-stability": "dev"` / `@dev` as Composer requires).
+Pin a release if needed: `qiick/signaculum-core:^1.0@beta` until a later channel exists. Pre-tag smoke from git: `composer create-project --no-dev qiick/signaculum-core:dev-develop my-signaculum` (needs `"minimum-stability": "dev"` / `@dev` as Composer requires).
 
 `create-project` only copies `.env` (if missing) and runs `key:generate`. It does **not** migrate. First-run is `signaculum:install`:
 
