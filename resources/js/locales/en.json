@@ -1052,6 +1052,8 @@
             "userId": "User ID",
             "add": "Add member",
             "remove": "Remove",
+            "removeTitle": "Remove {{name}}?",
+            "removeDescription": "This person leaves {{organisation}} at once and their tokens for it are revoked. To undo this, you have to add them again.",
             "roles": {
                 "owner": "Owner",
                 "admin": "Admin",

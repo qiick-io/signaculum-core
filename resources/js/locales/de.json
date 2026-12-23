@@ -1052,6 +1052,8 @@
             "userId": "Benutzer-ID",
             "add": "Mitglied hinzufügen",
             "remove": "Entfernen",
+            "removeTitle": "{{name}} entfernen?",
+            "removeDescription": "Die Person verlässt {{organisation}} sofort, und ihre Tokens dafür werden widerrufen. Um dies rückgängig zu machen, müssen Sie sie erneut hinzufügen.",
             "roles": {
                 "owner": "Owner",
                 "admin": "Admin",

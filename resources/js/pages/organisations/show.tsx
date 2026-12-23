@@ -10,6 +10,7 @@ import {
     OrganisationViewTabs,
     type OrganisationView,
 } from '@/components/organisations/organisation-view-tabs';
+import { RemoveMemberButton } from '@/components/organisations/remove-member-button';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -194,26 +195,10 @@ export default function OrganisationShow({
                               >
                                   {t('common.save')}
                               </Button>
-                              <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="destructive"
-                                  onClick={() => {
-                                      router.delete(
-                                          OrganisationMemberController.destroy.url(
-                                              {
-                                                  organisation: organisation.id,
-                                                  user: member.user_id,
-                                              },
-                                          ),
-                                          {
-                                              preserveScroll: true,
-                                          },
-                                      );
-                                  }}
-                              >
-                                  {t('organisations.members.remove')}
-                              </Button>
+                              <RemoveMemberButton
+                                  organisation={organisation}
+                                  member={member}
+                              />
                           </DataTableRowActions>
                       ),
                   } satisfies ColumnDef<OrganisationMember>,
