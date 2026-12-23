@@ -51,6 +51,7 @@ Route::get('branding/{asset}', [BrandingController::class, 'show'])
 
 // Per-organisation logos for login/consent when an org context is known (#67).
 Route::get('organisations/{organisation}/branding/{asset}', [OrganisationBrandingController::class, 'show'])
+    ->whereUuid('organisation')
     ->whereIn('asset', array_keys(OrganisationBrandingService::BRANDING_ASSETS))
     ->name('organisations.branding.show');
 
@@ -72,7 +73,7 @@ Route::post('invitations/{token}', [AcceptInvitationController::class, 'store'])
     ->middleware(['auth', 'verified', 'throttle:organisation-invitations'])
     ->name('invitations.accept.store');
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth', 'verified'])->whereUuid('organisation')->group(function () {
     Route::get('search', CommandPaletteSearchController::class)
         ->middleware('throttle:60,1')
         ->name('search');
@@ -100,9 +101,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('throttle:organisation-invitations')
         ->name('organisations.invitations.store');
     Route::put('organisations/{organisation}/invitations/{invitation}', [OrganisationInvitationController::class, 'update'])
+        ->whereNumber('invitation')
         ->middleware('throttle:organisation-invitations')
         ->name('organisations.invitations.update');
     Route::delete('organisations/{organisation}/invitations/{invitation}', [OrganisationInvitationController::class, 'destroy'])
+        ->whereNumber('invitation')
         ->name('organisations.invitations.destroy');
 
     Route::get('organisations/{organisation}/settings', OrganisationSettingsController::class)
@@ -113,8 +116,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('organisations/{organisation}/members', [OrganisationMemberController::class, 'store'])
         ->name('organisations.members.store');
     Route::put('organisations/{organisation}/members/{user}', [OrganisationMemberController::class, 'update'])
+        ->whereNumber('user')
         ->name('organisations.members.update');
     Route::delete('organisations/{organisation}/members/{user}', [OrganisationMemberController::class, 'destroy'])
+        ->whereNumber('user')
         ->name('organisations.members.destroy');
 });
 
