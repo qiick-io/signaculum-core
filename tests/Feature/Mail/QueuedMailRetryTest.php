@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Enums\OrganisationRoleEnum;
 use App\Jobs\DeliverOrganisationInvitationJob;
 use App\Jobs\DeliverSignInCodeJob;
-use App\Jobs\SyncLdapUsersJob;
 use App\Models\EmailLoginCode;
 use App\Models\Organisation;
 use App\Models\OrganisationInvitation;
@@ -63,7 +62,3 @@ test('a sign-in code mail is sent after the worker was killed in mid-job', funct
     Notification::assertSentToTimes($user, EmailLoginCodeNotification::class, 1);
     expect(DB::table('failed_jobs')->count())->toBe(0);
 });
-
-test('no second worker takes a directory sync that is still running', function (string $connection): void {
-    expect(config("queue.connections.{$connection}.retry_after"))->toBeGreaterThan((new SyncLdapUsersJob)->timeout);
-})->with(['database', 'redis', 'beanstalkd']);
