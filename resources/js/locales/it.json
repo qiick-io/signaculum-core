@@ -19,7 +19,12 @@
         "unreadCount_one": "{{count}} non letto",
         "unreadCount_many": "{{count}} non letti",
         "unreadCount_other": "{{count}} non letti",
-        "fixHighlightedFields": "Correggi i campi evidenziati"
+        "fixHighlightedFields": "Correggi i campi evidenziati",
+        "openTableRow": "Premi Invio o Spazio per aprire questa riga.",
+        "collapseSidebar": "Comprimi barra laterale",
+        "expandSidebar": "Espandi barra laterale",
+        "pageActions": "Azioni della pagina",
+        "opensInNewTab": "si apre in una nuova scheda"
     },
     "ai": {
         "fabDescription": "Drawer rapido dell'assistente. Apri la pagina completa per la cronologia.",
@@ -69,7 +74,10 @@
         "confirm": "Conferma",
         "edit": "Modifica",
         "export": "Esporta",
-        "emailAddressPlaceholder": "es. email@example.com"
+        "emailAddressPlaceholder": "es. email@example.com",
+        "loadingTable": "Caricamento tabella",
+        "noResults": "Nessun risultato.",
+        "search": "Cerca…"
     },
     "confirmDestructive": {
         "typeToConfirm": "Digita \"{{name}}\" per confermare",
@@ -797,18 +805,13 @@
                 "organisations": "Organizzazioni"
             },
             "resourceDescriptions": {
-                "users": "Nessun accesso nega l’ambito Users dell’API Admin. Lettura elenca e apre i dettagli utente. Scrittura crea e aggiorna anche gli utenti, li disattiva e reimposta l’autenticazione a due fattori. Creare utenti richiede una chiave di installazione; restano validi i limiti di organizzazione e i permessi live del chiamante.",
-                "applications": "Nessun accesso nega l’ambito Applications dell’API Admin. Lettura elenca e può aprire i dettagli dell’applicazione, soggetto al permesso live di modifica per i dettagli. Scrittura crea applicazioni e ruota i secret; in generale non modifica le applicazioni. Le operazioni sulle applicazioni richiedono una chiave di installazione; restano validi i permessi live.",
-                "organisations": "Nessun accesso nega l’ambito Organisations dell’API Admin. Lettura elenca e visualizza le organizzazioni e le loro membership. Scrittura crea organizzazioni e aggiunge, aggiorna o rimuove membership; non aggiorna il record dell’organizzazione. Creare organizzazioni richiede una chiave di installazione; restano validi i permessi live."
-            },
-            "perimeterAll": "Tutte le chiavi",
-            "perimeterInstallation": "Installazione",
-            "perimeterOrganisation": "Organizzazione",
-            "resourceDescriptions": {
                 "users": "Nessun accesso nasconde gli utenti. Lettura li elenca. Scrittura li crea e aggiorna.",
                 "organisations": "Nessun accesso nasconde le organizzazioni. Lettura le elenca. Scrittura le crea e aggiorna.",
                 "applications": "Nessun accesso nasconde le applicazioni. Lettura le elenca. Scrittura le crea e aggiorna."
-            }
+            },
+            "perimeterAll": "Tutte le chiavi",
+            "perimeterInstallation": "Installazione",
+            "perimeterOrganisation": "Organizzazione"
         },
         "agents": {
             "head": "Agenti",
@@ -980,7 +983,8 @@
         "ipAddress": "IP",
         "exportHint": "Fino a {{limit}} righe con i filtri attuali",
         "exportJson": "Scarica JSON",
-        "exportCsv": "Scarica CSV"
+        "exportCsv": "Scarica CSV",
+        "details": "Dettagli"
     },
     "errors": {
         "403": {
@@ -1514,5 +1518,12 @@
         "sessionEnded": "La sessione è terminata. Accedi di nuovo per continuare.",
         "throttled": "Troppe richieste. Attendi un minuto prima di riprovare.",
         "description": "Conferma la tua identità per continuare."
+    },
+    "picker": {
+        "loading": "Caricamento…",
+        "noResults": "Nessun risultato.",
+        "placeholder": "Seleziona…",
+        "search": "Cerca…",
+        "clearSelection": "Cancella selezione"
     }
 }

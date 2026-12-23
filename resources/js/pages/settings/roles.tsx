@@ -102,6 +102,8 @@ export default function RolesSettingsPage({
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={t('settingsNavigation.items.roles')} />
 
+            <h1 className="sr-only">{t('settingsNavigation.items.roles')}</h1>
+
             <SettingsLayout wide>
                 <Heading
                     variant="small"
