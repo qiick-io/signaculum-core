@@ -51,6 +51,7 @@ Route::get('branding/{asset}', [BrandingController::class, 'show'])
 
 // Per-organisation logos for login/consent when an org context is known (#67).
 Route::get('organisations/{organisation}/branding/{asset}', [OrganisationBrandingController::class, 'show'])
+    ->whereUuid('organisation')
     ->whereIn('asset', array_keys(OrganisationBrandingService::BRANDING_ASSETS))
     ->name('organisations.branding.show');
 
@@ -72,7 +73,7 @@ Route::post('invitations/{token}', [AcceptInvitationController::class, 'store'])
     ->middleware(['auth', 'verified', 'throttle:organisation-invitations'])
     ->name('invitations.accept.store');
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth', 'verified'])->whereUuid('organisation')->group(function () {
     Route::get('search', CommandPaletteSearchController::class)
         ->middleware('throttle:60,1')
         ->name('search');
