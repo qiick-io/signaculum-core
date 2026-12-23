@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The profile page starts its breadcrumb at a linked Settings crumb, like every settings page.
 - Let users recover a lost passkey or authenticator with a single-use recovery code, including after signing in with one.
 - Issue recovery codes for passkey-only accounts. Administrator factor resets remove passkeys and authenticator enrollment, revoke the account's sessions and grants, and notify the account owner.
 
