@@ -1065,6 +1065,8 @@
             "personHint": "Cerca per nome o email tra le persone che gestisci. Per aggiungere chiunque altro, invia un invito.",
             "add": "Aggiungi membro",
             "remove": "Rimuovi",
+            "removeTitle": "Rimuovere {{name}}?",
+            "removeDescription": "La persona lascia subito {{organisation}} e i suoi token per l’organizzazione vengono revocati. Per annullare, devi aggiungerla di nuovo.",
             "roles": {
                 "owner": "Owner",
                 "admin": "Admin",

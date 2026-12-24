@@ -1056,6 +1056,8 @@
             "personHint": "Search the people you manage by name or email. To add anyone else, send an invitation.",
             "add": "Add member",
             "remove": "Remove",
+            "removeTitle": "Remove {{name}}?",
+            "removeDescription": "This person leaves {{organisation}} at once and their tokens for it are revoked. To undo this, you have to add them again.",
             "roles": {
                 "owner": "Owner",
                 "admin": "Admin",
