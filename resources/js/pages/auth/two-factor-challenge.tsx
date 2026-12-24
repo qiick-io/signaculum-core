@@ -70,6 +70,9 @@ export default function TwoFactorChallenge() {
                                     <Input
                                         name="recovery_code"
                                         type="text"
+                                        aria-label={t(
+                                            'auth.twoFactorChallenge.recoveryTitle',
+                                        )}
                                         placeholder={t(
                                             'auth.twoFactorChallenge.recoveryPlaceholder',
                                         )}
@@ -85,6 +88,9 @@ export default function TwoFactorChallenge() {
                                     <div className="flex w-full items-center justify-center">
                                         <InputOTP
                                             name="code"
+                                            aria-label={t(
+                                                'auth.twoFactorChallenge.authTitle',
+                                            )}
                                             maxLength={OTP_MAX_LENGTH}
                                             value={code}
                                             onChange={(value) => setCode(value)}

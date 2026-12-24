@@ -17,7 +17,12 @@
         "search": "Search",
         "unreadCount_one": "{{count}} unread",
         "unreadCount_other": "{{count}} unread",
-        "fixHighlightedFields": "Fix the highlighted fields"
+        "fixHighlightedFields": "Fix the highlighted fields",
+        "openTableRow": "Press Enter or Space to open this row.",
+        "collapseSidebar": "Collapse sidebar",
+        "expandSidebar": "Expand sidebar",
+        "pageActions": "Page actions",
+        "opensInNewTab": "opens in a new tab"
     },
     "ai": {
         "fabDescription": "Quick assistant drawer. Open the full page for history.",
@@ -65,7 +70,10 @@
         "confirm": "Confirm",
         "edit": "Edit",
         "export": "Export",
-        "emailAddressPlaceholder": "e.g. email@example.com"
+        "emailAddressPlaceholder": "e.g. email@example.com",
+        "loadingTable": "Loading table",
+        "noResults": "No results.",
+        "search": "Search…"
     },
     "confirmDestructive": {
         "typeToConfirm": "Type \"{{name}}\" to confirm",
@@ -792,18 +800,13 @@
                 "organisations": "Organisations"
             },
             "resourceDescriptions": {
-                "users": "No access withholds the Users Admin API scope. Read lists and opens user details. Write also creates and updates users, deactivates them and resets two-factor authentication. Creating users needs an installation key; organisation limits and the caller’s live permissions still apply.",
-                "organisations": "No access withholds the Organisations Admin API scope. Read lists and views organisations and their memberships. Write creates organisations and adds, updates or removes memberships; it does not update the organisation record. Creating organisations needs an installation key; live permissions still apply.",
-                "applications": "No access withholds the Applications Admin API scope. Read lists and can open application details, subject to the live edit permission for details. Write creates applications and rotates secrets; it does not generally edit applications. Application operations need an installation key; live permissions still apply."
-            },
-            "perimeterAll": "All keys",
-            "perimeterInstallation": "Installation",
-            "perimeterOrganisation": "Organisation",
-            "resourceDescriptions": {
                 "users": "No access hides users. Read lists them. Write creates and updates them.",
                 "organisations": "No access hides organisations. Read lists them. Write creates and updates them.",
                 "applications": "No access hides applications. Read lists them. Write creates and updates them."
-            }
+            },
+            "perimeterAll": "All keys",
+            "perimeterInstallation": "Installation",
+            "perimeterOrganisation": "Organisation"
         },
         "agents": {
             "head": "Agents",
@@ -972,7 +975,8 @@
         "ipAddress": "IP",
         "exportHint": "Up to {{limit}} rows with the current filters",
         "exportJson": "Download JSON",
-        "exportCsv": "Download CSV"
+        "exportCsv": "Download CSV",
+        "details": "Details"
     },
     "errors": {
         "403": {
@@ -1507,5 +1511,12 @@
         "sessionEnded": "Your session ended. Sign in again to continue.",
         "throttled": "Too many requests. Wait a minute before trying again.",
         "description": "Confirm your identity to continue."
+    },
+    "picker": {
+        "loading": "Loading…",
+        "noResults": "No results.",
+        "placeholder": "Select…",
+        "search": "Search…",
+        "clearSelection": "Clear selection"
     }
 }

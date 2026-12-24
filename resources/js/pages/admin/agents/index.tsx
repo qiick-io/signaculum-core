@@ -123,6 +123,8 @@ export default function AdminAgentsIndex({
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={t('admin.agents.head')} />
+
+            <h1 className="sr-only">{t('admin.agents.head')}</h1>
             <PageLayout>
                 <div className="space-y-6">
                     <div className="flex items-start justify-between gap-4">

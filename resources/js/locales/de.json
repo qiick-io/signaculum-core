@@ -17,7 +17,12 @@
         "search": "Suchen",
         "unreadCount_one": "{{count}} ungelesen",
         "unreadCount_other": "{{count}} ungelesen",
-        "fixHighlightedFields": "Markierte Felder korrigieren"
+        "fixHighlightedFields": "Markierte Felder korrigieren",
+        "openTableRow": "Drücken Sie die Eingabe- oder Leertaste, um diese Zeile zu öffnen.",
+        "collapseSidebar": "Seitenleiste einklappen",
+        "expandSidebar": "Seitenleiste ausklappen",
+        "pageActions": "Seitenaktionen",
+        "opensInNewTab": "öffnet in einem neuen Tab"
     },
     "ai": {
         "fabDescription": "Schnelle Assistenten-Schublade. Öffnen Sie die Vollseite für den Verlauf.",
@@ -65,7 +70,10 @@
         "confirm": "Bestätigen",
         "edit": "Bearbeiten",
         "export": "Exportieren",
-        "emailAddressPlaceholder": "z. B. email@example.com"
+        "emailAddressPlaceholder": "z. B. email@example.com",
+        "loadingTable": "Tabelle wird geladen",
+        "noResults": "Keine Ergebnisse.",
+        "search": "Suchen…"
     },
     "confirmDestructive": {
         "typeToConfirm": "Tippe „{{name}}“ zur Bestätigung",
@@ -792,18 +800,13 @@
                 "organisations": "Organisationen"
             },
             "resourceDescriptions": {
-                "users": "Kein Zugriff verweigert den Benutzer-Bereich der Admin-API. Lesen listet Benutzer und öffnet Details. Schreiben erstellt und aktualisiert außerdem Benutzer, deaktiviert sie und setzt die Zwei-Faktor-Authentifizierung zurück. Das Erstellen von Benutzern braucht einen Installationsschlüssel; Organisationsgrenzen und die Live-Berechtigungen des Aufrufers gelten weiterhin.",
-                "applications": "Kein Zugriff verweigert den Anwendungs-Bereich der Admin-API. Lesen listet Anwendungen und kann Details öffnen, vorbehaltlich der Live-Bearbeitungsberechtigung für Details. Schreiben erstellt Anwendungen und rotiert Geheimnisse; es bearbeitet Anwendungen in der Regel nicht. Anwendungsvorgänge brauchen einen Installationsschlüssel; Live-Berechtigungen gelten weiterhin.",
-                "organisations": "Kein Zugriff verweigert den Organisations-Bereich der Admin-API. Lesen listet Organisationen und ihre Mitgliedschaften und zeigt sie an. Schreiben erstellt Organisationen und fügt Mitgliedschaften hinzu, aktualisiert oder entfernt sie; es aktualisiert nicht den Organisationsdatensatz. Das Erstellen von Organisationen braucht einen Installationsschlüssel; Live-Berechtigungen gelten weiterhin."
-            },
-            "perimeterAll": "Alle Schlüssel",
-            "perimeterInstallation": "Installation",
-            "perimeterOrganisation": "Organisation",
-            "resourceDescriptions": {
                 "users": "Kein Zugriff blendet Benutzer aus. Lesen listet sie. Schreiben erstellt und aktualisiert sie.",
                 "organisations": "Kein Zugriff blendet Organisationen aus. Lesen listet sie. Schreiben erstellt und aktualisiert sie.",
                 "applications": "Kein Zugriff blendet Anwendungen aus. Lesen listet sie. Schreiben erstellt und aktualisiert sie."
-            }
+            },
+            "perimeterAll": "Alle Schlüssel",
+            "perimeterInstallation": "Installation",
+            "perimeterOrganisation": "Organisation"
         },
         "agents": {
             "head": "Agenten",
@@ -972,7 +975,8 @@
         "ipAddress": "IP",
         "exportHint": "Bis zu {{limit}} Zeilen mit den aktuellen Filtern",
         "exportJson": "JSON herunterladen",
-        "exportCsv": "CSV herunterladen"
+        "exportCsv": "CSV herunterladen",
+        "details": "Details"
     },
     "errors": {
         "403": {
@@ -1507,5 +1511,12 @@
         "sessionEnded": "Deine Sitzung ist beendet. Melde dich erneut an.",
         "throttled": "Zu viele Anfragen. Warte eine Minute und versuche es erneut.",
         "description": "Bestätigen Sie Ihre Identität, um fortzufahren."
+    },
+    "picker": {
+        "loading": "Wird geladen…",
+        "noResults": "Keine Ergebnisse.",
+        "placeholder": "Auswählen…",
+        "search": "Suchen…",
+        "clearSelection": "Auswahl aufheben"
     }
 }
