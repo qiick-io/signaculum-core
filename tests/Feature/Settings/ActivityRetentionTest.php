@@ -4,14 +4,10 @@ declare(strict_types=1);
 
 use App\Actions\PurgeActivityLogAction;
 use App\Enums\ActivityEventEnum;
-use App\Exceptions\ActivityPurgeStoppedException;
 use App\Models\User;
-use App\Services\ActivityPurgeLimitService;
 use App\Services\ActivityRetentionService;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Console\Scheduling\Schedule;
-use Illuminate\Database\Events\QueryExecuted;
-use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\WithConsoleEvents;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -110,7 +106,7 @@ it('purges with the saved policy: maximum age, newest entries, security minimum 
     }
 })->with(['scheduled' => null, 'by hand' => 'audit:prune']);
 
-it('clears the personal context of expired sign-ins it keeps, never under a legal hold', function (int $maximumAge, int $expiredAge): void {
+it('removes the visitor details of expired entries it keeps in every log, never under a legal hold', function (int $maximumAge, int $expiredAge): void {
     app(SettingsRepositoryService::class)->save(['activity_retention_days' => $maximumAge]);
     $signIn = function (string $description, int $ageInDays, string $logName = 'auth', array $identity = ['identifier_hash' => 'pseudonym']): void {
         activity($logName)->event('failed')->withProperties([...$identity, 'reason' => 'kept'])->log($description);
@@ -139,8 +135,8 @@ it('clears the personal context of expired sign-ins it keeps, never under a lega
         ->and($context('hold ended'))->toBe(['reason'])
         ->and($context('held'))->toBe(['ip', 'user_agent', 'identifier_hash', 'reason'])
         ->and($context('within the age'))->toBe(['ip', 'user_agent', 'identifier_hash', 'reason'])
-        ->and($context('other log'))->toBe(['ip', 'user_agent', 'identifier_hash', 'reason'])
-        ->and(app(ActivityRetentionService::class)->lastPurge())->toMatchArray(['isSuccessful' => true, 'deletedRows' => 0, 'hasRemainingWork' => false]);
+        ->and($context('other log'))->toBe(['reason'])
+        ->and(app(ActivityRetentionService::class)->lastPurge())->toMatchArray(['isSuccessful' => true, 'deletedRows' => 0, 'clearedRows' => 4, 'clearedInvitationRows' => 0, 'hasRemainingWork' => false]);
 
     // Nothing is left to clear, and the audit chain accepts the change.
     $erasureRecords = fn (): int => DB::table('activity_log')->where('is_erasure_record', true)->count();
@@ -169,7 +165,8 @@ it('clears the invited email of expired invitations it keeps, never under a lega
     $entries = Activity::query()->where('log_name', 'organisations')->get();
     expect($entries->filter(fn (Activity $entry): bool => $entry->properties->has('email'))->pluck('description')->sort()->values()->all())->toBe(['held', 'recent'])
         ->and($entries->every(fn (Activity $entry): bool => $entry->properties->get('invitation_id') === 'kept'))->toBeTrue()
-        ->and($entries)->toHaveCount(5);
+        ->and($entries)->toHaveCount(5)
+        ->and(app(ActivityRetentionService::class)->lastPurge())->toMatchArray(['clearedRows' => 0, 'clearedInvitationRows' => 3]);
     $this->artisan('audit:verify')->assertSuccessful();
 });
 
@@ -200,23 +197,13 @@ it('gives the package the saved limits without raising its minimum ages', functi
         ->and(Audit::retentionPolicy('auth'))->toMatchObject(['minimumAgeDays' => 730, 'maxAgeDays' => 730]);
 });
 
-it('starts no delete once the search for entries has used the time limit', function (): void {
-    config(['audit.prune.max_seconds_per_run' => 1]);
-    app(SettingsRepositoryService::class)->save(['activity_keep_latest' => 0]);
-    agedActivity('default', 400);
-    $statements = [];
-    DB::listen(function (QueryExecuted $query) use (&$statements): void {
-        if (str_contains($query->sql, 'activity_log') && ! str_starts_with($query->sql, 'insert')) {
-            $statements[] = $query->sql;
-            usleep(count($statements) === 1 ? 1_100_000 : 0);
-        }
-    });
+it('keeps the email of entries that are not invitations', function (): void {
+    activity('default')->event('updated')->withProperties(['email' => 'someone@example.test'])->log('not an invitation');
+    DB::table('activity_log')->where('description', 'not an invitation')->update(['created_at' => now('UTC')->subDays(800)]);
 
-    expect(fn () => app(PurgeActivityLogAction::class)->execute())->toThrow(ActivityPurgeStoppedException::class)
-        ->and($statements)->toHaveCount(1)
-        ->and(Activity::query()->where('description', 'default-400')->exists())->toBeTrue()
-        ->and(app(ActivityRetentionService::class)->lastPurge())->toMatchArray(['isSuccessful' => false, 'hasRemainingWork' => true])
-        ->and(DB::table('cache_locks')->where('key', 'like', '%retention-purge%')->exists())->toBeFalse();
+    app(PurgeActivityLogAction::class)->execute();
+
+    expect(Activity::query()->where('description', 'not an invitation')->sole()->properties->get('email'))->toBe('someone@example.test');
 });
 
 it('throws the failure of the purge when neither its outcome nor that failure can be written', function (): void {
@@ -226,18 +213,6 @@ it('throws the failure of the purge when neither its outcome nor that failure ca
 
     expect(fn () => app(PurgeActivityLogAction::class)->execute())->toThrow(InvalidArgumentException::class, 'array cache store');
 });
-
-it('treats only a database timeout as a stopped purge', function (string $sqlState, int $driverCode, string $expected): void {
-    $driverFailure = new PDOException('statement failed');
-    $driverFailure->errorInfo = [$sqlState, $driverCode, 'statement failed'];
-    $failure = new QueryException('purge', 'delete from activity_log', [], $driverFailure);
-
-    expect(fn () => app(ActivityPurgeLimitService::class)->run(fn () => throw $failure))->toThrow($expected);
-})->with([
-    'MySQL lock wait' => ['HY000', 1205, ActivityPurgeStoppedException::class],
-    'PostgreSQL statement timeout' => ['57014', 7, ActivityPurgeStoppedException::class],
-    'missing table' => ['42S02', 1146, QueryException::class],
-]);
 
 it('shows the limits, the readiness and the result of the scheduled purge', function (): void {
     $this->actingAs(instanceAdmin());

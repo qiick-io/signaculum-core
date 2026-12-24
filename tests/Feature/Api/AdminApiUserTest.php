@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Enums\ApiKeyScopeEnum;
 use App\Models\User;
+use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Support\Facades\Notification;
 
 /**
  * Admin REST API `/api/v1/users` beyond the list and create already covered by AdminApiTest:
@@ -97,6 +99,8 @@ it('lets a user keep their own email on update', function (): void {
         ->assertOk()
         ->assertJsonPath('data.first_name', 'New')
         ->assertJsonPath('data.email', 'same@example.test');
+
+    expect($user->fresh()?->hasVerifiedEmail())->toBeTrue();
 });
 
 it('refuses a weak password on create and on update', function (): void {
@@ -174,6 +178,7 @@ it('updates a user name email and password', function (): void {
     ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::UsersWrite->value]);
     $user = User::factory()->create(['first_name' => 'Grace', 'last_name' => 'Hopper', 'email' => 'grace@example.test']);
     $passwordBefore = $user->password;
+    Notification::fake();
 
     $this->withToken($plain)
         ->patchJson('/api/v1/users/'.$user->subject, [
@@ -190,7 +195,9 @@ it('updates a user name email and password', function (): void {
 
     expect($updated?->last_name)->toBe('Murray Hopper')
         ->and($updated?->email)->toBe('grace.hopper@example.test')
+        ->and($updated?->hasVerifiedEmail())->toBeFalse()
         ->and($updated?->password)->not->toBe($passwordBefore);
+    Notification::assertSentToTimes($user, VerifyEmail::class, 1);
 });
 
 it('leaves the password alone when the update omits it', function (): void {

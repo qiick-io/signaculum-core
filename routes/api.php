@@ -13,7 +13,7 @@ use App\Http\Middleware\EnsureApiKeyScopeMiddleware;
 use App\Http\Middleware\ThrottleApiAddressMiddleware;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('v1')->group(function (): void {
+Route::prefix('v1')->whereUuid(['application', 'organisation', 'user', 'userId'])->group(function (): void {
     Route::get('openapi.json', OpenApiController::class)->name('api.v1.openapi');
 
     Route::middleware([
