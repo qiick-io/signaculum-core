@@ -19,6 +19,7 @@ use App\Services\OidcReauthenticationService;
 use App\Services\SettingsRepositoryService;
 use App\Services\SetupTokenService;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Auth\PasswordBroker;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
@@ -29,7 +30,9 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
+use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Contracts\LogoutResponse as LogoutResponseContract;
+use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
 use Laravel\Fortify\Http\Controllers\RecoveryCodeController;
@@ -53,6 +56,11 @@ class FortifyServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(LogoutResponseContract::class, LogoutResponse::class);
+        // An unknown email, or one that asked a moment ago, gets the answer of a sent link, so the
+        // form does not reveal who has an account.
+        $this->app->bind(FailedPasswordResetLinkRequestResponse::class, fn (): SuccessfulPasswordResetLinkRequestResponse => $this->app->make(
+            SuccessfulPasswordResetLinkRequestResponse::class, ['status' => PasswordBroker::RESET_LINK_SENT],
+        ));
         $this->app->bind(DisableTwoFactorAuthentication::class, DisableTotpAction::class);
         $this->app->bind(EnableTwoFactorAuthentication::class, EnableTotpAction::class);
         $this->app->bind(RecoveryCodeController::class, RecoveryCodesController::class);
