@@ -11,6 +11,8 @@ use App\Models\User;
 use App\Services\UserNotificationsService;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 
 /**
  * The notification centre's JSON endpoints (app-ui `docs/notifications.md`): the
@@ -19,8 +21,13 @@ use Illuminate\Http\JsonResponse;
  */
 final class NotificationController extends Controller
 {
-    public function index(#[CurrentUser] User $user, UserNotificationsService $notifications): JsonResponse
+    /** The centre is a panel, not a page: a person who opens the address goes to the dashboard. */
+    public function index(Request $request, #[CurrentUser] User $user, UserNotificationsService $notifications): JsonResponse|RedirectResponse
     {
+        if (! $request->expectsJson()) {
+            return to_route('dashboard');
+        }
+
         return response()->json($notifications->page($user));
     }
 

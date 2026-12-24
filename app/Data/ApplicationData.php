@@ -12,6 +12,9 @@ use App\Rules\FrontchannelLogoutUriRule;
  */
 final readonly class ApplicationData
 {
+    /** `oauth_clients.redirect_uris` is a TEXT column: 65,535 bytes on MySQL and MariaDB. */
+    private const int MAXIMUM_URI_LIST_BYTES = 65_535;
+
     use GuardsCarriedPropertiesTrait;
 
     /**
@@ -111,6 +114,17 @@ final readonly class ApplicationData
                 ? self::parseBoolean($validated['is_backchannel_logout_session_required'])
                 : null,
         );
+    }
+
+    /**
+     * Whether the stored list does not fit in its column. Both doors check it: the database refuses
+     * the write otherwise.
+     *
+     * @param  list<string>  $uris
+     */
+    public static function isUriListTooLong(array $uris): bool
+    {
+        return strlen((string) json_encode($uris)) > self::MAXIMUM_URI_LIST_BYTES;
     }
 
     /**

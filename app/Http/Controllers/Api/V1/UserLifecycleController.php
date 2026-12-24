@@ -9,6 +9,7 @@ use App\Actions\ResetUserTwoFactorAction;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\UserResource;
 use App\Models\User;
+use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -16,11 +17,11 @@ use Illuminate\Support\Facades\Gate;
  */
 final class UserLifecycleController extends Controller
 {
-    public function deactivate(User $user, DeactivateUserAction $deactivateUserAction): UserResource
+    public function deactivate(User $user, #[CurrentUser] User $actor, DeactivateUserAction $deactivateUserAction): UserResource
     {
         Gate::authorize('update', $user);
 
-        $deactivateUserAction->execute($user);
+        $deactivateUserAction->execute($user, $actor);
 
         return new UserResource($user->refresh());
     }

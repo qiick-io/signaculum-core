@@ -11,6 +11,8 @@ use App\Http\Resources\ActivityLogResource;
 use App\Models\User;
 use App\Services\Access\OrganisationPerimeterService;
 use App\Services\ActivityLogService;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -28,6 +30,8 @@ final class ActivityLogController extends Controller
      */
     private const EXPORT_ROW_LIMIT = 10_000;
 
+    private const int USER_OPTION_LIMIT = 20;
+
     public function index(ActivityLogRequest $request, ActivityLogService $activityLogs, OrganisationPerimeterService $perimeter): Response
     {
         Gate::authorize('viewAny', Activity::class);
@@ -40,18 +44,34 @@ final class ActivityLogController extends Controller
             'activityLogs' => ActivityLogResource::collection($activityLogs->filteredQuery($actor, $filters)
                 ->paginate($request->perPage())
                 ->withQueryString()),
-            // Options for the user filter (NativeSelect). Cap keeps the page light.
-            'users' => $perimeter->visibleUsers($actor, 'manage')
-                ->orderBy('first_name')
-                ->orderBy('last_name')
-                ->limit(100)
-                ->get(['id', 'first_name', 'last_name', 'email'])
-                ->map(fn (User $user): array => ['id' => $user->id, 'name' => $user->name, 'email' => $user->email]),
+            'users' => $this->userOptions($perimeter->visibleUsers($actor, 'manage'), $request->userSearch(), $filters['user_ids']),
             'events' => ActivityEventEnum::values(),
             'logNames' => ActivityLogRequest::LOG_NAMES,
             'filters' => $filters,
             'exportRowLimit' => self::EXPORT_ROW_LIMIT,
         ]);
+    }
+
+    /**
+     * Options of the user filter: the first matches of `user_search`, which the filter sends as the
+     * person types, and the users already picked, so their names stay on the page.
+     *
+     * @param  Builder<User>  $visibleUsers
+     * @param  list<int>  $pickedUserIds
+     * @return list<array{id: int, name: string, email: string}>
+     */
+    private function userOptions(Builder $visibleUsers, string $search, array $pickedUserIds): array
+    {
+        $columns = ['id', 'first_name', 'last_name', 'email'];
+        $matches = $visibleUsers->clone()->matchingSearch($search)
+            ->orderBy('first_name')->orderBy('last_name')->orderBy('id')
+            ->limit(self::USER_OPTION_LIMIT)
+            ->get($columns);
+        $picked = $pickedUserIds === [] ? collect() : $visibleUsers->whereKey($pickedUserIds)->get($columns);
+
+        return array_values($matches->concat($picked)->unique('id')
+            ->map(static fn (User $user): array => ['id' => $user->id, 'name' => $user->name, 'email' => $user->email])
+            ->all());
     }
 
     /**
@@ -137,6 +157,7 @@ final class ActivityLogController extends Controller
                 'causer_email',
                 'subject_type',
                 'subject_id',
+                'changes',
                 'properties',
             ]);
 
@@ -156,6 +177,7 @@ final class ActivityLogController extends Controller
                     $this->csvSafeCell($row['causer_email']),
                     $this->csvSafeCell($row['subject_type']),
                     $this->csvSafeCell($row['subject_id']),
+                    $this->csvSafeCell($row['changes']),
                     $this->csvSafeCell($row['properties']),
                 ]);
             }
@@ -174,10 +196,11 @@ final class ActivityLogController extends Controller
      *     log_name: string|null,
      *     event: string|null,
      *     description: string|null,
-     *     causer_id: int|string|null,
+     *     causer_id: string|null,
      *     causer_email: string|null,
      *     subject_type: string|null,
-     *     subject_id: int|string|null,
+     *     subject_id: string|null,
+     *     changes: string,
      *     properties: string
      * }
      */
@@ -195,12 +218,30 @@ final class ActivityLogController extends Controller
             'log_name' => $activity->log_name,
             'event' => $activity->event,
             'description' => $activity->description,
-            'causer_id' => $causer?->getKey(),
+            'causer_id' => $this->publicId($causer),
             'causer_email' => $email,
             'subject_type' => $subject !== null ? $activity->subject_type : null,
-            'subject_id' => $subject?->getKey(),
-            'properties' => json_encode($activity->properties?->toArray() ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}',
+            'subject_id' => $this->publicId($subject),
+            'changes' => $this->jsonCell($activity->attribute_changes?->toArray() ?? []),
+            'properties' => $this->jsonCell($activity->properties?->toArray() ?? []),
         ];
+    }
+
+    /** The UUID that names the record outside the database: internal numbers stay out of the file. */
+    private function publicId(?Model $record): ?string
+    {
+        return match (true) {
+            $record === null => null,
+            $record instanceof User => $record->subject,
+            is_string($record->getKey()) => $record->getKey(),
+            default => (string) $record->getAttribute('public_id'),
+        };
+    }
+
+    /** @param  array<array-key, mixed>  $values */
+    private function jsonCell(array $values): string
+    {
+        return json_encode($values, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}';
     }
 
     /**

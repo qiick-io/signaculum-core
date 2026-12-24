@@ -4,10 +4,15 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Settings;
 
+use App\Models\User;
+use App\Services\SecondFactorAvailabilityService;
+use App\Services\SettingsRepositoryService;
 use App\Traits\AuthorizesInstanceSettingsTrait;
+use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 use Qiick\Access\Enums\PasswordPolicyEnum;
 
 /**
@@ -36,6 +41,24 @@ final class UpdateInstanceSecuritySettingsRequest extends FormRequest
             'two_factor_required' => ['required', 'boolean'],
             'email_code_login_enabled' => ['required', 'boolean'],
         ];
+    }
+
+    /**
+     * The requirement applies to the next request, also of the admin who turns it on. Without a
+     * factor of their own they would be sent away from this page, the only one that turns it off.
+     *
+     * @return list<Closure(Validator): void>
+     */
+    public function after(SettingsRepositoryService $settings, SecondFactorAvailabilityService $secondFactors): array
+    {
+        return [function (Validator $validator) use ($settings, $secondFactors): void {
+            $actor = $this->user();
+
+            if ($this->boolean('two_factor_required') && ! $settings->isTwoFactorRequired()
+                && $actor instanceof User && ! $secondFactors->hasUsableSecondFactor($actor)) {
+                $validator->errors()->add('two_factor_required', __('Set up two-factor authentication for your own account first.'));
+            }
+        }];
     }
 
     /**

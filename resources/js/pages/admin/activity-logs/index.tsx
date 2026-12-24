@@ -1,5 +1,5 @@
 import type { ColumnDef } from '@tanstack/react-table';
-import { Head, usePage } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import { Download } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -27,7 +27,11 @@ import {
     filterValuesToParams,
     parseFilterValues,
 } from '@/lib/filter-bar';
-import type { FilterDefinition, FilterValues } from '@/lib/filter-bar';
+import type {
+    FilterDefinition,
+    FilterOption,
+    FilterValues,
+} from '@/lib/filter-bar';
 import { formatDateTime } from '@/lib/format';
 import { normalizePaginated } from '@/lib/pagination';
 import type { LaravelPaginated } from '@/lib/pagination';
@@ -51,6 +55,29 @@ type Filters = {
     date_from?: string;
     date_to?: string;
 };
+
+function userFilterOption(user: AdminUserRef): FilterOption {
+    return { value: String(user.id), label: user.name || user.email };
+}
+
+/** Searches all users on the server; the page itself carries only the first ones. */
+function loadUserOptions(search: string): Promise<FilterOption[]> {
+    return new Promise((resolve) => {
+        let options: FilterOption[] = [];
+
+        router.reload({
+            only: ['users'],
+            data: { user_search: search },
+            preserveUrl: true,
+            onSuccess: (page) => {
+                options = (page.props.users as AdminUserRef[]).map(
+                    userFilterOption,
+                );
+            },
+            onFinish: () => resolve(options),
+        });
+    });
+}
 
 function resolveInitialUserId(filters: Filters): string[] {
     if (Array.isArray(filters.user_ids) && filters.user_ids.length > 0) {
@@ -149,10 +176,8 @@ export default function AdminActivityLogsIndex({
                 param: 'user_ids',
                 label: t('activityLog.columns.user'),
                 type: 'multiSelect',
-                options: users.map((user) => ({
-                    value: String(user.id),
-                    label: user.name || user.email,
-                })),
+                options: users.map(userFilterOption),
+                loadOptions: loadUserOptions,
             },
             {
                 key: 'event',
@@ -227,10 +252,15 @@ export default function AdminActivityLogsIndex({
     };
 
     const columns: ColumnDef<AdminActivityLogRow>[] = [
-        dataTableExpandColumn<AdminActivityLogRow>({
-            expandLabel: t('activityLog.expand'),
-            collapseLabel: t('activityLog.collapse'),
-        }),
+        {
+            ...dataTableExpandColumn<AdminActivityLogRow>({
+                expandLabel: t('activityLog.expand'),
+                collapseLabel: t('activityLog.collapse'),
+            }),
+            header: () => (
+                <span className="sr-only">{t('activityLog.details')}</span>
+            ),
+        } as ColumnDef<AdminActivityLogRow>,
         {
             id: 'created_at',
             header: t('activityLog.columns.date'),
@@ -340,6 +370,8 @@ export default function AdminActivityLogsIndex({
             }
         >
             <Head title={t('activityLog.title')} />
+
+            <h1 className="sr-only">{t('activityLog.title')}</h1>
 
             <PageLayout
                 filters={

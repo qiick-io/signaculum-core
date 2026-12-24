@@ -17,7 +17,12 @@
         "search": "Search",
         "unreadCount_one": "{{count}} unread",
         "unreadCount_other": "{{count}} unread",
-        "fixHighlightedFields": "Fix the highlighted fields"
+        "fixHighlightedFields": "Fix the highlighted fields",
+        "openTableRow": "Press Enter or Space to open this row.",
+        "collapseSidebar": "Collapse sidebar",
+        "expandSidebar": "Expand sidebar",
+        "pageActions": "Page actions",
+        "opensInNewTab": "opens in a new tab"
     },
     "ai": {
         "fabDescription": "Quick assistant drawer. Open the full page for history.",
@@ -65,7 +70,10 @@
         "confirm": "Confirm",
         "edit": "Edit",
         "export": "Export",
-        "emailAddressPlaceholder": "e.g. email@example.com"
+        "emailAddressPlaceholder": "e.g. email@example.com",
+        "loadingTable": "Loading table",
+        "noResults": "No results.",
+        "search": "Search…"
     },
     "confirmDestructive": {
         "typeToConfirm": "Type \"{{name}}\" to confirm",
@@ -792,18 +800,13 @@
                 "organisations": "Organisations"
             },
             "resourceDescriptions": {
-                "users": "No access withholds the Users Admin API scope. Read lists and opens user details. Write also creates and updates users, deactivates them and resets two-factor authentication. Creating users needs an installation key; organisation limits and the caller’s live permissions still apply.",
-                "organisations": "No access withholds the Organisations Admin API scope. Read lists and views organisations and their memberships. Write creates organisations and adds, updates or removes memberships; it does not update the organisation record. Creating organisations needs an installation key; live permissions still apply.",
-                "applications": "No access withholds the Applications Admin API scope. Read lists and can open application details, subject to the live edit permission for details. Write creates applications and rotates secrets; it does not generally edit applications. Application operations need an installation key; live permissions still apply."
-            },
-            "perimeterAll": "All keys",
-            "perimeterInstallation": "Installation",
-            "perimeterOrganisation": "Organisation",
-            "resourceDescriptions": {
                 "users": "No access hides users. Read lists them. Write creates and updates them.",
                 "organisations": "No access hides organisations. Read lists them. Write creates and updates them.",
                 "applications": "No access hides applications. Read lists them. Write creates and updates them."
-            }
+            },
+            "perimeterAll": "All keys",
+            "perimeterInstallation": "Installation",
+            "perimeterOrganisation": "Organisation"
         },
         "agents": {
             "head": "Agents",
@@ -938,6 +941,22 @@
             "user_impersonation_stopped": "Impersonation stopped",
             "user_impersonation_expired": "Impersonation expired",
             "locked": "Account locked",
+            "create": "Access granted",
+            "revoke": "Access revoked",
+            "bypass": "Access check bypassed",
+            "activate-registry": "Access policy activated",
+            "erase": "Access records erased",
+            "prune": "Expired access removed",
+            "principal-activation": "Access identity activated",
+            "role-sync": "Roles changed",
+            "group-membership": "Group member added",
+            "group-member-removal": "Group member removed",
+            "group-role-sync": "Group roles changed",
+            "group-restore": "Group restored",
+            "group-delete": "Group deleted",
+            "group-force-delete": "Group deleted for good",
+            "group-grant-removal": "Group access removed",
+            "unlocked": "Account unlocked",
             "organisation_created": "Organisation created",
             "organisation_updated": "Organisation updated",
             "organisation_deleted": "Organisation deleted",
@@ -972,7 +991,8 @@
         "ipAddress": "IP",
         "exportHint": "Up to {{limit}} rows with the current filters",
         "exportJson": "Download JSON",
-        "exportCsv": "Download CSV"
+        "exportCsv": "Download CSV",
+        "details": "Details"
     },
     "errors": {
         "403": {
@@ -1040,6 +1060,7 @@
         "title": "Organisations",
         "description": "Organisations you belong to. Create one to start managing members and roles.",
         "slug": "Slug",
+        "search": "Search organisations…",
         "nameRequired": "Name *",
         "requiredHint": "Fields marked with * are required.",
         "create": "Create organisation",
@@ -1050,9 +1071,13 @@
             "title": "Members",
             "description": "Each member may hold one or more roles. An organisation always keeps at least one owner.",
             "rolesLabel": "Roles",
-            "userId": "User ID",
+            "search": "Search members…",
+            "person": "Person",
+            "personHint": "Search the people you manage by name or email. To add anyone else, send an invitation.",
             "add": "Add member",
             "remove": "Remove",
+            "removeTitle": "Remove {{name}}?",
+            "removeDescription": "This person leaves {{organisation}} at once and their tokens for it are revoked. To undo this, you have to add them again.",
             "roles": {
                 "owner": "Owner",
                 "admin": "Admin",
@@ -1075,6 +1100,7 @@
         "invitations": {
             "head": "Invitations — {{name}}",
             "title": "Invitations",
+            "search": "Search invitations…",
             "description": "Invite people by email. They join with the roles you choose when they accept.",
             "expires": "Expires",
             "expired": "Expired",
@@ -1501,5 +1527,12 @@
         "sessionEnded": "Your session ended. Sign in again to continue.",
         "throttled": "Too many requests. Wait a minute before trying again.",
         "description": "Confirm your identity to continue."
+    },
+    "picker": {
+        "loading": "Loading…",
+        "noResults": "No results.",
+        "placeholder": "Select…",
+        "search": "Search…",
+        "clearSelection": "Clear selection"
     }
 }

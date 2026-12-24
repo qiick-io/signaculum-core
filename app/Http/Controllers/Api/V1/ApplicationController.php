@@ -95,6 +95,12 @@ final class ApplicationController extends Controller
         // form and silently miss the API.
         $applicationData = ApplicationData::fromValidated($validated);
 
+        foreach (['redirect_uris' => $applicationData->redirectUris, 'post_logout_redirect_uris' => $applicationData->postLogoutRedirectUris ?? []] as $field => $uris) {
+            if (ApplicationData::isUriListTooLong($uris)) {
+                throw ValidationException::withMessages([$field => __('The list of redirect URIs is too long.')]);
+            }
+        }
+
         // Same normalisation and same rule as the admin form (StoreApplicationRequest),
         // so a URI is accepted or refused identically at both doors.
         if (($applicationData->frontchannelLogoutUri ?? '') !== '') {

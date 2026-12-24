@@ -7,7 +7,7 @@ namespace App\Enums;
 /**
  * Activity-log event names offered by the activity log filter: Spatie's model events plus the
  * manual events written for auth, second-factor changes, consent, token revocation, secret
- * rotation, organisation MFA, settings, API keys and agents.
+ * rotation, organisation MFA, settings, API keys, agents and access grants.
  *
  * Every case needs an `activityLog.events.<value>` label in each locale file
  * (tests/Feature/Admin/ActivityEventLabelsTest.php).
@@ -22,6 +22,7 @@ enum ActivityEventEnum: string
     case Logout = 'logout';
     case Failed = 'failed';
     case Locked = 'locked';
+    case Unlocked = 'unlocked';
     case TwoFactorEnabled = 'two_factor_enabled';
     case TwoFactorConfirmed = 'two_factor_confirmed';
     case TwoFactorDisabled = 'two_factor_disabled';
@@ -57,6 +58,22 @@ enum ActivityEventEnum: string
     case ErasureCompleted = 'erasure_completed';
     case ActivityExported = 'activity_exported';
     case ActivityPurged = 'activity_purged';
+    // The operations qiick/laravel-access reports to ResourceAccessGovernanceService::record().
+    case AccessGranted = 'create';
+    case AccessRevoked = 'revoke';
+    case AccessBypassed = 'bypass';
+    case AccessRegistryActivated = 'activate-registry';
+    case AccessErased = 'erase';
+    case AccessPruned = 'prune';
+    case PrincipalActivated = 'principal-activation';
+    case RolesSynchronised = 'role-sync';
+    case GroupMembershipChanged = 'group-membership';
+    case GroupMemberRemoved = 'group-member-removal';
+    case GroupRolesSynchronised = 'group-role-sync';
+    case GroupRestored = 'group-restore';
+    case GroupDeleted = 'group-delete';
+    case GroupForceDeleted = 'group-force-delete';
+    case GroupAccessRemoved = 'group-grant-removal';
 
     /**
      * The events whose entries hold the invited email.

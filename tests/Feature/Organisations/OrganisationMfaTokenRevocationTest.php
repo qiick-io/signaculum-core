@@ -74,7 +74,8 @@ function refreshGrant(Client $client, string $refreshToken): TestResponse
 
 function setOrganisationMfaRequirement(User $owner, Organisation $organisation, bool $isMfaRequired): void
 {
-    test()->actingAs($owner)
+    // Named: an earlier bearer-token request of the test leaves `api` as the default guard.
+    test()->actingAs($owner, 'web')
         ->put(route('organisations.update', $organisation), [
             'name' => $organisation->name,
             'slug' => $organisation->slug,

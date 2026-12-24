@@ -4,8 +4,10 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import OrganisationInvitationController from '@/actions/App/Http/Controllers/OrganisationInvitationController';
 import { DataTable, DataTableRowActions } from '@/components/admin/data-table';
+import { TruncatedText } from '@/components/admin/truncated-text';
 import Heading from '@/components/heading';
 import { PageLayout } from '@/components/layout/page-layout';
+import { OrganisationListSearch } from '@/components/organisations/organisation-list-search';
 import {
     OrganisationViewTabs,
     type OrganisationView,
@@ -22,14 +24,15 @@ import {
 import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/app-layout';
 import {
+    ORGANISATION_ROLES,
+    toggleOrganisationRole,
+} from '@/lib/organisation-roles';
+import type { OrganisationRole } from '@/lib/organisation-roles';
+import {
     index as organisationsIndex,
     show as organisationsShow,
 } from '@/routes/organisations';
-import type { BreadcrumbItem } from '@/types';
-
-const ORGANISATION_ROLES = ['owner', 'admin', 'member', 'billing'] as const;
-
-type OrganisationRole = (typeof ORGANISATION_ROLES)[number];
+import type { BreadcrumbItem, Paginated } from '@/types';
 
 type OrganisationInvitationRow = {
     id: number;
@@ -45,10 +48,11 @@ type OrganisationInvitationsProps = {
         name: string;
         slug: string;
     };
-    invitations: OrganisationInvitationRow[];
+    invitations: Paginated<OrganisationInvitationRow>;
     can: {
         manageMembers: boolean;
     };
+    search: string;
     view: OrganisationView;
 };
 
@@ -59,6 +63,7 @@ export default function OrganisationInvitations({
     organisation,
     invitations,
     can,
+    search,
     view,
 }: OrganisationInvitationsProps) {
     const { t } = useTranslation();
@@ -84,23 +89,11 @@ export default function OrganisationInvitations({
     const roleLabel = (role: OrganisationRole): string =>
         t(`organisations.members.roles.${role}`);
 
-    const toggleRole = (
-        current: OrganisationRole[],
-        role: OrganisationRole,
-        isChecked: boolean,
-    ): OrganisationRole[] => {
-        if (isChecked) {
-            return current.includes(role) ? current : [...current, role];
-        }
-
-        return current.filter((entry) => entry !== role);
-    };
-
     const columns: ColumnDef<OrganisationInvitationRow>[] = [
         {
             id: 'email',
             header: t('common.email'),
-            cell: ({ row }) => row.original.email,
+            cell: ({ row }) => <TruncatedText text={row.original.email} />,
         },
         {
             id: 'roles',
@@ -215,8 +208,15 @@ export default function OrganisationInvitations({
                         description={t('organisations.invitations.description')}
                     />
 
+                    <OrganisationListSearch
+                        search={search}
+                        placeholder={t('organisations.invitations.search')}
+                        only={['invitations', 'search']}
+                    />
+
                     <DataTable
-                        data={invitations}
+                        data={invitations.data}
+                        pagination={invitations}
                         columns={columns}
                         getRowId={(invitation) => String(invitation.id)}
                         columnPinning={
@@ -229,7 +229,9 @@ export default function OrganisationInvitations({
                         }
                         emptyState={
                             <span className="text-muted-foreground">
-                                {t('organisations.invitations.empty')}
+                                {search
+                                    ? t('filterBar.noResultsTitle')
+                                    : t('organisations.invitations.empty')}
                             </span>
                         }
                     />
@@ -286,7 +288,7 @@ export default function OrganisationInvitations({
                                                     ) => {
                                                         setInviteRoles(
                                                             (previous) =>
-                                                                toggleRole(
+                                                                toggleOrganisationRole(
                                                                     previous,
                                                                     role,
                                                                     checked ===

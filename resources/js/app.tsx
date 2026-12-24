@@ -12,12 +12,20 @@ import { installIdentityConfirmation } from '@/lib/identity-confirmation';
 import { routeProgress } from '@/lib/route-progress';
 import { applyThemeCss } from '@/lib/theme-css';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+const defaultAppName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
 // Signed-in pages wrap themselves in AppLayout, as in externa-core; the guest pages
 // (login, consent screen) keep the starter kit's layout resolver.
 void createInertiaApp({
-    title: (title) => (title ? `${title} - ${appName}` : appName),
+    // The instance name from Settings → General, as the server shares it with every page.
+    title: (title, page) => {
+        const appName =
+            typeof page.props.name === 'string'
+                ? page.props.name
+                : defaultAppName;
+
+        return title ? `${title} - ${appName}` : appName;
+    },
     layout: (name) =>
         name.startsWith('auth/') || name.startsWith('oauth/')
             ? AuthLayout

@@ -118,6 +118,8 @@ API Keys `1.0.0-rc.5` fixes GHSA-xv4f-7x24-x8gj. Deploy it to every web server t
 
 API Keys `1.0.0-rc.6` adds no migration. Its `api-keys:check` now looks at the store that the limiter really uses, behind `failover` and memoized stores, and exits 1 for `array` in production. [API Keys upgrade guide](https://github.com/qiick-io/laravel-api-keys/blob/v1.0.0-rc.6/UPGRADING.md#100-rc6)
 
+API Keys `1.0.0-rc.7` fixes GHSA-q7j7-787f-6jrg and adds no migration. An allowlist entry that covers the whole IPv4-mapped block, such as `::ffff:0:0/96`, used to allow every IPv4 address. It is now invalid: the form refuses it, and a key that holds one is refused from every address. Before you deploy, list the affected keys with the query in the upgrade guide and replace each one with a new key that lists the IPv4 addresses or ranges it needs. `php artisan api-keys:notify-expiring` now exits 1 when every due notice failed. [API Keys upgrade guide](https://github.com/qiick-io/laravel-api-keys/blob/v1.0.0-rc.7/UPGRADING.md#100-rc7)
+
 Rotating a key without changing its expiry no longer sends the expiry notice again.
 
 Webhook endpoints that point at cloud metadata services are refused even when private webhook URLs are allowed.
