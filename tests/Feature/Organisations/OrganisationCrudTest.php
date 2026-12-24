@@ -69,16 +69,16 @@ test('members see their organisations; outsiders are forbidden', function () {
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('organisations/index')
-            ->has('organisations', 1)
+            ->has('organisations.data', 1)
             ->where('editableOrganisationIds', [$organisation->id])
-            ->where('organisations.0.slug', 'private-org'));
+            ->where('organisations.data.0.slug', 'private-org'));
 
     $this->actingAs($outsider)
         ->get(route('organisations.index'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('organisations/index')
-            ->has('organisations', 0)
+            ->has('organisations.data', 0)
             ->where('editableOrganisationIds', []));
 
     $this->actingAs($outsider)
@@ -94,8 +94,8 @@ test('an instance admin lists every organisation', function () {
     $this->actingAs($admin)
         ->get(route('organisations.index'))
         ->assertInertia(fn (Assert $page) => $page
-            ->has('organisations', 1)
-            ->where('organisations.0.slug', 'hidden'));
+            ->has('organisations.data', 1)
+            ->where('organisations.data.0.slug', 'hidden'));
 });
 
 test('an owner updates and deletes the organisation', function () {
@@ -137,7 +137,7 @@ test('a member without manage rights cannot update the organisation', function (
     $this->actingAs($member)
         ->get(route('organisations.index'))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('organisations.0.id', $organisation->id)
+            ->where('organisations.data.0.id', $organisation->id)
             ->where('editableOrganisationIds', []));
 
     $this->actingAs($member)

@@ -180,7 +180,7 @@ beforeEach(function (): void {
     // Organisation routes take their member as `user`; every other route any user.
     $this->fixturesByParameter = [
         'user' => fn (RoutingRoute $route): User => str_starts_with($route->uri(), 'organisations/') ? $owner : $target,
-        'userId' => fn (): int => $owner->getKey(),
+        'userId' => fn (): string => $owner->subject,
         'application' => fn (): Model => $application,
         'group' => fn (RoutingRoute $route): Model => str_ends_with($route->uri(), '/restore') || str_ends_with($route->uri(), '/force')
             ? $this->trashedGroup
