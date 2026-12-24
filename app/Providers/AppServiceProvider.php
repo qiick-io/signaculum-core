@@ -65,7 +65,6 @@ use App\Services\TokenFamilyService;
 use App\Services\UpstreamOidcSettingsService;
 use App\Services\WebhookDispatcherService;
 use App\Services\WebhookEndpointNoticeRecipientsService;
-use App\Support\DeadlockRetryingDatabaseStore;
 use Carbon\CarbonImmutable;
 use DateInterval;
 use Illuminate\Auth\Events\Failed;
@@ -73,13 +72,9 @@ use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
-use Illuminate\Cache\CacheManager;
 use Illuminate\Cache\RateLimiting\Limit;
-use Illuminate\Cache\Repository;
 use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Contracts\Auth\StatefulGuard;
-use Illuminate\Contracts\Foundation\Application;
-use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
@@ -162,8 +157,6 @@ class AppServiceProvider extends ServiceProvider
             $this->app->make('queue.worker'), $this->app->make('cache.store'),
         ));
 
-        $this->registerDatabaseCacheStore();
-
         // Device authorization (RFC 8628) is enabled; Passport registers the grant and routes.
         Passport::$deviceCodeGrantEnabled = true;
 
@@ -184,33 +177,6 @@ class AppServiceProvider extends ServiceProvider
 
         $this->registerApiKeys();
         $this->registerAccess();
-    }
-
-    /**
-     * The `database` cache driver, built like CacheManager::createDatabaseDriver() but on the
-     * store that retries deadlocks.
-     */
-    private function registerDatabaseCacheStore(): void
-    {
-        $this->callAfterResolving('cache', function (CacheManager $cacheManager): void {
-            $cacheManager->extend('database', function (Application $application, array $config) use ($cacheManager): Repository {
-                $databases = $application->make(DatabaseManager::class);
-                $store = new DeadlockRetryingDatabaseStore(
-                    $databases->connection($config['connection'] ?? null),
-                    $config['table'],
-                    $config['prefix'] ?? config()->string('cache.prefix'),
-                    $config['lock_table'] ?? 'cache_locks',
-                    $config['lock_lottery'] ?? [2, 100],
-                    $config['lock_timeout'] ?? 86400,
-                    config('cache.serializable_classes'),
-                );
-
-                return $cacheManager->repository(
-                    $store->setLockConnection($databases->connection($config['lock_connection'] ?? $config['connection'] ?? null)),
-                    $config,
-                );
-            });
-        });
     }
 
     /**
