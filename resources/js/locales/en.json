@@ -1040,6 +1040,7 @@
         "title": "Organisations",
         "description": "Organisations you belong to. Create one to start managing members and roles.",
         "slug": "Slug",
+        "search": "Search organisations…",
         "nameRequired": "Name *",
         "requiredHint": "Fields marked with * are required.",
         "create": "Create organisation",
@@ -1050,7 +1051,9 @@
             "title": "Members",
             "description": "Each member may hold one or more roles. An organisation always keeps at least one owner.",
             "rolesLabel": "Roles",
-            "userId": "User ID",
+            "search": "Search members…",
+            "person": "Person",
+            "personHint": "Search the people you manage by name or email. To add anyone else, send an invitation.",
             "add": "Add member",
             "remove": "Remove",
             "roles": {
@@ -1075,6 +1078,7 @@
         "invitations": {
             "head": "Invitations — {{name}}",
             "title": "Invitations",
+            "search": "Search invitations…",
             "description": "Invite people by email. They join with the roles you choose when they accept.",
             "expires": "Expires",
             "expired": "Expired",
