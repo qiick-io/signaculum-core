@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use App\Actions\CheckpointLegacyAuditChainAction;
 use App\Services\Upgrade\LegacyMcpOAuthEnvironmentService;
 use App\Traits\EnsuresFreshConfigurationForUpgradeTrait;
-use DomainException;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -189,16 +187,6 @@ final class UpgradeCommand extends Command
 
     private function runVersionSteps(): int
     {
-        try {
-            if (app(CheckpointLegacyAuditChainAction::class)->execute()) {
-                $this->components->info('Recorded the verified legacy audit chain heads.');
-            }
-        } catch (DomainException $exception) {
-            $this->components->error($exception->getMessage());
-
-            return self::FAILURE;
-        }
-
         foreach (['audit:check', 'audit:seal', 'audit:verify', 'settings:check', 'settings:reencrypt', 'settings:verify', 'outbound:reencrypt', 'oidc:check'] as $command) {
             $result = $this->call($command);
 
