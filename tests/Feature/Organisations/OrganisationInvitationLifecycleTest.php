@@ -402,10 +402,10 @@ it('lists only the pending invitations of the organisation in the view', functio
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('organisations/invitations')
-            ->has('invitations', 1)
-            ->where('invitations.0.email', 'invitee@example.test')
-            ->where('invitations.0.is_expired', false)
-            ->where('invitations.0.roles', [OrganisationRoleEnum::Member->value])
+            ->has('invitations.data', 1)
+            ->where('invitations.data.0.email', 'invitee@example.test')
+            ->where('invitations.data.0.is_expired', false)
+            ->where('invitations.data.0.roles', [OrganisationRoleEnum::Member->value])
             ->where('can.manageMembers', true));
 
     expect($response->getContent())->not->toContain('other@example.test')
@@ -427,6 +427,6 @@ it('marks an expired invitation as expired in the view, for a member who may not
         ->get(route('organisations.invitations.index', $organisation))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->where('invitations.0.is_expired', true)
+            ->where('invitations.data.0.is_expired', true)
             ->where('can.manageMembers', false));
 });

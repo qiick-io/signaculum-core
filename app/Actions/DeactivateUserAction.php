@@ -38,10 +38,18 @@ final class DeactivateUserAction
      * InstanceAdminDemotedEvent (`deactivated`) when the user was an instance admin. Their
      * Admin API keys stay valid.
      *
-     * @throws ValidationException when the target is the last active super-admin
+     * @param  User|null  $actor  the person who asks for it; null for system work and account deletion
+     *
+     * @throws ValidationException when the target is the last active super-admin or the actor
      */
-    public function execute(User $user): void
+    public function execute(User $user, ?User $actor = null): void
     {
+        if ($actor !== null && $actor->is($user)) {
+            throw ValidationException::withMessages([
+                'user' => __('You cannot deactivate your own account.'),
+            ]);
+        }
+
         if ($this->superAdminGuard->isLastActiveSuperAdmin($user)) {
             throw ValidationException::withMessages([
                 'user' => __('Cannot deactivate the last super-admin.'),

@@ -7,8 +7,10 @@ import OrganisationController from '@/actions/App/Http/Controllers/OrganisationC
 import { DataTable } from '@/components/admin/data-table';
 import { HeaderIconButton } from '@/components/admin/header-icon-button';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
+import { TruncatedText } from '@/components/admin/truncated-text';
 import Heading from '@/components/heading';
 import { PageLayout } from '@/components/layout/page-layout';
+import { OrganisationListSearch } from '@/components/organisations/organisation-list-search';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -31,7 +33,7 @@ import {
     settings as organisationSettings,
     show as organisationsShow,
 } from '@/routes/organisations';
-import type { BreadcrumbItem } from '@/types';
+import type { BreadcrumbItem, Paginated } from '@/types';
 
 type OrganisationRow = {
     id: string;
@@ -45,9 +47,11 @@ type OrganisationRow = {
 export default function OrganisationsIndex({
     organisations,
     editableOrganisationIds,
+    search,
 }: {
-    organisations: OrganisationRow[];
+    organisations: Paginated<OrganisationRow>;
     editableOrganisationIds: string[];
+    search: string;
 }) {
     const { t } = useTranslation();
     const [slug, setSlug] = useState('');
@@ -68,9 +72,9 @@ export default function OrganisationsIndex({
                 <Link
                     href={organisationsShow(organisation.id)}
                     data-row-primary-action
-                    className="inline-flex min-h-6 items-center rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                    className="flex min-h-6 items-center rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
                 >
-                    {organisation.name}
+                    <TruncatedText text={organisation.name} />
                 </Link>
             ),
         },
@@ -224,18 +228,35 @@ export default function OrganisationsIndex({
                         )}
                     </Form>
 
-                    {organisations.length === 0 ? (
+                    {organisations.total === 0 && search === '' ? (
                         <PageEmptyState
                             icon={Building2}
                             title={t('organisations.emptyTitle')}
                             description={t('organisations.emptyDescription')}
                         />
                     ) : (
-                        <DataTable
-                            data={organisations}
-                            columns={columns}
-                            getRowId={(organisation) => organisation.id}
-                        />
+                        <div className="space-y-4">
+                            <OrganisationListSearch
+                                search={search}
+                                placeholder={t('organisations.search')}
+                                only={[
+                                    'organisations',
+                                    'editableOrganisationIds',
+                                    'search',
+                                ]}
+                            />
+                            <DataTable
+                                data={organisations.data}
+                                pagination={organisations}
+                                columns={columns}
+                                getRowId={(organisation) => organisation.id}
+                                emptyState={
+                                    <span className="text-muted-foreground">
+                                        {t('filterBar.noResultsTitle')}
+                                    </span>
+                                }
+                            />
+                        </div>
                     )}
                 </div>
             </PageLayout>

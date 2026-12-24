@@ -12,6 +12,7 @@ use App\Services\OrganisationBrandingService;
 use App\Services\SettingsRepositoryService;
 use App\Services\UserNotificationsService;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Middleware;
 use Qiick\Access\EffectivePermissionResolver;
 use Qiick\Audit\Models\Activity;
@@ -51,6 +52,12 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        // Whatever ended the session (logout, expiry, deactivation), the next page drops the key of the
+        // encrypted browser history, so Back cannot restore a signed-in page.
+        if ($request->user() === null) {
+            Inertia::clearHistory();
+        }
+
         $settings = app(SettingsRepositoryService::class);
 
         $appVersion = (string) config('app.version', 'dev');

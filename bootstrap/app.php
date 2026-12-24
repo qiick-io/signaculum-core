@@ -26,6 +26,7 @@ use App\Support\DuplicateValueError;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Contracts\Auth\PasswordBroker;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Bootstrap\RegisterProviders;
@@ -43,7 +44,9 @@ use Qiick\Access\Http\Middleware\EnsureTwoFactorIsEnabledMiddleware;
 use Qiick\Access\Http\Middleware\EnsureUserHasPermissionMiddleware;
 use Symfony\Component\Console\Input\ArgvInput;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 // Take the snapshot before dotenv loads and before Artisan resolves command abbreviations.
 $environment = Env::getRepository();
@@ -136,11 +139,14 @@ $application = Application::configure(basePath: dirname(__DIR__))
             ? app(SuccessfulPasswordResetLinkRequestResponse::class, ['status' => PasswordBroker::RESET_LINK_SENT])->toResponse($request)
             : null);
 
+        // The framework's message names the model class.
+        $exceptions->map(fn (ModelNotFoundException $exception): NotFoundHttpException => new NotFoundHttpException(__('api_errors.not_found'), $exception));
+
         $exceptions->dontFlash(['setup_token', 'typed_name', 'assertion', 'code', 'recovery_code']);
 
         $isMachineDoor = static fn (Request $request): bool => $request->is('api/*', 'mcp', 'mcp/*');
         $isJsonDoor = static fn (Request $request): bool => $isMachineDoor($request)
-            || $request->is('oauth/userinfo', 'oauth/introspect', 'oauth/revoke', 'oauth/par', '.well-known/*');
+            || $request->is('oauth/userinfo', 'oauth/token', 'oauth/device/code', 'oauth/introspect', 'oauth/revoke', 'oauth/par', '.well-known/*');
 
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $isJsonDoor($request) || $request->expectsJson(),
@@ -168,9 +174,23 @@ $application = Application::configure(basePath: dirname(__DIR__))
                 ->header('WWW-Authenticate', 'Bearer error="invalid_token"');
         });
 
+        // RFC 6749 §5.2: a token request the server cannot read is an `invalid_request`.
+        $exceptions->render(function (BadRequestHttpException $exception, Request $request) {
+            if (! $request->is('oauth/token', 'oauth/device/code')) {
+                return null;
+            }
+
+            return response()->json([
+                'error' => 'invalid_request',
+                'error_description' => 'The request body could not be read.',
+            ], 400, ['Cache-Control' => 'no-store']);
+        });
+
         $exceptions->render(function (HttpExceptionInterface $exception, Request $request) {
             return RenderHttpErrorResponse::render($exception, $request);
         });
+
+        $exceptions->render(fn (Throwable $fault, Request $request) => RenderHttpErrorResponse::renderFault($fault, $request));
 
         /*
          * Fleet API error code standard: one mapping, one render hook. Laravel renders its own
