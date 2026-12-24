@@ -14,6 +14,7 @@ use App\Http\Controllers\OrganisationBrandingController;
 use App\Http\Controllers\OrganisationController;
 use App\Http\Controllers\OrganisationInvitationController;
 use App\Http\Controllers\OrganisationMemberController;
+use App\Http\Controllers\OrganisationMemberOptionsController;
 use App\Http\Controllers\OrganisationSettingsController;
 use App\Http\Controllers\StopImpersonationController;
 use App\Http\Middleware\RedirectEmailCodeDuringOrganisationStepUpMiddleware;
@@ -51,6 +52,7 @@ Route::get('branding/{asset}', [BrandingController::class, 'show'])
 
 // Per-organisation logos for login/consent when an org context is known (#67).
 Route::get('organisations/{organisation}/branding/{asset}', [OrganisationBrandingController::class, 'show'])
+    ->whereUuid('organisation')
     ->whereIn('asset', array_keys(OrganisationBrandingService::BRANDING_ASSETS))
     ->name('organisations.branding.show');
 
@@ -72,7 +74,7 @@ Route::post('invitations/{token}', [AcceptInvitationController::class, 'store'])
     ->middleware(['auth', 'verified', 'throttle:organisation-invitations'])
     ->name('invitations.accept.store');
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth', 'verified'])->whereUuid('organisation')->group(function () {
     Route::get('search', CommandPaletteSearchController::class)
         ->middleware('throttle:60,1')
         ->name('search');
@@ -112,6 +114,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('organisations/{organisation}/branding', [OrganisationBrandingController::class, 'update'])
         ->name('organisations.branding.update');
 
+    Route::get('organisations/{organisation}/member-options', OrganisationMemberOptionsController::class)
+        ->name('organisations.member-options');
     Route::post('organisations/{organisation}/members', [OrganisationMemberController::class, 'store'])
         ->name('organisations.members.store');
     Route::put('organisations/{organisation}/members/{user}', [OrganisationMemberController::class, 'update'])
