@@ -102,6 +102,18 @@ After re-encrypting settings, rollback to the old code requires the pre-upgrade 
 
 From `1.0.0-rc.1` packages, run `composer install` and `php artisan signaculum:upgrade --force`; the later release candidates add no schema change for Signaculum. Guzzle must be 7.19.1 or 8.8.1 or later.
 
+#### 24 December release candidates
+
+**Before you deploy, run `php artisan settings:verify` on the version you have now.** The new `laravel-settings` no longer reads secrets in the formats of its betas (`v2` and `laravel-v1`). If the command reports secrets without row binding, run `php artisan settings:reencrypt` and verify again, still on the old version. If you already deployed, follow [Legacy secrets](https://github.com/qiick-io/laravel-settings/blob/v1.0.0-rc.6/UPGRADING.md#legacy-secrets).
+
+Then deploy, run `php artisan signaculum:upgrade --force` and restart long-lived workers. One package migration adds the table `settings_group_revisions`. Existing settings do not change.
+
+What else changes:
+
+- **API key settings.** The app does not start when `API_KEYS_ROTATION_GRACE_HOURS` is above `API_KEYS_ROTATION_MAX_GRACE_HOURS`. If you set the maximum to 0, set the grace to 0 too. The upper limits are 8,760 hours for both, 36,500 for `API_KEYS_EXPIRY_NOTICE_DAYS` and `API_KEYS_LEGACY_WARN_DAYS_BEFORE`, and 86,400 for `API_KEYS_EXPIRY_CLAIM_LEASE_SECONDS`.
+- **API key quotas.** `php artisan api-keys:check` now warns when the quotas share the default cache store, because `cache:clear` then resets them. The warning does not stop the upgrade. To give them their own store, see the [package upgrade guide](https://github.com/qiick-io/laravel-api-keys/blob/v1.0.0-rc.8/UPGRADING.md#100-rc8).
+- **Passwords.** A new password that is only spaces, the account's own email address, or a repeated word such as `signaculum` is refused, also with digits or symbols added to the address or word.
+
 #### 22 December release candidates
 
 There is no migration. Before deploying:
