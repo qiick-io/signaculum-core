@@ -1,5 +1,5 @@
 import type { ColumnDef } from '@tanstack/react-table';
-import { Form, Head, router } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import OrganisationMemberController from '@/actions/App/Http/Controllers/OrganisationMemberController';
@@ -7,31 +7,28 @@ import { DataTable, DataTableRowActions } from '@/components/admin/data-table';
 import { TruncatedText } from '@/components/admin/truncated-text';
 import Heading from '@/components/heading';
 import { PageLayout } from '@/components/layout/page-layout';
+import { AddMemberForm } from '@/components/organisations/add-member-form';
+import { OrganisationListSearch } from '@/components/organisations/organisation-list-search';
 import {
     OrganisationViewTabs,
     type OrganisationView,
 } from '@/components/organisations/organisation-view-tabs';
+import { RemoveMemberButton } from '@/components/organisations/remove-member-button';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import {
-    Field,
-    FieldError,
-    FieldGroup,
-    FieldLabel,
-} from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/app-layout';
+import {
+    ORGANISATION_ROLES,
+    toggleOrganisationRole,
+} from '@/lib/organisation-roles';
+import type { OrganisationRole } from '@/lib/organisation-roles';
 import {
     index as organisationsIndex,
     show as organisationsShow,
 } from '@/routes/organisations';
 import type { BreadcrumbItem } from '@/types';
 import type { Paginated } from '@/types/admin';
-
-const ORGANISATION_ROLES = ['owner', 'admin', 'member', 'billing'] as const;
-
-type OrganisationRole = (typeof ORGANISATION_ROLES)[number];
 
 type OrganisationMember = {
     user_id: number;
@@ -50,6 +47,7 @@ type OrganisationShowProps = {
     can: {
         manageMembers: boolean;
     };
+    search: string;
     view: OrganisationView;
 };
 
@@ -61,13 +59,13 @@ export default function OrganisationShow({
     organisation,
     members,
     can,
+    search,
     view,
 }: OrganisationShowProps) {
     const { t } = useTranslation();
     const [memberRoles, setMemberRoles] = useState<
         Record<number, OrganisationRole[]>
     >({});
-    const [addRoles, setAddRoles] = useState<OrganisationRole[]>(['member']);
 
     const breadcrumbs: BreadcrumbItem[] = [
         {
@@ -82,18 +80,6 @@ export default function OrganisationShow({
 
     const roleLabel = (role: OrganisationRole): string =>
         t(`organisations.members.roles.${role}`);
-
-    const toggleRole = (
-        current: OrganisationRole[],
-        role: OrganisationRole,
-        isChecked: boolean,
-    ): OrganisationRole[] => {
-        if (isChecked) {
-            return current.includes(role) ? current : [...current, role];
-        }
-
-        return current.filter((entry) => entry !== role);
-    };
 
     const columns: ColumnDef<OrganisationMember>[] = [
         {
@@ -129,12 +115,14 @@ export default function OrganisationShow({
                                         onCheckedChange={(checked) => {
                                             setMemberRoles((previous) => ({
                                                 ...previous,
-                                                [member.user_id]: toggleRole(
-                                                    previous[member.user_id] ??
-                                                        member.roles,
-                                                    role,
-                                                    checked === true,
-                                                ),
+                                                [member.user_id]:
+                                                    toggleOrganisationRole(
+                                                        previous[
+                                                            member.user_id
+                                                        ] ?? member.roles,
+                                                        role,
+                                                        checked === true,
+                                                    ),
                                             }));
                                         }}
                                     />
@@ -195,26 +183,10 @@ export default function OrganisationShow({
                               >
                                   {t('common.save')}
                               </Button>
-                              <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="destructive"
-                                  onClick={() => {
-                                      router.delete(
-                                          OrganisationMemberController.destroy.url(
-                                              {
-                                                  organisation: organisation.id,
-                                                  user: member.user_id,
-                                              },
-                                          ),
-                                          {
-                                              preserveScroll: true,
-                                          },
-                                      );
-                                  }}
-                              >
-                                  {t('organisations.members.remove')}
-                              </Button>
+                              <RemoveMemberButton
+                                  organisation={organisation}
+                                  member={member}
+                              />
                           </DataTableRowActions>
                       ),
                   } satisfies ColumnDef<OrganisationMember>,
@@ -240,6 +212,12 @@ export default function OrganisationShow({
                         description={t('organisations.members.description')}
                     />
 
+                    <OrganisationListSearch
+                        search={search}
+                        placeholder={t('organisations.members.search')}
+                        only={['members', 'search']}
+                    />
+
                     <DataTable
                         data={members.data}
                         pagination={members}
@@ -256,86 +234,7 @@ export default function OrganisationShow({
                     />
 
                     {can.manageMembers ? (
-                        <Form
-                            {...OrganisationMemberController.store.form({
-                                organisation: organisation.id,
-                            })}
-                            options={{ preserveScroll: true }}
-                            className="max-w-xl space-y-4"
-                            noValidate
-                        >
-                            {({ processing, errors }) => (
-                                <FieldGroup className="gap-4">
-                                    <Field
-                                        data-invalid={
-                                            errors.user_id ? true : undefined
-                                        }
-                                    >
-                                        <FieldLabel htmlFor="user_id">
-                                            {t('organisations.members.userId')}
-                                        </FieldLabel>
-                                        <Input
-                                            id="user_id"
-                                            name="user_id"
-                                            type="number"
-                                            required
-                                        />
-                                        <FieldError>
-                                            {errors.user_id}
-                                        </FieldError>
-                                    </Field>
-
-                                    {addRoles.map((role) => (
-                                        <input
-                                            key={role}
-                                            type="hidden"
-                                            name="roles[]"
-                                            value={role}
-                                        />
-                                    ))}
-
-                                    <div className="flex flex-wrap gap-3">
-                                        {ORGANISATION_ROLES.map((role) => (
-                                            <label
-                                                key={role}
-                                                className="flex items-center gap-2 text-sm"
-                                            >
-                                                <Checkbox
-                                                    checked={addRoles.includes(
-                                                        role,
-                                                    )}
-                                                    onCheckedChange={(
-                                                        checked,
-                                                    ) => {
-                                                        setAddRoles(
-                                                            (previous) =>
-                                                                toggleRole(
-                                                                    previous,
-                                                                    role,
-                                                                    checked ===
-                                                                        true,
-                                                                ),
-                                                        );
-                                                    }}
-                                                />
-                                                {roleLabel(role)}
-                                            </label>
-                                        ))}
-                                    </div>
-                                    <FieldError>{errors.roles}</FieldError>
-
-                                    <Button
-                                        type="submit"
-                                        disabled={
-                                            processing || addRoles.length === 0
-                                        }
-                                        className="w-fit"
-                                    >
-                                        {t('organisations.members.add')}
-                                    </Button>
-                                </FieldGroup>
-                            )}
-                        </Form>
+                        <AddMemberForm organisationId={organisation.id} />
                     ) : null}
                 </div>
             </PageLayout>

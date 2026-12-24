@@ -8,6 +8,7 @@ use App\Actions\CreateOrganisationAction;
 use App\Actions\DeleteOrganisationAction;
 use App\Actions\UpdateOrganisationAction;
 use App\Http\Requests\Concerns\ValidatesListPerPageTrait;
+use App\Http\Requests\Concerns\ValidatesSearchQueryTrait;
 use App\Http\Requests\Organisations\StoreOrganisationRequest;
 use App\Http\Requests\Organisations\UpdateOrganisationRequest;
 use App\Models\Organisation;
@@ -15,6 +16,7 @@ use App\Models\OrganisationMembership;
 use App\Models\User;
 use App\Services\Access\OrganisationPerimeterService;
 use App\Support\InertiaFlashToast;
+use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -27,6 +29,7 @@ use Inertia\Response;
 final class OrganisationController extends Controller
 {
     use ValidatesListPerPageTrait;
+    use ValidatesSearchQueryTrait;
 
     public function index(Request $request, OrganisationPerimeterService $perimeter): Response
     {
@@ -35,13 +38,20 @@ final class OrganisationController extends Controller
         /** @var User $user */
         $user = $request->user();
 
+        $search = $this->validatedSearch($request);
         $organisations = $perimeter->organisations($user)
-            ->orderBy('name')
-            ->get(['id', 'name', 'slug']);
+            ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $matches) => $matches
+                ->whereLike('name', "%{$search}%")
+                ->orWhereLike('slug', "%{$search}%")))
+            ->orderBy('name')->orderBy('id')
+            ->paginate($this->validatedListPerPage($request), ['id', 'name', 'slug'])
+            ->withQueryString();
 
         return Inertia::render('organisations/index', [
             'organisations' => $organisations,
-            'editableOrganisationIds' => $perimeter->organisations($user, 'manage')->pluck('organisations.id'),
+            'editableOrganisationIds' => $perimeter->organisations($user, 'manage')
+                ->whereKey($organisations->pluck('id'))->pluck('organisations.id'),
+            'search' => $search,
         ]);
     }
 
@@ -62,7 +72,9 @@ final class OrganisationController extends Controller
     {
         Gate::authorize('view', $organisation);
 
+        $search = $this->validatedSearch($request);
         $members = $organisation->memberships()->with('user:id,first_name,last_name,email')
+            ->when($search !== '', fn (Builder $query) => $query->whereIn('user_id', User::query()->matchingSearch($search)->select('id')))
             ->orderBy('id')->paginate($this->validatedListPerPage($request))->withQueryString();
 
         return Inertia::render('organisations/show', [
@@ -84,6 +96,7 @@ final class OrganisationController extends Controller
             'can' => [
                 'manageMembers' => $request->user()?->can('manageMembers', $organisation) ?? false,
             ],
+            'search' => $search,
             'view' => 'members',
         ]);
     }

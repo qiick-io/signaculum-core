@@ -99,7 +99,7 @@ it('keeps neighbouring administration, activity and export records unobservable'
             ];
         },
         'organisations.index' => fn (): array => [
-            'ids' => array_column($this->get(route('organisations.index'))->assertOk()->viewData('page')['props']['organisations'], 'id'),
+            'ids' => array_column($this->get(route('organisations.index'))->assertOk()->viewData('page')['props']['organisations']['data'], 'id'),
         ],
         'profile.export' => fn (): array => [
             'ids' => array_column(json_decode($this->get(route('profile.export'))->assertOk()->streamedContent(), true, flags: JSON_THROW_ON_ERROR)['organisations'], 'id'),
