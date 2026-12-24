@@ -7,7 +7,12 @@ use App\Models\Client;
 use App\Models\Organisation;
 use App\Models\User;
 use App\Models\UserGroup;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Notification;
 
 beforeEach(fn () => $this->withIdentityConfirmationFixture());
 
@@ -23,22 +28,46 @@ function insertFirst(string $model, Closure $row): void
     });
 }
 
-it('answers a lost race for a unique value with the validation error of the field', function (): void {
+// One request per test: on PostgreSQL the refused insert ends the transaction around the test.
+it('answers a lost race for a unique value with the validation error of the field', function (string $model, array $winner, string $route, array $payload, string $field): void {
     $this->actingAs(instanceAdmin());
+    insertFirst($model, fn () => $model::factory()->create($winner));
 
-    insertFirst(Organisation::class, fn () => Organisation::factory()->create(['slug' => 'raced']));
-    $this->post(route('organisations.store'), ['name' => 'Raced', 'slug' => 'raced'])->assertSessionHasErrors('slug');
+    $this->post(route($route), $payload)->assertSessionHasErrors([$field => __('validation.unique', ['attribute' => $field])]);
+})->with([
+    'organisation' => [Organisation::class, ['slug' => 'raced'], 'organisations.store', ['name' => 'Raced', 'slug' => 'raced'], 'slug'],
+    'user' => [User::class, ['email' => 'raced@example.test'], 'admin.users.store', ['first_name' => 'Raced', 'email' => 'raced@example.test', 'password' => 'willow copper orbit lantern'], 'email'],
+    'group' => [UserGroup::class, ['name' => 'Raced group'], 'admin.groups.store', ['name' => 'Raced group'], 'name'],
+]);
 
-    insertFirst(User::class, fn () => User::factory()->create(['email' => 'raced@example.test']));
-    $this->post(route('admin.users.store'), [
-        'first_name' => 'Raced', 'email' => 'raced@example.test', 'password' => 'willow copper orbit lantern',
-    ])->assertSessionHasErrors('email');
+it('answers a lost race for a reset link like the request that won', function (bool $isJson): void {
+    Notification::fake();
+    Exceptions::fake();
+    $winner = User::factory()->create();
+    $loser = User::factory()->create();
+    $request = fn (string $email) => $isJson
+        ? $this->postJson(route('password.email'), ['email' => $email])
+        : $this->from(route('password.request'))->post(route('password.email'), ['email' => $email]);
 
-    insertFirst(UserGroup::class, fn () => UserGroup::factory()->create(['name' => 'Raced group']));
-    $this->postJson(route('admin.groups.store'), ['name' => 'Raced group'])
-        ->assertUnprocessable()
-        ->assertJsonValidationErrors('name');
-});
+    $won = $request($winner->email);
+    $wonStatus = session('status');
+    session()->forget('status');
+
+    // The other request stores its token between this one's delete and insert.
+    DB::listen(function (QueryExecuted $query) use ($loser): void {
+        if (str_starts_with($query->sql, 'delete from') && str_contains($query->sql, 'password_reset_tokens')) {
+            DB::table('password_reset_tokens')->insert(['email' => $loser->email, 'token' => 'other', 'created_at' => now()]);
+        }
+    });
+    $lost = $request($loser->email);
+
+    expect($lost->status())->toBe($won->status())
+        ->and($lost->getContent())->toBe($won->getContent())
+        ->and(session('status'))->toBe($wonStatus)
+        ->and(session('errors'))->toBeNull();
+    Notification::assertNotSentTo($loser, ResetPassword::class);
+    Exceptions::assertNothingReported();
+})->with(['form' => false, 'JSON' => true]);
 
 it('keeps another duplicate key a server error', function (): void {
     $this->actingAs(instanceAdmin());

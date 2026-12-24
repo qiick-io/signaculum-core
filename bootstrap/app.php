@@ -25,6 +25,7 @@ use App\Services\Upgrade\LegacyMcpOAuthEnvironmentService;
 use App\Support\DuplicateValueError;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
+use Illuminate\Contracts\Auth\PasswordBroker;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Bootstrap\RegisterProviders;
@@ -37,6 +38,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Support\Env;
 use Illuminate\Support\Facades\Route;
+use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Qiick\Access\Http\Middleware\EnsureTwoFactorIsEnabledMiddleware;
 use Qiick\Access\Http\Middleware\EnsureUserHasPermissionMiddleware;
 use Symfony\Component\Console\Input\ArgvInput;
@@ -126,6 +128,13 @@ $application = Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->map(fn (UniqueConstraintViolationException $violation): Throwable => DuplicateValueError::fromViolation($violation, request()));
+
+        // The reset form answers a repeated request like the first one, so it does not reveal the account.
+        $exceptions->dontReportWhen(fn (Throwable $exception): bool => $exception instanceof UniqueConstraintViolationException
+            && DuplicateValueError::isConcurrentPasswordReset($exception));
+        $exceptions->render(fn (UniqueConstraintViolationException $violation, Request $request): ?Response => DuplicateValueError::isConcurrentPasswordReset($violation)
+            ? app(SuccessfulPasswordResetLinkRequestResponse::class, ['status' => PasswordBroker::RESET_LINK_SENT])->toResponse($request)
+            : null);
 
         $exceptions->dontFlash(['setup_token', 'typed_name', 'assertion', 'code', 'recovery_code']);
 
