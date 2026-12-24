@@ -38,6 +38,9 @@ export type ActivityRetention = {
         at: string | null;
         isSuccessful: boolean;
         deletedRows: number | null;
+        /** Kept entries that lost their visitor details, and invitations that lost the email; null in older results. */
+        clearedRows: number | null;
+        clearedInvitationRows: number | null;
         isOverLimit: boolean;
         hasRemainingWork: boolean;
     } | null;

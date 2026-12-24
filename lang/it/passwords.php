@@ -7,9 +7,10 @@
 return [
 
     'reset' => 'La tua password è stata reimpostata.',
-    'sent' => 'Ti abbiamo inviato via email il link per reimpostare la password.',
+    'sent' => 'Se esiste un account per questa email, abbiamo inviato un link per reimpostare la password.',
     'throttled' => 'Attendi prima di riprovare.',
     'token' => 'Questo token di reimpostazione della password non è valido.',
-    'user' => 'Non troviamo alcun utente con questo indirizzo email.',
+    // The same text as `token`, so the reset form does not reveal who has an account.
+    'user' => 'Questo token di reimpostazione della password non è valido.',
 
 ];

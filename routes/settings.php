@@ -28,6 +28,13 @@ use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Features;
 use Qiick\Settings\Models\Setting;
 
+// The passkeys package binds the bigint key on its own route.
+app()->booted(static function (): void {
+    $routes = Route::getRoutes();
+    $routes->refreshNameLookups();
+    $routes->getByName('passkey.destroy')?->whereNumber('passkey');
+});
+
 Route::middleware(['auth'])->group(function () {
     Route::post('user/step-up/recover-factor', ConfirmFactorRecoveryController::class)->name('access.step-up.recover-factor');
 
@@ -73,6 +80,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware(RequirePassword::class)
         ->name('sessions.destroy-others');
     Route::delete('settings/sessions/{publicId}', [BrowserSessionController::class, 'destroy'])
+        ->where('publicId', '[0-9a-f]{64}')
         ->middleware(RequirePassword::class)
         ->name('sessions.destroy');
 
@@ -80,8 +88,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('settings/connected-applications', function () {
         return redirect()->route('connected-applications.index');
     });
-    Route::delete('settings/connected-apps/{clientId}', [ConnectedApplicationController::class, 'destroy'])->name('connected-applications.destroy');
-    Route::delete('settings/connected-applications/{clientId}', [ConnectedApplicationController::class, 'destroy']);
+    Route::delete('settings/connected-apps/{clientId}', [ConnectedApplicationController::class, 'destroy'])->whereUuid('clientId')->name('connected-applications.destroy');
+    Route::delete('settings/connected-applications/{clientId}', [ConnectedApplicationController::class, 'destroy'])->whereUuid('clientId');
 
     // Instance settings, as Excubia's project settings, for instance admins (SettingPolicy).
     // `can` runs after route-model binding; `permission` checks the same permission before it,
@@ -114,8 +122,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('settings/integrations', [WebhookController::class, 'index'])->name('instance.webhooks.index');
         Route::post('settings/integrations', [WebhookController::class, 'store'])->name('instance.webhooks.store');
         Route::put('settings/integrations/private-urls', [WebhookController::class, 'updatePrivateUrlsSetting'])->name('instance.webhooks.private-urls.update');
-        Route::put('settings/integrations/{webhook}', [WebhookController::class, 'update'])->name('instance.webhooks.update');
-        Route::delete('settings/integrations/{webhook}', [WebhookController::class, 'destroy'])->name('instance.webhooks.destroy');
+        Route::put('settings/integrations/{webhook}', [WebhookController::class, 'update'])->whereUuid('webhook')->name('instance.webhooks.update');
+        Route::delete('settings/integrations/{webhook}', [WebhookController::class, 'destroy'])->whereUuid('webhook')->name('instance.webhooks.destroy');
         Route::redirect('settings/instance/webhooks', '/settings/integrations');
 
         Route::get('settings/appearance', [AppearanceSettingsController::class, 'edit'])->name('appearance.edit');
