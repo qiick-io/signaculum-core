@@ -25,11 +25,15 @@ final class StoreUserRequest extends FormRequest
     }
 
     /**
-     * Canonicalize username before the unique rule runs (SQLite unique is case-sensitive).
+     * Canonicalize username and email before the unique rule runs (SQLite unique is case-sensitive).
      */
     protected function prepareForValidation(): void
     {
         $this->merge($this->withCanonicalUsername($this->all()));
+
+        if (is_string($this->input('email'))) {
+            $this->merge(['email' => User::normaliseEmail($this->input('email'))]);
+        }
     }
 
     /**

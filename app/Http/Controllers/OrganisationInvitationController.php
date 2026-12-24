@@ -7,11 +7,14 @@ namespace App\Http\Controllers;
 use App\Actions\InviteOrganisationMemberAction;
 use App\Actions\ResendOrganisationInvitationAction;
 use App\Actions\RevokeOrganisationInvitationAction;
+use App\Http\Requests\Concerns\ValidatesListPerPageTrait;
+use App\Http\Requests\Concerns\ValidatesSearchQueryTrait;
 use App\Http\Requests\Organisations\StoreOrganisationInvitationRequest;
 use App\Models\Organisation;
 use App\Models\OrganisationInvitation;
 use App\Models\User;
 use App\Support\InertiaFlashToast;
+use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -23,16 +26,21 @@ use Inertia\Response;
  */
 final class OrganisationInvitationController extends Controller
 {
+    use ValidatesListPerPageTrait;
+    use ValidatesSearchQueryTrait;
+
     public function index(Request $request, Organisation $organisation): Response
     {
         Gate::authorize('view', $organisation);
 
-        $organisation->load([
-            'invitations' => fn ($query) => $query
-                ->whereNull('accepted_at')
-                ->orderByDesc('created_at')
-                ->orderByDesc('id'),
-        ]);
+        $search = $this->validatedSearch($request);
+        $invitations = $organisation->invitations()
+            ->whereNull('accepted_at')
+            ->when($search !== '', fn (Builder $query) => $query->whereLike('email', "%{$search}%"))
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->paginate($this->validatedListPerPage($request))
+            ->withQueryString();
 
         return Inertia::render('organisations/invitations', [
             'organisation' => [
@@ -40,13 +48,14 @@ final class OrganisationInvitationController extends Controller
                 'name' => $organisation->name,
                 'slug' => $organisation->slug,
             ],
-            'invitations' => $organisation->invitations->map(fn (OrganisationInvitation $invitation): array => [
+            'invitations' => $invitations->through(fn (OrganisationInvitation $invitation): array => [
                 'id' => $invitation->id,
                 'email' => $invitation->email,
                 'roles' => $invitation->roles,
                 'expires_at' => $invitation->expires_at->toIso8601String(),
                 'is_expired' => $invitation->isExpired(),
-            ])->values(),
+            ]),
+            'search' => $search,
             'can' => [
                 'manageMembers' => $request->user()?->can('manageMembers', $organisation) ?? false,
             ],

@@ -26,6 +26,8 @@ export default function SidebarSettingsPage() {
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={title} />
+
+            <h1 className="sr-only">{title}</h1>
             <SettingsLayout>
                 <div className="space-y-6">
                     <Heading

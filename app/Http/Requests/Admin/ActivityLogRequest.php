@@ -75,6 +75,12 @@ final class ActivityLogRequest extends FormRequest
         ];
     }
 
+    /** What the person typed in the user filter, to find its options. */
+    public function userSearch(): string
+    {
+        return $this->validatedSearch($this, 'user_search');
+    }
+
     public function perPage(): int
     {
         return $this->validatedListPerPage($this);

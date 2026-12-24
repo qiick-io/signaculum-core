@@ -33,6 +33,7 @@ final class CreateOrganisationAction
             $organisation = Organisation::query()->create([
                 'name' => $organisationData->name,
                 'slug' => $organisationData->slug,
+                'is_mfa_required' => $organisationData->isMfaRequired,
             ]);
 
             OrganisationMembership::query()->create([

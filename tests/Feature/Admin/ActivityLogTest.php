@@ -62,6 +62,27 @@ it('shows the activity log to instance admins', function () {
             ->where('auth.canShowActivityLogs', true));
 });
 
+it('finds any visible user for the user filter and keeps the picked ones', function (): void {
+    $admin = activityAdmin(['first_name' => 'Aaa']);
+    User::factory()->count(25)->create(['first_name' => 'Aaa']);
+    $late = User::factory()->create(['first_name' => 'Zed', 'last_name' => 'Last_Name']);
+    $picked = User::factory()->create(['first_name' => 'Zoe']);
+    $options = function (array $query) use ($admin): array {
+        $ids = [];
+        $this->actingAs($admin)->get(route('admin.activity-logs.index', $query))
+            ->assertInertia(function (Assert $page) use (&$ids): void {
+                $ids = array_column($page->toArray()['props']['users'], 'id');
+            });
+
+        return $ids;
+    };
+
+    expect($options([]))->toHaveCount(20)->not->toContain($late->id)
+        ->and($options(['user_search' => 'zed last_n']))->toBe([$late->id])
+        ->and($options(['user_search' => 'zed%']))->toBe([])
+        ->and($options(['user_search' => 'Zed', 'user_ids' => (string) $picked->id]))->toBe([$late->id, $picked->id]);
+});
+
 it('filters a whole UTC date without applying a function to the indexed timestamp', function () {
     foreach (['01-14 23:59:59', '01-15 00:00:00', '01-15 23:59:59', '01-16 00:00:00'] as $dateTime) {
         $this->travelTo(Date::parse('2041-'.$dateTime, 'UTC'));

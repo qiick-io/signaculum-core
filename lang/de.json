@@ -1,10 +1,12 @@
 {
+    "The list of redirect URIs is too long.": "Die Liste der Redirect-URIs ist zu lang.",
     "auth.organisation_mfa_step_up": "Ihre Organisation verlangt eine Mehr-Faktor-Authentifizierung. E-Mail-Anmeldecodes zählen dafür nicht. Melden Sie sich mit Ihrem Passwort und Ihrer Authenticator-App an oder verwenden Sie einen Passkey mit Benutzerverifizierung.",
     "This account is managed by the identity directory. Ask a directory administrator to disable or remove it.": "Dieses Konto wird vom Identitätsverzeichnis verwaltet. Bitten Sie einen Verzeichnisadministrator, es zu deaktivieren oder zu entfernen.",
     "api_errors.bad_request": "Ungültige Anfrage.",
     "api_errors.forbidden": "Zugriff verweigert.",
     "api_errors.method_not_allowed": "Methode nicht erlaubt.",
     "api_errors.not_found": "Nicht gefunden.",
+    "The page expired. Try again.": "Die Seite ist abgelaufen. Versuchen Sie es erneut.",
     "api_errors.server_error": "Serverfehler.",
     "api_errors.too_many_requests": "Zu viele Anfragen.",
     "api_errors.unauthenticated": "Nicht authentifiziert.",
@@ -43,5 +45,7 @@
     "view application details": "Anwendungsdetails ansehen",
     "create applications": "Anwendungen erstellen",
     "rotate application secrets": "Anwendungsgeheimnisse rotieren",
-    "manage API keys, change installation settings or impersonate users": "API-Schlüssel verwalten, Installationseinstellungen ändern oder sich als Benutzer ausgeben"
+    "manage API keys, change installation settings or impersonate users": "API-Schlüssel verwalten, Installationseinstellungen ändern oder sich als Benutzer ausgeben",
+    "You cannot deactivate your own account.": "Sie können Ihr eigenes Konto nicht deaktivieren.",
+    "Set up two-factor authentication for your own account first.": "Richten Sie zuerst die Zwei-Faktor-Authentifizierung für Ihr eigenes Konto ein."
 }

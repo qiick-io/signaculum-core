@@ -42,6 +42,9 @@ declare module '@tanstack/react-table' {
 
 const SKELETON_ROWS = [1, 2, 3, 4];
 
+/** The least width of the pinned primary column. */
+const PRIMARY_COLUMN_MIN_WIDTH = '9rem';
+
 /** Forward pointer clicks on a row's background to the native control in its name cell. */
 export function handleRowPrimaryAction(
     event: MouseEvent<HTMLTableRowElement>,
@@ -82,7 +85,7 @@ export function handleRowPrimaryAction(
  * Every left-pinned column but the last renders at exactly its `size` (so the next column's
  * `left` offset matches the painted width). The last left-pinned column (the primary) is
  * capped by half the panel width minus `rightPinnedWidth`, so it leaves room for the right-pinned
- * actions on a phone; `rightPinnedWidth` is the sum of the right-pinned columns' `size`.
+ * actions on a phone, but it never gets narrower than `PRIMARY_COLUMN_MIN_WIDTH`; `rightPinnedWidth` is the sum of the right-pinned columns' `size`.
  */
 export function pinnedCellProps<TData>(
     column: Column<TData, unknown>,
@@ -116,7 +119,10 @@ export function pinnedCellProps<TData>(
 
     if (side === 'left' && isEdge) {
         // The panel may be a narrow settings column even on a wide viewport.
-        style.maxWidth = `min(32rem, max(0px, calc(50cqw - ${rightPinnedWidth}px)))`;
+        // The floor keeps truncated text readable: without it the column shrinks to nothing on a
+        // phone, and the other columns scroll sideways instead.
+        style.minWidth = PRIMARY_COLUMN_MIN_WIDTH;
+        style.maxWidth = `max(${PRIMARY_COLUMN_MIN_WIDTH}, min(32rem, calc(50cqw - ${rightPinnedWidth}px)))`;
     }
 
     if (side === 'right' && !isEdge) {

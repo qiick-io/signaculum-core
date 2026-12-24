@@ -74,7 +74,6 @@ enum ActivityEventEnum: string
     case GroupDeleted = 'group-delete';
     case GroupForceDeleted = 'group-force-delete';
     case GroupAccessRemoved = 'group-grant-removal';
-    case LegacyAuditChainCheckpoint = 'legacy_chain_checkpoint';
 
     /**
      * The events whose entries hold the invited email.

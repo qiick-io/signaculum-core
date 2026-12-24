@@ -94,22 +94,23 @@ final class ApiKeyController extends Controller
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->paginate($this->validatedListPerPage($request))
-            ->withQueryString()
-            ->through(fn (ApiKey $apiKey): array => [
-                'uuid' => $apiKey->public_id,
-                'name' => $apiKey->name,
-                'key_prefix' => $apiKey->key_prefix,
-                'scopes' => $apiKey->scopes,
-                'effective_access' => $this->effectiveAccess->forKey($apiKey),
-                'is_active' => $apiKey->isActive(),
-                'expires_at' => $apiKey->expires_at->toIso8601String(),
-                'last_used_at' => $apiKey->last_used_at?->toIso8601String(),
-                'last_used_ip' => $apiKey->last_used_ip,
-                'previous_key_valid_until' => $apiKey->previous_key_valid_until?->toIso8601String(),
-                'revoked_at' => $apiKey->revoked_at?->toIso8601String(),
-                'created_at' => $apiKey->created_at?->toIso8601String(),
-                'organisation_id' => $apiKey->organisation_id,
-            ]);
+            ->withQueryString();
+        $effectiveAccess = $this->effectiveAccess->forKeys($apiKeys->items());
+        $apiKeys->through(fn (ApiKey $apiKey): array => [
+            'uuid' => $apiKey->public_id,
+            'name' => $apiKey->name,
+            'key_prefix' => $apiKey->key_prefix,
+            'scopes' => $apiKey->scopes,
+            'effective_access' => $effectiveAccess[$apiKey->public_id],
+            'is_active' => $apiKey->isActive(),
+            'expires_at' => $apiKey->expires_at->toIso8601String(),
+            'last_used_at' => $apiKey->last_used_at?->toIso8601String(),
+            'last_used_ip' => $apiKey->last_used_ip,
+            'previous_key_valid_until' => $apiKey->previous_key_valid_until?->toIso8601String(),
+            'revoked_at' => $apiKey->revoked_at?->toIso8601String(),
+            'created_at' => $apiKey->created_at?->toIso8601String(),
+            'organisation_id' => $apiKey->organisation_id,
+        ]);
 
         $organisations = $this->perimeter
             ->organisations($actor, 'manage', shouldIncludeInstance: false)

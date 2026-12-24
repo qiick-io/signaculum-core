@@ -17,7 +17,12 @@
         "search": "Search",
         "unreadCount_one": "{{count}} unread",
         "unreadCount_other": "{{count}} unread",
-        "fixHighlightedFields": "Fix the highlighted fields"
+        "fixHighlightedFields": "Fix the highlighted fields",
+        "openTableRow": "Press Enter or Space to open this row.",
+        "collapseSidebar": "Collapse sidebar",
+        "expandSidebar": "Expand sidebar",
+        "pageActions": "Page actions",
+        "opensInNewTab": "opens in a new tab"
     },
     "ai": {
         "fabDescription": "Quick assistant drawer. Open the full page for history.",
@@ -65,7 +70,10 @@
         "confirm": "Confirm",
         "edit": "Edit",
         "export": "Export",
-        "emailAddressPlaceholder": "e.g. email@example.com"
+        "emailAddressPlaceholder": "e.g. email@example.com",
+        "loadingTable": "Loading table",
+        "noResults": "No results.",
+        "search": "Search…"
     },
     "confirmDestructive": {
         "typeToConfirm": "Type \"{{name}}\" to confirm",
@@ -123,19 +131,21 @@
             "title": "Activity log retention",
             "description": "How long Signaculum keeps activity log entries. The purge runs daily at 03:00 UTC.",
             "keepLatest": "Latest entries kept per log",
-            "keepLatestHint": "The newest entries of each log stay even past the maximum age. Enter 0 to apply the maximum age to every entry.",
+            "keepLatestHint": "The newest entries of each log stay even past the maximum age. Once older than both that age and {{days}} days, they permanently lose the IP address, user agent and sign-in identifier, unless under a legal hold. This cannot be undone. Enter 0 to apply the maximum age to every entry.",
             "maximumAge": "Maximum age (days)",
             "maximumAgeHint": "Older entries are deleted. At least {{days}} days.",
             "maximumEntries": "Maximum entries",
             "maximumEntriesHint": "Optional. Above this total, the purge deletes the oldest entries that no other rule protects. Leave empty for no limit.",
             "securityMinimum": "Security minimum",
             "securityMinimumText": "Entries in the security logs ({{logs}}) are kept for at least {{days}} days, whatever the settings above.",
-            "personalContextText": "Sign-in entries older than this or the maximum age, whichever is longer, lose their IP address, browser and email identifier, even when they are among the latest entries. Invitation entries lose the invited email at the same age.",
+            "invitedEmailText": "Invitation entries older than this or the maximum age, whichever is longer, also lose the invited email, even when they are among the latest entries.",
             "legalHolds": "Legal holds",
             "legalHoldsText": "Entries under a legal hold stay until the hold ends. Records of user erasures are never deleted.",
             "lastPurge": "Last purge",
             "lastPurgeNone": "No purge recorded yet.",
             "lastPurgeSucceeded": "{{date}}. Entries deleted: {{deleted}}.",
+            "lastPurgeCleared": "Entries that permanently lost their visitor details: {{cleared}}.",
+            "lastPurgeClearedInvitations": "Invitations that permanently lost the invited email: {{cleared}}.",
             "lastPurgeFailed": "{{date}}. The purge failed. Check the readiness below and the application log.",
             "lastPurgeOverLimit": "The log is still above the maximum entries, because the remaining entries are protected.",
             "lastPurgeRemaining": "The purge reached its limit for one run. The next daily run continues.",
@@ -790,18 +800,13 @@
                 "organisations": "Organisations"
             },
             "resourceDescriptions": {
-                "users": "No access withholds the Users Admin API scope. Read lists and opens user details. Write also creates and updates users, deactivates them and resets two-factor authentication. Creating users needs an installation key; organisation limits and the caller’s live permissions still apply.",
-                "organisations": "No access withholds the Organisations Admin API scope. Read lists and views organisations and their memberships. Write creates organisations and adds, updates or removes memberships; it does not update the organisation record. Creating organisations needs an installation key; live permissions still apply.",
-                "applications": "No access withholds the Applications Admin API scope. Read lists and can open application details, subject to the live edit permission for details. Write creates applications and rotates secrets; it does not generally edit applications. Application operations need an installation key; live permissions still apply."
-            },
-            "perimeterAll": "All keys",
-            "perimeterInstallation": "Installation",
-            "perimeterOrganisation": "Organisation",
-            "resourceDescriptions": {
                 "users": "No access hides users. Read lists them. Write creates and updates them.",
                 "organisations": "No access hides organisations. Read lists them. Write creates and updates them.",
                 "applications": "No access hides applications. Read lists them. Write creates and updates them."
-            }
+            },
+            "perimeterAll": "All keys",
+            "perimeterInstallation": "Installation",
+            "perimeterOrganisation": "Organisation"
         },
         "agents": {
             "head": "Agents",
@@ -956,7 +961,6 @@
             "organisation_updated": "Organisation updated",
             "organisation_deleted": "Organisation deleted",
             "organisation_settings_deleted": "Organisation settings deleted",
-            "legacy_chain_checkpoint": "Legacy audit chain checkpoint",
             "organisation_member_added": "Organisation member added",
             "organisation_member_removed": "Organisation member removed",
             "organisation_member_roles_updated": "Organisation member roles updated",
@@ -987,7 +991,8 @@
         "ipAddress": "IP",
         "exportHint": "Up to {{limit}} rows with the current filters",
         "exportJson": "Download JSON",
-        "exportCsv": "Download CSV"
+        "exportCsv": "Download CSV",
+        "details": "Details"
     },
     "errors": {
         "403": {
@@ -1055,6 +1060,7 @@
         "title": "Organisations",
         "description": "Organisations you belong to. Create one to start managing members and roles.",
         "slug": "Slug",
+        "search": "Search organisations…",
         "nameRequired": "Name *",
         "requiredHint": "Fields marked with * are required.",
         "create": "Create organisation",
@@ -1065,9 +1071,13 @@
             "title": "Members",
             "description": "Each member may hold one or more roles. An organisation always keeps at least one owner.",
             "rolesLabel": "Roles",
-            "userId": "User ID",
+            "search": "Search members…",
+            "person": "Person",
+            "personHint": "Search the people you manage by name or email. To add anyone else, send an invitation.",
             "add": "Add member",
             "remove": "Remove",
+            "removeTitle": "Remove {{name}}?",
+            "removeDescription": "This person leaves {{organisation}} at once and their tokens for it are revoked. To undo this, you have to add them again.",
             "roles": {
                 "owner": "Owner",
                 "admin": "Admin",
@@ -1090,6 +1100,7 @@
         "invitations": {
             "head": "Invitations — {{name}}",
             "title": "Invitations",
+            "search": "Search invitations…",
             "description": "Invite people by email. They join with the roles you choose when they accept.",
             "expires": "Expires",
             "expired": "Expired",
@@ -1516,5 +1527,12 @@
         "sessionEnded": "Your session ended. Sign in again to continue.",
         "throttled": "Too many requests. Wait a minute before trying again.",
         "description": "Confirm your identity to continue."
+    },
+    "picker": {
+        "loading": "Loading…",
+        "noResults": "No results.",
+        "placeholder": "Select…",
+        "search": "Search…",
+        "clearSelection": "Clear selection"
     }
 }

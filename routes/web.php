@@ -14,6 +14,7 @@ use App\Http\Controllers\OrganisationBrandingController;
 use App\Http\Controllers\OrganisationController;
 use App\Http\Controllers\OrganisationInvitationController;
 use App\Http\Controllers\OrganisationMemberController;
+use App\Http\Controllers\OrganisationMemberOptionsController;
 use App\Http\Controllers\OrganisationSettingsController;
 use App\Http\Controllers\StopImpersonationController;
 use App\Http\Middleware\RedirectEmailCodeDuringOrganisationStepUpMiddleware;
@@ -113,6 +114,8 @@ Route::middleware(['auth', 'verified'])->whereUuid('organisation')->group(functi
     Route::put('organisations/{organisation}/branding', [OrganisationBrandingController::class, 'update'])
         ->name('organisations.branding.update');
 
+    Route::get('organisations/{organisation}/member-options', OrganisationMemberOptionsController::class)
+        ->name('organisations.member-options');
     Route::post('organisations/{organisation}/members', [OrganisationMemberController::class, 'store'])
         ->name('organisations.members.store');
     Route::put('organisations/{organisation}/members/{user}', [OrganisationMemberController::class, 'update'])

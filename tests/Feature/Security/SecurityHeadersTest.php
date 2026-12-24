@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use App\Http\Middleware\SetSecurityHeadersMiddleware;
+use App\Models\User;
 use Illuminate\Support\Facades\Vite;
+use Inertia\Testing\AssertableInertia;
 use Symfony\Component\HttpFoundation\ResponseHeaderBag;
 
 /**
@@ -116,4 +118,22 @@ test('browser headers ignore retired environment overrides', function (): void {
     } finally {
         unset($_ENV['SECURITY_CSP']);
     }
+});
+
+test('the browser may not store the pages of a signed-in person', function (): void {
+    $user = User::factory()->create();
+
+    expect($this->get('/login')->headers->get('Cache-Control'))->not->toContain('no-store');
+
+    foreach (['/dashboard', '/settings/profile', '/organisations'] as $path) {
+        $this->actingAs($user)->get($path)->assertOk()
+            ->assertHeaderContains('Cache-Control', 'no-store')
+            ->assertInertia(fn (AssertableInertia $page) => expect($page->toArray())->toHaveKey('encryptHistory', true)->not->toHaveKey('clearHistory'));
+    }
+
+    $this->actingAs($user)->post(route('logout'))->assertHeaderContains('Cache-Control', 'no-store');
+});
+
+test('the first signed-out page clears the encrypted browser history', function (): void {
+    $this->get('/login')->assertInertia(fn (AssertableInertia $page) => expect($page->toArray())->toHaveKey('clearHistory', true));
 });

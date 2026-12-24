@@ -169,8 +169,19 @@ it('uses the saved login attempts for the login rate limit', function () {
         ->assertTooManyRequests();
 });
 
-it('sends users without 2FA to their security page when 2FA is required', function () {
+it('does not let an admin without a second factor require one', function () {
     $this->actingAs(instanceAdmin())
+        ->withSession(['auth.password_confirmed_at' => time()])
+        ->put(route('instance.security.update'), securitySettingsPayload(['two_factor_required' => '1']))
+        ->assertSessionHasErrors('two_factor_required');
+
+    expect(app(SettingsRepositoryService::class)->isTwoFactorRequired())->toBeFalse();
+});
+
+it('sends users without 2FA to their security page when 2FA is required', function () {
+    $admin = instanceAdmin();
+    withConfirmedAuthenticator($admin);
+    $this->actingAs($admin)
         ->withSession(['auth.password_confirmed_at' => time()])
         ->put(route('instance.security.update'), securitySettingsPayload(['two_factor_required' => '1']))
         ->assertRedirect(route('instance.security.edit'));

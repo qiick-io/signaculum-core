@@ -11,6 +11,7 @@ use App\Http\Resources\ActivityLogResource;
 use App\Models\User;
 use App\Services\Access\OrganisationPerimeterService;
 use App\Services\ActivityLogService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -29,6 +30,8 @@ final class ActivityLogController extends Controller
      */
     private const EXPORT_ROW_LIMIT = 10_000;
 
+    private const int USER_OPTION_LIMIT = 20;
+
     public function index(ActivityLogRequest $request, ActivityLogService $activityLogs, OrganisationPerimeterService $perimeter): Response
     {
         Gate::authorize('viewAny', Activity::class);
@@ -41,18 +44,34 @@ final class ActivityLogController extends Controller
             'activityLogs' => ActivityLogResource::collection($activityLogs->filteredQuery($actor, $filters)
                 ->paginate($request->perPage())
                 ->withQueryString()),
-            // Options for the user filter (NativeSelect). Cap keeps the page light.
-            'users' => $perimeter->visibleUsers($actor, 'manage')
-                ->orderBy('first_name')
-                ->orderBy('last_name')
-                ->limit(100)
-                ->get(['id', 'first_name', 'last_name', 'email'])
-                ->map(fn (User $user): array => ['id' => $user->id, 'name' => $user->name, 'email' => $user->email]),
+            'users' => $this->userOptions($perimeter->visibleUsers($actor, 'manage'), $request->userSearch(), $filters['user_ids']),
             'events' => ActivityEventEnum::values(),
             'logNames' => ActivityLogRequest::LOG_NAMES,
             'filters' => $filters,
             'exportRowLimit' => self::EXPORT_ROW_LIMIT,
         ]);
+    }
+
+    /**
+     * Options of the user filter: the first matches of `user_search`, which the filter sends as the
+     * person types, and the users already picked, so their names stay on the page.
+     *
+     * @param  Builder<User>  $visibleUsers
+     * @param  list<int>  $pickedUserIds
+     * @return list<array{id: int, name: string, email: string}>
+     */
+    private function userOptions(Builder $visibleUsers, string $search, array $pickedUserIds): array
+    {
+        $columns = ['id', 'first_name', 'last_name', 'email'];
+        $matches = $visibleUsers->clone()->matchingSearch($search)
+            ->orderBy('first_name')->orderBy('last_name')->orderBy('id')
+            ->limit(self::USER_OPTION_LIMIT)
+            ->get($columns);
+        $picked = $pickedUserIds === [] ? collect() : $visibleUsers->whereKey($pickedUserIds)->get($columns);
+
+        return array_values($matches->concat($picked)->unique('id')
+            ->map(static fn (User $user): array => ['id' => $user->id, 'name' => $user->name, 'email' => $user->email])
+            ->all());
     }
 
     /**

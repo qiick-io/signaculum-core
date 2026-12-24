@@ -19,7 +19,12 @@
         "unreadCount_one": "{{count}} non letto",
         "unreadCount_many": "{{count}} non letti",
         "unreadCount_other": "{{count}} non letti",
-        "fixHighlightedFields": "Correggi i campi evidenziati"
+        "fixHighlightedFields": "Correggi i campi evidenziati",
+        "openTableRow": "Premi Invio o Spazio per aprire questa riga.",
+        "collapseSidebar": "Comprimi barra laterale",
+        "expandSidebar": "Espandi barra laterale",
+        "pageActions": "Azioni della pagina",
+        "opensInNewTab": "si apre in una nuova scheda"
     },
     "ai": {
         "fabDescription": "Drawer rapido dell'assistente. Apri la pagina completa per la cronologia.",
@@ -69,7 +74,10 @@
         "confirm": "Conferma",
         "edit": "Modifica",
         "export": "Esporta",
-        "emailAddressPlaceholder": "es. email@example.com"
+        "emailAddressPlaceholder": "es. email@example.com",
+        "loadingTable": "Caricamento tabella",
+        "noResults": "Nessun risultato.",
+        "search": "Cerca…"
     },
     "confirmDestructive": {
         "typeToConfirm": "Digita \"{{name}}\" per confermare",
@@ -128,19 +136,21 @@
             "title": "Conservazione del registro attività",
             "description": "Per quanto tempo Signaculum conserva le voci del registro attività. La pulizia viene eseguita ogni giorno alle 03:00 UTC.",
             "keepLatest": "Ultime voci conservate per registro",
-            "keepLatestHint": "Le voci più recenti di ogni registro restano anche oltre l'età massima. Inserisci 0 per applicare l'età massima a tutte le voci.",
+            "keepLatestHint": "Le voci più recenti di ogni registro restano anche oltre l'età massima. Quando superano sia quell'età sia {{days}} giorni, perdono per sempre l'indirizzo IP, lo user agent e l'identificativo di accesso, salvo un blocco legale. L'operazione non si può annullare. Inserisci 0 per applicare l'età massima a tutte le voci.",
             "maximumAge": "Età massima (giorni)",
             "maximumAgeHint": "Le voci più vecchie vengono eliminate. Almeno {{days}} giorni.",
             "maximumEntries": "Numero massimo di voci",
             "maximumEntriesHint": "Facoltativo. Oltre questo totale, la pulizia elimina le voci più vecchie che nessun'altra regola protegge. Lascia vuoto per nessun limite.",
             "securityMinimum": "Minimo di sicurezza",
             "securityMinimumText": "Le voci dei registri di sicurezza ({{logs}}) sono conservate per almeno {{days}} giorni, qualunque sia l'impostazione sopra.",
-            "personalContextText": "Le voci di accesso più vecchie di questo minimo o dell'età massima (vale il periodo più lungo) perdono indirizzo IP, browser e identificativo dell'email, anche se sono tra le ultime voci. Le voci degli inviti perdono l'email invitata alla stessa età.",
+            "invitedEmailText": "Le voci degli inviti più vecchie di questo minimo o dell'età massima (vale il periodo più lungo) perdono anche l'email invitata, pure se sono tra le ultime voci.",
             "legalHolds": "Blocchi legali",
             "legalHoldsText": "Le voci soggette a un blocco legale restano fino alla fine del blocco. Le registrazioni delle cancellazioni di utenti non vengono mai eliminate.",
             "lastPurge": "Ultima pulizia",
             "lastPurgeNone": "Nessuna pulizia registrata.",
             "lastPurgeSucceeded": "{{date}}. Voci eliminate: {{deleted}}.",
+            "lastPurgeCleared": "Voci che hanno perso per sempre i dati del visitatore: {{cleared}}.",
+            "lastPurgeClearedInvitations": "Inviti che hanno perso per sempre l'email invitata: {{cleared}}.",
             "lastPurgeFailed": "{{date}}. La pulizia non è riuscita. Controlla lo stato qui sotto e il log dell'applicazione.",
             "lastPurgeOverLimit": "Il registro supera ancora il numero massimo di voci, perché le voci rimaste sono protette.",
             "lastPurgeRemaining": "La pulizia ha raggiunto il limite di una singola esecuzione. Continua con la prossima esecuzione giornaliera.",
@@ -797,18 +807,13 @@
                 "organisations": "Organizzazioni"
             },
             "resourceDescriptions": {
-                "users": "Nessun accesso nega l’ambito Users dell’API Admin. Lettura elenca e apre i dettagli utente. Scrittura crea e aggiorna anche gli utenti, li disattiva e reimposta l’autenticazione a due fattori. Creare utenti richiede una chiave di installazione; restano validi i limiti di organizzazione e i permessi live del chiamante.",
-                "applications": "Nessun accesso nega l’ambito Applications dell’API Admin. Lettura elenca e può aprire i dettagli dell’applicazione, soggetto al permesso live di modifica per i dettagli. Scrittura crea applicazioni e ruota i secret; in generale non modifica le applicazioni. Le operazioni sulle applicazioni richiedono una chiave di installazione; restano validi i permessi live.",
-                "organisations": "Nessun accesso nega l’ambito Organisations dell’API Admin. Lettura elenca e visualizza le organizzazioni e le loro membership. Scrittura crea organizzazioni e aggiunge, aggiorna o rimuove membership; non aggiorna il record dell’organizzazione. Creare organizzazioni richiede una chiave di installazione; restano validi i permessi live."
-            },
-            "perimeterAll": "Tutte le chiavi",
-            "perimeterInstallation": "Installazione",
-            "perimeterOrganisation": "Organizzazione",
-            "resourceDescriptions": {
                 "users": "Nessun accesso nasconde gli utenti. Lettura li elenca. Scrittura li crea e aggiorna.",
                 "organisations": "Nessun accesso nasconde le organizzazioni. Lettura le elenca. Scrittura le crea e aggiorna.",
                 "applications": "Nessun accesso nasconde le applicazioni. Lettura le elenca. Scrittura le crea e aggiorna."
-            }
+            },
+            "perimeterAll": "Tutte le chiavi",
+            "perimeterInstallation": "Installazione",
+            "perimeterOrganisation": "Organizzazione"
         },
         "agents": {
             "head": "Agenti",
@@ -965,7 +970,6 @@
             "organisation_updated": "Organizzazione aggiornata",
             "organisation_deleted": "Organizzazione eliminata",
             "organisation_settings_deleted": "Impostazioni dell’organizzazione eliminate",
-            "legacy_chain_checkpoint": "Punto di controllo della catena di audit precedente",
             "organisation_member_added": "Membro dell'organizzazione aggiunto",
             "organisation_member_removed": "Membro dell'organizzazione rimosso",
             "organisation_member_roles_updated": "Ruoli del membro aggiornati",
@@ -996,7 +1000,8 @@
         "ipAddress": "IP",
         "exportHint": "Fino a {{limit}} righe con i filtri attuali",
         "exportJson": "Scarica JSON",
-        "exportCsv": "Scarica CSV"
+        "exportCsv": "Scarica CSV",
+        "details": "Dettagli"
     },
     "errors": {
         "403": {
@@ -1064,6 +1069,7 @@
         "title": "Organizzazioni",
         "description": "Organizzazioni di cui fai parte. Creane una per gestire membri e ruoli.",
         "slug": "Slug",
+        "search": "Cerca organizzazioni…",
         "nameRequired": "Nome *",
         "requiredHint": "I campi contrassegnati con * sono obbligatori.",
         "create": "Crea organizzazione",
@@ -1074,9 +1080,13 @@
             "title": "Membri",
             "description": "Ogni membro può avere uno o più ruoli. Un’organizzazione mantiene sempre almeno un owner.",
             "rolesLabel": "Ruoli",
-            "userId": "ID utente",
+            "search": "Cerca membri…",
+            "person": "Persona",
+            "personHint": "Cerca per nome o email tra le persone che gestisci. Per aggiungere chiunque altro, invia un invito.",
             "add": "Aggiungi membro",
             "remove": "Rimuovi",
+            "removeTitle": "Rimuovere {{name}}?",
+            "removeDescription": "La persona lascia subito {{organisation}} e i suoi token per l’organizzazione vengono revocati. Per annullare, devi aggiungerla di nuovo.",
             "roles": {
                 "owner": "Owner",
                 "admin": "Admin",
@@ -1099,6 +1109,7 @@
         "invitations": {
             "head": "Inviti — {{name}}",
             "title": "Inviti",
+            "search": "Cerca inviti…",
             "description": "Invita persone via email. Entrano con i ruoli che scegli quando accettano.",
             "expires": "Scade",
             "expired": "Scaduto",
@@ -1530,5 +1541,12 @@
         "sessionEnded": "La sessione è terminata. Accedi di nuovo per continuare.",
         "throttled": "Troppe richieste. Attendi un minuto prima di riprovare.",
         "description": "Conferma la tua identità per continuare."
+    },
+    "picker": {
+        "loading": "Caricamento…",
+        "noResults": "Nessun risultato.",
+        "placeholder": "Seleziona…",
+        "search": "Cerca…",
+        "clearSelection": "Cancella selezione"
     }
 }
