@@ -229,12 +229,11 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
     public function sendPasswordResetNotification($token): void
     {
         if ($this->isLdapSourced()) {
-            throw ValidationException::withMessages([
-                'email' => __('This account\'s password is managed by the directory. Contact your administrator.'),
-            ]);
+            return;
         }
 
-        parent::sendPasswordResetNotification($token);
+        // After the response: a slow mail server must not tell known addresses from unknown ones.
+        defer(fn () => parent::sendPasswordResetNotification($token));
     }
 
     /**
