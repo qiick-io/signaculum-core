@@ -423,7 +423,7 @@ export default function AdminUsersIndex({
                 />
             ),
             cell: ({ row }) => (
-                <span className="inline-flex min-w-0 items-center gap-2">
+                <span className="flex min-w-0 items-center gap-2">
                     <UserAvatar
                         userId={row.original.id}
                         name={row.original.name}
@@ -519,7 +519,7 @@ export default function AdminUsersIndex({
                         <HeaderIconButton
                             type="button"
                             variant="outline"
-                            size="icon-sm"
+                            size="icon"
                             label={t('admin.users.actions.edit')}
                             onClick={() => openEdit(row.original)}
                         >

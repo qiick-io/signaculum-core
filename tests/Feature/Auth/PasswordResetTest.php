@@ -104,4 +104,35 @@ class PasswordResetTest extends TestCase
 
         $response->assertSessionHasErrors('email');
     }
+
+    public function test_a_reset_request_is_answered_the_same_way_for_known_unknown_and_repeated_emails(): void
+    {
+        Notification::fake();
+        $user = User::factory()->create();
+
+        foreach ([$user->email, 'unknown@example.test', $user->email] as $email) {
+            $this->from(route('password.request'))->post(route('password.email'), ['email' => $email])
+                ->assertRedirect(route('password.request'))
+                ->assertSessionHasNoErrors()
+                ->assertSessionHas('status', __('passwords.sent'));
+        }
+
+        $this->postJson(route('password.email'), ['email' => 'unknown@example.test'])
+            ->assertOk()
+            ->assertExactJson(['message' => __('passwords.sent')]);
+
+        Notification::assertSentToTimes($user, ResetPassword::class, 1);
+    }
+
+    public function test_an_invalid_token_is_refused_the_same_way_for_known_and_unknown_emails(): void
+    {
+        foreach ([User::factory()->create()->email, 'unknown@example.test'] as $email) {
+            $this->post(route('password.update'), [
+                'token' => 'invalid-token',
+                'email' => $email,
+                'password' => 'a reset password long enough',
+                'password_confirmation' => 'a reset password long enough',
+            ])->assertSessionHasErrors(['email' => __('passwords.token')]);
+        }
+    }
 }
