@@ -115,7 +115,7 @@ final class RenderHttpErrorResponse
 
     private static function shouldUseDefaultResponse(Request $request): bool
     {
-        return $request->is('api/*', 'mcp', 'mcp/*')
+        return $request->is('api', 'api/*', 'mcp', 'mcp/*')
             || $request->is('.well-known/*')
             || $request->is('oauth/userinfo', 'oauth/token', 'oauth/device/code', 'oauth/introspect', 'oauth/revoke', 'oauth/par', 'oauth/register')
             || $request->expectsJson();
