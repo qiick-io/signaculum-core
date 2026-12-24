@@ -41,15 +41,57 @@ final readonly class ApiKeyEffectiveAccessService
         $canManageOrganisation = $issuer !== null && $organisationId !== null && $this->instanceAdmins->isActiveInstanceAdmin($issuer);
         $actor = $hasInstallationAccess || $canManageOrganisation ? $issuer : null;
 
+        if ($actor !== null) {
+            $this->permissions->forget($actor);
+        }
+
         return $this->describe($actor, $selectedScopes, $hasInstallationAccess, $canManageOrganisation);
     }
 
     /** @return array{can: string, cannot: string} */
     public function forKey(ApiKey $key): array
     {
-        $actor = $key->isActive() && $this->perimeter->allowsAdminCredential($key)
-            ? $this->authorizer->liveActorFor($key)
-            : null;
+        return $this->forKeys([$key])[$key->public_id];
+    }
+
+    /**
+     * Keys on one page usually share their issuer, so each acting account is checked once. Every
+     * key still has its own ceiling, which is read for each of them.
+     *
+     * @param  iterable<ApiKey>  $keys
+     * @return array<string, array{can: string, cannot: string}> by public ID
+     */
+    public function forKeys(iterable $keys): array
+    {
+        $actors = [];
+        $access = [];
+
+        foreach ($keys as $key) {
+            $actor = null;
+
+            if ($key->isActive() && $this->perimeter->allowsAdminCredential($key)) {
+                $actorKey = implode(':', [$key->organisation_id, $key->owner_principal_id, $key->owner_id, $key->created_by]);
+
+                if (! array_key_exists($actorKey, $actors)) {
+                    $actors[$actorKey] = $this->authorizer->liveActorFor($key);
+
+                    if ($actors[$actorKey] !== null) {
+                        $this->permissions->forget($actors[$actorKey]);
+                    }
+                }
+
+                $actor = $actors[$actorKey];
+            }
+
+            $access[$key->public_id] = $this->accessOf($key, $actor);
+        }
+
+        return $access;
+    }
+
+    /** @return array{can: string, cannot: string} */
+    private function accessOf(ApiKey $key, ?User $actor): array
+    {
         $organisationId = $key->organisation_id;
         $hasInstallationAccess = $actor !== null && $organisationId === null;
         $canManageOrganisation = false;
@@ -114,10 +156,10 @@ final readonly class ApiKeyEffectiveAccessService
         ];
     }
 
-    /** Organisation operations may depend on the verified perimeter alone. */
+    /** Organisation operations may depend on the verified perimeter alone. Callers forget the actor's cached grants first. */
     private function allowsPermission(User $actor, ?PermissionEnum $permission): bool
     {
         return $permission === null
-            || $this->permissions->isWithinOwnerCeiling($actor, $permission->value, shouldBypassCache: true);
+            || $this->permissions->isWithinOwnerCeiling($actor, $permission->value);
     }
 }
