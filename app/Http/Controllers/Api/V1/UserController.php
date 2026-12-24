@@ -90,7 +90,8 @@ final class UserController extends Controller
             $user->forceFill(['timezone' => $validated['timezone']])->save();
         }
 
-        return (new UserResource($user))
+        // The database fills the defaults, such as the time zone.
+        return (new UserResource($user->refresh()))
             ->response()
             ->setStatusCode(201);
     }

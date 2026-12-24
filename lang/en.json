@@ -5,6 +5,7 @@
     "api_errors.forbidden": "Forbidden.",
     "api_errors.method_not_allowed": "Method not allowed.",
     "api_errors.not_found": "Not found.",
+    "The page expired. Try again.": "The page expired. Try again.",
     "api_errors.server_error": "Server error.",
     "api_errors.too_many_requests": "Too many requests.",
     "api_errors.unauthenticated": "Unauthenticated.",

@@ -5,6 +5,7 @@
     "api_errors.forbidden": "Zugriff verweigert.",
     "api_errors.method_not_allowed": "Methode nicht erlaubt.",
     "api_errors.not_found": "Nicht gefunden.",
+    "The page expired. Try again.": "Die Seite ist abgelaufen. Versuchen Sie es erneut.",
     "api_errors.server_error": "Serverfehler.",
     "api_errors.too_many_requests": "Zu viele Anfragen.",
     "api_errors.unauthenticated": "Nicht authentifiziert.",
