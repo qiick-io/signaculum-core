@@ -9,6 +9,7 @@ use App\Http\Requests\Concerns\ValidatesListPerPageTrait;
 use App\Http\Requests\Concerns\ValidatesSearchQueryTrait;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Qiick\Audit\Models\Activity;
 
 /**
@@ -33,13 +34,23 @@ final class ActivityLogRequest extends FormRequest
     }
 
     /**
-     * Query params are soft-validated in {@see activityFilters()}; empty rules keep FormRequest happy.
+     * The page soft-validates its query in {@see activityFilters()}. An export is a record, so a
+     * filter it cannot apply is refused instead of giving an empty or an unfiltered file.
      *
      * @return array<string, array<mixed>|string>
      */
     public function rules(): array
     {
-        return [];
+        if (! $this->routeIs('admin.activity-logs.export')) {
+            return [];
+        }
+
+        return [
+            'event' => ['nullable', Rule::enum(ActivityEventEnum::class)],
+            'log_name' => ['nullable', Rule::in(self::LOG_NAMES)],
+            'date_from' => ['nullable', 'date_format:Y-m-d'],
+            'date_to' => ['nullable', 'date_format:Y-m-d'],
+        ];
     }
 
     /**

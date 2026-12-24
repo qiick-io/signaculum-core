@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Traits;
 
+use Illuminate\Support\Str;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
@@ -32,6 +33,7 @@ trait LogsApplicationActivityTrait
             ->logAll()
             ->logOnlyDirty()
             ->dontLogEmptyChanges()
-            ->useLogName('default');
+            ->useLogName('default')
+            ->setDescriptionForEvent(static fn (string $eventName): string => Str::ucfirst(Str::snake(class_basename(static::class), ' '))." {$eventName}");
     }
 }

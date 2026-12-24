@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Access\OrganisationPerimeterService;
 use App\Services\ActivityLogService;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -156,6 +157,7 @@ final class ActivityLogController extends Controller
                 'causer_email',
                 'subject_type',
                 'subject_id',
+                'changes',
                 'properties',
             ]);
 
@@ -175,6 +177,7 @@ final class ActivityLogController extends Controller
                     $this->csvSafeCell($row['causer_email']),
                     $this->csvSafeCell($row['subject_type']),
                     $this->csvSafeCell($row['subject_id']),
+                    $this->csvSafeCell($row['changes']),
                     $this->csvSafeCell($row['properties']),
                 ]);
             }
@@ -193,10 +196,11 @@ final class ActivityLogController extends Controller
      *     log_name: string|null,
      *     event: string|null,
      *     description: string|null,
-     *     causer_id: int|string|null,
+     *     causer_id: string|null,
      *     causer_email: string|null,
      *     subject_type: string|null,
-     *     subject_id: int|string|null,
+     *     subject_id: string|null,
+     *     changes: string,
      *     properties: string
      * }
      */
@@ -214,12 +218,30 @@ final class ActivityLogController extends Controller
             'log_name' => $activity->log_name,
             'event' => $activity->event,
             'description' => $activity->description,
-            'causer_id' => $causer?->getKey(),
+            'causer_id' => $this->publicId($causer),
             'causer_email' => $email,
             'subject_type' => $subject !== null ? $activity->subject_type : null,
-            'subject_id' => $subject?->getKey(),
-            'properties' => json_encode($activity->properties?->toArray() ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}',
+            'subject_id' => $this->publicId($subject),
+            'changes' => $this->jsonCell($activity->attribute_changes?->toArray() ?? []),
+            'properties' => $this->jsonCell($activity->properties?->toArray() ?? []),
         ];
+    }
+
+    /** The UUID that names the record outside the database: internal numbers stay out of the file. */
+    private function publicId(?Model $record): ?string
+    {
+        return match (true) {
+            $record === null => null,
+            $record instanceof User => $record->subject,
+            is_string($record->getKey()) => $record->getKey(),
+            default => (string) $record->getAttribute('public_id'),
+        };
+    }
+
+    /** @param  array<array-key, mixed>  $values */
+    private function jsonCell(array $values): string
+    {
+        return json_encode($values, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}';
     }
 
     /**
