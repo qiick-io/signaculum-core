@@ -14,9 +14,10 @@ return [
     */
 
     'reset' => 'Your password has been reset.',
-    'sent' => 'We have emailed your password reset link.',
+    'sent' => 'If an account exists for that email, we have sent a password reset link.',
     'throttled' => 'Please wait before retrying.',
     'token' => 'This password reset token is invalid.',
-    'user' => "We can't find a user with that email address.",
+    // The same text as `token`, so the reset form does not reveal who has an account.
+    'user' => 'This password reset token is invalid.',
 
 ];

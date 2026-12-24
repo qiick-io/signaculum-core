@@ -27,7 +27,7 @@ final class UserActivationController extends Controller
             $reactivateUserAction->execute($user);
             InertiaFlashToast::flash('success', __('User reactivated.'));
         } else {
-            $deactivateUserAction->execute($user);
+            $deactivateUserAction->execute($user, $request->user());
             InertiaFlashToast::flash('success', __('User deactivated.'));
         }
 

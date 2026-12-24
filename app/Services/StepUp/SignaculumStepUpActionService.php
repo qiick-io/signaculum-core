@@ -48,6 +48,7 @@ final class SignaculumStepUpActionService
         'profile.update',
         'profile.destroy',
         'organisations.destroy',
+        'organisations.update',
         'organisations.members.store',
         'organisations.members.update',
         'organisations.members.destroy',
@@ -76,6 +77,7 @@ final class SignaculumStepUpActionService
             'admin.users.update' => $request->filled('password')
                 || (is_string($email) && $target instanceof User && $email !== $target->email),
             'admin.groups.store', 'admin.groups.update', 'admin.groups.restore', 'admin.groups.bulk' => $this->isSuperAdminGroupWrite($request),
+            'organisations.update' => $this->isMfaRequirementRemoval($request),
             'organisations.members.store', 'organisations.members.update', 'organisations.members.destroy',
             'organisations.invitations.store', 'organisations.invitations.update' => $this->isOwnershipWrite($request),
             default => true,
@@ -99,6 +101,7 @@ final class SignaculumStepUpActionService
                 && ($group = $this->group($request)) !== null && $gate->allows('restore', $group),
             'admin.api-keys.store' => $gate->allows('create', ApiKey::class),
             'admin.api-keys.secret.update' => $gate->allows('update', $request->route('apiKey')),
+            'organisations.update' => $organisation instanceof Organisation && $gate->allows('update', $organisation),
             'organisations.destroy', 'organisations.members.store', 'organisations.members.update',
             'organisations.members.destroy', 'organisations.invitations.store', 'organisations.invitations.update' => $organisation instanceof Organisation && $gate->allows('delete', $organisation),
             'passkey.destroy' => $request->route('passkey') instanceof Passkey
@@ -164,6 +167,14 @@ final class SignaculumStepUpActionService
         }
 
         return $group instanceof UserGroup ? $group : null;
+    }
+
+    /** Turning the requirement off weakens every member's sign-in; turning it on does not. */
+    private function isMfaRequirementRemoval(Request $request): bool
+    {
+        $organisation = $request->route('organisation');
+
+        return $organisation instanceof Organisation && $organisation->is_mfa_required && ! $request->boolean('is_mfa_required');
     }
 
     private function isOwnershipWrite(Request $request): bool

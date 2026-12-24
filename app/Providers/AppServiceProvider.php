@@ -41,6 +41,7 @@ use App\Services\Access\AccessTwoFactorResponderService;
 use App\Services\Access\OrganisationPerimeterService;
 use App\Services\Access\ResourceAccessGovernanceService;
 use App\Services\AccessTokenKeyService;
+use App\Services\ActivityActorService;
 use App\Services\ActivityAnonymiserService;
 use App\Services\ActivityOrganisationResolverService;
 use App\Services\ActivityRetentionService;
@@ -133,6 +134,7 @@ use Qiick\ApiKeys\Contracts\ScopeVocabularyContract;
 use Qiick\ApiKeys\FailedAttemptLimiterService;
 use Qiick\ApiKeys\IpAllowlistService;
 use Qiick\ApiKeys\TokenCodecService;
+use Qiick\Audit\Contracts\AuditActorResolverContract;
 use Qiick\Audit\Contracts\AuditAnonymiserContract;
 use Qiick\Audit\Models\Activity as ActivityModel;
 use Qiick\HttpBasics\Http\ThrottleRequestsWithRateLimitHeadersMiddleware;
@@ -171,6 +173,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->tag(InstanceSettingsSchemaService::class, [SettingsSchemaContract::class]);
         $this->app->bind(SettingsActorResolverContract::class, SettingsActorService::class);
         $this->app->bind(SsoSettingsContract::class, UpstreamOidcSettingsService::class);
+        $this->app->bind(AuditActorResolverContract::class, ActivityActorService::class);
         $this->app->bind(AuditAnonymiserContract::class, ActivityAnonymiserService::class);
         // One instance per process, so a tracked change nested in another is reported once.
         $this->app->singleton(InstanceAdminDemotionService::class);

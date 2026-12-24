@@ -187,6 +187,7 @@ it('keeps every discrete security field when saving authentication settings', fu
         'two_factor_required' => '1',
         'email_code_login_enabled' => '1',
     ];
+    withConfirmedAuthenticator($this->admin);
 
     $this->actingAs($this->admin)
         ->withSession(['auth.password_confirmed_at' => time()])
