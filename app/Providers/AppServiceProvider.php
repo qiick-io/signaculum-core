@@ -76,6 +76,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -252,6 +253,8 @@ class AppServiceProvider extends ServiceProvider
         // Fail closed if the configured API key lifetime is outside the fleet range.
         app(ApiKeyLifetimeService::class)->maximumLifetimeDays();
 
+        // Inertia keeps shared props on a singleton: a long-lived worker would show one visitor's props to the next.
+        Event::listen(RequestHandled::class, static fn () => Inertia::flushShared());
         Event::listen('eloquent.deleting: *', (new UserDeletionGuard)(...));
         Event::listen(CommandStarting::class, static function (CommandStarting $event): void {
             if ($event->command === 'oidc:configure' && $event->input->hasParameterOption('--write-env')) {
