@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import OrganisationInvitationController from '@/actions/App/Http/Controllers/OrganisationInvitationController';
 import { DataTable, DataTableRowActions } from '@/components/admin/data-table';
+import { TruncatedText } from '@/components/admin/truncated-text';
 import Heading from '@/components/heading';
 import { PageLayout } from '@/components/layout/page-layout';
 import { OrganisationListSearch } from '@/components/organisations/organisation-list-search';
@@ -92,7 +93,7 @@ export default function OrganisationInvitations({
         {
             id: 'email',
             header: t('common.email'),
-            cell: ({ row }) => row.original.email,
+            cell: ({ row }) => <TruncatedText text={row.original.email} />,
         },
         {
             id: 'roles',

@@ -7,6 +7,7 @@ import OrganisationController from '@/actions/App/Http/Controllers/OrganisationC
 import { DataTable } from '@/components/admin/data-table';
 import { HeaderIconButton } from '@/components/admin/header-icon-button';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
+import { TruncatedText } from '@/components/admin/truncated-text';
 import Heading from '@/components/heading';
 import { PageLayout } from '@/components/layout/page-layout';
 import { OrganisationListSearch } from '@/components/organisations/organisation-list-search';
@@ -71,9 +72,9 @@ export default function OrganisationsIndex({
                 <Link
                     href={organisationsShow(organisation.id)}
                     data-row-primary-action
-                    className="inline-flex min-h-6 items-center rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                    className="flex min-h-6 items-center rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
                 >
-                    {organisation.name}
+                    <TruncatedText text={organisation.name} />
                 </Link>
             ),
         },
