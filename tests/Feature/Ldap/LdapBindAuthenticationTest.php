@@ -144,7 +144,7 @@ test('an LDAP user cannot sign in with a local password', function () {
     $this->assertGuest();
 });
 
-test('password reset is refused for an LDAP user', function () {
+test('password reset sends nothing to an LDAP user and answers like any other request', function () {
     Notification::fake();
 
     $user = ldapLinkedUser();
@@ -153,7 +153,7 @@ test('password reset is refused for an LDAP user', function () {
         'email' => $user->email,
     ]);
 
-    $response->assertSessionHasErrors('email');
+    $response->assertSessionHasNoErrors()->assertSessionHas('status', __('passwords.sent'));
     Notification::assertNotSentTo($user, ResetPassword::class);
 });
 
@@ -268,7 +268,7 @@ test('a directory-disabled account matching the filter is deactivated and cannot
 
     $this->post(route('password.email'), [
         'email' => $user->email,
-    ])->assertSessionHasErrors('email');
+    ])->assertSessionHasNoErrors();
 
     Notification::assertNotSentTo($user, ResetPassword::class);
 });

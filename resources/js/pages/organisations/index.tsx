@@ -9,6 +9,7 @@ import { HeaderIconButton } from '@/components/admin/header-icon-button';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import Heading from '@/components/heading';
 import { PageLayout } from '@/components/layout/page-layout';
+import { OrganisationListSearch } from '@/components/organisations/organisation-list-search';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -31,7 +32,7 @@ import {
     settings as organisationSettings,
     show as organisationsShow,
 } from '@/routes/organisations';
-import type { BreadcrumbItem } from '@/types';
+import type { BreadcrumbItem, Paginated } from '@/types';
 
 type OrganisationRow = {
     id: string;
@@ -45,9 +46,11 @@ type OrganisationRow = {
 export default function OrganisationsIndex({
     organisations,
     editableOrganisationIds,
+    search,
 }: {
-    organisations: OrganisationRow[];
+    organisations: Paginated<OrganisationRow>;
     editableOrganisationIds: string[];
+    search: string;
 }) {
     const { t } = useTranslation();
     const [slug, setSlug] = useState('');
@@ -224,18 +227,35 @@ export default function OrganisationsIndex({
                         )}
                     </Form>
 
-                    {organisations.length === 0 ? (
+                    {organisations.total === 0 && search === '' ? (
                         <PageEmptyState
                             icon={Building2}
                             title={t('organisations.emptyTitle')}
                             description={t('organisations.emptyDescription')}
                         />
                     ) : (
-                        <DataTable
-                            data={organisations}
-                            columns={columns}
-                            getRowId={(organisation) => organisation.id}
-                        />
+                        <div className="space-y-4">
+                            <OrganisationListSearch
+                                search={search}
+                                placeholder={t('organisations.search')}
+                                only={[
+                                    'organisations',
+                                    'editableOrganisationIds',
+                                    'search',
+                                ]}
+                            />
+                            <DataTable
+                                data={organisations.data}
+                                pagination={organisations}
+                                columns={columns}
+                                getRowId={(organisation) => organisation.id}
+                                emptyState={
+                                    <span className="text-muted-foreground">
+                                        {t('filterBar.noResultsTitle')}
+                                    </span>
+                                }
+                            />
+                        </div>
                     )}
                 </div>
             </PageLayout>
