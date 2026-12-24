@@ -62,6 +62,7 @@ it('adds one stable code to every mapped framework error on the product api', fu
     'authorization' => ['GET', '/api/__test/api-error/forbidden', 403, 'forbidden'],
     'access denied' => ['GET', '/api/__test/api-error/access-denied', 403, 'forbidden'],
     'http not found' => ['GET', '/api/__test/api-error/not-found', 404, 'not_found'],
+    'bare api address' => ['GET', '/api', 404, 'not_found'],
     'model not found' => ['GET', '/api/__test/api-error/model-not-found', 404, 'not_found'],
     'method not allowed' => ['POST', '/api/__test/api-error/method', 405, 'method_not_allowed'],
     'other 4xx by status' => ['GET', '/api/__test/api-error/bad-request', 400, 'bad_request'],

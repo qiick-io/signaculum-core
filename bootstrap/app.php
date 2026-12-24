@@ -144,7 +144,7 @@ $application = Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->dontFlash(['setup_token', 'typed_name', 'assertion', 'code', 'recovery_code']);
 
-        $isMachineDoor = static fn (Request $request): bool => $request->is('api/*', 'mcp', 'mcp/*');
+        $isMachineDoor = static fn (Request $request): bool => $request->is('api', 'api/*', 'mcp', 'mcp/*');
         $isJsonDoor = static fn (Request $request): bool => $isMachineDoor($request)
             || $request->is('oauth/userinfo', 'oauth/token', 'oauth/device/code', 'oauth/introspect', 'oauth/revoke', 'oauth/par', '.well-known/*');
 

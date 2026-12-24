@@ -32,7 +32,7 @@
         "qiick/laravel-access": "^1.0.0-rc.8",
         "qiick/laravel-api-keys": "^1.0.0-rc.8",
         "qiick/laravel-audit": "^1.0.0-rc.10",
-        "qiick/laravel-http-basics": "^1.0.0-rc.4",
+        "qiick/laravel-http-basics": "^1.0.0-rc.5",
         "qiick/laravel-mcp-oauth": "^1.0.0-rc.9",
         "qiick/laravel-oidc": "^1.0.0-rc.6",
         "qiick/laravel-outbound": "^1.0.0-rc.4",
