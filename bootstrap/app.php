@@ -16,14 +16,18 @@ use App\Http\Middleware\RestrictImpersonationMiddleware;
 use App\Http\Middleware\SetLocaleMiddleware;
 use App\Http\Middleware\SetSecurityHeadersMiddleware;
 use App\Http\Middleware\SetStrictTransportSecurityMiddleware;
+use App\Http\Middleware\StripBidirectionalControlsMiddleware;
 use App\Http\Middleware\ThrottleApiAddressMiddleware;
 use App\Http\Middleware\VerifyCsrfTokenMiddleware;
 use App\Http\Responses\RenderHttpErrorResponse;
 use App\Services\InstallEnvironmentGuardService;
 use App\Services\Upgrade\LegacyMcpOAuthEnvironmentService;
+use App\Support\DuplicateValueError;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
+use Illuminate\Contracts\Auth\PasswordBroker;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Bootstrap\RegisterProviders;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -35,6 +39,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Support\Env;
 use Illuminate\Support\Facades\Route;
+use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Qiick\Access\Http\Middleware\EnsureTwoFactorIsEnabledMiddleware;
 use Qiick\Access\Http\Middleware\EnsureUserHasPermissionMiddleware;
 use Symfony\Component\Console\Input\ArgvInput;
@@ -66,6 +71,8 @@ $application = Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->prepend(SetStrictTransportSecurityMiddleware::class);
+
+        $middleware->append(StripBidirectionalControlsMiddleware::class);
 
         $middleware->alias([
             'permission' => EnsureUserHasPermissionMiddleware::class,
@@ -123,6 +130,15 @@ $application = Application::configure(basePath: dirname(__DIR__))
         $middleware->api(append: [SetLocaleMiddleware::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->map(fn (UniqueConstraintViolationException $violation): Throwable => DuplicateValueError::fromViolation($violation, request()));
+
+        // The reset form answers a repeated request like the first one, so it does not reveal the account.
+        $exceptions->dontReportWhen(fn (Throwable $exception): bool => $exception instanceof UniqueConstraintViolationException
+            && DuplicateValueError::isConcurrentPasswordReset($exception));
+        $exceptions->render(fn (UniqueConstraintViolationException $violation, Request $request): ?Response => DuplicateValueError::isConcurrentPasswordReset($violation)
+            ? app(SuccessfulPasswordResetLinkRequestResponse::class, ['status' => PasswordBroker::RESET_LINK_SENT])->toResponse($request)
+            : null);
+
         // The framework's message names the model class.
         $exceptions->map(fn (ModelNotFoundException $exception): NotFoundHttpException => new NotFoundHttpException(__('api_errors.not_found'), $exception));
 
