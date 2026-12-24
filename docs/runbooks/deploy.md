@@ -5,6 +5,9 @@ Commands in order, and what success looks like after each one (fleet convention 
 ## Deploy or upgrade
 
 1. Back up first: database dump, `storage/oauth-*.key`, the `signing_keys` table and a sealed copy of `.env` ([Key rotation and backup](../key-rotation-and-backup.md)).
+
+    The daily activity log purge (03:00 UTC) permanently removes the IP address, user agent and sign-in identifier from kept entries older than both the maximum age and 730 days. To keep them, set `'retention' => ['context_keys' => []]` in `config/audit.php` in the same deployment that brings `qiick/laravel-audit` 1.0.0-rc.8, before the first purge that reaches such entries. With automatic deploys, commit it before that release is merged into the deployed branch. [Activity log](../activity-log.md#personal-details-of-old-entries)
+
 2. Put the new release in place (`git checkout vX.Y.Z` or the new image) and install its dependencies:
 
     ```bash
@@ -62,13 +65,13 @@ Start with a 128 MiB InnoDB buffer pool, a 64 MiB TempTable RAM limit and 40 con
 
 Use the default non-persistent database connections. Laravel reconnects on the first query or transaction start when it detects a stale connection after the database wakes. An interrupted open transaction can fail and roll back. Check `GET /health/ready` if the database remains unreachable.
 
-A `queue:work` daemon whose cache or queue is on MySQL keeps polling through a short disconnect. If maintenance status is unreadable it waits before reserving work, keeps the last readable restart signal, and backs off. After eight failed iterations it exits with an error so the supervisor can replace the process. Schema errors still surface. Delivery is at-least-once: a job reserved when MySQL drops is not acknowledged until it finishes, so `retry_after` can make another worker run it again. A SIGTERM that arrives while `getNextJob` is reading the queue-pause cache can still reserve one job; that matches stock Laravel, which checks `shouldQuit` after the job. Keep the worker `--timeout` below `DB_QUEUE_RETRY_AFTER` (defaults: timeout 60 seconds, retry_after 90). On Laravel Cloud, configure a Custom worker with `php artisan queue:work database --sleep=1 --tries=3 --timeout=60`. For a disposable beta database reset, stop the queue workers and the scheduler first, then start them again after upgrade and `signaculum:check`.
+A `queue:work` daemon whose cache or queue is on MySQL keeps polling through a short disconnect. If maintenance status is unreadable it waits before reserving work, keeps the last readable restart signal, and backs off. After eight failed iterations it exits with an error so the supervisor can replace the process. Schema errors still surface. Delivery is at-least-once: a job reserved when MySQL drops is not acknowledged until it finishes, so `retry_after` can make another worker run it again. A SIGTERM that arrives while `getNextJob` is reading the queue-pause cache can still reserve one job; that matches stock Laravel, which checks `shouldQuit` after the job. A job class `$timeout` wins over the worker `--timeout`: the LDAP sync may run for 120 seconds. Keep `DB_QUEUE_RETRY_AFTER`, `REDIS_QUEUE_RETRY_AFTER` and `BEANSTALKD_QUEUE_RETRY_AFTER` (180 by default), and the visibility timeout of an SQS queue, above both. On Laravel Cloud, configure a Custom worker with `php artisan queue:work database --sleep=1 --tries=3 --timeout=60`. For a disposable beta database reset, stop the queue workers and the scheduler first, then start them again after upgrade and `signaculum:check`.
 
 Run the scheduler so `passport:purge` runs daily. It commits batches separately, retains token-family replay evidence while it is needed and can be rerun after an interruption. If a backlog develops, run the command during a quiet period and let it finish before starting a second run.
 
 ## Rollback
 
-- **Code only** (the new release broke something and its migrations were expand-only, F21): put the previous release back, run `composer install --no-dev`, `php artisan optimize:clear` and `php artisan queue:restart`. The schema stays and the previous release works with it.
+- **Code only** (the new release broke something and its migrations were expand-only, F21): put the previous release back, run `composer install --no-dev`, `php artisan optimize:clear` and `php artisan queue:restart`. The schema stays and the previous release works with it. Personal details that an activity log purge has already removed stay gone: they need the backup from step 1. If you set `context_keys` in `config/audit.php`, remove it before you go back to a build with `qiick/laravel-audit` 1.0.0-rc.7 or older.
 - **Code and data** (a migration damaged data or contracted a column): put the app in maintenance mode (`php artisan down`), restore the backup from step 1, put the previous release back and run `php artisan up`. A beta database cutover cannot be rolled back this way; see [Upgrade](../upgrade.md#beta-database-cutover-100-beta2).
 
 Write down what happened in the incident log.

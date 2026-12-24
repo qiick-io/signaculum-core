@@ -28,15 +28,15 @@ use Illuminate\Support\Facades\Route;
  * middleware runs before route-model binding (bootstrap/app.php), so a user without it gets 403
  * whether the record exists or not, instead of a 404 that reveals which ids exist.
  */
-Route::middleware(['auth', 'verified'])->prefix('admin')->name('admin.')->group(function (): void {
+Route::middleware(['auth', 'verified'])->prefix('admin')->name('admin.')->whereUuid(['apiKey', 'application'])->group(function (): void {
     Route::get('users', [UserController::class, 'index'])->name('users.index');
     Route::post('users', [UserController::class, 'store'])->name('users.store');
-    Route::put('users/{user}', [UserController::class, 'update'])->name('users.update')->middleware('permission:'.PermissionEnum::CanEditUsers->value);
-    Route::put('users/{user}/activation', [UserActivationController::class, 'update'])->name('users.activation.update')->middleware('permission:'.PermissionEnum::CanEditUsers->value);
-    Route::delete('users/{user}/lockout', [UserLockoutController::class, 'destroy'])->name('users.lockout.destroy')->middleware('permission:'.PermissionEnum::CanEditUsers->value);
-    Route::delete('users/{user}/two-factor', [UserTwoFactorController::class, 'destroy'])->name('users.two-factor.destroy')->middleware('permission:'.PermissionEnum::CanEditUsers->value);
-    Route::put('users/{user}/instance-admin', [InstanceAdminController::class, 'update'])->name('users.instance-admin.update')->middleware('permission:'.PermissionEnum::CanEditUsers->value);
-    Route::post('users/{user}/impersonation', [UserImpersonationController::class, 'store'])->name('users.impersonation.store')->middleware('permission:'.PermissionEnum::CanImpersonateUsers->value);
+    Route::put('users/{user}', [UserController::class, 'update'])->whereNumber('user')->name('users.update')->middleware('permission:'.PermissionEnum::CanEditUsers->value);
+    Route::put('users/{user}/activation', [UserActivationController::class, 'update'])->whereNumber('user')->name('users.activation.update')->middleware('permission:'.PermissionEnum::CanEditUsers->value);
+    Route::delete('users/{user}/lockout', [UserLockoutController::class, 'destroy'])->whereNumber('user')->name('users.lockout.destroy')->middleware('permission:'.PermissionEnum::CanEditUsers->value);
+    Route::delete('users/{user}/two-factor', [UserTwoFactorController::class, 'destroy'])->whereNumber('user')->name('users.two-factor.destroy')->middleware('permission:'.PermissionEnum::CanEditUsers->value);
+    Route::put('users/{user}/instance-admin', [InstanceAdminController::class, 'update'])->whereNumber('user')->name('users.instance-admin.update')->middleware('permission:'.PermissionEnum::CanEditUsers->value);
+    Route::post('users/{user}/impersonation', [UserImpersonationController::class, 'store'])->whereNumber('user')->name('users.impersonation.store')->middleware('permission:'.PermissionEnum::CanImpersonateUsers->value);
 
     Route::get('applications', [ApplicationController::class, 'index'])->name('applications.index');
     Route::post('applications', [ApplicationController::class, 'store'])->name('applications.store');

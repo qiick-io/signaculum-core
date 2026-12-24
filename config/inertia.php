@@ -54,6 +54,23 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | History
+    |--------------------------------------------------------------------------
+    |
+    | Inertia keeps the data of every visited page in the browser history. It is
+    | encrypted with a key that a signed-out page clears, so Back after a logout
+    | cannot show it (HandleInertiaRequests).
+    |
+    */
+
+    'history' => [
+
+        'encrypt' => true,
+
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Testing
     |--------------------------------------------------------------------------
     |

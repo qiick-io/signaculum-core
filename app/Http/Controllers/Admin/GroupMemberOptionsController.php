@@ -28,13 +28,9 @@ final class GroupMemberOptionsController extends Controller
         $actor = $request->user();
         abort_unless($actor instanceof User, 403);
 
-        $term = '%'.strtr($search, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
         $users = $perimeter->visibleUsers($actor, 'manage')
             ->where('is_active', true)
-            ->when($search !== '', fn ($users) => $users->where(fn ($query) => $query
-                ->whereRaw("lower(first_name) LIKE lower(?) ESCAPE '!'", [$term])
-                ->orWhereRaw("lower(last_name) LIKE lower(?) ESCAPE '!'", [$term])
-                ->orWhereRaw("lower(email) LIKE lower(?) ESCAPE '!'", [$term])))
+            ->matchingSearch($search)
             ->orderBy('first_name')->orderBy('last_name')->orderBy('id')
             ->paginate(self::RESULT_LIMIT, ['id', 'first_name', 'last_name', 'email'])
             ->through(static fn (User $user): array => [

@@ -7,7 +7,9 @@ use App\Enums\RoleEnum;
 use App\Models\User;
 use App\Models\UserGroup;
 use App\Services\Authorization\SuperAdminGuardService;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Role;
 
@@ -166,6 +168,7 @@ test('an instance admin updates a user and keeps the password when empty', funct
         'email' => 'old@example.com',
     ]);
     $password = $user->password;
+    Notification::fake();
 
     $this->actingAs($admin)
         ->put(route('admin.users.update', $user), userFormPayload([
@@ -178,7 +181,9 @@ test('an instance admin updates a user and keeps the password when empty', funct
 
     expect($user->name)->toBe('Grace Hopper')
         ->and($user->email)->toBe('new@example.com')
+        ->and($user->hasVerifiedEmail())->toBeFalse()
         ->and($user->password)->toBe($password);
+    Notification::assertSentToTimes($user, VerifyEmail::class, 1);
 });
 
 test('a guest is redirected to login from the users list', function () {
