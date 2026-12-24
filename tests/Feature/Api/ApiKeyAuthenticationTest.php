@@ -244,6 +244,7 @@ it('refuses every address when the stored allowlist does not parse, and reports 
     'a map' => ['{"office": "127.0.0.1"}', 'is not a JSON list'],
     // An entry that is not an address is denied by the package's matcher, which reports nothing either.
     'a non-string entry' => ['[127]', null],
+    'the whole IPv4-mapped block' => ['["::ffff:0:0/96"]', null],
     // Only SQL NULL means "no allowlist": a JSON null or an object, empty included, denies.
     'a JSON null' => ['null', 'is JSON null; only SQL NULL means no restriction'],
     'an empty object' => ['{}', 'is not a JSON list'],
