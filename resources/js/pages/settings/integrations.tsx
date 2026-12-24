@@ -138,6 +138,10 @@ export default function InstanceWebhooksPage({
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={t('settingsNavigation.items.integrations')} />
+
+            <h1 className="sr-only">
+                {t('settingsNavigation.items.integrations')}
+            </h1>
             <SettingsLayout wide>
                 <div className="space-y-6">
                     <div className="flex items-start justify-between gap-4">

@@ -490,7 +490,7 @@ export default function AdminGroupsIndex({
                             <HeaderIconButton
                                 type="button"
                                 variant="outline"
-                                size="icon-sm"
+                                size="icon"
                                 label={t('admin.groups.actions.edit')}
                                 onClick={() => openEdit(row.original)}
                             >

@@ -44,5 +44,7 @@
     "view application details": "Anwendungsdetails ansehen",
     "create applications": "Anwendungen erstellen",
     "rotate application secrets": "Anwendungsgeheimnisse rotieren",
-    "manage API keys, change installation settings or impersonate users": "API-Schlüssel verwalten, Installationseinstellungen ändern oder sich als Benutzer ausgeben"
+    "manage API keys, change installation settings or impersonate users": "API-Schlüssel verwalten, Installationseinstellungen ändern oder sich als Benutzer ausgeben",
+    "You cannot deactivate your own account.": "Sie können Ihr eigenes Konto nicht deaktivieren.",
+    "Set up two-factor authentication for your own account first.": "Richten Sie zuerst die Zwei-Faktor-Authentifizierung für Ihr eigenes Konto ein."
 }

@@ -81,6 +81,10 @@ export default function PerformanceSettingsPage({
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={t('settingsNavigation.items.performance')} />
 
+            <h1 className="sr-only">
+                {t('settingsNavigation.items.performance')}
+            </h1>
+
             <SettingsLayout>
                 <Heading
                     variant="small"

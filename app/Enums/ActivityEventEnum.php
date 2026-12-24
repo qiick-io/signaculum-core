@@ -57,7 +57,6 @@ enum ActivityEventEnum: string
     case ErasureCompleted = 'erasure_completed';
     case ActivityExported = 'activity_exported';
     case ActivityPurged = 'activity_purged';
-    case LegacyAuditChainCheckpoint = 'legacy_chain_checkpoint';
 
     /**
      * The events whose entries hold the invited email.

@@ -1,0 +1,35 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Models\User;
+
+require_once __DIR__.'/BrowserSeedHelpers.php';
+
+it('shows the login page instead of the previous page on Back after a logout', function (): void {
+    syncPermissions();
+    $user = User::factory()->create(['first_name' => 'Previous', 'last_name' => 'Person', 'password' => 'a password long enough']);
+
+    $page = visit('/login')
+        ->fill('email', $user->email)
+        ->fill('password', 'a password long enough')
+        ->press('[data-test="login-button"]')
+        ->assertPathIs('/dashboard');
+
+    // One full page load and one Inertia visit, so both the page cache and the history state are covered.
+    $page->navigate('/settings/profile')
+        ->assertValue('first_name', 'Previous');
+    $page->script("() => document.querySelector('a[href$=\"/dashboard\"]').click()");
+    $page->assertPathIs('/dashboard')
+        ->click('[data-test="sidebar-menu-button"]')
+        ->click('[data-test="logout-button"]')
+        ->assertPresent('#email');
+
+    foreach (range(1, 2) as $step) {
+        // The login page stays on screen while Inertia asks the server for the page it cannot decrypt.
+        $page->back()->assertDontSee('Previous')->wait(1)
+            ->assertTitleContains('Log in')
+            ->assertPresent('#email')
+            ->assertDontSee('Previous');
+    }
+});
