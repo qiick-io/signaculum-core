@@ -82,6 +82,10 @@ export default function PermissionsSettingsPage({
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={t('settingsNavigation.items.permissions')} />
 
+            <h1 className="sr-only">
+                {t('settingsNavigation.items.permissions')}
+            </h1>
+
             <SettingsLayout wide>
                 <Heading
                     variant="small"

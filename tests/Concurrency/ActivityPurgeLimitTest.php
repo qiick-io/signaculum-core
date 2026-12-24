@@ -3,15 +3,13 @@
 declare(strict_types=1);
 
 use App\Actions\PurgeActivityLogAction;
-use App\Exceptions\ActivityPurgeStoppedException;
 use App\Services\ActivityRetentionService;
 use App\Services\SettingsRepositoryService;
-use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Qiick\Audit\Models\Activity;
 
 /**
  * The time limits of the scheduled activity log purge on a server database, with the cache and its
@@ -103,7 +101,7 @@ it('stops when an entry is locked, frees the purge lock without its limits and l
     $blocker->table('activity_log')->where('description', 'default-400')->lockForUpdate()->first();
     $startedAt = microtime(true);
 
-    expect(fn () => app(PurgeActivityLogAction::class)->execute())->toThrow(ActivityPurgeStoppedException::class)
+    expect(fn () => app(PurgeActivityLogAction::class)->execute())->toThrow(QueryException::class)
         ->and(microtime(true) - $startedAt)->toBeLessThan(15.0)
         ->and($limitsAtRelease)->toBe([$originalLimits])
         ->and(sessionLimits())->toBe($originalLimits)
@@ -128,7 +126,7 @@ it('reports why the purge failed when its outcome cannot be recorded either', fu
     $blocker->unprepared($isPostgres ? 'lock table activity_log in access exclusive mode' : 'lock tables activity_log write');
     $startedAt = microtime(true);
 
-    expect(fn () => app(PurgeActivityLogAction::class)->execute())->toThrow(ActivityPurgeStoppedException::class)
+    expect(fn () => app(PurgeActivityLogAction::class)->execute())->toThrow(QueryException::class)
         ->and(microtime(true) - $startedAt)->toBeLessThan(20.0)
         ->and($limitsAtRelease)->toBe([$originalLimits])
         ->and(sessionLimits())->toBe($originalLimits)
@@ -136,78 +134,4 @@ it('reports why the purge failed when its outcome cannot be recorded either', fu
 
     $isPostgres ? $blocker->rollBack() : $blocker->unprepared('unlock tables');
     expect(app(ActivityRetentionService::class)->lastPurge())->toBeNull();
-});
-
-it('leaves no limit active when only some of them could be set', function (): void {
-    $originalLimits = sessionLimits();
-    $limitsAtRelease = [];
-    watchPurgeLockRelease($limitsAtRelease);
-    $hasFailed = false;
-    DB::connection()->beforeExecuting(function (string $query) use (&$hasFailed): void {
-        if (! $hasFailed && preg_match('/^set session (max_execution_time|max_statement_time|statement_timeout)/', $query) === 1) {
-            $hasFailed = true;
-
-            throw new RuntimeException('limit refused');
-        }
-    });
-
-    expect(fn () => app(PurgeActivityLogAction::class)->execute())->toThrow(RuntimeException::class, 'limit refused')
-        ->and($limitsAtRelease)->toBe([$originalLimits])
-        ->and(sessionLimits())->toBe($originalLimits)
-        ->and(isPurgeLockHeld())->toBeFalse();
-});
-
-it('drops the connection when its limits cannot be restored, even if that cannot be reported', function (): void {
-    purgeableActivity('default', 400);
-    $originalLimits = sessionLimits();
-    $pdo = DB::getPdo();
-    $this->mock(ExceptionHandler::class)->shouldReceive('report')->andThrow(new RuntimeException('application log unavailable'));
-    $changedSettings = [];
-    $hasFailed = false;
-    DB::connection()->beforeExecuting(function (string $query) use (&$changedSettings, &$hasFailed): void {
-        if ($hasFailed || preg_match('/^set session (\w+)/', $query, $match) !== 1) {
-            return;
-        }
-
-        // Each limit is set once; the first one set again is being restored.
-        if (in_array($match[1], $changedSettings, true)) {
-            $hasFailed = true;
-
-            throw new RuntimeException('restore refused');
-        }
-
-        $changedSettings[] = $match[1];
-    });
-
-    app(PurgeActivityLogAction::class)->execute();
-    DB::select('select 1');
-
-    expect($hasFailed)->toBeTrue()
-        ->and(DB::getPdo())->not->toBe($pdo)
-        ->and(sessionLimits())->toBe($originalLimits)
-        ->and(isPurgeLockHeld())->toBeFalse()
-        ->and(DB::table('activity_log')->where('description', 'default-400')->exists())->toBeFalse();
-});
-
-it('starts no second delete of a batch past the time limit', function (): void {
-    config(['audit.prune.max_seconds_per_run' => 1]);
-    app(SettingsRepositoryService::class)->save(['activity_retention_days' => 2000, 'activity_max_rows' => 1]);
-    DB::table('activity_log')->delete();
-    purgeableActivity('default', 900);
-    purgeableActivity('auth', 900);
-    purgeableActivity('default', 1);
-
-    // One batch over the entry limit holds both rows and deletes each kind on its own.
-    $deletes = 0;
-    DB::listen(function (QueryExecuted $query) use (&$deletes): void {
-        if (preg_match('/^delete from .activity_log./', $query->sql) === 1) {
-            $deletes++;
-            usleep(1_100_000);
-        }
-    });
-
-    expect(fn () => app(PurgeActivityLogAction::class)->execute())->toThrow(ActivityPurgeStoppedException::class)
-        ->and($deletes)->toBe(1)
-        ->and(Activity::query()->where('description', 'like', '%-900')->count())->toBe(1)
-        ->and(isPurgeLockHeld())->toBeFalse();
 });

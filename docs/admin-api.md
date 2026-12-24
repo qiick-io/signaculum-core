@@ -92,6 +92,8 @@ divergence from the app-ui baseline: the identity provider gates its own resourc
 ## Endpoints (summary)
 
 - `GET/POST /api/v1/users`, `GET/PATCH /api/v1/users/{id}`
+  A changed email loses its verification (`email_verified_at` is `null`) and Signaculum mails
+  a verification link to the new address.
 - `POST /api/v1/users/{id}/deactivate`, `POST /api/v1/users/{id}/reset-two-factor`
   The factor reset removes passkeys, authenticator enrollment, and recovery codes,
   revokes database-backed browser sessions and OAuth grants, and notifies the account owner.

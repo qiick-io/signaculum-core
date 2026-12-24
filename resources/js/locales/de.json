@@ -17,7 +17,12 @@
         "search": "Suchen",
         "unreadCount_one": "{{count}} ungelesen",
         "unreadCount_other": "{{count}} ungelesen",
-        "fixHighlightedFields": "Markierte Felder korrigieren"
+        "fixHighlightedFields": "Markierte Felder korrigieren",
+        "openTableRow": "Drücken Sie die Eingabe- oder Leertaste, um diese Zeile zu öffnen.",
+        "collapseSidebar": "Seitenleiste einklappen",
+        "expandSidebar": "Seitenleiste ausklappen",
+        "pageActions": "Seitenaktionen",
+        "opensInNewTab": "öffnet in einem neuen Tab"
     },
     "ai": {
         "fabDescription": "Schnelle Assistenten-Schublade. Öffnen Sie die Vollseite für den Verlauf.",
@@ -65,7 +70,10 @@
         "confirm": "Bestätigen",
         "edit": "Bearbeiten",
         "export": "Exportieren",
-        "emailAddressPlaceholder": "z. B. email@example.com"
+        "emailAddressPlaceholder": "z. B. email@example.com",
+        "loadingTable": "Tabelle wird geladen",
+        "noResults": "Keine Ergebnisse.",
+        "search": "Suchen…"
     },
     "confirmDestructive": {
         "typeToConfirm": "Tippe „{{name}}“ zur Bestätigung",
@@ -123,19 +131,21 @@
             "title": "Aufbewahrung des Aktivitätsprotokolls",
             "description": "Wie lange Signaculum Einträge des Aktivitätsprotokolls aufbewahrt. Die Bereinigung läuft täglich um 03:00 Uhr UTC.",
             "keepLatest": "Neueste Einträge je Protokoll",
-            "keepLatestHint": "Die neuesten Einträge jedes Protokolls bleiben auch über das Höchstalter hinaus erhalten. Mit 0 gilt das Höchstalter für alle Einträge.",
+            "keepLatestHint": "Die neuesten Einträge jedes Protokolls bleiben auch über das Höchstalter hinaus erhalten. Sind sie älter als dieses Alter und als {{days}} Tage, verlieren sie dauerhaft die IP-Adresse, den User-Agent und die Anmeldekennung, außer bei einer rechtlichen Sperre. Das lässt sich nicht rückgängig machen. Mit 0 gilt das Höchstalter für alle Einträge.",
             "maximumAge": "Höchstalter (Tage)",
             "maximumAgeHint": "Ältere Einträge werden gelöscht. Mindestens {{days}} Tage.",
             "maximumEntries": "Höchstzahl der Einträge",
             "maximumEntriesHint": "Optional. Über dieser Gesamtzahl löscht die Bereinigung die ältesten Einträge, die keine andere Regel schützt. Leer lassen für keine Begrenzung.",
             "securityMinimum": "Sicherheitsminimum",
             "securityMinimumText": "Einträge der Sicherheitsprotokolle ({{logs}}) werden mindestens {{days}} Tage aufbewahrt, unabhängig von den Einstellungen oben.",
-            "personalContextText": "Anmeldeeinträge, die älter als dieses Minimum oder das Höchstalter sind (der längere Zeitraum zählt), verlieren IP-Adresse, Browser und E-Mail-Kennung, auch wenn sie zu den neuesten Einträgen gehören. Einladungseinträge verlieren im selben Alter die eingeladene E-Mail-Adresse.",
+            "invitedEmailText": "Einladungseinträge, die älter als dieses Minimum oder das Höchstalter sind (der längere Zeitraum zählt), verlieren außerdem die eingeladene E-Mail-Adresse, auch wenn sie zu den neuesten Einträgen gehören.",
             "legalHolds": "Aufbewahrungspflichten",
             "legalHoldsText": "Einträge mit einer rechtlichen Sperre bleiben bis zu deren Ende erhalten. Nachweise über gelöschte Benutzer werden nie gelöscht.",
             "lastPurge": "Letzte Bereinigung",
             "lastPurgeNone": "Noch keine Bereinigung aufgezeichnet.",
             "lastPurgeSucceeded": "{{date}}. Gelöschte Einträge: {{deleted}}.",
+            "lastPurgeCleared": "Einträge, die ihre Besucherdaten dauerhaft verloren haben: {{cleared}}.",
+            "lastPurgeClearedInvitations": "Einladungen, die die eingeladene E-Mail-Adresse dauerhaft verloren haben: {{cleared}}.",
             "lastPurgeFailed": "{{date}}. Die Bereinigung ist fehlgeschlagen. Prüfe den Status unten und das Anwendungsprotokoll.",
             "lastPurgeOverLimit": "Das Protokoll liegt weiterhin über der Höchstzahl, weil die übrigen Einträge geschützt sind.",
             "lastPurgeRemaining": "Die Bereinigung hat ihr Limit für einen Lauf erreicht. Der nächste tägliche Lauf macht weiter.",
@@ -790,18 +800,13 @@
                 "organisations": "Organisationen"
             },
             "resourceDescriptions": {
-                "users": "Kein Zugriff verweigert den Benutzer-Bereich der Admin-API. Lesen listet Benutzer und öffnet Details. Schreiben erstellt und aktualisiert außerdem Benutzer, deaktiviert sie und setzt die Zwei-Faktor-Authentifizierung zurück. Das Erstellen von Benutzern braucht einen Installationsschlüssel; Organisationsgrenzen und die Live-Berechtigungen des Aufrufers gelten weiterhin.",
-                "applications": "Kein Zugriff verweigert den Anwendungs-Bereich der Admin-API. Lesen listet Anwendungen und kann Details öffnen, vorbehaltlich der Live-Bearbeitungsberechtigung für Details. Schreiben erstellt Anwendungen und rotiert Geheimnisse; es bearbeitet Anwendungen in der Regel nicht. Anwendungsvorgänge brauchen einen Installationsschlüssel; Live-Berechtigungen gelten weiterhin.",
-                "organisations": "Kein Zugriff verweigert den Organisations-Bereich der Admin-API. Lesen listet Organisationen und ihre Mitgliedschaften und zeigt sie an. Schreiben erstellt Organisationen und fügt Mitgliedschaften hinzu, aktualisiert oder entfernt sie; es aktualisiert nicht den Organisationsdatensatz. Das Erstellen von Organisationen braucht einen Installationsschlüssel; Live-Berechtigungen gelten weiterhin."
-            },
-            "perimeterAll": "Alle Schlüssel",
-            "perimeterInstallation": "Installation",
-            "perimeterOrganisation": "Organisation",
-            "resourceDescriptions": {
                 "users": "Kein Zugriff blendet Benutzer aus. Lesen listet sie. Schreiben erstellt und aktualisiert sie.",
                 "organisations": "Kein Zugriff blendet Organisationen aus. Lesen listet sie. Schreiben erstellt und aktualisiert sie.",
                 "applications": "Kein Zugriff blendet Anwendungen aus. Lesen listet sie. Schreiben erstellt und aktualisiert sie."
-            }
+            },
+            "perimeterAll": "Alle Schlüssel",
+            "perimeterInstallation": "Installation",
+            "perimeterOrganisation": "Organisation"
         },
         "agents": {
             "head": "Agenten",
@@ -940,7 +945,6 @@
             "organisation_updated": "Organisation aktualisiert",
             "organisation_deleted": "Organisation gelöscht",
             "organisation_settings_deleted": "Organisationseinstellungen gelöscht",
-            "legacy_chain_checkpoint": "Prüfpunkt der bisherigen Audit-Kette",
             "organisation_member_added": "Organisationsmitglied hinzugefügt",
             "organisation_member_removed": "Organisationsmitglied entfernt",
             "organisation_member_roles_updated": "Mitgliedsrollen aktualisiert",
@@ -971,7 +975,8 @@
         "ipAddress": "IP",
         "exportHint": "Bis zu {{limit}} Zeilen mit den aktuellen Filtern",
         "exportJson": "JSON herunterladen",
-        "exportCsv": "CSV herunterladen"
+        "exportCsv": "CSV herunterladen",
+        "details": "Details"
     },
     "errors": {
         "403": {
@@ -1039,6 +1044,7 @@
         "title": "Organisationen",
         "description": "Organisationen, denen Sie angehören. Erstellen Sie eine, um Mitglieder und Rollen zu verwalten.",
         "slug": "Slug",
+        "search": "Organisationen suchen…",
         "nameRequired": "Name *",
         "requiredHint": "Mit * markierte Felder sind erforderlich.",
         "create": "Organisation erstellen",
@@ -1049,9 +1055,13 @@
             "title": "Mitglieder",
             "description": "Jedes Mitglied kann eine oder mehrere Rollen haben. Eine Organisation behält immer mindestens einen Owner.",
             "rolesLabel": "Rollen",
-            "userId": "Benutzer-ID",
+            "search": "Mitglieder suchen…",
+            "person": "Person",
+            "personHint": "Suchen Sie die von Ihnen verwalteten Personen nach Name oder E-Mail. Alle anderen fügen Sie mit einer Einladung hinzu.",
             "add": "Mitglied hinzufügen",
             "remove": "Entfernen",
+            "removeTitle": "{{name}} entfernen?",
+            "removeDescription": "Die Person verlässt {{organisation}} sofort, und ihre Tokens dafür werden widerrufen. Um dies rückgängig zu machen, müssen Sie sie erneut hinzufügen.",
             "roles": {
                 "owner": "Owner",
                 "admin": "Admin",
@@ -1074,6 +1084,7 @@
         "invitations": {
             "head": "Einladungen — {{name}}",
             "title": "Einladungen",
+            "search": "Einladungen suchen…",
             "description": "Laden Sie Personen per E-Mail ein. Sie treten mit den von Ihnen gewählten Rollen bei, wenn sie annehmen.",
             "expires": "Läuft ab",
             "expired": "Abgelaufen",
@@ -1500,5 +1511,12 @@
         "sessionEnded": "Deine Sitzung ist beendet. Melde dich erneut an.",
         "throttled": "Zu viele Anfragen. Warte eine Minute und versuche es erneut.",
         "description": "Bestätigen Sie Ihre Identität, um fortzufahren."
+    },
+    "picker": {
+        "loading": "Wird geladen…",
+        "noResults": "Keine Ergebnisse.",
+        "placeholder": "Auswählen…",
+        "search": "Suchen…",
+        "clearSelection": "Auswahl aufheben"
     }
 }

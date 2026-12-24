@@ -5,9 +5,11 @@ declare(strict_types=1);
 use App\Enums\OrganisationRoleEnum;
 use App\Models\Organisation;
 use App\Models\User;
+use App\Models\UserGroup;
 use App\Services\AccountExportService;
 use App\Services\SignInIdentifierService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Qiick\Audit\AuditContext;
 
 test('a signed-in user downloads a JSON account export without secrets', function () {
@@ -43,6 +45,52 @@ test('a signed-in user downloads a JSON account export without secrets', functio
         ->and($decoded['organisations'][0]['slug'])->toBe('export-org')
         ->and($decoded)->not->toHaveKey('password')
         ->and(json_encode($decoded))->not->toContain('two_factor');
+});
+
+test('the export covers the personal data that the privacy page lists, without its secrets', function () {
+    ['admin' => $user, 'apiKey' => $apiKey, 'plain' => $plainKey] = adminApiKey();
+    $user->forceFill([
+        'username' => 'export.person',
+        'timezone' => 'Europe/Rome',
+        'last_login_at' => now()->subDay(),
+        'last_login_ip' => '203.0.113.7',
+    ])->save();
+    $apiKey->forceFill(['last_used_ip' => '203.0.113.8'])->save();
+    $user->passkeys()->forceCreate(['name' => 'Work laptop', 'credential_id' => 'credential-id', 'credential' => ['publicKey' => 'credential-material']]);
+    $group = UserGroup::factory()->create(['name' => 'Operators']);
+    accessFixtureWrite($group, fn () => $group->users()->attach($user));
+    $user->notifications()->create(['id' => (string) Str::uuid(), 'type' => 'notice', 'data' => ['title' => 'Key expires soon']]);
+
+    $payload = $this->actingAs($user)->get(route('profile.export'))->assertOk()->streamedContent();
+    $export = json_decode($payload, true);
+
+    expect($export['profile'])->toMatchArray([
+        'username' => 'export.person',
+        'timezone' => 'Europe/Rome',
+        'last_login_at' => $user->last_login_at->toIso8601String(),
+        'last_login_ip' => '203.0.113.7',
+    ])
+        ->and($export['passkeys'])->toHaveCount(1)
+        ->and($export['passkeys'][0]['name'])->toBe('Work laptop')
+        ->and($export['api_keys'])->toHaveCount(1)
+        ->and($export['api_keys'][0])->toMatchArray(['id' => $apiKey->public_id, 'last_used_ip' => '203.0.113.8'])
+        ->and(array_column($export['access']['user_group_user']['rows'], 'group_name'))->toContain('Operators')
+        ->and($export['notifications'][0]['data'])->toBe(['title' => 'Key expires soon'])
+        ->and($payload)->not->toContain($plainKey)
+        ->not->toContain($apiKey->key_hash)
+        ->not->toContain('credential-material')
+        ->not->toContain('credential-id');
+});
+
+test('the export leaves out what belongs to another person', function () {
+    ['admin' => $other] = adminApiKey();
+    $other->notifications()->create(['id' => (string) Str::uuid(), 'type' => 'notice', 'data' => ['title' => 'Not yours']]);
+
+    $export = app(AccountExportService::class)->exportFor(User::factory()->create(), 'session');
+
+    expect($export['api_keys'])->toBe([])
+        ->and($export['notifications'])->toBe([])
+        ->and($export['passkeys'])->toBe([]);
 });
 
 test('the export lists failed sign-ins with the email, without the request behind them', function () {
