@@ -528,6 +528,18 @@ function syncPermissions(): void
     test()->artisan('signaculum:sync-permissions')->assertSuccessful();
 }
 
+/** Give the account a confirmed authenticator app, as `UserFactory::withTwoFactor()` does. */
+function withConfirmedAuthenticator(User $user): User
+{
+    $user->forceFill([
+        'two_factor_secret' => encrypt('secret'),
+        'two_factor_recovery_codes' => encrypt(json_encode(['recovery-code-1'])),
+        'two_factor_confirmed_at' => now(),
+    ])->save();
+
+    return $user;
+}
+
 /**
  * A user who may manage the instance (super-admin role).
  */
