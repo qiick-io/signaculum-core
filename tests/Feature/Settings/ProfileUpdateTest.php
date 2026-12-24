@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Settings;
 
+use App\Enums\ActivityEventEnum;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Qiick\Audit\Models\Activity;
 use Tests\TestCase;
 
 class ProfileUpdateTest extends TestCase
@@ -86,6 +88,10 @@ class ProfileUpdateTest extends TestCase
 
         $this->assertGuest();
         $this->assertSoftDeleted($user);
+
+        $completed = Activity::query()->where('event', ActivityEventEnum::ErasureCompleted->value)->sole();
+        $this->assertNull($completed->causer_id);
+        $this->assertFalse($completed->properties->hasAny(['ip', 'user_agent']));
     }
 
     public function test_correct_password_must_be_provided_to_delete_account()
