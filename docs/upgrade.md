@@ -106,10 +106,7 @@ From `1.0.0-rc.1` packages, run `composer install` and `php artisan signaculum:u
 
 **Before you deploy, run `php artisan settings:verify` on the version you have now.** The new `laravel-settings` no longer reads secrets in the formats of its betas (`v2` and `laravel-v1`). If the command reports secrets without row binding, run `php artisan settings:reencrypt` and verify again, still on the old version. If you already deployed, follow [Legacy secrets](https://github.com/qiick-io/laravel-settings/blob/v1.0.0-rc.6/UPGRADING.md#legacy-secrets).
 
-Then deploy, run `php artisan signaculum:upgrade --force` and restart long-lived workers. Two package migrations run:
-
-- `activity_log.description` becomes `MEDIUMTEXT` on MySQL and MariaDB. This copies the table and blocks new entries until it ends. Deploy in a quiet period when the table is large.
-- A new table, `settings_group_revisions`. Existing settings do not change.
+Then deploy, run `php artisan signaculum:upgrade --force` and restart long-lived workers. One package migration adds the table `settings_group_revisions`. Existing settings do not change.
 
 What else changes:
 

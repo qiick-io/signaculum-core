@@ -6,16 +6,18 @@ namespace App\Services;
 
 use App\Enums\ActivityEventEnum;
 use Carbon\CarbonInterface;
+use Illuminate\Contracts\Config\Repository;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Date;
 use Qiick\Audit\Anonymisation\ActivityAnonymiser;
-use Qiick\Audit\Audit;
 use Qiick\Audit\Contracts\AuditAnonymiserContract;
 use Qiick\Audit\Data\AnonymisationReportData;
 use Qiick\Audit\Data\ErasureSubjectData;
 use Qiick\Audit\Erasure\ErasureReport;
 use Qiick\Audit\Events\ActivityAnonymisedEvent;
 use Qiick\Audit\Models\Activity;
+use Qiick\Audit\Services\ActivityChainService;
+use Qiick\Audit\Services\AuditCommitService;
 use stdClass;
 
 /**
@@ -27,6 +29,7 @@ final readonly class ActivityAnonymiserService implements AuditAnonymiserContrac
 {
     public function __construct(
         private ActivityAnonymiser $packageAnonymiser,
+        private Repository $config,
         private ?int $lastReferenceId = null,
         private ?CarbonInterface $emailAssignedAt = null,
         /** @var list<string> */
@@ -42,7 +45,7 @@ final readonly class ActivityAnonymiserService implements AuditAnonymiserContrac
      */
     public function forErasure(?CarbonInterface $emailAssignedAt, int $lastActivityId, array $acceptedInvitationIds): self
     {
-        return new self($this->packageAnonymiser, $lastActivityId, $emailAssignedAt, $acceptedInvitationIds);
+        return new self($this->packageAnonymiser, $this->config, $lastActivityId, $emailAssignedAt, $acceptedInvitationIds);
     }
 
     public function anonymise(ErasureSubjectData $subject): AnonymisationReportData
@@ -52,7 +55,7 @@ final readonly class ActivityAnonymiserService implements AuditAnonymiserContrac
 
         return $connection->transaction(function () use ($activity, $connection, $subject): AnonymisationReportData {
             $report = $this->anonymiseForErasure($activity, $subject, [], null, 'anonymise', false);
-            $connection->afterCommit(fn () => event(new ActivityAnonymisedEvent($report->changed())));
+            AuditCommitService::afterCommit($connection, fn () => event(new ActivityAnonymisedEvent($report->changed())));
 
             return new AnonymisationReportData($report->changed());
         });
@@ -69,6 +72,7 @@ final readonly class ActivityAnonymiserService implements AuditAnonymiserContrac
         $report = $this->packageAnonymiser->anonymiseForErasure($activityModel, $subject, $publicIds, $organisationId, $mode, $isDryRun);
         $connection = $activityModel->getConnection();
         $now = Date::now('UTC');
+        $utcTimestamp = $activityModel->fromDateTime($now);
         $anonymisedIds = [];
 
         $referenceRows = $this->referenceRows($activityModel, $organisationId);
@@ -93,6 +97,8 @@ final readonly class ActivityAnonymiserService implements AuditAnonymiserContrac
             if (! $isDryRun) {
                 $connection->table($activityModel->getTable())->where('id', $row->id)->update([
                     'properties' => json_encode($properties, JSON_THROW_ON_ERROR),
+                    'anonymised_at' => $utcTimestamp,
+                    'personal_salt' => null,
                 ]);
             }
 
@@ -100,7 +106,7 @@ final readonly class ActivityAnonymiserService implements AuditAnonymiserContrac
         }
 
         if (! $isDryRun && $anonymisedIds !== []) {
-            Audit::recordErasure($anonymisedIds);
+            ActivityChainService::recordErasure($connection, $activityModel->getTable(), $this->config, $anonymisedIds);
         }
 
         $table = $activityModel->getTable();
@@ -112,14 +118,9 @@ final readonly class ActivityAnonymiserService implements AuditAnonymiserContrac
         return new ErasureReport($report->package, $report->mode, $report->dryRun, $stores);
     }
 
-    /** @return list<array<array-key, mixed>> */
     public function ownedRowsForExport(Activity $activityModel, ErasureSubjectData $subject, array $publicIds, ?string $organisationId): array
     {
-        $rows = [];
-
-        foreach ($this->packageAnonymiser->ownedRowsForExport($activityModel, $subject, $publicIds, $organisationId) as $row) {
-            $rows[$row['id']] = $row;
-        }
+        $rows = array_column($this->packageAnonymiser->ownedRowsForExport($activityModel, $subject, $publicIds, $organisationId), null, 'id');
 
         foreach ($this->referenceRows($activityModel, $organisationId)->lazyById() as $row) {
             if ($this->redactedProperties($row, $subject) !== null) {

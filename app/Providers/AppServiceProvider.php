@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Console\ResilientQueueWorkCommand;
-use App\Enums\ActivityEventEnum;
 use App\Enums\EmailTemplateTypeEnum;
 use App\Enums\OidcScopeEnum;
 use App\Enums\WebhookEventEnum;
@@ -860,14 +859,6 @@ class AppServiceProvider extends ServiceProvider
     protected function configureActivityLogging(): void
     {
         Gate::policy(ActivityModel::class, ActivityPolicy::class);
-
-        ActivityModel::creating(static function (ActivityModel $activity): void {
-            if ($activity->event === ActivityEventEnum::ErasureCompleted->value) {
-                // The audit package adds the IP and user agent of the request. After a self-deletion
-                // they would be the erased person's.
-                $activity->properties = $activity->properties?->except(['ip', 'user_agent']);
-            }
-        });
 
         Activity::beforeLogging(function (ActivityModel $activity): void {
             $properties = collect($activity->properties ?? []);

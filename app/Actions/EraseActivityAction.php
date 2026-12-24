@@ -10,7 +10,6 @@ use App\Services\ActivityAnonymiserService;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Qiick\Audit\Audit;
 use Qiick\Audit\Data\ErasureSubjectData;
 use Qiick\Audit\Data\MorphReferenceData;
 use Qiick\Audit\Erasure\AuditEraser;
@@ -98,7 +97,7 @@ final readonly class EraseActivityAction
         );
         $rows = $anonymiser->ownedRowsForExport(
             $activity,
-            new ErasureSubjectData($references, Audit::erasureTombstone(), $subject['identifiers']),
+            new ErasureSubjectData($references, config()->string('audit.erasure_tombstone'), $subject['identifiers']),
             array_map(strtolower(...), [$subject['userPublicId'], ...$subject['publicIds']]),
             null,
         );
