@@ -9,6 +9,7 @@ use App\Actions\RegenerateApplicationSecretAction;
 use App\Data\ApplicationData;
 use App\Data\ApplicationFilterData;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Concerns\ValidatesSearchQueryTrait;
 use App\Http\Resources\Api\V1\ApplicationResource;
 use App\Models\Client;
 use App\Rules\BackchannelLogoutUriRule;
@@ -27,6 +28,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class ApplicationController extends Controller
 {
+    use ValidatesSearchQueryTrait;
+
     /**
      * Query parameters the RFC 8288 `Link` header keeps, besides the page: the list's filters.
      * Anything else in the request (a token, a signature) is never echoed into the header.
@@ -47,7 +50,7 @@ final class ApplicationController extends Controller
         );
 
         $filters = new ApplicationFilterData(
-            search: trim((string) $request->query('search', '')),
+            search: $this->validatedSearch($request),
             sort: in_array($request->query('sort'), ApplicationQueryService::SORTABLE_COLUMNS, true)
                 ? (string) $request->query('sort')
                 : 'created_at',
