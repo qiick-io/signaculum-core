@@ -8,6 +8,7 @@ use App\Actions\CreateUserAction;
 use App\Actions\UpdateUserAction;
 use App\Data\UserFilterData;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Concerns\ValidatesSearchQueryTrait;
 use App\Http\Resources\Api\V1\UserResource;
 use App\Models\User;
 use App\Services\UserQueryService;
@@ -23,6 +24,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class UserController extends Controller
 {
+    use ValidatesSearchQueryTrait;
+
     /**
      * Query parameters the RFC 8288 `Link` header keeps, besides the page: the list's filters.
      * Anything else in the request (a token, a signature) is never echoed into the header.
@@ -41,7 +44,7 @@ final class UserController extends Controller
         );
 
         $filters = new UserFilterData(
-            search: trim((string) $request->query('search', '')),
+            search: $this->validatedSearch($request),
             status: in_array($request->query('status'), ['active', 'deactivated'], true)
                 ? (string) $request->query('status')
                 : 'active',

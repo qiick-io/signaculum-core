@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Actions\RedeemRecoveryCodeAction;
+use App\Support\LiteralSearch;
 use App\Traits\LogsApplicationActivityTrait;
 use App\Traits\NormalisesUserEmailTrait;
 use Database\Factories\UserFactory;
@@ -324,12 +325,7 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
     protected function matchingSearch(Builder $query, string $search): void
     {
         foreach (preg_split('/\s+/u', $search, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
-            $term = '%'.strtr($word, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
-
-            $query->where(fn (Builder $matches) => $matches
-                ->whereRaw("lower(first_name) LIKE lower(?) ESCAPE '!'", [$term])
-                ->orWhereRaw("lower(last_name) LIKE lower(?) ESCAPE '!'", [$term])
-                ->orWhereRaw("lower(email) LIKE lower(?) ESCAPE '!'", [$term]));
+            LiteralSearch::apply($query, ['first_name', 'last_name', 'email'], $word);
         }
     }
 }

@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Data\ApplicationFilterData;
 use App\Models\Client;
 use App\Models\ClientRegistration;
+use App\Support\LiteralSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 
@@ -31,11 +32,7 @@ final class ApplicationQueryService
             $query->whereRelation('dynamicRegistration', 'initial_access_token_id', $filters->registrationOrigin);
         }
 
-        if ($filters->search !== '') {
-            $term = '%'.$filters->search.'%';
-            $like = $query->getModel()->getConnection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
-            $query->where('name', $like, $term);
-        }
+        LiteralSearch::apply($query, ['name'], $filters->search);
 
         $direction = $filters->direction === 'asc' ? 'asc' : 'desc';
         $query->orderBy($filters->sort, $direction);
