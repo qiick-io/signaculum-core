@@ -28,8 +28,13 @@ it('adds a member found by name', function (): void {
         ->assertPresent('button[aria-label="Save: Mia Member"]')
         ->assertPresent('button[aria-label="Remove: Mia Member"]')
         ->assertPresent('[role="checkbox"][aria-label="Owner: Mia Member"]')
-        ->assertNoAccessibilityIssues(1)
         ->assertNoJavaScriptErrors();
+
+    // A fresh page: axe measures the contrast of the toast while it is still fading in.
+    visit("/organisations/{$organisation->id}")
+        ->assertPresent('button[aria-label="Remove: Mia Member"]')
+        ->assertMissing('[data-sonner-toast]')
+        ->assertNoAccessibilityIssues(1);
 
     expect(OrganisationMembership::query()->where('user_id', $candidate->id)->where('organisation_id', $organisation->id)->exists())->toBeTrue();
 });
