@@ -24,23 +24,25 @@ export default function AuthSimpleLayout({
         <div className="flex min-h-svh flex-col items-center justify-center gap-6 bg-background p-6 md:p-12">
             <SkipToContent />
             <div className="flex w-full max-w-sm flex-col gap-4">
-                <Link
-                    href={home()}
-                    className="flex flex-col items-center gap-2 self-center font-medium"
-                >
-                    <div className="mb-1 flex h-9 w-9 items-center justify-center rounded-md">
-                        {logoUrl ? (
-                            <img
-                                src={logoUrl}
-                                alt=""
-                                className="size-9 object-contain"
-                            />
-                        ) : (
-                            <AppLogoIcon className="size-9" />
-                        )}
-                    </div>
-                    <span className="sr-only">{title}</span>
-                </Link>
+                <header className="self-center">
+                    <Link
+                        href={home()}
+                        className="flex flex-col items-center gap-2 font-medium"
+                    >
+                        <div className="mb-1 flex h-9 w-9 items-center justify-center rounded-md">
+                            {logoUrl ? (
+                                <img
+                                    src={logoUrl}
+                                    alt=""
+                                    className="size-9 object-contain"
+                                />
+                            ) : (
+                                <AppLogoIcon className="size-9" />
+                            )}
+                        </div>
+                        <span className="sr-only">{title}</span>
+                    </Link>
+                </header>
 
                 <main
                     id="main-content"

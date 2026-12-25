@@ -50,6 +50,7 @@ export function RemoveMemberButton({
                 type="button"
                 size="sm"
                 variant="destructive"
+                aria-label={`${t('organisations.members.remove')}: ${member.name}`}
                 onClick={() => {
                     setError(null);
                     setIsOpen(true);

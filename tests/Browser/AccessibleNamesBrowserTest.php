@@ -27,6 +27,14 @@ it('names the code and recovery code fields of the two-factor challenge', functi
         ->assertNoAccessibilityIssues(1);
 });
 
+it('keeps every text of the password confirmation page inside a landmark', function (): void {
+    $this->actingAs(User::factory()->create());
+
+    visit('/user/confirm-password')
+        ->assertPresent('#main-content')
+        ->assertNoAccessibilityIssues(2);
+});
+
 it('has one main heading and named table columns on the activity log and settings pages', function (string $path): void {
     syncPermissions();
     $this->actingAs(instanceAdmin());
