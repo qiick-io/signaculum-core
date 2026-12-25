@@ -64,6 +64,31 @@ test('an opted-in confidential client receives an access token without id_token'
         ->and($response->json('token_type'))->toBe('Bearer');
 });
 
+test('the wildcard scope is refused, alone or next to a registered scope', function (string $scope) {
+    $client = createMachineCapableClient();
+
+    $this->post('/oauth/token', [
+        'grant_type' => 'client_credentials',
+        'client_id' => $client->getKey(),
+        'client_secret' => $client->plainSecret,
+        'scope' => $scope,
+    ])->assertBadRequest()->assertJsonPath('error', 'invalid_scope');
+
+    $this->assertDatabaseCount('oauth_access_tokens', 0);
+})->with(['*', 'openid *']);
+
+test('a registered scope is granted to a machine client', function () {
+    $client = createMachineCapableClient();
+    $credentials = ['client_id' => $client->getKey(), 'client_secret' => $client->plainSecret];
+    $token = $this->post('/oauth/token', $credentials + ['grant_type' => 'client_credentials', 'scope' => 'qiick.orgs'])
+        ->assertOk()
+        ->json('access_token');
+
+    $this->post('/oauth/introspect', $credentials + ['token' => $token])
+        ->assertOk()
+        ->assertJsonPath('scope', 'qiick.orgs');
+});
+
 test('a confidential client without the grant is refused', function () {
     $client = createOidcClient(isConfidential: true);
 

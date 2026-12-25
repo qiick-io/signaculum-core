@@ -70,6 +70,9 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
     /** @use HasFactory<UserFactory> */
     use GuardsResourceRoleWritesTrait, HasApiTokens, HasFactory, HasUuids, LogsApplicationActivityTrait, NormalisesUserEmailTrait, Notifiable, PasskeyAuthenticatable, SoftDeletes, TwoFactorAuthenticatable;
 
+    /** First and last name, with the space between them, fit in the 255 characters of a principal's name. */
+    public const int NAME_PART_MAX_LENGTH = 127;
+
     /** Fortify checks the submitted code before arriving here. Recheck under the write lock. */
     public function replaceRecoveryCode(#[\SensitiveParameter] string $code): void
     {
@@ -241,6 +244,13 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
      */
     protected static function booted(): void
     {
+        // Screens and the audit log show the principal's name, so it follows the person's.
+        static::updated(static function (self $user): void {
+            if ($user->wasChanged(['first_name', 'last_name'])) {
+                $user->principals()->get()->each(fn (Principal $principal) => $principal->forceFill(['name' => $user->name])->save());
+            }
+        });
+
         static::saving(static function (self $user): void {
             if ($user->isDirty('email')) {
                 $user->forceFill(['email_assigned_at' => Date::now()]);
