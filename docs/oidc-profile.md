@@ -95,6 +95,8 @@ OAuth 2.0 client credentials (`grant_type=client_credentials`) is for **machine-
 
 Opt-in per confidential application (Admin → Applications → “Allow client credentials”). Public clients cannot enable it. Passport already registers the grant; Signaculum only adds `client_credentials` to that client's `grant_types`. Dynamic registration stays out of scope.
 
+A machine client can request the scopes in `scopes_supported` only. The wildcard `*` and any other scope answer `invalid_scope` (RFC 6749 §5.2).
+
 ### Agent and service principals (#317)
 
 Admin → Agents creates an `agent` or `service` principal of an organisation (qiick/laravel-access `PrincipalDirectory::createService()`), optionally owned by a member's `user` principal, with its own confidential client whose only grant is `client_credentials` (no redirect URI, no password, no login). The client ID and secret are shown once.
