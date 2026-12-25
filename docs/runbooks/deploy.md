@@ -6,7 +6,7 @@ Commands in order, and what success looks like after each one (fleet convention 
 
 1. Back up first: database dump, `storage/oauth-*.key`, the `signing_keys` table and a sealed copy of `.env` ([Key rotation and backup](../key-rotation-and-backup.md)).
 
-    The daily activity log purge (03:00 UTC) permanently removes the IP address, user agent and sign-in identifier from kept entries older than both the maximum age and 730 days. To keep them, set `'retention' => ['context_keys' => []]` in `config/audit.php` in the same deployment that brings `qiick/laravel-audit` 1.0.0-rc.8, before the first purge that reaches such entries. With automatic deploys, commit it before that release is merged into the deployed branch. [Activity log](../activity-log.md#personal-details-of-old-entries)
+    The daily activity log purge (03:00 UTC) permanently removes the IP address, user agent and sign-in identifier from kept entries older than both the maximum age and 730 days. To keep them, set `AUDIT_KEEP_VISITOR_DETAILS=true` in the environment before the deployment. Older versions ignore it, so you can set it early. [Activity log](../activity-log.md#personal-details-of-old-entries)
 
 2. Put the new release in place (`git checkout vX.Y.Z` or the new image) and install its dependencies:
 
@@ -71,7 +71,7 @@ Run the scheduler so `passport:purge` runs daily. It commits batches separately,
 
 ## Rollback
 
-- **Code only** (the new release broke something and its migrations were expand-only, F21): put the previous release back, run `composer install --no-dev`, `php artisan optimize:clear` and `php artisan queue:restart`. The schema stays and the previous release works with it. Personal details that an activity log purge has already removed stay gone: they need the backup from step 1. If you set `context_keys` in `config/audit.php`, remove it before you go back to a build with `qiick/laravel-audit` 1.0.0-rc.7 or older.
+- **Code only** (the new release broke something and its migrations were expand-only, F21): put the previous release back, run `composer install --no-dev`, `php artisan optimize:clear` and `php artisan queue:restart`. The schema stays and the previous release works with it. Personal details that an activity log purge has already removed stay gone: they need the backup from step 1.
 - **Code and data** (a migration damaged data or contracted a column): put the app in maintenance mode (`php artisan down`), restore the backup from step 1, put the previous release back and run `php artisan up`. A beta database cutover cannot be rolled back this way; see [Upgrade](../upgrade.md#beta-database-cutover-100-beta2).
 
 Write down what happened in the incident log.

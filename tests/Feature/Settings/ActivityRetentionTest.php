@@ -9,6 +9,7 @@ use App\Services\ActivityRetentionService;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\WithConsoleEvents;
+use Illuminate\Support\Env;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -147,6 +148,33 @@ it('removes the visitor details of expired entries it keeps in every log, never 
     $this->artisan('audit:seal')->assertSuccessful();
     $this->artisan('audit:verify')->assertSuccessful();
 })->with(['security minimum' => [365, 731], 'longer maximum age' => [1000, 1001]]);
+
+it('keeps the visitor details of old entries only when AUDIT_KEEP_VISITOR_DETAILS is true', function (?string $value, array $remaining): void {
+    $environment = Env::getRepository();
+    if ($value !== null) {
+        $environment->set('AUDIT_KEEP_VISITOR_DETAILS', $value);
+    }
+
+    try {
+        config(['audit.retention' => (require config_path('audit.php'))['retention']]);
+    } finally {
+        $environment->clear('AUDIT_KEEP_VISITOR_DETAILS');
+    }
+    activity('auth')->log('old entry');
+    DB::table('activity_log')->where('description', 'old entry')->update(['created_at' => now('UTC')->subDays(731)]);
+    DB::table('activity_log')->where('description', 'old entry')->update(['properties' => json_encode([
+        'ip' => '192.0.2.1', 'user_agent' => 'Browser', 'identifier' => 'typed-name', 'reason' => 'kept',
+    ])]);
+
+    app(PurgeActivityLogAction::class)->execute();
+
+    $properties = DB::table('activity_log')->where('description', 'old entry')->value('properties');
+    expect(array_keys(json_decode((string) $properties, true)))->toEqualCanonicalizing($remaining);
+})->with([
+    'unset' => [null, ['reason']],
+    'false' => ['false', ['reason']],
+    'true' => ['true', ['ip', 'user_agent', 'identifier', 'reason']],
+]);
 
 it('clears the invited email of expired invitations it keeps, never under a legal hold', function (): void {
     foreach (['created' => 731, 'resent' => 731, 'revoked' => 1100, 'held' => 1100, 'recent' => 729] as $description => $ageInDays) {
