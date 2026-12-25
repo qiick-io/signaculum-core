@@ -47,5 +47,6 @@
     "rotate application secrets": "Anwendungsgeheimnisse rotieren",
     "manage API keys, change installation settings or impersonate users": "API-Schlüssel verwalten, Installationseinstellungen ändern oder sich als Benutzer ausgeben",
     "You cannot deactivate your own account.": "Sie können Ihr eigenes Konto nicht deaktivieren.",
-    "Set up two-factor authentication for your own account first.": "Richten Sie zuerst die Zwei-Faktor-Authentifizierung für Ihr eigenes Konto ein."
+    "Set up two-factor authentication for your own account first.": "Richten Sie zuerst die Zwei-Faktor-Authentifizierung für Ihr eigenes Konto ein.",
+    "The settings changed after you opened this page. Reload the page, check the values and save again.": "Die Einstellungen wurden geändert, nachdem du diese Seite geöffnet hast. Lade die Seite neu, prüfe die Werte und speichere erneut."
 }

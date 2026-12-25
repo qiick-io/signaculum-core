@@ -13,6 +13,7 @@ use Qiick\Audit\Audit;
 use Qiick\Settings\Cache\SettingsGroupMemo;
 use Qiick\Settings\Contracts\SettingsContract;
 use Qiick\Settings\ScopeRef;
+use Qiick\Settings\StaleSettingException;
 
 /**
  * Instance settings stored in the `settings` table, merged over defaults, with typed getters
@@ -153,13 +154,24 @@ final class SettingsRepositoryService
     }
 
     /**
-     * Saves the given keys in one transaction.
+     * The revision of the instance settings, for a settings form. Read it before the values, so a change
+     * in between makes the form stale instead of going unnoticed.
+     */
+    public function revision(): int
+    {
+        return $this->store->revision(self::GROUP_APP);
+    }
+
+    /**
+     * Saves the given keys in one transaction, only at the expected revision when one is given.
      *
      * @param  array<string, mixed>  $values
+     *
+     * @throws StaleSettingException when the settings are no longer at the expected revision
      */
-    public function save(array $values): void
+    public function save(array $values, ?int $expectedRevision = null): void
     {
-        $this->store->set($values);
+        $this->store->set($values, expectedRevision: $expectedRevision);
     }
 
     /**
