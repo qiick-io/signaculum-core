@@ -48,6 +48,7 @@
     "manage API keys, change installation settings or impersonate users": "gestire chiavi API, modificare le impostazioni dell’installazione o impersonare utenti",
     "You cannot deactivate your own account.": "Non puoi disattivare il tuo account.",
     "Set up two-factor authentication for your own account first.": "Prima configura l’autenticazione a due fattori per il tuo account.",
+    "The settings changed after you opened this page. Reload the page, check the values and save again.": "Le impostazioni sono cambiate dopo che hai aperto questa pagina. Ricarica la pagina, controlla i valori e salva di nuovo.",
     "This account is temporarily locked. Try again later or ask an administrator to unlock it.": "Questo account è temporaneamente bloccato. Riprova più tardi o chiedi a un amministratore di sbloccarlo.",
     "The identity directory is unreachable. Sign in with a local account or try again later.": "La directory delle identità non è raggiungibile. Accedi con un account locale o riprova più tardi.",
     "The provided two factor recovery code was invalid.": "Il codice di recupero dell’autenticazione a due fattori non è valido.",
