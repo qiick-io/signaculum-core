@@ -6,9 +6,11 @@ namespace App\Actions;
 
 use App\Enums\WebhookEventEnum;
 use App\Models\User;
+use App\Notifications\AccountEmailChangedNotification;
 use App\Services\ErasureOrchestratorService;
 use App\Services\WebhookDispatcherService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Qiick\Access\Passwords\PasswordPolicyService;
 use SensitiveParameter;
@@ -18,7 +20,8 @@ use SensitiveParameter;
  * current hash. Activation and instance-admin flags are separate actions.
  * LDAP-sourced users cannot receive a local password (#187).
  *
- * Side effects: queues `user.updated` webhooks when endpoints are subscribed. Setting a
+ * Side effects: queues `user.updated` webhooks when endpoints are subscribed. A
+ * changed email sends a verification link to the new address and a notice to the old one. Setting a
  * new password also revokes OAuth grants and ends every browser / OIDC session (#163).
  */
 final class UpdateUserAction
@@ -88,7 +91,12 @@ final class UpdateUserAction
             $user->save();
 
             if ($requiresVerification) {
-                DB::afterCommit(fn () => rescue(fn () => $user->sendEmailVerificationNotification()));
+                DB::afterCommit(function () use ($storedEmail, $user): void {
+                    // The old address hears of it, as after a change in the profile: a takeover shows.
+                    rescue(fn () => Notification::route('mail', $storedEmail)
+                        ->notify((new AccountEmailChangedNotification)->locale($user->preferredLocale() ?? app()->getLocale())));
+                    rescue(fn () => $user->sendEmailVerificationNotification());
+                });
             }
 
             if ($didChangePassword) {
