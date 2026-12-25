@@ -35,6 +35,7 @@ export function UserInfo({
                     <AvatarImage src={user.avatar} alt={user.name} />
                 ) : null}
                 <AvatarFallback
+                    aria-hidden="true"
                     className={cn(
                         avatarToneClass(user.id),
                         'text-xs font-medium',
