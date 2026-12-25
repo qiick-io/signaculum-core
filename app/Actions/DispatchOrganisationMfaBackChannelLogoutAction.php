@@ -43,8 +43,8 @@ final class DispatchOrganisationMfaBackChannelLogoutAction
         $memberCount = 0;
 
         foreach ($members->select(['id', 'user_id'])->lazyById() as $member) {
-            // After commit: a rolled-back offboarding or MFA change must not sign anyone out.
-            EndOrganisationMemberOidcSessionsJob::dispatch($member->user_id)->afterCommit();
+            // The job waits for the commit: a rolled-back offboarding or MFA change must not sign anyone out.
+            EndOrganisationMemberOidcSessionsJob::dispatch($member->user_id);
             $memberCount++;
         }
 
