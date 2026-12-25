@@ -1,11 +1,15 @@
 {
-    "$comment": "qiick standards pack: https://github.com/qiick-io/app-ui/tree/00a954830ee8582dbccb8657659db59c3218b73f/standards. Sync: node <app-ui>/scripts/sync-standards.mjs --target .",
-    "ref": "00a954830ee8582dbccb8657659db59c3218b73f",
+    "$comment": "qiick standards pack: https://github.com/qiick-io/app-ui/tree/79d1df02dd872efde88c01338f30de5e7fcb4269/standards. Sync: node <app-ui>/scripts/sync-standards.mjs --target .",
+    "ref": "79d1df02dd872efde88c01338f30de5e7fcb4269",
     "uiPreset": "Signaculum (rose, 348°)",
     "php": true,
     "frontendRoots": ["resources/js"],
     "app": true,
     "oxlint": true,
+    "conventions": {
+        "adopted": ["F63"],
+        "divergences": {}
+    },
     "requiredItems": [
         "theme",
         "theme-signaculum",
