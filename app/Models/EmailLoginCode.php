@@ -36,6 +36,20 @@ class EmailLoginCode extends Model
     public const string DELIVERY_ENCRYPTION = 'laravel-aes-256-cbc-v1';
 
     /**
+     * Ends every unused code of the address up to and including the given row, so an
+     * older code never works after a newer one was issued or used. One statement, so
+     * of two requests with the same code only one gets a count above zero.
+     */
+    public static function consumeUpTo(string $email, int $codeId): int
+    {
+        return static::query()
+            ->where('email', $email)
+            ->where('id', '<=', $codeId)
+            ->whereNull('consumed_at')
+            ->update(['consumed_at' => Date::now(), 'delivery_secret' => null, 'delivery_encryption' => null]);
+    }
+
+    /**
      * Expired or already-consumed codes (no longer redeemable).
      *
      * @return Builder<static>
