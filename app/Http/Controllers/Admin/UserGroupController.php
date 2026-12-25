@@ -21,6 +21,8 @@ use App\Services\Access\PlatformTeamResolverService;
 use App\Services\Authorization\SuperAdminGuardService;
 use App\Services\InstanceAdminDemotionService;
 use App\Support\InertiaFlashToast;
+use App\Support\LiteralSearch;
+use App\Support\RequestText;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -47,12 +49,12 @@ class UserGroupController extends Controller
         abort_unless(Gate::allows('viewAny', UserGroup::class), 403);
 
         $search = $this->validatedSearch($request);
-        $sort = match ($request->string('sort')->toString()) {
+        $sort = match (RequestText::from($request, 'sort')) {
             'created_at' => 'created_at',
             'updated_at' => 'updated_at',
             default => 'name',
         };
-        $direction = strtolower($request->string('direction')->toString()) === 'desc' ? 'desc' : 'asc';
+        $direction = strtolower(RequestText::from($request, 'direction')) === 'desc' ? 'desc' : 'asc';
         $wantsJson = $request->expectsJson();
 
         $query = UserGroup::query()->withCount(['users', 'roles']);
@@ -74,13 +76,7 @@ class UserGroupController extends Controller
             $query->onlyTrashed();
         }
 
-        if (filled($search)) {
-            $like = $query->getModel()->getConnection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
-            $query->where(function ($builder) use ($search, $like): void {
-                $builder->where('name', $like, "%{$search}%")
-                    ->orWhere('description', $like, "%{$search}%");
-            });
-        }
+        LiteralSearch::apply($query, ['name', 'description'], $search);
 
         $paginator = $query
             ->orderBy($sort, $direction)
