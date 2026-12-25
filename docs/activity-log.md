@@ -41,7 +41,7 @@ A run, scheduled or by hand, also stops when it waits 5 seconds for a lock or wh
 
 **Latest entries kept per log** can keep an entry for years. Once such an entry is older than the maximum age or 730 days, whichever is longer, the purge therefore permanently removes its IP address, its user agent and the sign-in identifier (the email typed at a failed sign-in or its hash). This applies to every log. At the same age, invitation entries lose the invited email. The entry itself stays, with its date, its event and the account. Entries under a legal hold are not changed until the hold ends.
 
-**This cannot be undone.** Only a database backup taken before that purge can bring the values back. To keep the IP address, user agent and sign-in identifier, set `'retention' => ['context_keys' => []]` in `config/audit.php` before the first purge that reaches such entries, in the same deployment that installs this release. The invited email is removed in any case.
+**This cannot be undone.** Only a database backup taken before that purge can bring the values back. To keep the IP address, user agent and sign-in identifier, set `AUDIT_KEEP_VISITOR_DETAILS=true` in the environment before the first purge that reaches such entries. With Docker Compose, add it to the Compose `.env` and run `docker compose up -d`: a plain `restart` does not read `.env` again. Elsewhere, run `php artisan config:cache` again if you cache the configuration. You then store personal data for longer: check that your privacy notice allows it. The invited email is removed in any case.
 
 The audit chain records each change as an erasure, so `audit:verify` still passes. `php artisan audit:prune` run by hand removes the visitor details too, but not the invited email: the scheduled run does.
 
