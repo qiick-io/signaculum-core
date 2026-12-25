@@ -9,6 +9,7 @@ use App\Http\Requests\Concerns\ValidatesListPerPageTrait;
 use App\Http\Requests\Concerns\ValidatesSearchQueryTrait;
 use App\Models\User;
 use App\Services\UserQueryService;
+use App\Support\RequestText;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 
@@ -37,10 +38,10 @@ final class ListUsersRequest extends FormRequest
 
     public function filters(): UserFilterData
     {
-        $sort = $this->string('sort')->toString();
+        $sort = RequestText::from($this, 'sort');
         $sort = in_array($sort, UserQueryService::SORTABLE_COLUMNS, true) ? $sort : 'created_at';
-        $direction = $this->string('direction', 'desc')->toString() === 'asc' ? 'asc' : 'desc';
-        $status = $this->string('status')->toString();
+        $direction = RequestText::from($this, 'direction') === 'asc' ? 'asc' : 'desc';
+        $status = RequestText::from($this, 'status');
         // Empty / unknown ⇒ every user (peers list all; status is a badge + optional filter).
         $status = in_array($status, ['active', 'deactivated'], true) ? $status : null;
 

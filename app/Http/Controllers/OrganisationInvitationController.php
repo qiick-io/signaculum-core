@@ -14,6 +14,7 @@ use App\Models\Organisation;
 use App\Models\OrganisationInvitation;
 use App\Models\User;
 use App\Support\InertiaFlashToast;
+use App\Support\LiteralSearch;
 use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -36,7 +37,7 @@ final class OrganisationInvitationController extends Controller
         $search = $this->validatedSearch($request);
         $invitations = $organisation->invitations()
             ->whereNull('accepted_at')
-            ->when($search !== '', fn (Builder $query) => $query->whereLike('email', "%{$search}%"))
+            ->tap(fn (Builder $query) => LiteralSearch::apply($query, ['email'], $search))
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->paginate($this->validatedListPerPage($request))

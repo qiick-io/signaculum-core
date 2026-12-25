@@ -8,7 +8,7 @@ use App\Actions\DispatchBackChannelLogoutAction;
 use App\Models\OidcSession;
 use App\Models\User;
 use App\Services\OidcSessionService;
-use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Foundation\Queue\Queueable;
 
 /**
@@ -19,9 +19,15 @@ use Illuminate\Foundation\Queue\Queueable;
  * `ended_at` null and marks them ended. Never clears the member's Signaculum web
  * session; the authorize gate steps the acting owner up in-browser.
  */
-final class EndOrganisationMemberOidcSessionsJob implements ShouldQueue
+final class EndOrganisationMemberOidcSessionsJob implements ShouldQueueAfterCommit
 {
     use Queueable;
+
+    /** A worker killed in mid-job must not leave the member's relying-party sessions open. */
+    public int $tries = 3;
+
+    /** @var list<int> */
+    public array $backoff = [10, 30];
 
     public function __construct(
         public readonly int $userId,

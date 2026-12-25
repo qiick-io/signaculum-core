@@ -4,6 +4,8 @@
 export const STRING_LIMITS = {
     SEARCH: 255,
     NAME: 255,
+    /** A first or a last name: both and a space fit in 255 characters. */
+    PERSON_NAME: 127,
     DESCRIPTION: 2000,
     EMAIL: 255,
     URL: 2048,
