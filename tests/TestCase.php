@@ -10,6 +10,8 @@ use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Process;
 use Laravel\Fortify\Features;
 use Laravel\Passport\Passport;
 use Qiick\Access\Contracts\StepUpProductContract;
@@ -117,6 +119,10 @@ abstract class TestCase extends BaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        // A test that forgets its fake fails instead of calling the network or a binary.
+        Http::preventStrayRequests();
+        Process::preventStrayProcesses();
 
         if (! $this->usesViteAssets) {
             $this->withoutVite();
