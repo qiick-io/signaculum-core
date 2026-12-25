@@ -554,17 +554,19 @@ export default function AdminGroupsIndex({
                             selectedCount={selectedIds.length}
                             onClearSelection={() => setRowSelection({})}
                             bulkActions={
-                                isTrashed && canForceDelete ? (
-                                    <Button
-                                        type="button"
-                                        variant="destructive-outline"
-                                        onClick={openBulkForceDelete}
-                                    >
-                                        {t(
-                                            'confirmDestructive.deletePermanently',
-                                        )}
-                                    </Button>
-                                ) : undefined
+                                isTrashed && canForceDelete
+                                    ? [
+                                          {
+                                              id: 'force-delete',
+                                              label: t(
+                                                  'confirmDestructive.deletePermanently',
+                                              ),
+                                              icon: Trash2,
+                                              onSelect: openBulkForceDelete,
+                                              isDestructive: true,
+                                          },
+                                      ]
+                                    : undefined
                             }
                         />
                     }
