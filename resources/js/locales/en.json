@@ -35,6 +35,7 @@
         "stop": "Stop impersonation"
     },
     "common": {
+        "retry": "Retry",
         "organisation": "Organisation",
         "chooseOrganisation": "Choose an organisation",
         "instanceWide": "Entire installation",
