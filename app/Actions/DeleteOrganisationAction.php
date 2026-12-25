@@ -19,8 +19,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\Enums\DeactivationReasonEnum;
-use Qiick\Settings\Cache\SettingsGroupMemo;
-use Qiick\Settings\Models\Setting;
+use Qiick\Settings\Actions\DeleteOrganisationSettingsAction;
 
 /**
  * Offboards an organisation: deleting one is a job, never a database CASCADE (laravel-access
@@ -55,6 +54,7 @@ final class DeleteOrganisationAction
         private readonly PrincipalDirectoryContract $principalDirectory,
         private readonly ResourceEnrollmentService $enrollment,
         private readonly BrandingStorageService $brandingStorage,
+        private readonly DeleteOrganisationSettingsAction $deleteSettings,
     ) {}
 
     public function execute(Organisation $organisation): void
@@ -140,24 +140,13 @@ final class DeleteOrganisationAction
         DB::afterCommit(fn () => $this->brandingStorage->deleteOrganisationFiles($organisationId));
     }
 
-    /**
-     * The settings RC has an organisation partition but no deletion API. Retain
-     * the scope and count in the audit without retaining any removed values.
-     */
+    /** The audit keeps the count of removed settings, never their values. */
     private function deleteOrganisationSettings(Organisation $organisation): void
     {
-        $settings = Setting::query()->where('organisation_id', $organisation->getKey());
-        $identities = (clone $settings)->distinct()->get(['scope', 'scope_id']);
-        $deleted = $settings->delete();
+        $deleted = $this->deleteSettings->execute((string) $organisation->getKey());
 
         if ($deleted === 0) {
             return;
-        }
-
-        $memo = app(SettingsGroupMemo::class);
-
-        foreach ($identities as $identity) {
-            $memo->forgetScope($identity->scope, (string) $identity->getAttribute('scope_id'));
         }
 
         activity('settings')

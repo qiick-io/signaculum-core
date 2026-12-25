@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Settings\Concerns\LogsInstanceSettingsUpdateTrait;
+use App\Http\Controllers\Settings\Concerns\SavesSettingsFormTrait;
 use App\Http\Requests\Settings\UpdateInstanceSettingsRequest;
 use App\Services\ActivityRetentionService;
 use App\Services\SettingsRepositoryService;
@@ -20,12 +21,14 @@ use Inertia\Response;
 final class InstanceSettingsController extends Controller
 {
     use LogsInstanceSettingsUpdateTrait;
+    use SavesSettingsFormTrait;
 
     public function __construct(private readonly SettingsRepositoryService $settings) {}
 
     public function edit(ActivityRetentionService $retention): Response
     {
         return Inertia::render('settings/general', [
+            'settingsRevision' => $this->settings->revision(),
             'instance' => $this->settings->forEditOnly([
                 'app_name',
                 'description',
@@ -42,7 +45,7 @@ final class InstanceSettingsController extends Controller
     public function update(UpdateInstanceSettingsRequest $request): RedirectResponse
     {
         $values = $request->settings();
-        $this->settings->save($values);
+        $this->saveSettingsForm($request, $this->settings, $values);
         $this->logInstanceSettingsUpdate($request, 'general', $values);
 
         return to_route('instance.edit');

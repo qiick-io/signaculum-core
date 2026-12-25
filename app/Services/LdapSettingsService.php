@@ -20,6 +20,11 @@ final class LdapSettingsService
 
     public const string BIND_PASSWORD_KEY = 'ldap_bind_password';
 
+    /** In a group of its own: a sync must not make an open settings form stale, nor write the options back. */
+    public const string LAST_SYNCED_KEY = 'ldap_last_synced_at';
+
+    public const string SYNC_GROUP = 'ldap_sync';
+
     public function __construct(
         private readonly SettingsRepositoryService $settings,
         private readonly SettingsContract $store,
@@ -110,7 +115,7 @@ final class LdapSettingsService
             'attribute_username' => (string) $raw['attribute_username'],
             'attribute_guid' => (string) $raw['attribute_guid'],
             'sync_interval_minutes' => (int) $raw['sync_interval_minutes'],
-            'last_synced_at' => is_string($raw['last_synced_at'] ?? null) ? $raw['last_synced_at'] : null,
+            'last_synced_at' => $this->lastSyncedAt(),
         ];
     }
 
@@ -126,7 +131,8 @@ final class LdapSettingsService
 
     public function lastSyncedAt(): ?string
     {
-        $value = $this->raw()['last_synced_at'] ?? null;
+        // Syncs before this key existed stored the time with the options.
+        $value = $this->store->string(self::LAST_SYNCED_KEY) ?? $this->raw()['last_synced_at'] ?? null;
 
         return is_string($value) && $value !== '' ? $value : null;
     }
@@ -208,9 +214,7 @@ final class LdapSettingsService
 
     public function markSyncedAt(string $iso8601): void
     {
-        $raw = $this->raw();
-        $raw['last_synced_at'] = Date::parse($iso8601)->utc()->toIso8601String();
-        $this->settings->save([self::SETTING_KEY => $raw]);
+        $this->store->set([self::LAST_SYNCED_KEY => Date::parse($iso8601)->utc()->toIso8601String()]);
     }
 
     public function decryptedBindPassword(): ?string

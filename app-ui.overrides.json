@@ -1,4 +1,5 @@
 {
+    "resources/js/components/user-info.tsx": "Hides the initials from assistive technology: the name is next to them, and the account menu's label would not contain them (WCAG 2.5.3). Drop when the registry ships the same.",
     "resources/js/components/nav-user.tsx": "Labels the account menu with the user's full name so the collapsed sidebar and avatar-initials states keep an accessible name (#361).",
     "resources/js/hooks/use-focus-after-navigation.ts": "Skips the initial Inertia navigate so a fresh page load keeps the skip link as the first Tab stop (#359).",
     "resources/js/components/ui/sidebar.tsx": "Mobile sheet uses the translated Main navigation title, keeps the Close control visible, returns focus to the sidebar trigger, and skips menu-button tooltips so Escape closes the drawer (#359).",
@@ -6,5 +7,6 @@
     "resources/js/components/form-footer-actions.tsx": "Product oxfmt expands FormFooterProcessingSlot onto separate lines; the registry ships a single-line union.",
     "resources/js/components/breadcrumbs.tsx": "Below sm the breadcrumb is a single link back to the nearest ancestor on another URL (qiick-io/app-ui#143). Drop when the registry pin includes that change.",
     "resources/js/components/app-sidebar-header.tsx": "Keeps room for the phone back link while the page actions scroll (qiick-io/app-ui#143). Drop when the registry pin includes that change.",
-    "resources/js/components/admin/data-table-content.tsx": "The pinned primary column keeps a minimum width, so it does not collapse over the next column on a phone. Drop when the registry pin includes that change."
+    "resources/js/components/admin/data-table-content.tsx": "The pinned primary column keeps a minimum width, so it does not collapse over the next column on a phone. Drop when the registry pin includes that change.",
+    "resources/js/components/settings-form-actions.tsx": "Sends the revision the settings form was opened with and shows the error when the settings changed since. Matches app-ui#512. Drop when the registry pin includes that change."
 }

@@ -105,12 +105,20 @@ test('offboarding deletes only the organisation settings and audits their count'
         ]);
     }
 
+    $revisionRow = ['organisation_key' => $organisation->getKey(), 'group' => 'app', 'revision' => 1];
+    DB::table('settings_group_revisions')->insert([
+        ['scope' => 'organisation', 'scope_id' => $organisation->getKey(), ...$revisionRow],
+        ['scope' => 'user', 'scope_id' => $owner->subject, ...$revisionRow],
+    ]);
+
     $this->actingAs($owner)->delete(route('organisations.destroy', $organisation))->assertRedirect();
 
     $audit = Activity::query()->where('event', 'organisation_settings_deleted')->sole();
 
     expect(DB::table('settings')->where('organisation_id', $organisation->getKey())->exists())->toBeFalse()
         ->and(DB::table('settings')->where('organisation_id', $other->getKey())->exists())->toBeTrue()
+        // The organisation's own group moves past every revision read before; a member's row goes.
+        ->and(DB::table('settings_group_revisions')->where('organisation_key', $organisation->getKey())->pluck('revision', 'scope')->all())->toEqual(['organisation' => 2])
         ->and($audit->organisation_id)->toBe($organisation->getKey())
         ->and($audit->properties?->get('deleted_count'))->toBe(1)
         ->and($audit->properties?->toJson())->not->toContain('private setting value');

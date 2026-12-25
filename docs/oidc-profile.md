@@ -95,7 +95,7 @@ OAuth 2.0 client credentials (`grant_type=client_credentials`) is for **machine-
 
 Opt-in per confidential application (Admin → Applications → “Allow client credentials”). Public clients cannot enable it. Passport already registers the grant; Signaculum only adds `client_credentials` to that client's `grant_types`. Dynamic registration stays out of scope.
 
-A machine client can request the scopes in `scopes_supported` only. The wildcard `*` and any other scope answer `invalid_scope` (RFC 6749 §5.2).
+A machine client requests no scope. Every scope in `scopes_supported` is about a signed-in person, and this token has none. Any scope, the wildcard `*` included, answers `invalid_scope` (RFC 6749 §5.2). An empty or missing `scope` is fine.
 
 ### Agent and service principals (#317)
 

@@ -24,7 +24,17 @@ it('adds a member found by name', function (): void {
     $page->click('button:has-text("Add member")')
         ->assertSee('Member added.')
         ->assertPresent('tbody td:has-text("Mia Member")')
+        ->assertPresent('[data-test="sidebar-menu-button"] [data-slot="avatar-fallback"][aria-hidden="true"]')
+        ->assertPresent('button[aria-label="Save: Mia Member"]')
+        ->assertPresent('button[aria-label="Remove: Mia Member"]')
+        ->assertPresent('[role="checkbox"][aria-label="Owner: Mia Member"]')
         ->assertNoJavaScriptErrors();
+
+    // A fresh page: axe measures the contrast of the toast while it is still fading in.
+    visit("/organisations/{$organisation->id}")
+        ->assertPresent('button[aria-label="Remove: Mia Member"]')
+        ->assertMissing('[data-sonner-toast]')
+        ->assertNoAccessibilityIssues(1);
 
     expect(OrganisationMembership::query()->where('user_id', $candidate->id)->where('organisation_id', $organisation->id)->exists())->toBeTrue();
 });

@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Settings\Concerns\LogsInstanceSettingsUpdateTrait;
+use App\Http\Controllers\Settings\Concerns\SavesSettingsFormTrait;
 use App\Http\Requests\Settings\UpdateInstanceSecuritySettingsRequest;
 use App\Services\SecondFactorAvailabilityService;
 use App\Services\SettingsRepositoryService;
@@ -21,6 +22,7 @@ use Inertia\Response;
 final class InstanceSecuritySettingsController extends Controller
 {
     use LogsInstanceSettingsUpdateTrait;
+    use SavesSettingsFormTrait;
 
     public function __construct(
         private readonly SettingsRepositoryService $settings,
@@ -34,6 +36,7 @@ final class InstanceSecuritySettingsController extends Controller
      */
     public function edit(): Response
     {
+        $settingsRevision = $this->settings->revision();
         $instance = $this->settings->forEditOnly([
             'password_policy',
             'breach_check',
@@ -45,6 +48,7 @@ final class InstanceSecuritySettingsController extends Controller
         ]);
 
         return Inertia::render('settings/authentication-security', [
+            'settingsRevision' => $settingsRevision,
             'instance' => $instance,
             'passwordGuidance' => $this->settings->passwordGuidance(),
             'unavailableSecondFactor' => $this->secondFactorAvailabilityService->isAnyMethodEnabled() ? null : [
@@ -56,7 +60,7 @@ final class InstanceSecuritySettingsController extends Controller
     public function update(UpdateInstanceSecuritySettingsRequest $request): RedirectResponse
     {
         $values = $request->settings();
-        $this->settings->save($values);
+        $this->saveSettingsForm($request, $this->settings, $values);
         $this->logInstanceSettingsUpdate($request, 'security', $values);
 
         return to_route('instance.security.edit');

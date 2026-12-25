@@ -111,6 +111,7 @@ export default function OrganisationShow({
                                     className="flex items-center gap-2 text-sm"
                                 >
                                     <Checkbox
+                                        aria-label={`${roleLabel(role)}: ${member.name}`}
                                         checked={isChecked}
                                         onCheckedChange={(checked) => {
                                             setMemberRoles((previous) => ({
@@ -162,6 +163,7 @@ export default function OrganisationShow({
                                   type="button"
                                   size="sm"
                                   variant="outline"
+                                  aria-label={`${t('common.save')}: ${member.name}`}
                                   onClick={() => {
                                       router.put(
                                           OrganisationMemberController.update.url(
