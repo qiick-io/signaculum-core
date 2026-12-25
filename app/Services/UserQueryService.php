@@ -76,16 +76,7 @@ final class UserQueryService
      */
     private function paginateQuery(UserFilterData $filters, Builder $query): LengthAwarePaginator
     {
-
-        if ($filters->search !== '') {
-            $term = '%'.$filters->search.'%';
-            $like = $query->getModel()->getConnection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
-            $query->where(function ($inner) use ($term, $like): void {
-                $inner->where('first_name', $like, $term)
-                    ->orWhere('last_name', $like, $term)
-                    ->orWhere('email', $like, $term);
-            });
-        }
+        $query->matchingSearch($filters->search);
 
         if ($filters->status === 'active') {
             $query->where('is_active', true);

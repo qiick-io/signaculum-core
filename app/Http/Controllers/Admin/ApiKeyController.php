@@ -18,6 +18,9 @@ use App\Services\Access\OrganisationPerimeterService;
 use App\Services\ApiKeyEffectiveAccessService;
 use App\Services\ApiKeyLifetimeService;
 use App\Support\InertiaFlashToast;
+use App\Support\LiteralSearch;
+use App\Support\RequestText;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -90,7 +93,7 @@ final class ApiKeyController extends Controller
 
         $search = $this->validatedSearch($request);
         $apiKeys = (clone $keys)
-            ->when($search !== '', fn ($query) => $query->whereLike('name', '%'.$search.'%'))
+            ->tap(fn (Builder $query) => LiteralSearch::apply($query, ['name'], $search))
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->paginate($this->validatedListPerPage($request))
@@ -176,7 +179,7 @@ final class ApiKeyController extends Controller
             return self::PERIMETER_ORGANISATION;
         }
 
-        $perimeter = $request->string('perimeter')->toString();
+        $perimeter = RequestText::from($request, 'perimeter');
 
         return match ($perimeter) {
             self::PERIMETER_INSTALLATION, self::PERIMETER_ORGANISATION => $perimeter,

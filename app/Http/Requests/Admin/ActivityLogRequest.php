@@ -7,6 +7,7 @@ namespace App\Http\Requests\Admin;
 use App\Enums\ActivityEventEnum;
 use App\Http\Requests\Concerns\ValidatesListPerPageTrait;
 use App\Http\Requests\Concerns\ValidatesSearchQueryTrait;
+use App\Support\RequestText;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -50,6 +51,8 @@ final class ActivityLogRequest extends FormRequest
             'log_name' => ['nullable', Rule::in(self::LOG_NAMES)],
             'date_from' => ['nullable', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date_format:Y-m-d'],
+            'search' => ['nullable', 'string', 'max:'.self::SEARCH_MAX_LENGTH],
+            'format' => ['nullable', 'string'],
         ];
     }
 
@@ -61,8 +64,8 @@ final class ActivityLogRequest extends FormRequest
     public function activityFilters(): array
     {
         $userIds = $this->userIds();
-        $event = $this->string('event')->toString();
-        $logName = $this->string('log_name')->toString();
+        $event = RequestText::from($this, 'event');
+        $logName = RequestText::from($this, 'log_name');
 
         return [
             'search' => $this->validatedSearch($this),
@@ -70,8 +73,8 @@ final class ActivityLogRequest extends FormRequest
             'user_id' => count($userIds) === 1 ? $userIds[0] : null,
             'event' => ActivityEventEnum::tryFrom($event) !== null ? $event : '',
             'log_name' => in_array($logName, self::LOG_NAMES, true) ? $logName : '',
-            'date_from' => $this->string('date_from')->toString(),
-            'date_to' => $this->string('date_to')->toString(),
+            'date_from' => RequestText::from($this, 'date_from'),
+            'date_to' => RequestText::from($this, 'date_to'),
         ];
     }
 

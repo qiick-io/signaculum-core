@@ -154,7 +154,7 @@ export function UserFormDrawer({
                                         )
                                     }
                                     required
-                                    maxLength={STRING_LIMITS.NAME}
+                                    maxLength={STRING_LIMITS.PERSON_NAME}
                                     disabled={readOnly}
                                     aria-invalid={
                                         form.errors.first_name
@@ -188,7 +188,7 @@ export function UserFormDrawer({
                                             event.target.value,
                                         )
                                     }
-                                    maxLength={STRING_LIMITS.NAME}
+                                    maxLength={STRING_LIMITS.PERSON_NAME}
                                     disabled={readOnly}
                                     aria-invalid={
                                         form.errors.last_name ? true : undefined
