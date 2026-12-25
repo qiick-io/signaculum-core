@@ -29,5 +29,6 @@
     "Select roles available to this group.": "Select roles available to this group.",
     "A group with this name already exists in the organisation.": "A group with this name already exists in the organisation.",
     "You cannot deactivate your own account.": "You cannot deactivate your own account.",
-    "Set up two-factor authentication for your own account first.": "Set up two-factor authentication for your own account first."
+    "Set up two-factor authentication for your own account first.": "Set up two-factor authentication for your own account first.",
+    "The settings changed after you opened this page. Reload the page, check the values and save again.": "The settings changed after you opened this page. Reload the page, check the values and save again."
 }
