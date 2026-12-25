@@ -28,6 +28,9 @@ Schedule::command('model:prune', [
     '--model' => [EmailLoginCode::class, PushedAuthorizationRequest::class],
 ])->daily();
 
+// Expired password reset tokens: each row holds an email address.
+Schedule::command('auth:clear-resets')->daily()->withoutOverlapping()->onOneServer();
+
 // Keep expired invitations available to resend, but forget any undelivered token.
 Schedule::call(fn () => OrganisationInvitation::query()
     ->where('expires_at', '<=', now())

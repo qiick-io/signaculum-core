@@ -24,6 +24,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\PasskeyUser;
@@ -244,6 +245,16 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
         static::saving(static function (self $user): void {
             if ($user->isDirty('email')) {
                 $user->forceFill(['email_assigned_at' => Date::now()]);
+            }
+        });
+
+        // Erasure knows only the current address. A code left behind would also work for the next
+        // account that gets the old one.
+        static::updated(static function (self $user): void {
+            if ($user->wasChanged('email')) {
+                foreach (['password_reset_tokens', 'email_login_codes'] as $table) {
+                    DB::table($table)->where('email', $user->getOriginal('email'))->delete();
+                }
             }
         });
     }
