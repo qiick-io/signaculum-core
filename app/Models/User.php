@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Actions\RedeemRecoveryCodeAction;
+use App\Support\LiteralSearch;
 use App\Traits\LogsApplicationActivityTrait;
 use App\Traits\NormalisesUserEmailTrait;
 use Database\Factories\UserFactory;
@@ -70,6 +71,9 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
 {
     /** @use HasFactory<UserFactory> */
     use GuardsResourceRoleWritesTrait, HasApiTokens, HasFactory, HasUuids, LogsApplicationActivityTrait, NormalisesUserEmailTrait, Notifiable, PasskeyAuthenticatable, SoftDeletes, TwoFactorAuthenticatable;
+
+    /** First and last name, with the space between them, fit in the 255 characters of a principal's name. */
+    public const int NAME_PART_MAX_LENGTH = 127;
 
     /** Fortify checks the submitted code before arriving here. Recheck under the write lock. */
     public function replaceRecoveryCode(#[\SensitiveParameter] string $code): void
@@ -242,6 +246,13 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
      */
     protected static function booted(): void
     {
+        // Screens and the audit log show the principal's name, so it follows the person's.
+        static::updated(static function (self $user): void {
+            if ($user->wasChanged(['first_name', 'last_name'])) {
+                $user->principals()->get()->each(fn (Principal $principal) => $principal->forceFill(['name' => $user->name])->save());
+            }
+        });
+
         static::saving(static function (self $user): void {
             if ($user->isDirty('email')) {
                 $user->forceFill(['email_assigned_at' => Date::now()]);
@@ -335,12 +346,7 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
     protected function matchingSearch(Builder $query, string $search): void
     {
         foreach (preg_split('/\s+/u', $search, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
-            $term = '%'.strtr($word, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
-
-            $query->where(fn (Builder $matches) => $matches
-                ->whereRaw("lower(first_name) LIKE lower(?) ESCAPE '!'", [$term])
-                ->orWhereRaw("lower(last_name) LIKE lower(?) ESCAPE '!'", [$term])
-                ->orWhereRaw("lower(email) LIKE lower(?) ESCAPE '!'", [$term]));
+            LiteralSearch::apply($query, ['first_name', 'last_name', 'email'], $word);
         }
     }
 }

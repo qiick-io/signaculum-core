@@ -9,6 +9,7 @@ use App\Models\OrganisationMembership;
 use App\Models\Principal;
 use App\Models\User;
 use App\Services\Access\OrganisationPerimeterService;
+use App\Support\LiteralSearch;
 use DateTimeImmutable;
 use DateTimeZone;
 use Illuminate\Database\Eloquent\Builder;
@@ -85,16 +86,7 @@ final class ActivityLogService
 
         $this->applyDateRange($query, $filters['date_from'], $filters['date_to']);
 
-        if (filled($filters['search'])) {
-            $operator = $query->getModel()->getConnection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
-            $term = '%'.$filters['search'].'%';
-
-            $query->where(function (Builder $inner) use ($operator, $term): void {
-                $inner->where('description', $operator, $term)
-                    ->orWhere('subject_type', $operator, $term)
-                    ->orWhere('event', $operator, $term);
-            });
-        }
+        LiteralSearch::apply($query, ['description', 'subject_type', 'event'], $filters['search']);
 
         return $query;
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Oidc;
 
+use App\Enums\OidcScopeEnum;
 use App\Models\Client;
 use App\Services\ResourceIndicatorService;
 use DateInterval;
@@ -52,6 +53,27 @@ final class OidcClientCredentialsGrant extends ClientCredentialsGrant
         $this->resourceIndicator = null;
 
         return DB::transaction(fn (): ResponseTypeInterface => parent::respondToAccessTokenRequest($request, $responseType, $accessTokenTTL));
+    }
+
+    /**
+     * Passport keeps its wildcard scope `*` for this grant. A resource server that calls `tokenCan()`
+     * would read it as every permission, so only the scopes discovery lists are valid (RFC 6749 §3.3).
+     *
+     * @param  string|array<array-key, string>|null  $scopes
+     *
+     * @throws OAuthServerException `invalid_scope` for the wildcard or an unregistered scope
+     */
+    public function validateScopes(string|array|null $scopes, ?string $redirectUri = null): array
+    {
+        $validScopes = parent::validateScopes($scopes, $redirectUri);
+
+        foreach ($validScopes as $scope) {
+            if (OidcScopeEnum::tryFrom($scope->getIdentifier()) === null) {
+                throw OAuthServerException::invalidScope($scope->getIdentifier(), $redirectUri);
+            }
+        }
+
+        return $validScopes;
     }
 
     /**

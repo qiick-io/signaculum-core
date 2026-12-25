@@ -16,6 +16,7 @@ use App\Models\OrganisationMembership;
 use App\Models\User;
 use App\Services\Access\OrganisationPerimeterService;
 use App\Support\InertiaFlashToast;
+use App\Support\LiteralSearch;
 use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -40,9 +41,7 @@ final class OrganisationController extends Controller
 
         $search = $this->validatedSearch($request);
         $organisations = $perimeter->organisations($user)
-            ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $matches) => $matches
-                ->whereLike('name', "%{$search}%")
-                ->orWhereLike('slug', "%{$search}%")))
+            ->tap(fn (Builder $query) => LiteralSearch::apply($query, ['name', 'slug'], $search))
             ->orderBy('name')->orderBy('id')
             ->paginate($this->validatedListPerPage($request), ['id', 'name', 'slug'])
             ->withQueryString();

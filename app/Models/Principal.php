@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\PrincipalTypeEnum;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -22,6 +23,19 @@ use Qiick\Access\Principals\Principal as PackagePrincipal;
  */
 class Principal extends PackagePrincipal
 {
+    private const int NAME_MAX_LENGTH = 255;
+
+    /**
+     * Cut to the column: a directory sync, or an account from before the limit on first and last
+     * names, can hold a longer full name, and MySQL and PostgreSQL refuse it.
+     *
+     * @return Attribute<string, string>
+     */
+    protected function name(): Attribute
+    {
+        return Attribute::set(static fn (string $name): string => mb_substr($name, 0, self::NAME_MAX_LENGTH));
+    }
+
     /**
      * @return BelongsTo<Organisation, $this>
      */
