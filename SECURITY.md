@@ -2,10 +2,13 @@
 
 ## Supported versions
 
-| Version          | Supported                                                  |
-| ---------------- | ---------------------------------------------------------- |
-| `1.0.0-beta.x`   | Security fixes on the latest beta tag only                 |
-| `< 1.0.0-beta.1` | No — pre-tag `develop` snapshots are not a support channel |
+| Version                            | Supported                                                  | Supported until |
+| ---------------------------------- | ---------------------------------------------------------- | --------------- |
+| `1.x`, latest minor (from `1.0.0`) | Yes, as a patch release                                    | 2028-03-17      |
+| `1.0.0-beta.x`                     | Security fixes on the latest beta tag only                 | 1.0.0           |
+| `< 1.0.0-beta.1`                   | No — pre-tag `develop` snapshots are not a support channel | Ended           |
+
+1.x runs on Laravel 13, whose security fixes end on 2028-03-17. After that day Signaculum could not fix a flaw in the framework under it, so 1.x ends on the same day instead of after the usual five years. The date is never moved to an earlier day (Cyber Resilience Act, Art. 13(8)). A later major version on a newer Laravel gets its own date.
 
 The current 1.0.0 beta is a **beta** identity provider: suitable for evaluation and qiick-suite integration testing, **not** a substitute for a production IdP hardening review. An **external security review is planned before 1.0.0**, not for this beta.
 
