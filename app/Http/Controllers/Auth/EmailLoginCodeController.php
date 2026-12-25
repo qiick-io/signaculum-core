@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\SendEmailLoginCodeRequest;
 use App\Http\Requests\Auth\VerifyEmailLoginCodeRequest;
 use App\Services\SettingsRepositoryService;
+use App\Support\RequestText;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -25,7 +26,7 @@ final class EmailLoginCodeController extends Controller
         abort_unless($settings->isEmailCodeLoginEnabled(), 404);
 
         return Inertia::render('auth/email-code', [
-            'email' => (string) $request->query('email', ''),
+            'email' => RequestText::from($request, 'email'),
             'status' => $request->session()->get('status'),
         ]);
     }

@@ -7,11 +7,13 @@ namespace App\Http\Controllers\Api\V1;
 use App\Actions\CreateOrganisationAction;
 use App\Data\OrganisationData;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Concerns\ValidatesSearchQueryTrait;
 use App\Http\Resources\Api\V1\OrganisationResource;
 use App\Models\Organisation;
 use App\Models\User;
 use App\Rules\ReservedOrganisationSlugRule;
 use App\Services\Access\OrganisationPerimeterService;
+use App\Support\LiteralSearch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -23,6 +25,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class OrganisationController extends Controller
 {
+    use ValidatesSearchQueryTrait;
+
     /**
      * Query parameters the RFC 8288 `Link` header keeps, besides the page: the list's filters.
      * Anything else in the request (a token, a signature) is never echoed into the header.
@@ -44,15 +48,7 @@ final class OrganisationController extends Controller
         $actor = $request->user();
         $query = $perimeter->organisations($actor)->orderBy('name');
 
-        $search = trim((string) $request->query('search', ''));
-
-        if ($search !== '') {
-            $like = $query->getModel()->getConnection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
-            $term = '%'.$search.'%';
-            $query->where(function ($builder) use ($like, $term): void {
-                $builder->where('name', $like, $term)->orWhere('slug', $like, $term);
-            });
-        }
+        LiteralSearch::apply($query, ['name', 'slug'], $this->validatedSearch($request));
 
         $organisations = $query->paginate($perPage)->withQueryString();
 

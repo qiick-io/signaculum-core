@@ -9,6 +9,7 @@ use App\Http\Requests\Concerns\ValidatesListPerPageTrait;
 use App\Http\Requests\Concerns\ValidatesSearchQueryTrait;
 use App\Models\Client;
 use App\Services\ApplicationQueryService;
+use App\Support\RequestText;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 
@@ -35,9 +36,9 @@ final class ListApplicationsRequest extends FormRequest
 
     public function filters(): ApplicationFilterData
     {
-        $sort = $this->string('sort')->toString();
+        $sort = RequestText::from($this, 'sort');
         $sort = in_array($sort, ApplicationQueryService::SORTABLE_COLUMNS, true) ? $sort : 'created_at';
-        $direction = $this->string('direction', 'desc')->toString() === 'asc' ? 'asc' : 'desc';
+        $direction = RequestText::from($this, 'direction') === 'asc' ? 'asc' : 'desc';
 
         return new ApplicationFilterData(
             search: $this->validatedSearch($this),

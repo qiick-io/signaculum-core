@@ -73,7 +73,8 @@ it('refuses a malformed user update payload field by field', function (array $pa
     'no first name' => [['email' => 'fine@example.test'], ['first_name']],
     'no email' => [['first_name' => 'Ada'], ['email']],
     'email not an email' => [['first_name' => 'Ada', 'email' => 'not-an-email'], ['email']],
-    'first name too long' => [['first_name' => str_repeat('a', 256), 'email' => 'fine@example.test'], ['first_name']],
+    'first name too long' => [['first_name' => str_repeat('a', 128), 'email' => 'fine@example.test'], ['first_name']],
+    'last name too long' => [['first_name' => 'Ada', 'last_name' => str_repeat('a', 128), 'email' => 'fine@example.test'], ['last_name']],
     'last name is an array' => [['first_name' => 'Ada', 'last_name' => ['Lovelace'], 'email' => 'fine@example.test'], ['last_name']],
 ]);
 

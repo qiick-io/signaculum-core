@@ -12,6 +12,7 @@ use App\Services\AuthorizationErrorRedirectService;
 use App\Services\OidcReauthenticationService;
 use App\Services\SecondFactorAvailabilityService;
 use App\Support\InertiaFlashToast;
+use App\Support\RequestText;
 use Closure;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\Request;
@@ -129,7 +130,7 @@ final class EnsureOrganisationMfaIsSatisfiedMiddleware
     {
         $promptValues = array_values(array_filter(array_map(
             trim(...),
-            explode(' ', (string) $request->input('prompt', '')),
+            explode(' ', RequestText::from($request, 'prompt')),
         )));
 
         return in_array('none', $promptValues, true);

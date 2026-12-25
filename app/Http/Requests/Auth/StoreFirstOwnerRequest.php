@@ -43,7 +43,7 @@ final class StoreFirstOwnerRequest extends ValidateSetupLinkRequest
             'organisation_name' => ['nullable', 'string', 'max:255'],
             'organisation_slug' => ['required', 'string', 'max:255', 'alpha_dash', Rule::unique('organisations', 'slug'), new ReservedOrganisationSlugRule],
             'first_name' => $this->nameRules(),
-            'last_name' => ['nullable', 'string', 'max:255'],
+            'last_name' => ['nullable', 'string', 'max:'.User::NAME_PART_MAX_LENGTH],
             'email' => $this->emailRules(),
             'password' => $this->passwordRules(User::passwordOwner($this->input('first_name'), $this->input('last_name'), $this->input('email'))),
         ];

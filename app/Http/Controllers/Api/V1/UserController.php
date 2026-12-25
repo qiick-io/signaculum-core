@@ -8,6 +8,7 @@ use App\Actions\CreateUserAction;
 use App\Actions\UpdateUserAction;
 use App\Data\UserFilterData;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Concerns\ValidatesSearchQueryTrait;
 use App\Http\Resources\Api\V1\UserResource;
 use App\Models\User;
 use App\Services\UserQueryService;
@@ -23,6 +24,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class UserController extends Controller
 {
+    use ValidatesSearchQueryTrait;
+
     /**
      * Query parameters the RFC 8288 `Link` header keeps, besides the page: the list's filters.
      * Anything else in the request (a token, a signature) is never echoed into the header.
@@ -41,7 +44,7 @@ final class UserController extends Controller
         );
 
         $filters = new UserFilterData(
-            search: trim((string) $request->query('search', '')),
+            search: $this->validatedSearch($request),
             status: in_array($request->query('status'), ['active', 'deactivated'], true)
                 ? (string) $request->query('status')
                 : 'active',
@@ -72,8 +75,8 @@ final class UserController extends Controller
         Gate::authorize('create', User::class);
 
         $validated = $request->validate([
-            'first_name' => ['required', 'string', 'max:255'],
-            'last_name' => ['nullable', 'string', 'max:255'],
+            'first_name' => ['required', 'string', 'max:'.User::NAME_PART_MAX_LENGTH],
+            'last_name' => ['nullable', 'string', 'max:'.User::NAME_PART_MAX_LENGTH],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', app(PasswordPolicyService::class)->forAccount(User::passwordOwner($request->input('first_name'), $request->input('last_name'), $request->input('email')))],
             'timezone' => ['nullable', 'string', 'timezone:all'],
@@ -101,8 +104,8 @@ final class UserController extends Controller
         Gate::authorize('update', $user);
 
         $validated = $request->validate([
-            'first_name' => ['required', 'string', 'max:255'],
-            'last_name' => ['nullable', 'string', 'max:255'],
+            'first_name' => ['required', 'string', 'max:'.User::NAME_PART_MAX_LENGTH],
+            'last_name' => ['nullable', 'string', 'max:'.User::NAME_PART_MAX_LENGTH],
             'email' => ['required', 'email', 'max:255', 'unique:users,email,'.$user->getKey()],
             'password' => ['nullable', 'string', app(PasswordPolicyService::class)->forAccount(User::passwordOwner($request->input('first_name'), $request->input('last_name'), $request->input('email'), $user->username))],
             'timezone' => ['nullable', 'string', 'timezone:all'],
