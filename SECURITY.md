@@ -2,13 +2,15 @@
 
 ## Supported versions
 
-| Version                            | Supported                                                  | Supported until |
-| ---------------------------------- | ---------------------------------------------------------- | --------------- |
-| `1.x`, latest minor (from `1.0.0`) | Yes, as a patch release                                    | 2028-03-17      |
-| `1.0.0-beta.x`                     | Security fixes on the latest beta tag only                 | 1.0.0           |
-| `< 1.0.0-beta.1`                   | No — pre-tag `develop` snapshots are not a support channel | Ended           |
+| Version                            | Supported                                                  | Supported until                             |
+| ---------------------------------- | ---------------------------------------------------------- | ------------------------------------------- |
+| `1.x`, latest minor (from `1.0.0`) | Yes, as a patch release                                    | 6 months after the next major version ships |
+| `1.0.0-beta.x`                     | Security fixes on the latest beta tag only                 | 1.0.0                                       |
+| `< 1.0.0-beta.1`                   | No — pre-tag `develop` snapshots are not a support channel | Ended                                       |
 
-1.x runs on Laravel 13, whose security fixes end on 2028-03-17. After that day Signaculum could not fix a flaw in the framework under it, so 1.x ends on the same day instead of after the usual five years. The date is never moved to an earlier day (Cyber Resilience Act, Art. 13(8)). A later major version on a newer Laravel gets its own date.
+One major line supports several Laravel versions for as long as that is easy. Signaculum 1.x runs on Laravel 13 today, and Laravel 14 is added in a minor release when it ships. When keeping the oldest Laravel version becomes a burden, a new major version requires a newer one. There are never two full lines.
+
+The current major version gets every fix. When the next one ships, the previous major version gets security fixes only, for 6 months and never past the end of [security support](https://laravel.com/docs/releases#support-policy) of the newest Laravel version it supports. The table then gives that end as a calendar date, which is never moved to an earlier day.
 
 The current 1.0.0 beta is a **beta** identity provider: suitable for evaluation and qiick-suite integration testing, **not** a substitute for a production IdP hardening review. An **external security review is planned before 1.0.0**, not for this beta.
 
@@ -21,6 +23,10 @@ Use GitHub's private vulnerability reporting (“Report a vulnerability” on th
 Signaculum is an identity provider. Flaws in token signing, PKCE, redirect URI matching, nonce handling, session or logout handling, JWKS / key storage, or client-secret handling are treated as **critical**.
 
 Signaculum has **no telemetry**. The optional “reject breached passwords” setting (off by default) is the only built-in outbound check related to credentials: it sends a SHA-1 hash **prefix** to Have I Been Pwned’s k-anonymity API when enabled. See [docs/password-policy.md](./docs/password-policy.md). Outbound webhook delivery URLs are SSRF-validated before request (see [docs/webhooks.md](./docs/webhooks.md)).
+
+## Security updates
+
+From 1.0.0, a security fix ships free of charge as a separate release: a patch of the latest minor, without new features, with a `Security` entry in the [changelog](CHANGELOG.md). A previous major version that is still supported gets the same fix as a patch. Each fix is published in a GitHub security advisory with a CVE ID, requested before the advisory is published. To hear of a fix on the day it ships, watch the releases and security advisories of this repository.
 
 ## Hardening expectations (operators)
 
