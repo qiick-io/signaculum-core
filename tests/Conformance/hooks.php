@@ -338,12 +338,12 @@ return [
     'assertErrorContract' => static function (): void {
         config(['app.debug' => false]);
 
-        $documentation = (string) file_get_contents(base_path('docs/api-errors.md'));
+        $documentation = (string) file_get_contents(base_path('docs/error-codes.md'));
         preg_match_all('/^\|\s*`([a-z_]+)`\s*\|/m', $documentation, $documentationMatches);
         $documented = array_values(array_unique($documentationMatches[1] ?? []));
 
         if ($documented === []) {
-            throw new RuntimeException('docs/api-errors.md must list machine error codes in the codes table.');
+            throw new RuntimeException('docs/error-codes.md must list machine error codes in the codes table.');
         }
 
         // RFC 6750 / API-key codes keep their own bodies and are documented outside the enum.
@@ -402,7 +402,7 @@ return [
 
         foreach (ApiErrorCodeEnum::cases() as $case) {
             if (! in_array($case->value, $documented, true)) {
-                throw new RuntimeException('ApiErrorCodeEnum case missing from docs/api-errors.md: '.$case->name);
+                throw new RuntimeException('ApiErrorCodeEnum case missing from docs/error-codes.md: '.$case->name);
             }
         }
     },
