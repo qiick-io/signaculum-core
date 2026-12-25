@@ -23,6 +23,8 @@ uses(WithConsoleEvents::class);
  * qiick/laravel-audit that applies it.
  */
 beforeEach(function (): void {
+    // The package defaults, also when a developer's own .env keeps the visitor details.
+    config(['audit.retention' => []]);
     // The purge requires a cache store with shared locks, as in production.
     config(['cache.default' => 'database']);
 });
@@ -151,9 +153,8 @@ it('removes the visitor details of expired entries it keeps in every log, never 
 
 it('keeps the visitor details of old entries only when AUDIT_KEEP_VISITOR_DETAILS is true', function (?string $value, array $remaining): void {
     $environment = Env::getRepository();
-    if ($value !== null) {
-        $environment->set('AUDIT_KEEP_VISITOR_DETAILS', $value);
-    }
+    // A developer's own .env may set the variable.
+    $value === null ? $environment->clear('AUDIT_KEEP_VISITOR_DETAILS') : $environment->set('AUDIT_KEEP_VISITOR_DETAILS', $value);
 
     try {
         config(['audit.retention' => (require config_path('audit.php'))['retention']]);
