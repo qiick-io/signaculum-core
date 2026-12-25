@@ -27,15 +27,6 @@ enum OidcScopeEnum: string
         };
     }
 
-    /** Whether the scope identifies a signed-in person (OIDC Core §5.4), which a machine client has not. */
-    public function isUserIdentity(): bool
-    {
-        return match ($this) {
-            self::OpenId, self::Profile, self::Email => true,
-            self::QiickOrgs => false,
-        };
-    }
-
     /**
      * Passport scope map (`Passport::tokensCan()`).
      *

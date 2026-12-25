@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\OidcScopeEnum;
 use App\Models\Client;
 use Laravel\Passport\ClientRepository;
 
@@ -64,7 +65,7 @@ test('an opted-in confidential client receives an access token without id_token'
         ->and($response->json('token_type'))->toBe('Bearer');
 });
 
-test('the wildcard and the scopes that identify a person are refused, alone or next to another scope', function (string $scope) {
+test('every scope is refused, because a machine token has no person', function (string $scope) {
     $client = createMachineCapableClient();
 
     $this->post('/oauth/token', [
@@ -75,19 +76,7 @@ test('the wildcard and the scopes that identify a person are refused, alone or n
     ])->assertBadRequest()->assertJsonPath('error', 'invalid_scope');
 
     $this->assertDatabaseCount('oauth_access_tokens', 0);
-})->with(['*', 'qiick.orgs *', 'openid', 'profile', 'email', 'qiick.orgs email']);
-
-test('a registered scope is granted to a machine client', function () {
-    $client = createMachineCapableClient();
-    $credentials = ['client_id' => $client->getKey(), 'client_secret' => $client->plainSecret];
-    $token = $this->post('/oauth/token', $credentials + ['grant_type' => 'client_credentials', 'scope' => 'qiick.orgs'])
-        ->assertOk()
-        ->json('access_token');
-
-    $this->post('/oauth/introspect', $credentials + ['token' => $token])
-        ->assertOk()
-        ->assertJsonPath('scope', 'qiick.orgs');
-});
+})->with(['*', ...array_column(OidcScopeEnum::cases(), 'value'), 'qiick.orgs *']);
 
 test('a confidential client without the grant is refused', function () {
     $client = createOidcClient(isConfidential: true);
