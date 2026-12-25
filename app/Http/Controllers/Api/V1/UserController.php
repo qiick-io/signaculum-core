@@ -75,8 +75,8 @@ final class UserController extends Controller
         Gate::authorize('create', User::class);
 
         $validated = $request->validate([
-            'first_name' => ['required', 'string', 'max:255'],
-            'last_name' => ['nullable', 'string', 'max:255'],
+            'first_name' => ['required', 'string', 'max:'.User::NAME_PART_MAX_LENGTH],
+            'last_name' => ['nullable', 'string', 'max:'.User::NAME_PART_MAX_LENGTH],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', app(PasswordPolicyService::class)->forAccount(User::passwordOwner($request->input('first_name'), $request->input('last_name'), $request->input('email')))],
             'timezone' => ['nullable', 'string', 'timezone:all'],
@@ -104,8 +104,8 @@ final class UserController extends Controller
         Gate::authorize('update', $user);
 
         $validated = $request->validate([
-            'first_name' => ['required', 'string', 'max:255'],
-            'last_name' => ['nullable', 'string', 'max:255'],
+            'first_name' => ['required', 'string', 'max:'.User::NAME_PART_MAX_LENGTH],
+            'last_name' => ['nullable', 'string', 'max:'.User::NAME_PART_MAX_LENGTH],
             'email' => ['required', 'email', 'max:255', 'unique:users,email,'.$user->getKey()],
             'password' => ['nullable', 'string', app(PasswordPolicyService::class)->forAccount(User::passwordOwner($request->input('first_name'), $request->input('last_name'), $request->input('email'), $user->username))],
             'timezone' => ['nullable', 'string', 'timezone:all'],

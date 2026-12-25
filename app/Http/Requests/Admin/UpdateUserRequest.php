@@ -50,8 +50,8 @@ final class UpdateUserRequest extends FormRequest
         $user = $this->route('user');
 
         return [
-            'first_name' => ['required', 'string', 'max:255'],
-            'last_name' => ['nullable', 'string', 'max:255'],
+            'first_name' => ['required', 'string', 'max:'.User::NAME_PART_MAX_LENGTH],
+            'last_name' => ['nullable', 'string', 'max:'.User::NAME_PART_MAX_LENGTH],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', Rule::unique(User::class)->ignore($user->id)],
             'username' => $this->usernameRules($user->id),
             'password' => ['nullable', 'string', app(PasswordPolicyService::class)->forAccount(User::passwordOwner($this->input('first_name'), $this->input('last_name'), $this->input('email'), $this->input('username')))],

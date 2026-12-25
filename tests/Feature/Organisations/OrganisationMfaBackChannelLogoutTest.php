@@ -11,6 +11,7 @@ use App\Models\OidcSession;
 use App\Models\Organisation;
 use App\Models\User;
 use App\Services\OidcSessionService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Spatie\Activitylog\Models\Activity;
 
@@ -225,6 +226,33 @@ test('the member session job is idempotent on retry', function () {
         SendBackChannelLogoutJob::class,
         fn (SendBackChannelLogoutJob $pushedJob): bool => $pushedJob->oidcSessionId === $session['oidc_session_id'],
     );
+});
+
+test('a worker killed in mid-job does not leave the member sessions open', function () {
+    config(['queue.default' => 'database']);
+    $session = recordOpenOidcClientSession($this->member, $this->clientWithBackchannel->getKey());
+    EndOrganisationMemberOidcSessionsJob::dispatch((int) $this->member->getKey());
+
+    // What `kill -9` leaves: one attempt counted, and a reservation nobody releases.
+    DB::table('jobs')->update(['attempts' => 1, 'reserved_at' => now()->subHour()->timestamp]);
+
+    $this->artisan('queue:work', ['connection' => 'database', '--once' => true])->assertSuccessful();
+
+    expect(DB::table('failed_jobs')->count())->toBe(0)
+        ->and(OidcSession::query()->where('oidc_session_id', $session['oidc_session_id'])->sole()->ended_at)->not->toBeNull()
+        ->and(DB::table('jobs')->pluck('payload')->sole())->toContain('SendBackChannelLogoutJob');
+});
+
+test('the member session job waits for the commit', function () {
+    config(['queue.default' => 'database']);
+
+    DB::transaction(function (): void {
+        EndOrganisationMemberOidcSessionsJob::dispatch((int) $this->member->getKey());
+
+        expect(DB::table('jobs')->count())->toBe(0);
+    });
+
+    expect(DB::table('jobs')->count())->toBe(1);
 });
 
 test('turning on MFA leaves the acting owners Signaculum browser session intact', function () {

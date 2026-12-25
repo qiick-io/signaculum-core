@@ -28,7 +28,7 @@ trait ProfileValidationRules
     {
         return [
             'first_name' => $this->nameRules(),
-            'last_name' => ['nullable', 'string', 'max:255'],
+            'last_name' => ['nullable', 'string', 'max:'.User::NAME_PART_MAX_LENGTH],
             'email' => $this->emailRules($userId),
             'username' => $this->usernameRules($userId),
             // Fleet Account → Profile contract: locale and timezone live on the shared trait
@@ -45,7 +45,7 @@ trait ProfileValidationRules
      */
     protected function nameRules(): array
     {
-        return ['required', 'string', 'max:255'];
+        return ['required', 'string', 'max:'.User::NAME_PART_MAX_LENGTH];
     }
 
     /**
