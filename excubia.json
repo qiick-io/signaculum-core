@@ -1,0 +1,4 @@
+{
+    "$schema": "https://raw.githubusercontent.com/qiick-io/excubia-core/main/excubia.schema.json",
+    "includeDev": false
+}
