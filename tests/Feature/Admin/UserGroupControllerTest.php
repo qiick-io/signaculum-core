@@ -16,7 +16,7 @@ use Qiick\Access\EffectivePermissionResolver;
  */
 beforeEach(function (): void {
     $this->freezeSecond();
-    $this->admin = User::factory()->instanceAdmin()->create(['first_name' => 'Zed', 'last_name' => 'Admin']);
+    $this->admin = User::factory()->instanceAdmin()->create(['first_name' => 'Zed', 'last_name' => 'Admin', 'email' => 'zed@example.test']);
     $this->adminRole = Role::query()->where('name', RoleEnum::Admin->value)->sole();
 });
 
@@ -61,7 +61,7 @@ it('searches names and descriptions, and lists the trash on its own', function (
 
 it('gives the page each group with its members, roles and counts, and the choices for the form', function (): void {
     $member = User::factory()->create(['first_name' => 'Ada', 'last_name' => 'Member', 'email' => 'ada@example.test']);
-    User::factory()->inactive()->create(['first_name' => 'Gone']);
+    User::factory()->inactive()->create(['first_name' => 'Gone', 'last_name' => 'Person', 'email' => 'gone@example.test']);
     $group = UserGroup::factory()->create(['name' => 'Operators', 'description' => 'On call']);
     accessFixtureWrite($group, fn () => $group->users()->attach($member));
     accessFixtureWrite($group, fn () => $group->roles()->attach($this->adminRole));
