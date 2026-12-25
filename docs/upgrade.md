@@ -102,6 +102,14 @@ After re-encrypting settings, rollback to the old code requires the pre-upgrade 
 
 From `1.0.0-rc.1` packages, run `composer install` and `php artisan signaculum:upgrade --force`; the later release candidates add no schema change for Signaculum. Guzzle must be 7.19.1 or 8.8.1 or later.
 
+#### 25 December release candidates
+
+**Before you deploy, run `php artisan config:clear`.** A configuration cache built with the old version holds the removed key `oidc.remember`, and the new version does not start with it. If the app already stopped with `oidc.remember was removed`, delete `bootstrap/cache/config.php`. Rebuild the cache after the deploy.
+
+Then deploy, run `php artisan signaculum:upgrade --force` and restart long-lived workers.
+
+- **MySQL and MariaDB:** the upgrade widens `activity_log.description`. It copies the whole table, and every request or job that logs an event waits until the copy ends. Externa measured 85 seconds on MySQL with 1.9 million entries. Deploy in a quiet period if your log is large.
+
 #### 24 December release candidates
 
 **Before you deploy, run `php artisan settings:verify` on the version you have now.** The new `laravel-settings` no longer reads secrets in the formats of its betas (`v2` and `laravel-v1`). If the command reports secrets without row binding, run `php artisan settings:reencrypt` and verify again, still on the old version. If you already deployed, follow [Legacy secrets](https://github.com/qiick-io/laravel-settings/blob/v1.0.0-rc.6/UPGRADING.md#legacy-secrets).
