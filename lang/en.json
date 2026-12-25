@@ -2,7 +2,7 @@
     "The list of redirect URIs is too long.": "The list of redirect URIs is too long.",
     "auth.organisation_mfa_step_up": "Your organisation requires multi-factor authentication. Email sign-in codes do not count toward this requirement. Sign in with your password and authenticator, or use a passkey with user verification.",
     "This account is managed by the identity directory. Ask a directory administrator to disable or remove it.": "This account is managed by the identity directory. Ask a directory administrator to disable or remove it.",
-    "api_errors.bad_request": "Bad request.",
+    "api_errors.http_error": "Bad request.",
     "api_errors.forbidden": "Forbidden.",
     "api_errors.method_not_allowed": "Method not allowed.",
     "api_errors.not_found": "Not found.",

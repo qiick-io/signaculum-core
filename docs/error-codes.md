@@ -9,7 +9,7 @@ RFC 9457 was considered and not adopted.
 
 | Code                 | HTTP status                                      | Meaning                                                             |
 | -------------------- | ------------------------------------------------ | ------------------------------------------------------------------- |
-| `bad_request`        | 400 (any unlisted 4xx)                           | Malformed or otherwise unacceptable request.                        |
+| `http_error`         | 400 (any unlisted 4xx)                           | Malformed or otherwise unacceptable request.                        |
 | `validation_failed`  | 422                                              | Validation failed; the `errors` object holds one message per field. |
 | `unauthenticated`    | 401                                              | No valid credentials were presented.                                |
 | `forbidden`          | 403                                              | The authenticated principal may not do this.                        |
@@ -19,7 +19,7 @@ RFC 9457 was considered and not adopted.
 | `server_error`       | 500 (any unlisted 5xx, or an unmapped exception) | Unexpected server fault.                                            |
 
 Codes are values of `App\Enums\ApiErrorCodeEnum`. They are wire contract and never change.
-`docs/api-errors.md` and the `api_errors.<code>` keys in `lang/{en,it,de}.json` must contain every
+`docs/error-codes.md` and the `api_errors.<code>` keys in `lang/{en,it,de}.json` must contain every
 case; `tests/Feature/Errors/ErrorStandardCoverageTest.php` fails when one is missing.
 
 ## Response shape
