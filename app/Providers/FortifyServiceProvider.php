@@ -41,6 +41,7 @@ use Laravel\Passkeys\Http\Requests\PasskeyVerificationRequest;
 use Laravel\Passkeys\Passkey;
 use Laravel\Passkeys\Passkeys;
 use Qiick\Access\Passwords\PasswordSignInTimeboxService;
+use Qiick\Oidc\Services\SsoOnlyModeService;
 use RuntimeException;
 use Webauthn\AuthenticatorAssertionResponse;
 
@@ -119,6 +120,8 @@ class FortifyServiceProvider extends ServiceProvider
                 return null;
             }
 
+            $canUseLocalLogin = app(SsoOnlyModeService::class)->canUseLocalLogin($user);
+
             if ($user->isLdapSourced()) {
                 try {
                     $isBound = app(LdapBindAuthenticationService::class)
@@ -129,7 +132,9 @@ class FortifyServiceProvider extends ServiceProvider
                     ]);
                 }
 
-                if (! $isBound) {
+                // In SSO-only mode a correct password gets the answer, the lockout count and the time of
+                // a wrong one, so nobody can test leaked passwords here.
+                if (! $isBound || ! $canUseLocalLogin) {
                     $loginLockoutService->recordFailure($user);
 
                     return null;
@@ -142,7 +147,7 @@ class FortifyServiceProvider extends ServiceProvider
 
             $password = (string) $request->input('password');
 
-            if ($user->password === null || ! Hash::check($password, $user->password)) {
+            if ($user->password === null || ! Hash::check($password, $user->password) || ! $canUseLocalLogin) {
                 $loginLockoutService->recordFailure($user);
 
                 return null;

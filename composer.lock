@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "e0d30dc9a079ad3ca7e54643b75b2091",
+    "content-hash": "b8f23dbc1e080f355e7389935656afc2",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -5387,16 +5387,16 @@
         },
         {
             "name": "qiick/laravel-oidc",
-            "version": "v1.0.0-rc.6",
+            "version": "v1.0.0-rc.7",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-oidc.git",
-                "reference": "2ab9edf143e37e4f46e51333b3dbb3fff6e33fc9"
+                "reference": "e0ca221495f391b790de7c932b8b4a7efe5765eb"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-oidc/zipball/2ab9edf143e37e4f46e51333b3dbb3fff6e33fc9",
-                "reference": "2ab9edf143e37e4f46e51333b3dbb3fff6e33fc9",
+                "url": "https://api.github.com/repos/qiick-io/laravel-oidc/zipball/e0ca221495f391b790de7c932b8b4a7efe5765eb",
+                "reference": "e0ca221495f391b790de7c932b8b4a7efe5765eb",
                 "shasum": ""
             },
             "require": {
@@ -5464,8 +5464,8 @@
                 "issues": "https://github.com/qiick-io/laravel-oidc/issues",
                 "source": "https://github.com/qiick-io/laravel-oidc"
             },
-            "time": "2026-12-24T19:42:55+00:00",
-            "published-time": "2026-12-24T19:43:04+00:00"
+            "time": "2026-12-25T05:57:39+00:00",
+            "published-time": "2026-12-25T05:57:47+00:00"
         },
         {
             "name": "qiick/laravel-outbound",

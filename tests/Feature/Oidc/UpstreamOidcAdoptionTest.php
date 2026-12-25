@@ -102,3 +102,20 @@ test('linked identities are case-exact and scoped to their owner for export and 
         ->and($ownedIdentity->issuer)->toBe('erased')
         ->and($otherIdentity->refresh()->user_id)->toBe($bystander->getKey());
 });
+
+test('SSO-only mode answers a correct password like a wrong one', function (string $password) {
+    FakeIdentityProvider::fake();
+    config(['oidc.routes.enabled' => true]);
+    app(SettingsContract::class)->set([
+        UpstreamOidcSettingsService::ENABLED => true,
+        UpstreamOidcSettingsService::SSO_ONLY => true,
+    ]);
+    $user = User::factory()->withTwoFactor()->create();
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => $password])
+        ->assertSessionHasErrors(['email' => __('auth.failed')])
+        ->assertSessionMissing('login.id');
+
+    $this->assertGuest();
+    // The lockout counts both, or it would tell them apart after a few tries.
+    expect($user->refresh()->failed_login_attempts)->toBe(1);
+})->with(['correct' => 'password', 'wrong' => 'wrong-password']);
