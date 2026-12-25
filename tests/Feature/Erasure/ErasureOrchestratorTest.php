@@ -26,6 +26,7 @@ use App\Services\ErasureOrchestratorService;
 use App\Services\LdapUserSyncService;
 use App\Services\SignInIdentifierService;
 use App\Services\WebhookDispatcherService;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -107,6 +108,33 @@ it('erases a user in every step and closes the case without the person', functio
     expect($audit->properties['erasure_request_id'])->toBe($erasureRequest->id)
         ->and($audit->causer_id)->toBeNull()
         ->and(json_encode($audit->properties))->not->toContain('erase-me');
+});
+
+it('leaves no reset link or sign-in code of an address the account had before', function (): void {
+    $user = erasableUser();
+    DB::table('email_login_codes')->insert(['email' => $user->email, 'code_hash' => 'x', 'expires_at' => now()->addMinutes(5), 'created_at' => now(), 'updated_at' => now()]);
+    DB::table('password_reset_tokens')->insert([
+        ['email' => $user->email, 'token' => 'x', 'created_at' => now()],
+        ['email' => 'someone@example.test', 'token' => 'y', 'created_at' => now()],
+    ]);
+
+    $user->update(['email' => 'moved@example.test']);
+
+    expect(DB::table('email_login_codes')->count())->toBe(0)
+        ->and(DB::table('password_reset_tokens')->pluck('email')->all())->toBe(['someone@example.test']);
+});
+
+it('deletes expired password reset tokens every day', function (): void {
+    $clearResets = collect(app(Schedule::class)->events())->sole(fn ($event): bool => str_contains((string) $event->command, 'auth:clear-resets'));
+    DB::table('password_reset_tokens')->insert([
+        ['email' => 'expired@example.test', 'token' => 'x', 'created_at' => now()->subDay()],
+        ['email' => 'pending@example.test', 'token' => 'y', 'created_at' => now()],
+    ]);
+
+    $this->artisan('auth:clear-resets')->assertSuccessful();
+
+    expect($clearResets->expression)->toBe('0 0 * * *')
+        ->and(DB::table('password_reset_tokens')->pluck('email')->all())->toBe(['pending@example.test']);
 });
 
 it('deletes the OAuth tokens and OIDC sessions and scrubs failed logins under the email', function (): void {
