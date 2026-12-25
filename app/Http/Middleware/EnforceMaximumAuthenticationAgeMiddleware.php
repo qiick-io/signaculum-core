@@ -7,6 +7,7 @@ namespace App\Http\Middleware;
 use App\Services\AuthorizationErrorRedirectService;
 use App\Services\OidcReauthenticationService;
 use App\Services\PendingAuthorizationService;
+use App\Support\RequestText;
 use Closure;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\Request;
@@ -143,7 +144,7 @@ final class EnforceMaximumAuthenticationAgeMiddleware
     {
         return array_values(array_filter(array_map(
             trim(...),
-            explode(' ', (string) $request->input('prompt', '')),
+            explode(' ', RequestText::from($request, 'prompt')),
         )));
     }
 
