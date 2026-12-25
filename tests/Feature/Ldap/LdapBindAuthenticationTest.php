@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Notifications\EmailLoginCodeNotification;
 use App\Services\LdapUserSyncService;
 use App\Services\SettingsRepositoryService;
+use App\Services\UpstreamOidcSettingsService;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -26,6 +27,8 @@ use LdapRecord\Models\Attributes\AccountControl;
 use LdapRecord\Testing\ConnectionFake;
 use LdapRecord\Testing\LdapFake;
 use ParagonIE\ConstantTime\Base64UrlSafe;
+use Qiick\Oidc\Testing\FakeIdentityProvider;
+use Qiick\Settings\Contracts\SettingsContract;
 use Webauthn\PublicKeyCredential;
 use Webauthn\PublicKeyCredentialRequestOptions;
 
@@ -494,4 +497,25 @@ test('a local non-LDAP user still signs in with an email code and a passkey', fu
     ])->assertOk();
 
     $this->assertAuthenticatedAs($passkeyUser);
+});
+
+test('SSO-only mode answers a correct directory password like a wrong one', function () {
+    enableLdapSettings();
+    FakeIdentityProvider::fake();
+    config(['oidc.routes.enabled' => true]);
+    app(SettingsContract::class)->set([
+        UpstreamOidcSettingsService::ENABLED => true,
+        UpstreamOidcSettingsService::SSO_ONLY => true,
+    ]);
+    $user = ldapLinkedUser();
+    // No count: only a sign-in that gets past the first check binds twice.
+    Container::getConnection('default')->getLdapConnection()->expect(
+        LdapFake::operation('bind')->with([(string) $user->ldap_dn, 'directory-password'])->andReturnResponse(),
+    );
+
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'directory-password'])
+        ->assertSessionHasErrors(['email' => __('auth.failed')]);
+
+    $this->assertGuest();
+    expect($user->refresh()->failed_login_attempts)->toBe(1);
 });
