@@ -37,6 +37,8 @@ Commands in order, and what success looks like after each one (fleet convention 
 
 5. Run `php artisan signaculum:check` before serving traffic. Confirm `GET /health/ready` returns `200`, run `php artisan access:check`, `php artisan api-keys:check`, `php artisan audit:check` and `php artisan settings:check`, and sign in as an administrator.
 
+The scheduler also runs `php artisan excubia:check` every day at 04:30 UTC. It checks the installation: debug mode, caches, failed jobs, the scheduler and queue workers, end-of-life versions and known vulnerabilities. If it finds a problem of high severity, the task fails and Laravel writes that to the log. Run the command yourself to read the findings. [What it sends](../privacy.md#telemetry)
+
 For a first deployment, configure `APP_KEY`, `OIDC_TOKEN_ENCRYPTION_KEY`, `PASSKEYS_USER_HANDLE_SECRET`, `APP_URL` and the database through the host environment. Generate any missing Passport keys with `php artisan passport:keys` and the initial signing key with `php artisan signaculum:rotate-signing-key`. Once the app is reachable, run `php artisan signaculum:setup-link` in the runtime environment and complete [First run](../install.md#first-run).
 
 For a self-hosted reverse proxy, set `TRUSTED_PROXIES` to the comma-separated IP addresses or CIDRs of the trusted hops that supply `X-Forwarded-For`. Use `*` only if a trusted proxy sanitizes the forwarding headers and is the sole path to the origin. Leave the setting empty on Laravel Cloud to use Laravel's managed proxy detection. Include Cloudflare's published ranges when it is part of the self-hosted chain. [Cloudflare IP ranges](https://www.cloudflare.com/ips/)

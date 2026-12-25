@@ -59,7 +59,7 @@ What Signaculum does out of the box (Art. 25):
 - Outbound webhooks and LDAP sync are off until the operator configures them.
 - Only the fields needed to sign in are required; the username and profile fields are optional.
 - Relying parties receive only the claims of the scopes the person consents to.
-- Nothing leaves the server unless the operator configures a destination (see Telemetry).
+- No personal data leaves the server unless the operator configures a destination (see Telemetry).
 
 ## Export and erasure
 
@@ -73,4 +73,6 @@ What Signaculum does out of the box (Art. 25):
 
 ## Telemetry
 
-None. Nothing is sent off the server unless the operator turns a feature on and configures its destination; each such feature is listed under processors above.
+None. No usage data and no personal data are sent unless the operator turns a feature on and configures its destination; each such feature is listed under processors above.
+
+The daily self-check (`excubia:check`, from `qiick/excubia-core`) asks public sources about versions and vulnerabilities: endoflife.date, Packagist, GitHub, OSV.dev and the npm registry. It sends the names and versions of the installed public packages and of PHP, Laravel and Node, never configuration, host names or data of the installation. As with any request, these services see the server's IP address. Sending reports, metrics or exceptions to an Excubia app is off until the operator configures it.
