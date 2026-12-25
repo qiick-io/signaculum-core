@@ -11,6 +11,7 @@ use App\Http\Resources\ActivityLogResource;
 use App\Models\User;
 use App\Services\Access\OrganisationPerimeterService;
 use App\Services\ActivityLogService;
+use App\Services\Exports\SafeCsvService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
@@ -147,7 +148,7 @@ final class ActivityLogController extends Controller
 
             // UTF-8 BOM for Excel
             fwrite($output, "\xEF\xBB\xBF");
-            fputcsv($output, [
+            SafeCsvService::writeRow($output, [
                 'id',
                 'created_at',
                 'log_name',
@@ -167,18 +168,18 @@ final class ActivityLogController extends Controller
                 /** @var Activity $activity */
                 $row = $this->exportRow($activity);
                 $rowCount++;
-                fputcsv($output, [
-                    $this->csvSafeCell($row['id']),
-                    $this->csvSafeCell($row['created_at']),
-                    $this->csvSafeCell($row['log_name']),
-                    $this->csvSafeCell($row['event']),
-                    $this->csvSafeCell($row['description']),
-                    $this->csvSafeCell($row['causer_id']),
-                    $this->csvSafeCell($row['causer_email']),
-                    $this->csvSafeCell($row['subject_type']),
-                    $this->csvSafeCell($row['subject_id']),
-                    $this->csvSafeCell($row['changes']),
-                    $this->csvSafeCell($row['properties']),
+                SafeCsvService::writeRow($output, [
+                    $row['id'],
+                    $row['created_at'],
+                    $row['log_name'],
+                    $row['event'],
+                    $row['description'],
+                    $row['causer_id'],
+                    $row['causer_email'],
+                    $row['subject_type'],
+                    $row['subject_id'],
+                    $row['changes'],
+                    $row['properties'],
                 ]);
             }
 
@@ -242,24 +243,5 @@ final class ActivityLogController extends Controller
     private function jsonCell(array $values): string
     {
         return json_encode($values, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}';
-    }
-
-    /**
-     * Neutralise Excel / LibreOffice CSV formula injection (=, +, -, @, tab, CR).
-     */
-    private function csvSafeCell(mixed $value): string
-    {
-        $string = match (true) {
-            $value === null => '',
-            is_string($value) => $value,
-            is_scalar($value) => (string) $value,
-            default => '',
-        };
-
-        if ($string !== '' && preg_match('/^[=+\-@\t\r]/', $string) === 1) {
-            return "'{$string}";
-        }
-
-        return $string;
     }
 }
