@@ -10,7 +10,7 @@
 
 One major line supports several Laravel versions for as long as that is easy. Signaculum 1.x runs on Laravel 13 today, and Laravel 14 is added in a minor release when it ships. When keeping the oldest Laravel version becomes a burden, a new major version requires a newer one. There are never two full lines.
 
-The current major version gets every fix. When the next one ships, the previous major version gets security fixes only, for 6 months and never past the end of [security support](https://laravel.com/docs/releases#support-policy) of the Laravel version it requires. The table then gives that end as a calendar date, which is never moved to an earlier day.
+The current major version gets every fix. When the next one ships, the previous major version gets security fixes only, for 6 months and never past the end of [security support](https://laravel.com/docs/releases#support-policy) of the newest Laravel version it supports. The table then gives that end as a calendar date, which is never moved to an earlier day.
 
 The current 1.0.0 beta is a **beta** identity provider: suitable for evaluation and qiick-suite integration testing, **not** a substitute for a production IdP hardening review. An **external security review is planned before 1.0.0**, not for this beta.
 
