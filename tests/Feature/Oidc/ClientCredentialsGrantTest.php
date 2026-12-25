@@ -64,7 +64,7 @@ test('an opted-in confidential client receives an access token without id_token'
         ->and($response->json('token_type'))->toBe('Bearer');
 });
 
-test('the wildcard scope is refused, alone or next to a registered scope', function (string $scope) {
+test('the wildcard and the scopes that identify a person are refused, alone or next to another scope', function (string $scope) {
     $client = createMachineCapableClient();
 
     $this->post('/oauth/token', [
@@ -75,7 +75,7 @@ test('the wildcard scope is refused, alone or next to a registered scope', funct
     ])->assertBadRequest()->assertJsonPath('error', 'invalid_scope');
 
     $this->assertDatabaseCount('oauth_access_tokens', 0);
-})->with(['*', 'openid *']);
+})->with(['*', 'qiick.orgs *', 'openid', 'profile', 'email', 'qiick.orgs email']);
 
 test('a registered scope is granted to a machine client', function () {
     $client = createMachineCapableClient();

@@ -58,17 +58,18 @@ final class OidcClientCredentialsGrant extends ClientCredentialsGrant
     /**
      * Passport keeps its wildcard scope `*` for this grant. A resource server that calls `tokenCan()`
      * would read it as every permission, so only the scopes discovery lists are valid (RFC 6749 §3.3).
+     * The token has no person as its subject, so the scopes that identify one are refused as well.
      *
      * @param  string|array<array-key, string>|null  $scopes
      *
-     * @throws OAuthServerException `invalid_scope` for the wildcard or an unregistered scope
+     * @throws OAuthServerException `invalid_scope` for the wildcard, an unregistered scope or one that identifies a person
      */
     public function validateScopes(string|array|null $scopes, ?string $redirectUri = null): array
     {
         $validScopes = parent::validateScopes($scopes, $redirectUri);
 
         foreach ($validScopes as $scope) {
-            if (OidcScopeEnum::tryFrom($scope->getIdentifier()) === null) {
+            if (OidcScopeEnum::tryFrom($scope->getIdentifier())?->isUserIdentity() !== false) {
                 throw OAuthServerException::invalidScope($scope->getIdentifier(), $redirectUri);
             }
         }
