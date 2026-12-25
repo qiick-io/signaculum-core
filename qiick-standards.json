@@ -92,12 +92,6 @@
         ]
     },
     "divergences": {
-        "C3": {
-            "reason": "The shared C3 SQL fixture omits the required user_identities.public_id. UpstreamOidcAdoptionTest checks the same case-exact uniqueness using the OIDC model.",
-            "decision": "Retain the package's required public UUID and use a product fixture until the shared C3 probe supplies a UUID.",
-            "review_by": "2027-02-01",
-            "issue": "https://github.com/qiick-io/signaculum-core/issues/70"
-        },
         "C14": {
             "reason": "The shared settings package adds the generated organisation_key to the unique key so a user may have a separate value per organisation. The instance uniqueness requirement is unchanged and is covered by C15 and ScopedSettingsMigrationTest.",
             "decision": "Pre-RC adoption of qiick/laravel-settings",
