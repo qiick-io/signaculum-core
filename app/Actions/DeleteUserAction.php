@@ -100,7 +100,7 @@ final class DeleteUserAction
                 Auth::logout();
             }
 
-            $this->deactivateUserAction->execute($user);
+            $this->deactivateUserAction->execute($user, shouldRevokeInstallationKeys: false);
 
             $apiKeys = ApiKey::query()
                 ->where('created_by', $user->getKey())

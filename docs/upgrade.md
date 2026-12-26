@@ -88,6 +88,7 @@ Run `php artisan signaculum:upgrade --force` when deploying this update to insta
 the Laravel Access identity-confirmation table. Use a server-side session driver
 and align any custom CSP with the application’s per-request script nonce.
 See the [browser trust boundary](browser-trust-boundary.md) for what the controls protect.
+See [Identity confirmation](identity-confirmation.md) for the administrative actions that require it.
 
 ### qiick package release candidates
 

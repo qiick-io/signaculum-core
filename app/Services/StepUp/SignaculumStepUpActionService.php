@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Services\StepUp;
 
+use App\Enums\OrganisationRoleEnum;
 use App\Models\ApiKey;
 use App\Models\Organisation;
 use App\Models\OrganisationInvitation;
 use App\Models\User;
 use App\Models\UserGroup;
 use App\Services\Authorization\SuperAdminGuardService;
+use App\Services\SettingsRepositoryService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -19,6 +21,7 @@ use Qiick\Access\Data\StepUpActionData;
 use Qiick\Access\Enums\StepUpRequirementEnum as Requirement;
 use Qiick\Access\StepUp\StepUpService;
 use Qiick\Audit\Models\Activity;
+use Qiick\Settings\Models\Setting;
 
 /**
  * Resolves the assurance and target from the protected route and binds proofs
@@ -26,6 +29,8 @@ use Qiick\Audit\Models\Activity;
  */
 final class SignaculumStepUpActionService
 {
+    public const string SECURITY_SETTINGS_REVISION = 'signaculum.security_settings_revision';
+
     public const array RECENT = [
         'admin.activity-logs.export',
         'profile.export',
@@ -40,6 +45,7 @@ final class SignaculumStepUpActionService
         'admin.groups.update',
         'admin.groups.restore',
         'admin.groups.bulk',
+        'instance.security.update',
         'instance.webhooks.store',
         'instance.webhooks.update',
         'instance.webhooks.private-urls.update',
@@ -55,6 +61,8 @@ final class SignaculumStepUpActionService
         'organisations.invitations.store',
         'organisations.invitations.update',
         'admin.users.update',
+        'admin.users.activation.update',
+        'admin.users.impersonation.store',
         'admin.users.two-factor.destroy',
         'admin.users.instance-admin.update',
         'passkey.destroy',
@@ -76,10 +84,11 @@ final class SignaculumStepUpActionService
             'profile.update' => is_string($email) && $email !== $user->email,
             'admin.users.update' => $request->filled('password')
                 || (is_string($email) && $target instanceof User && $email !== $target->email),
-            'admin.groups.store', 'admin.groups.update', 'admin.groups.restore', 'admin.groups.bulk' => $this->isSuperAdminGroupWrite($request),
+            'admin.users.activation.update' => ! $request->boolean('is_active'),
+            'admin.groups.store', 'admin.groups.update', 'admin.groups.restore', 'admin.groups.bulk' => $this->isGroupRoleWrite($request),
+            'instance.security.update' => $this->isInstanceMfaRequirementRemoval($request),
             'organisations.update' => $this->isMfaRequirementRemoval($request),
-            'organisations.members.store', 'organisations.members.update', 'organisations.members.destroy',
-            'organisations.invitations.store', 'organisations.invitations.update' => $this->isOwnershipWrite($request),
+            'organisations.members.destroy' => $this->isOwnershipWrite($request),
             default => true,
         };
     }
@@ -91,7 +100,8 @@ final class SignaculumStepUpActionService
         $organisation = $request->route('organisation');
         $allowed = match ($name) {
             'admin.activity-logs.export' => $gate->allows('viewAny', Activity::class),
-            'admin.users.update', 'admin.users.two-factor.destroy' => $gate->allows('update', $request->route('user')),
+            'admin.users.update', 'admin.users.two-factor.destroy', 'admin.users.activation.update' => $gate->allows('update', $request->route('user')),
+            'admin.users.impersonation.store' => $gate->allows('impersonate', $request->route('user')),
             'admin.users.instance-admin.update' => app(SuperAdminGuardService::class)->canManageSuperAdmins($actor)
                 && $gate->allows('update', $request->route('user')),
             'admin.applications.update', 'admin.applications.secret.update' => $gate->allows('update', $request->route('application')),
@@ -99,11 +109,16 @@ final class SignaculumStepUpActionService
             'admin.groups.update' => $gate->allows('update', $request->route('group')),
             'admin.groups.restore' => $gate->allows('restoreAny', UserGroup::class)
                 && ($group = $this->group($request)) !== null && $gate->allows('restore', $group),
+            'admin.groups.bulk' => $gate->allows('restoreAny', UserGroup::class)
+                && UserGroup::onlyTrashed()->whereKey($this->ids($request, 'ids'))->get()->every(fn (UserGroup $group): bool => $gate->allows('restore', $group)),
             'admin.api-keys.store' => $gate->allows('create', ApiKey::class),
             'admin.api-keys.secret.update' => $gate->allows('update', $request->route('apiKey')),
+            'instance.security.update' => $gate->allows('update', Setting::class),
             'organisations.update' => $organisation instanceof Organisation && $gate->allows('update', $organisation),
-            'organisations.destroy', 'organisations.members.store', 'organisations.members.update',
-            'organisations.members.destroy', 'organisations.invitations.store', 'organisations.invitations.update' => $organisation instanceof Organisation && $gate->allows('delete', $organisation),
+            'organisations.destroy' => $organisation instanceof Organisation && $gate->allows('delete', $organisation),
+            'organisations.members.store', 'organisations.members.update', 'organisations.members.destroy',
+            'organisations.invitations.store', 'organisations.invitations.update' => $organisation instanceof Organisation
+                && $gate->allows($this->isOwnershipWrite($request) ? 'delete' : 'manageMembers', $organisation),
             'passkey.destroy' => $request->route('passkey') instanceof Passkey
                 && $request->route('passkey')->user_id === $actor->id,
             'two-factor.recovery-codes', 'two-factor.regenerate-recovery-codes' => $actor->hasRecoveryFactor(),
@@ -145,17 +160,36 @@ final class SignaculumStepUpActionService
         );
     }
 
-    private function isSuperAdminGroupWrite(Request $request): bool
+    /** Adding a member grants the roles the group will carry after the write. */
+    private function isGroupRoleWrite(Request $request): bool
     {
-        $roleIds = collect($request->array('role_ids'))->filter(fn (mixed $id): bool => is_numeric($id))->map(fn (mixed $id): int => (int) $id)->values()->all();
-        $guard = app(SuperAdminGuardService::class);
-        $group = $this->group($request);
-
-        if ($guard->hasSuperAdminRole($roleIds) || ($group instanceof UserGroup && $guard->hasSuperAdminRole($group->roles()->pluck('roles.id')->all()))) {
-            return true;
+        if ($request->routeIs('admin.groups.bulk')) {
+            return $request->input('action') === 'restore';
         }
 
-        return $request->routeIs('admin.groups.bulk') && $request->input('action') === 'restore';
+        $roleIds = $this->ids($request, 'role_ids');
+        $group = $this->group($request);
+
+        if ($group === null) {
+            return $roleIds !== [];
+        }
+
+        $currentRoleIds = $group->roles()->useWritePdo()->pluck('roles.id')->all();
+
+        if ($request->routeIs('admin.groups.restore') || app(SuperAdminGuardService::class)->hasSuperAdminRole($currentRoleIds)) {
+            return $currentRoleIds !== [];
+        }
+
+        $nextRoleIds = $request->exists('role_ids') ? $roleIds : $currentRoleIds;
+
+        return array_diff($nextRoleIds, $currentRoleIds) !== []
+            || ($nextRoleIds !== [] && array_diff($this->ids($request, 'user_ids'), $group->users()->useWritePdo()->pluck('users.id')->all()) !== []);
+    }
+
+    /** @return list<int> */
+    private function ids(Request $request, string $key): array
+    {
+        return array_values(array_map(intval(...), array_filter($request->array($key), is_numeric(...))));
     }
 
     private function group(Request $request): ?UserGroup
@@ -177,9 +211,18 @@ final class SignaculumStepUpActionService
         return $organisation instanceof Organisation && $organisation->is_mfa_required && ! $request->boolean('is_mfa_required');
     }
 
+    /** A concurrent enable must not turn a non-sensitive save into an unconfirmed disable. */
+    private function isInstanceMfaRequirementRemoval(Request $request): bool
+    {
+        $settings = app(SettingsRepositoryService::class);
+        $request->attributes->set(self::SECURITY_SETTINGS_REVISION, $settings->revision());
+
+        return $settings->isTwoFactorRequired() && ! $request->boolean('two_factor_required');
+    }
+
     private function isOwnershipWrite(Request $request): bool
     {
-        if (in_array('owner', $request->array('roles'), true)) {
+        if (in_array(OrganisationRoleEnum::Owner->value, $request->array('roles'), true)) {
             return true;
         }
 
@@ -187,9 +230,9 @@ final class SignaculumStepUpActionService
         $member = $request->route('user');
         $invitation = $request->route('invitation');
 
-        return ($invitation instanceof OrganisationInvitation && in_array('owner', $invitation->roles, true))
+        return ($invitation instanceof OrganisationInvitation && in_array(OrganisationRoleEnum::Owner->value, $invitation->roles, true))
             || ($organisation instanceof Organisation && $member instanceof User
-                && $organisation->memberships()->where('user_id', $member->id)->whereJsonContains('roles', 'owner')->exists());
+                && $organisation->memberships()->where('user_id', $member->id)->whereJsonContains('roles', OrganisationRoleEnum::Owner->value)->exists());
     }
 
     /** One pending browser action is enough because the dialog replaces any previous one. */

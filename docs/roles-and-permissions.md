@@ -37,6 +37,8 @@ If all prior accounts were erased, run `php artisan signaculum:create-user --rol
 
 Manage groups under **Admin → Groups**. Organisation groups have names unique within their organisation and accept only its members. Instance groups are managed by super-admins, and only instance groups can confer the super-admin role (C30). Laravel Access resolves direct roles and current group assignments, including membership expiration.
 
+A group manager can grant a role only when they hold every permission it confers. The same limit applies when they add a member to a group that carries the role or manage an existing group. See [Identity confirmation](identity-confirmation.md) for role grants that require a fresh confirmation.
+
 ## Principals
 
 `principals` is qiick/laravel-access' table with `access.principals.organisation_required = true` and `instance_types = ['instance_service']` (read when the migration runs: never change them afterwards). Signaculum adds the restrict foreign key to `organisations`. Principals are created and deactivated through `PrincipalDirectory`; deactivating one revokes its Admin API keys (`RevokeDeactivatedPrincipalApiKeysListener`). Types are `user`, `service` and `agent`: agent and service principals (#317, Admin → Agents, `can-show-agents` / `can-manage-agents`) own a `client_credentials`-only client, and deactivating one, or its owner, also revokes that client and its tokens (`RevokeDeactivatedPrincipalClientsListener`). Reactivating a user reactivates only the membership principals deactivated as `admin` by the user deactivation.

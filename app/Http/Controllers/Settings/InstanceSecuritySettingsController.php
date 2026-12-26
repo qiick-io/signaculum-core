@@ -10,6 +10,7 @@ use App\Http\Controllers\Settings\Concerns\SavesSettingsFormTrait;
 use App\Http\Requests\Settings\UpdateInstanceSecuritySettingsRequest;
 use App\Services\SecondFactorAvailabilityService;
 use App\Services\SettingsRepositoryService;
+use App\Services\StepUp\SignaculumStepUpActionService;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -60,7 +61,8 @@ final class InstanceSecuritySettingsController extends Controller
     public function update(UpdateInstanceSecuritySettingsRequest $request): RedirectResponse
     {
         $values = $request->settings();
-        $this->saveSettingsForm($request, $this->settings, $values);
+        $revision = $request->attributes->get(SignaculumStepUpActionService::SECURITY_SETTINGS_REVISION);
+        $this->saveSettingsForm($request, $this->settings, $values, is_int($revision) ? $revision : null);
         $this->logInstanceSettingsUpdate($request, 'security', $values);
 
         return to_route('instance.security.edit');

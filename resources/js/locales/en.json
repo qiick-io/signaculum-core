@@ -677,8 +677,7 @@
                 "impersonate": "Impersonate"
             },
             "confirm": {
-                "deactivateTitle": "Deactivate {{name}}?",
-                "deactivateDescription": "They cannot sign in. Their tokens are revoked and connected apps receive a back-channel logout.",
+                "deactivateDescription": "Confirm deactivation to block sign-in, revoke tokens and installation API keys they issued, and send connected apps a back-channel logout.",
                 "resetTwoFactorTitle": "Reset authentication factors for {{name}}?",
                 "resetTwoFactorDescription": "This removes their passkeys, authenticator and recovery codes, and signs them out. They must enrol again.",
                 "revokeInstanceAdminTitle": "Remove instance admin from {{name}}?",

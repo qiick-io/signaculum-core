@@ -15,13 +15,14 @@ use App\Notifications\ApiKeyCreatorDemotedNotification;
 use App\Services\InstanceAdminPresenceService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Qiick\ApiKeys\Enums\ApiKeyRevocationReasonEnum;
 
 /**
  * Tells the remaining instance admins about the Admin API keys of a creator who no longer
  * answers for them, so such a key does not go unnoticed (decision 2026-11-22).
  *
- * - Demotion, a group change and deactivation deny authentication. The mail names each
- *   unexpired, unrevoked key and links to the console for review.
+ * - Demotion and group changes deny authentication. Deactivation revokes the keys.
+ *   The mail names each affected, unexpired key and links to the console for review.
  * - Deletion revokes the creator's keys ({@see DeleteUserAction}): the mail names every key the
  *   deletion revoked, whether or not the creator was still an admin. The demotion a deletion
  *   may also raise sends nothing, so no key is announced twice.
@@ -57,13 +58,14 @@ final class NotifyAdminsOfDemotedApiKeyCreatorListener
             return;
         }
 
-        $this->notifyOtherAdmins($creator, $this->affectedInstallationKeys($creator, $event), isRevoked: false);
+        $isCreatorDeactivated = $event->reason === InstanceAdminDemotionReasonEnum::Deactivated;
+        $this->notifyOtherAdmins($creator, $this->affectedInstallationKeys($creator, $event), $isCreatorDeactivated, $isCreatorDeactivated);
     }
 
     /**
      * @param  Collection<int, ApiKey>  $apiKeys
      */
-    private function notifyOtherAdmins(User $creator, Collection $apiKeys, bool $isRevoked): void
+    private function notifyOtherAdmins(User $creator, Collection $apiKeys, bool $isRevoked, bool $isCreatorDeactivated = false): void
     {
         if ($apiKeys->isEmpty()) {
             return;
@@ -71,13 +73,13 @@ final class NotifyAdminsOfDemotedApiKeyCreatorListener
 
         // Never the email (it would sit in the queued payload and in mailboxes): a demoted creator
         // by name and public subject, a deleted one (being erased, #220) by the subject only.
-        $creatorLabel = $isRevoked ? (string) $creator->subject : "{$creator->name} ({$creator->subject})";
+        $creatorLabel = $isRevoked && ! $isCreatorDeactivated ? (string) $creator->subject : "{$creator->name} ({$creator->subject})";
         $otherAdmins = $this->instanceAdminPresenceService->activeInstanceAdmins()
             ->reject(static fn (User $admin): bool => $admin->is($creator) || ! $admin->isSuperAdmin());
 
         foreach ($apiKeys as $apiKey) {
             foreach ($otherAdmins as $admin) {
-                $admin->notify(new ApiKeyCreatorDemotedNotification($apiKey, $creatorLabel, $isRevoked));
+                $admin->notify(new ApiKeyCreatorDemotedNotification($apiKey, $creatorLabel, $isRevoked, $isCreatorDeactivated));
             }
         }
     }
@@ -93,7 +95,10 @@ final class NotifyAdminsOfDemotedApiKeyCreatorListener
             ->where('created_by', $creator->getKey())
             ->whereHas('ownerPrincipal', static fn (Builder $principals) => $principals->where('type', PrincipalTypeEnum::InstanceService))
             ->where('expires_at', '>', $event->demotedAt)
-            ->whereNull('revoked_at')
+            ->when($event->reason === InstanceAdminDemotionReasonEnum::Deactivated,
+                fn (Builder $keys) => $keys->where('revoked_at', '>=', $event->demotedAt)->where('revocation_reason', ApiKeyRevocationReasonEnum::Admin->value),
+                fn (Builder $keys) => $keys->whereNull('revoked_at'),
+            )
             ->orderBy('id')
             ->get();
     }

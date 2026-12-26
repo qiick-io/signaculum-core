@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\RoleEnum;
+use App\Models\OrganisationInvitation;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\UserGroup;
@@ -154,6 +155,91 @@ it('requires identity confirmation for sensitive administrator configuration', f
     $this->postJson(route('admin.groups.bulk'), ['action' => 'restore', 'ids' => [$group->id]])
         ->assertStatus(423)->assertJsonPath('purpose', 'admin.groups.bulk');
     expect($group->fresh()->trashed())->toBeTrue();
+});
+
+it('requires identity confirmation to deactivate a user or start impersonation', function (): void {
+    $account = instanceAdmin();
+    $user = User::factory()->create();
+    $inactive = User::factory()->inactive()->create();
+    $this->actingAs($account)->withSession([Auth::guard('web')->getName() => $account->id]);
+    $this->withCredentials()->withCookie(config('session.cookie'), session()->getId());
+
+    $this->postJson(route('admin.users.impersonation.store', $user))
+        ->assertStatus(423)->assertJsonPath('purpose', 'admin.users.impersonation.store');
+    $this->assertAuthenticatedAs($account);
+    $this->putJson(route('admin.users.activation.update', $inactive), ['is_active' => true])->assertRedirect();
+    expect($inactive->fresh()->is_active)->toBeTrue();
+
+    $url = route('admin.users.activation.update', $user);
+    $payload = ['is_active' => false];
+    $context = $this->putJson($url, $payload)->assertStatus(423)
+        ->assertJsonPath('purpose', 'admin.users.activation.update')->json('context');
+    expect($user->fresh()->is_active)->toBeTrue();
+
+    $attempt = $this->postJson(route('access.step-up.begin'), ['context' => $context, 'method' => 'password'])
+        ->assertOk()->json('attempt');
+    $proof = $this->postJson(route('access.step-up.verify'), ['attempt' => $attempt, 'password' => 'password'])
+        ->assertOk()->json('proof');
+    $this->putJson($url, $payload, ['X-Step-Up-Proof' => $proof])->assertRedirect();
+    expect($user->fresh()->is_active)->toBeFalse();
+});
+
+it('requires identity confirmation only when switching off required instance two-factor authentication', function (): void {
+    $admin = User::factory()->instanceAdmin()->withTwoFactor()->create();
+    $settings = app(SettingsRepositoryService::class);
+    $url = route('instance.security.update');
+    $this->actingAs($admin)->withSession(['auth.password_confirmed_at' => now()->timestamp])
+        ->putJson($url, securitySettingsPayload(['two_factor_required' => '1']))->assertRedirect();
+    $this->withSession(['auth.password_confirmed_at' => 0]);
+    $this->putJson($url, securitySettingsPayload())->assertStatus(423)->assertJsonPath('purpose', 'instance.security.update');
+    expect($settings->isTwoFactorRequired())->toBeTrue();
+
+    $this->withIdentityConfirmationFixture()->putJson($url, securitySettingsPayload())->assertRedirect();
+    expect($settings->isTwoFactorRequired())->toBeFalse();
+});
+
+it('requires identity confirmation to grant a regular group role directly or through membership', function (): void {
+    $admin = instanceAdmin();
+    $role = Role::findByName(RoleEnum::Admin->value, 'web');
+    $group = UserGroup::factory()->create();
+    $member = User::factory()->create();
+    $this->actingAs($admin);
+
+    $this->postJson(route('admin.groups.store'), ['name' => 'Operators', 'role_ids' => [$role->id]])
+        ->assertStatus(423)->assertJsonPath('purpose', 'admin.groups.store');
+    $url = route('admin.groups.update', $group);
+    $this->putJson($url, ['name' => $group->name, 'role_ids' => [$role->id]])
+        ->assertStatus(423)->assertJsonPath('purpose', 'admin.groups.update');
+    $this->putJson($url, ['name' => $group->name, 'user_ids' => [$member->id]])->assertRedirect();
+
+    accessFixtureWrite($group, fn () => $group->roles()->attach($role));
+    $otherMember = User::factory()->create();
+    $this->putJson($url, ['name' => $group->name, 'user_ids' => [$member->id, $otherMember->id]])
+        ->assertStatus(423)->assertJsonPath('purpose', 'admin.groups.update');
+    expect($group->users()->pluck('users.id')->all())->toBe([$member->id]);
+});
+
+it('requires identity confirmation for an organisation administrator to give any membership role or send an invitation', function (): void {
+    $owner = User::factory()->create();
+    $manager = User::factory()->create();
+    $member = User::factory()->create();
+    $organisation = sharedOrganisationFixture($owner, $member);
+    organisationMembershipFixture(['organisation_id' => $organisation->id, 'user_id' => $manager->id, 'roles' => ['admin']]);
+    $invitation = OrganisationInvitation::query()->create([
+        'organisation_id' => $organisation->id, 'email' => 'invitee@example.test', 'roles' => ['member'],
+        'invited_by_user_id' => $owner->id, 'token_hash' => hash('sha256', 'fixture'), 'expires_at' => now()->addDay(),
+    ]);
+    $this->actingAs($manager);
+
+    $this->postJson(route('organisations.members.store', $organisation), ['user_id' => $member->id, 'roles' => ['member']])
+        ->assertStatus(423)->assertJsonPath('purpose', 'organisations.members.store');
+    $this->putJson(route('organisations.members.update', [$organisation, $member]), ['roles' => ['billing']])
+        ->assertStatus(423)->assertJsonPath('purpose', 'organisations.members.update');
+    $this->postJson(route('organisations.invitations.store', $organisation), ['email' => 'other@example.test', 'roles' => ['member']])
+        ->assertStatus(423)->assertJsonPath('purpose', 'organisations.invitations.store');
+    $this->putJson(route('organisations.invitations.update', [$organisation, $invitation]))
+        ->assertStatus(423)->assertJsonPath('purpose', 'organisations.invitations.update');
+    $this->putJson(route('organisations.members.update', [$organisation, $member]), ['roles' => ['owner']])->assertForbidden();
 });
 
 it('binds email-change confirmation to the submitted profile', function (): void {

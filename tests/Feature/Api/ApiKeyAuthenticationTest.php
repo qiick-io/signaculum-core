@@ -113,6 +113,30 @@ it('refuses an installation key when its issuer is deactivated even with another
     assertInvalidToken($this->withToken($plain)->getJson('/api/v1/users'), 'API key owner may not use the API.');
 });
 
+it('permanently revokes installation keys issued by a deactivated account', function (): void {
+    Notification::fake();
+    ['plain' => $previousToken, 'admin' => $creator, 'apiKey' => $key] = adminApiKey([ApiKeyScopeEnum::UsersRead->value]);
+    ['plain' => $otherToken, 'admin' => $otherAdmin, 'apiKey' => $otherKey] = adminApiKey([ApiKeyScopeEnum::UsersRead->value]);
+    $currentToken = app(RotateApiKeyAction::class)->execute($key, $creator, apiKeyExpiry())->plainTextToken;
+    expect($key->refresh()->previous_key_hash)->not->toBeNull();
+
+    $url = route('admin.users.activation.update', $creator);
+    $this->actingAs($otherAdmin, 'web')->put($url, ['is_active' => false])->assertRedirect();
+    expect($key->refresh()->isRevoked())->toBeTrue()
+        ->and($key->previous_key_hash)->toBeNull()
+        ->and($key->previous_key_valid_until)->toBeNull()
+        ->and($otherKey->refresh()->isRevoked())->toBeFalse();
+    Notification::assertSentTo($otherAdmin, ApiKeyCreatorDemotedNotification::class,
+        fn (ApiKeyCreatorDemotedNotification $notification): bool => $notification->apiKey->is($key) && $notification->isRevoked);
+
+    $this->put($url, ['is_active' => true])->assertRedirect();
+    expect($creator->fresh()->is_active)->toBeTrue();
+    Auth::forgetGuards();
+    assertInvalidToken($this->withToken($currentToken)->getJson('/api/v1/users'), 'The API key has been revoked.');
+    assertInvalidToken($this->withToken($previousToken)->getJson('/api/v1/users'), 'The API key is not valid.');
+    $this->withToken($otherToken)->getJson('/api/v1/users')->assertOk();
+});
+
 it('refuses an installation key when its issuer loses their role even with another super-admin', function (): void {
     ['plain' => $plain, 'admin' => $creator] = adminApiKey([ApiKeyScopeEnum::UsersRead->value]);
     instanceAdmin();
