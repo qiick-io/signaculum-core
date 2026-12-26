@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Hash;
 /**
  * Issues a 6-digit email sign-in code when the instance allows it.
  *
- * Side effects: inserts a hashed `email_login_codes` row; queues EmailLoginCodeNotification
+ * Side effects: inserts a hashed `email_login_codes` row; ends the older codes of the address; queues EmailLoginCodeNotification
  * only when the email matches an active, unlocked, non-LDAP user. Every submitted
  * address takes the same password hashing path and receives the same response.
  */
@@ -53,6 +53,8 @@ final class SendEmailLoginCodeAction
             'delivery_secret' => $plainCode,
             'delivery_encryption' => EmailLoginCode::DELIVERY_ENCRYPTION,
         ]);
+
+        EmailLoginCode::consumeUpTo($normalizedEmail, $issuedCode->id - 1);
 
         DeliverSignInCodeJob::dispatch($issuedCode->id);
     }
