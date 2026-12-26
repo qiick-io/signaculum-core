@@ -29,6 +29,7 @@
         "laravel/passport": "^13.12",
         "laravel/tinker": "^3.0",
         "laravel/wayfinder": "^0.1.14",
+        "qiick/excubia-core": "^1.0.0-rc.3",
         "qiick/laravel-access": "^1.0.0-rc.8",
         "qiick/laravel-api-keys": "^1.0.0-rc.8",
         "qiick/laravel-audit": "^1.0.0-rc.11",

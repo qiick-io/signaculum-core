@@ -63,3 +63,8 @@ Schedule::command('signaculum:resume-erasures')->hourly()->withoutOverlapping()-
 Schedule::call(fn () => app(EraseActivityAction::class)->resume())
     ->name('activity:resume-held-erasures')->daily()->withoutOverlapping()->onOneServer();
 Schedule::call(fn () => InstanceHealthService::recordSchedulerHeartbeat())->everyMinute()->name('instance-health:scheduler-heartbeat');
+
+// qiick/excubia-core: the installation checks itself once a day. A finding of high severity makes
+// the task fail, so Laravel writes it to the log. It asks public registries about package names
+// and versions only (docs/privacy.md); it sends nothing to an Excubia app by itself.
+Schedule::command('excubia:check')->dailyAt('04:30')->timezone('UTC')->withoutOverlapping(30)->onOneServer();
