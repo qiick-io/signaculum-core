@@ -20,7 +20,7 @@ use Illuminate\Validation\ValidationException;
  * Redeems a single-use email sign-in code and either starts a web session or stages
  * Fortify's two-factor challenge when the user has TOTP enabled.
  *
- * Side effects: marks the code consumed; records the email sign-in internally; regenerates the session
+ * Side effects: marks the code and every older one of the address consumed; records the email sign-in internally; regenerates the session
  * when no second factor, otherwise `login.id` / `login.remember` for `two-factor.login`;
  * clears lockout counters on success. Unavailable accounts use the same public error.
  */
@@ -67,7 +67,9 @@ final class VerifyEmailLoginCodeAction
             throw $this->invalidCode();
         }
 
-        $emailLoginCode->forceFill(['consumed_at' => Date::now(), 'delivery_secret' => null, 'delivery_encryption' => null])->save();
+        if (EmailLoginCode::consumeUpTo($normalizedEmail, $emailLoginCode->id) === 0) {
+            throw $this->invalidCode();
+        }
 
         $this->authenticationContextService->reset();
         $this->authenticationContextService->record(AuthenticationMethodEnum::EmailCode, $user->getKey());
