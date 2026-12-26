@@ -13,6 +13,13 @@ Reusable workflow checks are named `<caller job id> / <job>`. See the [release r
 | `ci`            | `.github/workflows/tests.yml` job `ci` (Pint, PHPStan, Pest, knip, lint:i18n, Larastan ratchet) |
 | `Accessibility` | `.github/workflows/tests.yml` job `accessibility` (Pest Browser axe smoke in `tests/Browser`)   |
 
+### Dependency audit (`audit.yml`)
+
+| Check name       | Source                                                                                                   |
+| ---------------- | -------------------------------------------------------------------------------------------------------- |
+| `composer-audit` | `.github/workflows/audit.yml` job `composer-audit` (`composer audit --locked`, also every night)         |
+| `npm-audit`      | `.github/workflows/audit.yml` job `npm-audit` (production packages, high and critical, also every night) |
+
 ### OpenID conformance (`oidc-conformance.yml`)
 
 | Check name         | Source                                                                                                                                               |
