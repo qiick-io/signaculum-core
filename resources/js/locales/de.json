@@ -35,6 +35,7 @@
         "stop": "Imitation beenden"
     },
     "common": {
+        "retry": "Erneut versuchen",
         "organisation": "Organisation",
         "chooseOrganisation": "Organisation auswählen",
         "instanceWide": "Gesamte Instanz",

@@ -184,10 +184,9 @@ it('offers a saved recovery code when confirming a lost authenticator removal', 
     $browser = $page->page();
     $browser->getByRole('button', ['name' => 'Disable 2FA', 'exact' => true])->click();
     $dialog = $browser->getByRole('alertdialog');
-    $dialog->getByRole('button', ['name' => 'Use another method', 'exact' => true])->click();
-    $dialog->getByRole('button', ['name' => 'Recovery code', 'exact' => true])->click();
+    $dialog->getByRole('radio', ['name' => 'Recovery code'])->click();
     $dialog->getByRole('textbox', ['name' => 'Recovery code', 'exact' => true])->fill('recovery-code-1');
-    $dialog->getByRole('button', ['name' => 'Confirm', 'exact' => true])->click();
+    $dialog->getByRole('button', ['name' => 'Continue', 'exact' => true])->click();
 
     $page->assertVisible('#two-factor-setup-trigger')->assertNoJavaScriptErrors();
     expect($account->fresh()->hasEnabledTwoFactorAuthentication())->toBeFalse();
