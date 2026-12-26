@@ -1,0 +1,53 @@
+# Upgrading Signaculum
+
+See the [Signaculum upgrade guide](docs/upgrade.md) for the standard steps and earlier releases.
+
+## 26 December release candidates
+
+Outbound rc.6 converts existing webhook secrets, headers and delivery bodies to a row-bound format. The conversion and strict Outbound check commit together with a database record that closes the cutover. Later upgrades and Docker starts refuse legacy rows, even if an operator repeats the cutover option. See [GHSA-rhg7-5ff2-679h](https://github.com/qiick-io/laravel-outbound/security/advisories/GHSA-rhg7-5ff2-679h).
+
+1. Stop HTTP traffic, queue and webhook delivery workers, and the scheduler. Back up the database and keep its `APP_KEY` and any previous keys separately. Keep every old process stopped through the upgrade. If you suspect anyone has tampered with the database, follow the [Outbound recovery instructions](https://github.com/qiick-io/laravel-outbound/blob/v1.0.0-rc.6/UPGRADING.md#encrypted-columns) before proceeding.
+2. Deploy the new code and dependencies. Keep `OUTBOUND_ACCEPT_LEGACY_ENCRYPTION` unset in the environment and in `.env`.
+3. For a host installation with trusted rc.5 data, clear stale configuration, apply the additive cutover-record migration, and dry-run the conversion.
+
+   ```bash
+   php scripts/clear-config-cache.php &&
+   php artisan migrate --force &&
+   php artisan signaculum:upgrade-outbound --convert-legacy --dry-run
+   ```
+
+   Investigate any reported rows before running the upgrade.
+
+   ```bash
+   php artisan signaculum:upgrade --force --convert-legacy-outbound
+   ```
+
+4. For Docker, run the preflight with the new image. Keep the same database and storage volumes.
+
+   ```bash
+   docker compose run --rm --entrypoint sh signaculum -ec '
+     php scripts/clear-config-cache.php
+     php artisan migrate --force
+     php artisan signaculum:upgrade-outbound --convert-legacy --dry-run
+   '
+   ```
+
+   After the preflight succeeds, upgrade in a one-off container before normal startup.
+
+   ```bash
+   docker compose run --rm --entrypoint sh signaculum -ec '
+     php scripts/clear-config-cache.php
+     php artisan signaculum:upgrade --force --convert-legacy-outbound
+   ' &&
+   docker compose up -d
+   ```
+
+5. Rebuild the configuration cache if used, then resume traffic, workers, and the scheduler together. API key quota windows start again once. Keep the scheduler running to prune expired quota rows when the cache store uses a database.
+
+If the conversion or its Outbound check fails, both the ciphertext changes and the cutover record roll back. Correct the problem before retrying. If a later deployment step fails after the cutover commits, keep the old release stopped and finish deploying rc.6, or restore the pre-upgrade database backup with its matching keys before resuming rc.5. For installations without legacy rows and for later upgrades, use the standard upgrade command without the cutover option.
+
+Audit rc.12 expands secret redaction for new entries. Use the [audit upgrade query](https://github.com/qiick-io/laravel-audit/blob/v1.0.0-rc.12/UPGRADING.md#find-erased-entries-that-php-cannot-decode) to check historical erasures from before #143. Repeat affected erasures with the same identifiers, respecting legal holds. For erasures done on Settings rc.5 or older after the revision table existed, follow the [settings upgrade guide](https://github.com/qiick-io/laravel-settings/blob/v1.0.0-rc.7/UPGRADING.md#100-rc6-to-100-rc7) to repeat the erasures or clear orphaned revisions.
+
+## Upgrading from a beta
+
+Follow the [Signaculum beta database cutover](docs/upgrade.md#beta-database-cutover-100-beta2) or the [Outbound beta schema guide](https://github.com/qiick-io/laravel-outbound/blob/v1.0.0-rc.6/UPGRADING.md#upgrading-from-a-beta) for an Outbound schema mismatch.

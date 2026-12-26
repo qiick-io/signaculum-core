@@ -99,16 +99,26 @@ test('upgrade clears a stale config cache, checks packages and restarts queues',
     Process::assertRanTimes(fn (PendingProcess $process): bool => upgradeIsChildCommand($process, 'config:cache'), 0);
 });
 
-test('upgrade converts an rc.5 webhook secret before checking outbound webhooks', function () {
+test('upgrade converts an rc.5 webhook secret only on the first opted-in cutover', function () {
     fakeUpgradeProcesses();
     $endpoint = existingWebhook();
     $secret = WebhookEndpointSecret::query()->where('endpoint_id', $endpoint->id)->sole();
     $plaintext = $secret->secret;
-    [, $cipher, $keyId] = explode(':', $secret->getRawOriginal('secret'), 4);
-    $legacySecret = 'v1:'.$cipher.':'.$keyId.':'.Crypt::encryptString($plaintext);
-    DB::table($secret->getTable())->where('id', $secret->id)->update(['secret' => $legacySecret]);
+    $legacySecret = storeLegacyOutboundSecret($secret);
 
     $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true])
+        ->expectsOutputToContain('holds rows in a legacy encryption format')
+        ->assertFailed();
+
+    $this->artisan('signaculum:upgrade-outbound', ['--convert-legacy' => true, '--dry-run' => true])
+        ->expectsOutputToContain('Would re-encrypt 1 rows of webhook_endpoint_secrets.secret.')
+        ->assertSuccessful();
+
+    expect(DB::table('outbound_encryption_cutovers')->exists())->toBeFalse()
+        ->and($secret->refresh()->getRawOriginal('secret'))->toBe($legacySecret);
+
+    $options = ['--force' => true, '--no-migrate' => true, '--convert-legacy-outbound' => true];
+    $this->artisan(UpgradeCommand::class, $options)
         ->expectsOutputToContain('Re-encrypted 1 rows of webhook_endpoint_secrets.secret.')
         ->expectsOutputToContain('Checking outbound webhooks…')
         ->assertSuccessful();
@@ -116,7 +126,19 @@ test('upgrade converts an rc.5 webhook secret before checking outbound webhooks'
     $secret->refresh();
     expect(config('outbound.encryption.should_accept_legacy'))->toBeFalse()
         ->and($secret->getRawOriginal('secret'))->toStartWith('v2:')
-        ->and($secret->secret)->toBe($plaintext);
+        ->and($secret->secret)->toBe($plaintext)
+        ->and(DB::table('outbound_encryption_cutovers')->count())->toBe(1);
+
+    DB::table($secret->getTable())->where('id', $secret->id)->update(['secret' => $legacySecret]);
+
+    $this->artisan(UpgradeCommand::class, $options)
+        ->expectsOutputToContain('holds rows in a legacy encryption format')
+        ->doesntExpectOutputToContain('Restarting queue workers…')
+        ->assertFailed();
+
+    expect(config('outbound.encryption.should_accept_legacy'))->toBeFalse()
+        ->and($secret->refresh()->getRawOriginal('secret'))->toBe($legacySecret)
+        ->and(DB::table('outbound_encryption_cutovers')->count())->toBe(1);
 });
 
 test('upgrade stops before checking outbound or restarting queues when conversion fails', function () {
@@ -124,13 +146,40 @@ test('upgrade stops before checking outbound or restarting queues when conversio
     $endpoint = existingWebhook();
     DB::table('webhook_endpoint_secrets')->where('endpoint_id', $endpoint->id)->update(['secret' => 'unreadable']);
 
-    $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true])
+    $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true, '--convert-legacy-outbound' => true])
         ->doesntExpectOutputToContain('Checking outbound webhooks…')
         ->doesntExpectOutputToContain('Restarting queue workers…')
         ->assertFailed();
 
     expect(config('outbound.encryption.should_accept_legacy'))->toBeFalse()
         ->and(DB::table('webhook_endpoint_secrets')->where('endpoint_id', $endpoint->id)->value('secret'))->toBe('unreadable');
+});
+
+test('upgrade rolls back the converted ciphertext and cutover record when the outbound check fails', function () {
+    fakeUpgradeProcesses();
+    $endpoint = existingWebhook();
+    $secret = WebhookEndpointSecret::query()->where('endpoint_id', $endpoint->id)->sole();
+    $legacySecret = storeLegacyOutboundSecret($secret);
+    config(['outbound.webhooks.scope_column' => 'missing_scope_column']);
+
+    $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true, '--convert-legacy-outbound' => true])
+        ->expectsOutputToContain('Re-encrypted 1 rows of webhook_endpoint_secrets.secret.')
+        ->expectsOutputToContain('outbound.webhooks.scope_column: column webhook_endpoints.missing_scope_column is missing.')
+        ->doesntExpectOutputToContain('Restarting queue workers…')
+        ->assertFailed();
+
+    expect($secret->refresh()->getRawOriginal('secret'))->toBe($legacySecret)
+        ->and(DB::table('outbound_encryption_cutovers')->exists())->toBeFalse();
+});
+
+test('outbound upgrade refuses a globally enabled legacy switch', function () {
+    config(['outbound.encryption.should_accept_legacy' => true]);
+
+    $this->artisan('signaculum:upgrade-outbound')
+        ->expectsOutputToContain('Remove OUTBOUND_ACCEPT_LEGACY_ENCRYPTION')
+        ->assertFailed();
+
+    expect(DB::table('outbound_encryption_cutovers')->exists())->toBeFalse();
 });
 
 test('upgrade re-runs in a fresh process when the parent booted from a cached configuration', function () {
@@ -144,6 +193,7 @@ test('upgrade re-runs in a fresh process when the parent booted from a cached co
         $this->artisan(UpgradeCommand::class, [
             '--force' => true,
             '--no-migrate' => true,
+            '--convert-legacy-outbound' => true,
         ])
             ->expectsOutputToContain('cleared it and continuing in a fresh process')
             ->assertSuccessful();
@@ -151,7 +201,8 @@ test('upgrade re-runs in a fresh process when the parent booted from a cached co
         upgradeForgetConfigCachePath($cachePath);
     }
 
-    Process::assertRan(fn (PendingProcess $process): bool => upgradeIsChildCommand($process, 'signaculum:upgrade'));
+    Process::assertRan(fn (PendingProcess $process): bool => upgradeIsChildCommand($process, 'signaculum:upgrade')
+        && in_array('--convert-legacy-outbound', upgradeProcessArguments($process), true));
 });
 
 test('upgrade worker refuses to migrate when it booted from a configuration cache', function () {
@@ -655,6 +706,16 @@ function upgradeIsChildCommand(PendingProcess $process, string $command): bool
     $arguments = upgradeProcessArguments($process);
 
     return ($arguments[1] ?? '') === 'artisan' && ($arguments[2] ?? '') === $command;
+}
+
+/** Supplies an rc.5 fixture for the same secret while using the configured test key. */
+function storeLegacyOutboundSecret(WebhookEndpointSecret $secret): string
+{
+    [, $cipher, $keyId] = explode(':', $secret->getRawOriginal('secret'), 4);
+    $legacySecret = 'v1:'.$cipher.':'.$keyId.':'.Crypt::encryptString($secret->secret);
+    DB::table($secret->getTable())->where('id', $secret->id)->update(['secret' => $legacySecret]);
+
+    return $legacySecret;
 }
 
 function upgradeFixtureConfigCachePath(): string

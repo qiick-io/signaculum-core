@@ -96,7 +96,7 @@ The current `develop` schema upgrades in place. The migration widens webhook sig
 1. On the old build, run `php artisan audit:verify --json` and save its result with the backup. An audit log sealed with a beta of `qiick/laravel-audit` (seals that start with `sha256:`) cannot be upgraded: `signaculum:upgrade` stops at `audit:check`. Start from a new database.
 2. Resolve legacy webhook receivers and raw secrets before upgrading. Rotate the legacy secret to a `whsec_` key, drain pending legacy deliveries and migrate the receiver to Standard Webhooks. The migration refuses databases with a legacy raw secret flag. Set API key quotas `API_KEYS_DEFAULT_RATE_LIMIT_PER_MINUTE` and `API_KEYS_FAILED_ATTEMPTS_PER_MINUTE` to positive values or leave them unset.
 3. Remove the retired variables in the [Laravel Cloud checklist](./runbooks/deploy.md#laravel-cloud-variables-to-remove), except the MCP OAuth and CIMD switches that carry an opt-out. Clear any old configuration cache with `php scripts/clear-config-cache.php`. Install dependencies and build, then run `php artisan signaculum:upgrade --force` before rebuilding Laravel caches or restarting traffic. With Docker, run the command in a one-off service container with its entrypoint overridden to `php`, passing `artisan signaculum:upgrade --force` as arguments.
-4. The command seals eligible rows with HMAC, checks and re-encrypts settings to the v3 envelope and re-encrypts any legacy outbound ciphertext. Before resuming workers, remove the remaining MCP environment variables, rebuild caches if used and verify the audit again.
+4. The command seals eligible rows with HMAC and checks and re-encrypts settings to the v3 envelope. Follow the [Outbound cutover procedure](../UPGRADING.md#26-december-release-candidates) for existing webhook ciphertext. Before resuming workers, remove the remaining MCP environment variables, rebuild caches if used and verify the audit again.
 
 After re-encrypting settings, rollback to the old code requires the pre-upgrade database backup and its matching key configuration. Record the cutover time with that backup so any writes made after the cutover can be accounted for before a restore.
 
@@ -104,14 +104,7 @@ From `1.0.0-rc.1` packages, run `composer install` and `php artisan signaculum:u
 
 #### 26 December release candidates
 
-Outbound rc.6 converts stored webhook secrets, headers and delivery bodies in place. Follow these steps for [GHSA-rhg7-5ff2-679h](https://github.com/qiick-io/laravel-outbound/security/advisories/GHSA-rhg7-5ff2-679h).
-
-1. Stop HTTP traffic, queue and webhook delivery workers, and the scheduler. Back up the database and keep its `APP_KEY` and any previous keys separately. Keep every old process stopped until the upgrade and checks finish.
-2. Deploy the new code and dependencies. Before converting existing rows, clear the configuration cache and run `OUTBOUND_ACCEPT_LEGACY_ENCRYPTION=true php artisan outbound:reencrypt --dry-run`. For Docker, use a one-off service container with `--entrypoint php` and pass the variable with `-e` only for the dry run. Investigate any reported rows before proceeding. If you suspect anyone has tampered with the database, follow the [Outbound recovery instructions](https://github.com/qiick-io/laravel-outbound/blob/v1.0.0-rc.6/UPGRADING.md#encrypted-columns) before converting any rows.
-3. Run `php artisan signaculum:upgrade --force`, or start the upgraded Docker container with `RUN_MIGRATIONS=true` after stopping the old containers and workers. Both paths convert the rows and then run `outbound:check`. Keep `OUTBOUND_ACCEPT_LEGACY_ENCRYPTION` unset in `.env` and in the deployment environment. If conversion fails, resolve the reported problem and retry. A rollback to rc.5 requires the pre-upgrade backup and its keys.
-4. Rebuild the configuration cache if used, then resume traffic, workers and the scheduler together. API key quota windows start again once. Keep the scheduler running to prune expired quota rows when the cache store uses a database.
-
-Audit rc.12 expands secret redaction for new entries. Use the [audit upgrade query](https://github.com/qiick-io/laravel-audit/blob/v1.0.0-rc.12/UPGRADING.md#find-erased-entries-that-php-cannot-decode) to check historical erasures from before #143. Repeat affected erasures with the same identifiers, respecting legal holds. For erasures done on Settings rc.5 or older after the revision table existed, follow the [settings upgrade guide](https://github.com/qiick-io/laravel-settings/blob/v1.0.0-rc.7/UPGRADING.md#100-rc6-to-100-rc7) to repeat the erasures or clear orphaned revisions.
+Before starting the upgraded release, follow the [one-time Outbound cutover, rollback and erasure instructions](../UPGRADING.md#26-december-release-candidates).
 
 #### 25 December release candidates
 
