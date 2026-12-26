@@ -58,7 +58,7 @@ it('has every base translation key in italian and german', function (): void {
 });
 
 it('documents and translates every api error code', function (): void {
-    $documentation = (string) file_get_contents(base_path('docs/api-errors.md'));
+    $documentation = (string) file_get_contents(base_path('docs/error-codes.md'));
 
     expect($documentation)->toBeString();
 
