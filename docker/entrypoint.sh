@@ -24,11 +24,13 @@ fi
 chown www-data:www-data storage/oauth-private.key storage/oauth-public.key 2>/dev/null || true
 
 if [[ "${RUN_MIGRATIONS:-false}" == "true" ]]; then
+  # Use runtime configuration for migrations and the strict outbound check.
+  php artisan config:clear --no-interaction
   php artisan migrate --force --no-interaction
   # Roles/permissions are not seeded by migrate; sync before the app serves traffic.
   php artisan signaculum:sync-permissions --no-interaction
-  # F2: webhook config, columns and schedule; a broken setup stops the container here.
-  php artisan outbound:check --no-interaction
+  # A legacy database needs the one-off upgrade in UPGRADING.md before normal startup.
+  php artisan signaculum:upgrade-outbound --no-interaction
 fi
 
 php-fpm -D

@@ -96,11 +96,15 @@ The current `develop` schema upgrades in place. The migration widens webhook sig
 1. On the old build, run `php artisan audit:verify --json` and save its result with the backup. An audit log sealed with a beta of `qiick/laravel-audit` (seals that start with `sha256:`) cannot be upgraded: `signaculum:upgrade` stops at `audit:check`. Start from a new database.
 2. Resolve legacy webhook receivers and raw secrets before upgrading. Rotate the legacy secret to a `whsec_` key, drain pending legacy deliveries and migrate the receiver to Standard Webhooks. The migration refuses databases with a legacy raw secret flag. Set API key quotas `API_KEYS_DEFAULT_RATE_LIMIT_PER_MINUTE` and `API_KEYS_FAILED_ATTEMPTS_PER_MINUTE` to positive values or leave them unset.
 3. Remove the retired variables in the [Laravel Cloud checklist](./runbooks/deploy.md#laravel-cloud-variables-to-remove), except the MCP OAuth and CIMD switches that carry an opt-out. Clear any old configuration cache with `php scripts/clear-config-cache.php`. Install dependencies and build, then run `php artisan signaculum:upgrade --force` before rebuilding Laravel caches or restarting traffic. With Docker, run the command in a one-off service container with its entrypoint overridden to `php`, passing `artisan signaculum:upgrade --force` as arguments.
-4. The command seals eligible rows with HMAC, checks and re-encrypts settings to the v3 envelope and re-encrypts any legacy outbound ciphertext. Before resuming workers, remove the remaining MCP environment variables, rebuild caches if used and verify the audit again.
+4. The command seals eligible rows with HMAC and checks and re-encrypts settings to the v3 envelope. Follow the [Outbound cutover procedure](../UPGRADING.md#26-december-release-candidates) for existing webhook ciphertext. Before resuming workers, remove the remaining MCP environment variables, rebuild caches if used and verify the audit again.
 
 After re-encrypting settings, rollback to the old code requires the pre-upgrade database backup and its matching key configuration. Record the cutover time with that backup so any writes made after the cutover can be accounted for before a restore.
 
 From `1.0.0-rc.1` packages, run `composer install` and `php artisan signaculum:upgrade --force`; the later release candidates add no schema change for Signaculum. Guzzle must be 7.19.1 or 8.8.1 or later.
+
+#### 26 December release candidates
+
+Before starting the upgraded release, follow the [one-time Outbound cutover, rollback and erasure instructions](../UPGRADING.md#26-december-release-candidates).
 
 #### 25 December release candidates
 

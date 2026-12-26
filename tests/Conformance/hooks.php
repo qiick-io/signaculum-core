@@ -31,6 +31,7 @@ use App\Services\LdapSettingsService;
 use App\Services\SigningKeyService;
 use App\Services\WebhookDispatcherService;
 use Database\Seeders\CreateSuperAdminSeeder;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Contracts\Encryption\Encrypter;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Encryption\Encrypter as FrameworkEncrypter;
@@ -579,14 +580,14 @@ return [
         $storedSecret = $webhookSecret->getRawOriginal('secret');
         $encryptedEnvelope = is_string($storedSecret) ? explode(':', $storedSecret, 4) : [];
 
-        if (count($encryptedEnvelope) !== 4 || $encryptedEnvelope[0] !== 'v1') {
-            throw new RuntimeException('New webhook secrets must use the Outbound versioned encryption envelope.');
+        if (count($encryptedEnvelope) !== 4 || $encryptedEnvelope[0] !== 'v2') {
+            throw new RuntimeException('New webhook secrets must use the Outbound row-bound encryption envelope.');
         }
 
-        // Authenticate the stored ciphertext independently of the model's cast.
-        $plaintextWebhookSecret = Crypt::decryptString($encryptedEnvelope[3]);
+        // The model supplies the row context. The app encrypter alone cannot open the payload.
+        expect(fn () => Crypt::decryptString($encryptedEnvelope[3]))->toThrow(DecryptException::class);
 
-        if (! str_starts_with($plaintextWebhookSecret, 'whsec_') || $plaintextWebhookSecret !== $webhookSecret->secret) {
+        if (! is_string($webhookSecret->secret) || ! str_starts_with($webhookSecret->secret, 'whsec_')) {
             throw new RuntimeException('The raw encrypted webhook secret does not decrypt to the signing secret.');
         }
 

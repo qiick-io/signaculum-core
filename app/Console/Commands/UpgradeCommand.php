@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Process;
  * local files with a tag from the official repository. A build-time config cache
  * is cleared before any step and never rebuilt here (fleet convention F35).
  */
-#[Signature('signaculum:upgrade {--force : Allow production and a dirty git working tree} {--no-migrate : Skip migrations} {--sync-upstream= : Merge a release tag from the official repository} {--dry-run : With --sync-upstream, list files and do not merge} {--yes : Skip the confirmation before merging upstream}')]
+#[Signature('signaculum:upgrade {--force : Allow production and a dirty git working tree} {--no-migrate : Skip migrations} {--convert-legacy-outbound : Convert trusted rc.5 webhook ciphertext during the first cutover} {--sync-upstream= : Merge a release tag from the official repository} {--dry-run : With --sync-upstream, list files and do not merge} {--yes : Skip the confirmation before merging upstream}')]
 #[Description('Migrate, check packages and restart queues after an update')]
 final class UpgradeCommand extends Command
 {
@@ -100,9 +100,9 @@ final class UpgradeCommand extends Command
             return $syncCode;
         }
 
-        // F2: a broken webhook configuration, schema or schedule stops the deployment here.
-        $this->components->info('Checking outbound webhooks…');
-        $outboundCode = $this->call('outbound:check');
+        $outboundCode = $this->call('signaculum:upgrade-outbound', [
+            '--convert-legacy' => $this->option('convert-legacy-outbound'),
+        ]);
 
         if ($outboundCode !== self::SUCCESS) {
             return $outboundCode;
@@ -158,7 +158,7 @@ final class UpgradeCommand extends Command
      */
     protected function upgradeRerunOptionNames(): array
     {
-        return ['force', 'no-migrate'];
+        return ['force', 'no-migrate', 'convert-legacy-outbound'];
     }
 
     /**
@@ -187,7 +187,7 @@ final class UpgradeCommand extends Command
 
     private function runVersionSteps(): int
     {
-        foreach (['audit:check', 'audit:seal', 'audit:verify', 'settings:check', 'settings:reencrypt', 'settings:verify', 'outbound:reencrypt', 'oidc:check'] as $command) {
+        foreach (['audit:check', 'audit:seal', 'audit:verify', 'settings:check', 'settings:reencrypt', 'settings:verify', 'oidc:check'] as $command) {
             $result = $this->call($command);
 
             if ($result !== self::SUCCESS) {
