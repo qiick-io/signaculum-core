@@ -37,6 +37,7 @@
         "stop": "Interrompi impersonazione"
     },
     "common": {
+        "retry": "Riprova",
         "organisation": "Organizzazione",
         "chooseOrganisation": "Scegli un’organizzazione",
         "instanceWide": "Intera installazione",

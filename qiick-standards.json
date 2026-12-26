@@ -1,6 +1,6 @@
 {
-    "$comment": "qiick standards pack: https://github.com/qiick-io/app-ui/tree/c67e6313e1ce6322dd3d5321a66e0e0b62e87456/standards. Sync: node <app-ui>/scripts/sync-standards.mjs --target .",
-    "ref": "c67e6313e1ce6322dd3d5321a66e0e0b62e87456",
+    "$comment": "qiick standards pack: https://github.com/qiick-io/app-ui/tree/00a954830ee8582dbccb8657659db59c3218b73f/standards. Sync: node <app-ui>/scripts/sync-standards.mjs --target .",
+    "ref": "00a954830ee8582dbccb8657659db59c3218b73f",
     "uiPreset": "Signaculum (rose, 348°)",
     "php": true,
     "frontendRoots": ["resources/js"],
@@ -92,12 +92,6 @@
         ]
     },
     "divergences": {
-        "C3": {
-            "reason": "The shared C3 SQL fixture omits the required user_identities.public_id. UpstreamOidcAdoptionTest checks the same case-exact uniqueness using the OIDC model.",
-            "decision": "Retain the package's required public UUID and use a product fixture until the shared C3 probe supplies a UUID.",
-            "review_by": "2027-02-01",
-            "issue": "https://github.com/qiick-io/signaculum-core/issues/70"
-        },
         "C14": {
             "reason": "The shared settings package adds the generated organisation_key to the unique key so a user may have a separate value per organisation. The instance uniqueness requirement is unchanged and is covered by C15 and ScopedSettingsMigrationTest.",
             "decision": "Pre-RC adoption of qiick/laravel-settings",

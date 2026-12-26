@@ -23,12 +23,12 @@ use Throwable;
  * (and `/mcp`, when installed). Clients branch on `error`, never on the translated `message`.
  *
  * This is the fleet standard from `knowledge/conventions/standards-register.md`: one enum,
- * one mapping, documented in `docs/api-errors.md`. Values are wire contract and never change.
+ * one mapping, documented in `docs/error-codes.md`. Values are wire contract and never change.
  * OAuth/OIDC endpoints are out of scope: they keep RFC 6749/6750 error bodies instead.
  */
 enum ApiErrorCodeEnum: string
 {
-    case BadRequest = 'bad_request';
+    case HttpError = 'http_error';
     case ValidationFailed = 'validation_failed';
     case Unauthenticated = 'unauthenticated';
     case Forbidden = 'forbidden';
@@ -93,7 +93,7 @@ enum ApiErrorCodeEnum: string
             405 => self::MethodNotAllowed,
             422 => self::ValidationFailed,
             429 => self::TooManyRequests,
-            default => $status >= 500 ? self::ServerError : self::BadRequest,
+            default => $status >= 500 ? self::ServerError : self::HttpError,
         };
     }
 

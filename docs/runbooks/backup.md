@@ -1,12 +1,28 @@
 # Backup and restore
 
-Back up before each upgrade and on the instance's automated backup schedule. Keep the database snapshot, Passport key pair, public issuer configuration, deployment secrets and uploaded branding assets under the same backup identifier. Encrypt backups and restrict their access.
+## What is backed up
 
-1. Take a consistent database snapshot. For SQLite use the SQLite backup command against the live database, or copy it while the service and workers are stopped. Use the database provider's snapshot or dump tool for server databases.
-2. Save `storage/oauth-private.key`, `storage/oauth-public.key` and any uploaded branding files. Preserve `APP_KEY`, applicable `APP_PREVIOUS_KEYS`, `OIDC_TOKEN_ENCRYPTION_KEY` and `PASSKEYS_USER_HANDLE_SECRET` in the secret store.
-3. Restore into an empty isolated environment with those files and secrets. Keep outbound delivery paused during a restore drill.
-4. Run `php artisan optimize:clear`. Verify `GET /health/ready`, discovery, the expected JWKS and a test client's authorization, refresh and logout.
-5. Compare the restored version and backup timestamp with the recovery target before serving traffic.
+Back up before each upgrade and on the instance's automated backup schedule. Give the copies of one backup the same identifier. The intervals and retention below are the recommended minimum.
+
+| What                                                                                                                                                                           | Copy goes to             | How often                       | Kept for                       | Encrypted |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------ | ------------------------------- | ------------------------------ | --------- |
+| Database                                                                                                                                                                       | Off the application host | Daily, and before every upgrade | 30 days                        | Yes       |
+| `storage/oauth-private.key` and `storage/oauth-public.key`                                                                                                                     | A sealed secret store    | After every change              | As long as a backup needs them | Yes       |
+| Uploaded branding files                                                                                                                                                        | Off the application host | Daily                           | 30 days                        | Yes       |
+| `.env` or the host's variables, with the public issuer configuration, `APP_KEY`, applicable `APP_PREVIOUS_KEYS`, `OIDC_TOKEN_ENCRYPTION_KEY` and `PASSKEYS_USER_HANDLE_SECRET` | A sealed secret store    | After every change              | As long as a backup needs them | Yes       |
+
+Keep the secret store apart from the database copy and restrict access to both. Without `APP_KEY` the encrypted columns cannot be read. With `APP_KEY` next to the snapshot, one stolen copy exposes everything.
+
+Take a consistent database snapshot. For SQLite use the SQLite backup command against the live database, or copy it while the service and workers are stopped. Use the database provider's snapshot or dump tool for server databases.
+
+## Restore
+
+1. Start an empty isolated environment with the version of the backup. Keep outbound delivery paused during a restore drill.
+2. Restore the secrets with the same values, and the Passport key pair.
+3. Restore the database and the uploaded branding files.
+4. Run `php artisan optimize:clear`. Do not run `php artisan passport:keys --force` or `php artisan signaculum:rotate-signing-key`: they replace the keys you have just restored.
+5. Verify `GET /health/ready`, discovery, the expected JWKS and a test client's authorization, refresh and logout.
+6. Compare the restored version and backup timestamp with the recovery target before serving traffic.
 
 ## Restore drills
 
