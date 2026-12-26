@@ -102,6 +102,17 @@ After re-encrypting settings, rollback to the old code requires the pre-upgrade 
 
 From `1.0.0-rc.1` packages, run `composer install` and `php artisan signaculum:upgrade --force`; the later release candidates add no schema change for Signaculum. Guzzle must be 7.19.1 or 8.8.1 or later.
 
+#### 26 December release candidates
+
+Outbound rc.6 converts stored webhook secrets, headers and delivery bodies in place. Follow these steps for [GHSA-rhg7-5ff2-679h](https://github.com/qiick-io/laravel-outbound/security/advisories/GHSA-rhg7-5ff2-679h).
+
+1. Stop HTTP traffic, queue and webhook delivery workers, and the scheduler. Back up the database and keep its `APP_KEY` and any previous keys separately. Keep every old process stopped until the upgrade and checks finish.
+2. Deploy the new code and dependencies. Before converting existing rows, clear the configuration cache and run `OUTBOUND_ACCEPT_LEGACY_ENCRYPTION=true php artisan outbound:reencrypt --dry-run`. For Docker, use a one-off service container with `--entrypoint php` and pass the variable with `-e` only for the dry run. Investigate any reported rows before proceeding. If you suspect anyone has tampered with the database, follow the [Outbound recovery instructions](https://github.com/qiick-io/laravel-outbound/blob/v1.0.0-rc.6/UPGRADING.md#encrypted-columns) before converting any rows.
+3. Run `php artisan signaculum:upgrade --force`, or start the upgraded Docker container with `RUN_MIGRATIONS=true` after stopping the old containers and workers. Both paths convert the rows and then run `outbound:check`. Keep `OUTBOUND_ACCEPT_LEGACY_ENCRYPTION` unset in `.env` and in the deployment environment. If conversion fails, resolve the reported problem and retry. A rollback to rc.5 requires the pre-upgrade backup and its keys.
+4. Rebuild the configuration cache if used, then resume traffic, workers and the scheduler together. API key quota windows start again once. Keep the scheduler running to prune expired quota rows when the cache store uses a database.
+
+Audit rc.12 expands secret redaction for new entries. Use the [audit upgrade query](https://github.com/qiick-io/laravel-audit/blob/v1.0.0-rc.12/UPGRADING.md#find-erased-entries-that-php-cannot-decode) to check historical erasures from before #143. Repeat affected erasures with the same identifiers, respecting legal holds. For erasures done on Settings rc.5 or older after the revision table existed, follow the [settings upgrade guide](https://github.com/qiick-io/laravel-settings/blob/v1.0.0-rc.7/UPGRADING.md#100-rc6-to-100-rc7) to repeat the erasures or clear orphaned revisions.
+
 #### 25 December release candidates
 
 **Before you deploy, run `php artisan config:clear`.** A configuration cache built with the old version holds the removed key `oidc.remember`, and the new version does not start with it. If the app already stopped with `oidc.remember was removed`, delete `bootstrap/cache/config.php`. Rebuild the cache after the deploy.

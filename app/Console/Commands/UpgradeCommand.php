@@ -100,6 +100,12 @@ final class UpgradeCommand extends Command
             return $syncCode;
         }
 
+        $reencryptionCode = $this->reencryptOutboundWebhooks();
+
+        if ($reencryptionCode !== self::SUCCESS) {
+            return $reencryptionCode;
+        }
+
         // F2: a broken webhook configuration, schema or schedule stops the deployment here.
         $this->components->info('Checking outbound webhooks…');
         $outboundCode = $this->call('outbound:check');
@@ -185,9 +191,23 @@ final class UpgradeCommand extends Command
         );
     }
 
+    /** Allows legacy webhook ciphertext only during the one-shot conversion, before the deploy check. */
+    private function reencryptOutboundWebhooks(): int
+    {
+        $configKey = 'outbound.encryption.should_accept_legacy';
+        $wasLegacyAccepted = config($configKey);
+        config([$configKey => true]);
+
+        try {
+            return $this->call('outbound:reencrypt');
+        } finally {
+            config([$configKey => $wasLegacyAccepted]);
+        }
+    }
+
     private function runVersionSteps(): int
     {
-        foreach (['audit:check', 'audit:seal', 'audit:verify', 'settings:check', 'settings:reencrypt', 'settings:verify', 'outbound:reencrypt', 'oidc:check'] as $command) {
+        foreach (['audit:check', 'audit:seal', 'audit:verify', 'settings:check', 'settings:reencrypt', 'settings:verify', 'oidc:check'] as $command) {
             $result = $this->call($command);
 
             if ($result !== self::SUCCESS) {

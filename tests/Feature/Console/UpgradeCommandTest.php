@@ -8,7 +8,10 @@ use Illuminate\Console\OutputStyle;
 use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Process;
+use Qiick\Outbound\Models\WebhookEndpointSecret;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 
@@ -94,6 +97,40 @@ test('upgrade clears a stale config cache, checks packages and restarts queues',
 
     Process::assertRanTimes(fn (PendingProcess $process): bool => upgradeIsChildCommand($process, 'config:clear'), 1);
     Process::assertRanTimes(fn (PendingProcess $process): bool => upgradeIsChildCommand($process, 'config:cache'), 0);
+});
+
+test('upgrade converts an rc.5 webhook secret before checking outbound webhooks', function () {
+    fakeUpgradeProcesses();
+    $endpoint = existingWebhook();
+    $secret = WebhookEndpointSecret::query()->where('endpoint_id', $endpoint->id)->sole();
+    $plaintext = $secret->secret;
+    [, $cipher, $keyId] = explode(':', $secret->getRawOriginal('secret'), 4);
+    $legacySecret = 'v1:'.$cipher.':'.$keyId.':'.Crypt::encryptString($plaintext);
+    DB::table($secret->getTable())->where('id', $secret->id)->update(['secret' => $legacySecret]);
+
+    $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true])
+        ->expectsOutputToContain('Re-encrypted 1 rows of webhook_endpoint_secrets.secret.')
+        ->expectsOutputToContain('Checking outbound webhooks…')
+        ->assertSuccessful();
+
+    $secret->refresh();
+    expect(config('outbound.encryption.should_accept_legacy'))->toBeFalse()
+        ->and($secret->getRawOriginal('secret'))->toStartWith('v2:')
+        ->and($secret->secret)->toBe($plaintext);
+});
+
+test('upgrade stops before checking outbound or restarting queues when conversion fails', function () {
+    fakeUpgradeProcesses();
+    $endpoint = existingWebhook();
+    DB::table('webhook_endpoint_secrets')->where('endpoint_id', $endpoint->id)->update(['secret' => 'unreadable']);
+
+    $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true])
+        ->doesntExpectOutputToContain('Checking outbound webhooks…')
+        ->doesntExpectOutputToContain('Restarting queue workers…')
+        ->assertFailed();
+
+    expect(config('outbound.encryption.should_accept_legacy'))->toBeFalse()
+        ->and(DB::table('webhook_endpoint_secrets')->where('endpoint_id', $endpoint->id)->value('secret'))->toBe('unreadable');
 });
 
 test('upgrade re-runs in a fresh process when the parent booted from a cached configuration', function () {
