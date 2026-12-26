@@ -10,6 +10,7 @@ use App\Models\Organisation;
 use App\Models\OrganisationInvitation;
 use App\Models\User;
 use App\Models\UserGroup;
+use App\Rules\GroupAssignmentIdRule;
 use App\Services\Authorization\SuperAdminGuardService;
 use App\Services\SettingsRepositoryService;
 use Illuminate\Database\Eloquent\Model;
@@ -110,7 +111,7 @@ final class SignaculumStepUpActionService
             'admin.groups.restore' => $gate->allows('restoreAny', UserGroup::class)
                 && ($group = $this->group($request)) !== null && $gate->allows('restore', $group),
             'admin.groups.bulk' => $gate->allows('restoreAny', UserGroup::class)
-                && UserGroup::onlyTrashed()->whereKey($this->ids($request, 'ids'))->get()->every(fn (UserGroup $group): bool => $gate->allows('restore', $group)),
+                && UserGroup::onlyTrashed()->whereKey($this->ids($request, 'ids') ?? [])->get()->every(fn (UserGroup $group): bool => $gate->allows('restore', $group)),
             'admin.api-keys.store' => $gate->allows('create', ApiKey::class),
             'admin.api-keys.secret.update' => $gate->allows('update', $request->route('apiKey')),
             'instance.security.update' => $gate->allows('update', Setting::class),
@@ -168,6 +169,12 @@ final class SignaculumStepUpActionService
         }
 
         $roleIds = $this->ids($request, 'role_ids');
+        $userIds = $this->ids($request, 'user_ids');
+
+        if ($roleIds === null || $userIds === null) {
+            return true;
+        }
+
         $group = $this->group($request);
 
         if ($group === null) {
@@ -183,13 +190,31 @@ final class SignaculumStepUpActionService
         $nextRoleIds = $request->exists('role_ids') ? $roleIds : $currentRoleIds;
 
         return array_diff($nextRoleIds, $currentRoleIds) !== []
-            || ($nextRoleIds !== [] && array_diff($this->ids($request, 'user_ids'), $group->users()->useWritePdo()->pluck('users.id')->all()) !== []);
+            || ($nextRoleIds !== [] && array_diff($userIds, $group->users()->useWritePdo()->pluck('users.id')->all()) !== []);
     }
 
-    /** @return list<int> */
-    private function ids(Request $request, string $key): array
+    /** @return list<int>|null Null marks an unreadable draft that must never bypass confirmation. */
+    private function ids(Request $request, string $key): ?array
     {
-        return array_values(array_map(intval(...), array_filter($request->array($key), is_numeric(...))));
+        $input = $request->input($key) ?? [];
+
+        if (! is_array($input)) {
+            return null;
+        }
+
+        $ids = [];
+
+        foreach ($input as $value) {
+            $id = GroupAssignmentIdRule::parse($value);
+
+            if ($id === null) {
+                return null;
+            }
+
+            $ids[] = $id;
+        }
+
+        return $ids;
     }
 
     private function group(Request $request): ?UserGroup

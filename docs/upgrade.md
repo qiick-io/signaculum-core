@@ -90,6 +90,12 @@ and align any custom CSP with the application’s per-request script nonce.
 See the [browser trust boundary](browser-trust-boundary.md) for what the controls protect.
 See [Identity confirmation](identity-confirmation.md) for the administrative actions that require it.
 
+The upgrade also runs a one-off migration that revokes installation API keys
+issued by users who are already inactive. It clears any rotation grace period.
+Keep migrations enabled during this upgrade. Reactivating an issuer or rolling
+back the application leaves those keys revoked. Issue replacement keys for any
+integrations that still need access.
+
 ### qiick package release candidates
 
 The current `develop` schema upgrades in place. The migration widens webhook signing columns while retaining existing endpoints and delivery history. Audit and settings already have the required columns and indexes on this baseline. Back up the database, stop HTTP traffic, workers and the scheduler, and keep the old `APP_KEY` and any `APP_PREVIOUS_KEYS` available. Verify the backup before proceeding.

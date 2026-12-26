@@ -100,8 +100,12 @@ divergence from the app-ui baseline: the identity provider gates its own resourc
 - `GET/POST /api/v1/organisations/{organisation_id}/memberships`
 - `PATCH/DELETE /api/v1/organisations/{organisation_id}/memberships/{user_subject}`
 
-Granting ownership or changing an owner's membership requires an owner-issued
-organisation key or an installation key with `organisations:write`.
+The membership endpoints accept the `admin`, `member` and `billing` roles. Grant
+the `owner` role in the web console with identity confirmation. The Admin API
+returns `403` if a membership request includes `owner`. Changing an existing
+owner's membership still requires an owner-issued organisation key or an
+installation key with `organisations:write`. Creating an organisation makes its
+creator the initial owner.
 
 - `GET/POST /api/v1/applications`, `GET /api/v1/applications/{id}`
 - `POST /api/v1/applications/{id}/rotate-secret`

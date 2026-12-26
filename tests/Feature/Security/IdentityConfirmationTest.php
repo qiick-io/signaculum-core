@@ -219,6 +219,31 @@ it('requires identity confirmation to grant a regular group role directly or thr
     expect($group->users()->pluck('users.id')->all())->toBe([$member->id]);
 });
 
+it('treats unreadable group assignments as sensitive and rejects them after confirmation', function (string $field, mixed $value): void {
+    $this->actingAs(instanceAdmin());
+    $group = UserGroup::factory()->create(['name' => 'Original group']);
+    $store = fn () => $this->postJson(route('admin.groups.store'), ['name' => 'New group', $field => [$value]]);
+    $update = fn () => $this->putJson(route('admin.groups.update', $group), ['name' => 'Edited group', $field => [$value]]);
+
+    $store()->assertStatus(423)->assertJsonPath('purpose', 'admin.groups.store');
+    $update()->assertStatus(423)->assertJsonPath('purpose', 'admin.groups.update');
+
+    $this->withIdentityConfirmationFixture();
+    $store()->assertUnprocessable()->assertJsonValidationErrors($field.'.0');
+    $update()->assertUnprocessable()->assertJsonValidationErrors($field.'.0');
+
+    $this->assertDatabaseMissing('user_groups', ['name' => 'New group']);
+    expect($group->refresh()->name)->toBe('Original group')
+        ->and($group->users()->exists())->toBeFalse()
+        ->and($group->roles()->exists())->toBeFalse();
+})->with(['role_ids', 'user_ids'])->with([
+    'boolean' => [true],
+    'float' => [1.5],
+    'exponent' => ['1e0'],
+    'integer overflow' => [(string) PHP_INT_MAX.'0'],
+    'nested array' => [[1]],
+]);
+
 it('requires identity confirmation for an organisation administrator to give any membership role or send an invitation', function (): void {
     $owner = User::factory()->create();
     $manager = User::factory()->create();

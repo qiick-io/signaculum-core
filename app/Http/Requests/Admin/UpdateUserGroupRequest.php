@@ -6,6 +6,7 @@ namespace App\Http\Requests\Admin;
 
 use App\Models\User;
 use App\Models\UserGroup;
+use App\Rules\GroupAssignmentIdRule;
 use App\Services\Authorization\RoleGrantService;
 use App\Services\Authorization\SuperAdminGuardService;
 use Illuminate\Foundation\Http\FormRequest;
@@ -38,9 +39,9 @@ class UpdateUserGroupRequest extends FormRequest
             'name' => ['required', 'string', 'max:255', Rule::unique(UserGroup::class, 'name')->where('organisation_id', $group->organisation_id)->withoutTrashed()->ignore($group->id)],
             'description' => ['nullable', 'string', 'max:2000'],
             'user_ids' => ['sometimes', 'nullable', 'array'],
-            'user_ids.*' => ['integer', 'exists:users,id'],
+            'user_ids.*' => ['bail', 'required', new GroupAssignmentIdRule, 'exists:users,id'],
             'role_ids' => ['sometimes', 'nullable', 'array'],
-            'role_ids.*' => ['integer', Rule::exists('roles', 'id')->where('is_assignable', true)],
+            'role_ids.*' => ['bail', 'required', new GroupAssignmentIdRule, Rule::exists('roles', 'id')->where('is_assignable', true)],
         ];
     }
 
@@ -56,7 +57,7 @@ class UpdateUserGroupRequest extends FormRequest
 
             $roleIds = $this->input('role_ids', []);
 
-            if (! is_array($roleIds)) {
+            if (! is_array($roleIds) || $roleIds === [] || $validator->errors()->hasAny(['role_ids', 'role_ids.*'])) {
                 return;
             }
 
