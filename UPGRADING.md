@@ -10,37 +10,37 @@ Outbound rc.6 converts existing webhook secrets, headers and delivery bodies to 
 2. Deploy the new code and dependencies. Keep `OUTBOUND_ACCEPT_LEGACY_ENCRYPTION` unset in the environment and in `.env`.
 3. For a host installation with trusted rc.5 data, clear stale configuration, apply the additive cutover-record migration, and dry-run the conversion.
 
-   ```bash
-   php scripts/clear-config-cache.php &&
-   php artisan migrate --force &&
-   php artisan signaculum:upgrade-outbound --convert-legacy --dry-run
-   ```
+    ```bash
+    php scripts/clear-config-cache.php &&
+    php artisan migrate --force &&
+    php artisan signaculum:upgrade-outbound --convert-legacy --dry-run
+    ```
 
-   Investigate any reported rows before running the upgrade.
+    Investigate any reported rows before running the upgrade.
 
-   ```bash
-   php artisan signaculum:upgrade --force --convert-legacy-outbound
-   ```
+    ```bash
+    php artisan signaculum:upgrade --force --convert-legacy-outbound
+    ```
 
 4. For Docker, run the preflight with the new image. Keep the same database and storage volumes.
 
-   ```bash
-   docker compose run --rm --entrypoint sh signaculum -ec '
-     php scripts/clear-config-cache.php
-     php artisan migrate --force
-     php artisan signaculum:upgrade-outbound --convert-legacy --dry-run
-   '
-   ```
+    ```bash
+    docker compose run --rm --entrypoint sh signaculum -ec '
+      php scripts/clear-config-cache.php
+      php artisan migrate --force
+      php artisan signaculum:upgrade-outbound --convert-legacy --dry-run
+    '
+    ```
 
-   After the preflight succeeds, upgrade in a one-off container before normal startup.
+    After the preflight succeeds, upgrade in a one-off container before normal startup.
 
-   ```bash
-   docker compose run --rm --entrypoint sh signaculum -ec '
-     php scripts/clear-config-cache.php
-     php artisan signaculum:upgrade --force --convert-legacy-outbound
-   ' &&
-   docker compose up -d
-   ```
+    ```bash
+    docker compose run --rm --entrypoint sh signaculum -ec '
+      php scripts/clear-config-cache.php
+      php artisan signaculum:upgrade --force --convert-legacy-outbound
+    ' &&
+    docker compose up -d
+    ```
 
 5. Rebuild the configuration cache if used, then resume traffic, workers, and the scheduler together. API key quota windows start again once. Keep the scheduler running to prune expired quota rows when the cache store uses a database.
 
