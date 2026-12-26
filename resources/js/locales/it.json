@@ -683,8 +683,7 @@
                 "impersonate": "Impersona"
             },
             "confirm": {
-                "deactivateTitle": "Disattivare {{name}}?",
-                "deactivateDescription": "Non potrà accedere. I token vengono revocati e le app collegate ricevono un back-channel logout.",
+                "deactivateDescription": "Conferma la disattivazione per bloccare l’accesso, revocare i token e le chiavi API dell’istanza emesse dall’account e inviare un back-channel logout alle app collegate.",
                 "resetTwoFactorTitle": "Reimpostare i fattori di autenticazione di {{name}}?",
                 "resetTwoFactorDescription": "Passkey, autenticatore e codici di recupero verranno rimossi. La persona verrà disconnessa e dovrà configurarli di nuovo.",
                 "revokeInstanceAdminTitle": "Togliere admin dell'istanza a {{name}}?",

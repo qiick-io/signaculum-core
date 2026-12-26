@@ -107,7 +107,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->middleware(RequirePassword::class)
             ->name('instance.security.edit');
         Route::put('settings/authentication-security', [InstanceSecuritySettingsController::class, 'update'])
-            ->middleware(RequirePassword::class)
             ->name('instance.security.update');
         Route::redirect('settings/instance/security', '/settings/authentication-security');
 

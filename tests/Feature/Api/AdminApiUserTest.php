@@ -213,7 +213,7 @@ it('leaves the password alone when the update omits it', function (): void {
     expect($user->fresh()?->password)->toBe($passwordBefore);
 });
 
-it('deactivates a user through the api', function (): void {
+it('deactivates a user through the API with users:write and no browser confirmation', function (): void {
     ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::UsersWrite->value]);
     $user = User::factory()->create(['email' => 'leaving@example.test']);
 

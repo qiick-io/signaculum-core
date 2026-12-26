@@ -259,7 +259,7 @@ describe('the other instance admins are told about the keys', function (): void 
         }
     });
 
-    it('names the key and its creator, and links to the console to revoke it', function (): void {
+    it('names the key revoked by deactivation and links to the console', function (): void {
         [$apiKey] = keysCreatedBy($this->creator);
 
         app(DeactivateUserAction::class)->execute($this->creator);
@@ -270,10 +270,10 @@ describe('the other instance admins are told about the keys', function (): void 
             function (ApiKeyCreatorDemotedNotification $notification) use ($apiKey): bool {
                 $mail = $notification->toMail($this->actingSuperAdmin);
 
-                expect($mail->subject)->toBe('API key Sync key 1: its creator is no longer an instance admin')
+                expect($mail->subject)->toBe('API key Sync key 1 was revoked')
                     ->and($mail->introLines)->toBe([
-                        "The API key Sync key 1 ({$apiKey->key_prefix}) on Signaculum was created by Ada Keys ({$this->creator->subject}), who is no longer an instance admin.",
-                        'The key cannot authenticate while its creator lacks instance access. Create a replacement key for integrations that still need access.',
+                        "The API key Sync key 1 ({$apiKey->key_prefix}) on Signaculum was revoked because its creator Ada Keys ({$this->creator->subject}) was deactivated.",
+                        'Integrations that used it no longer work. Create a new key if they still need access.',
                     ])
                     ->and($mail->actionUrl)->toBe(route('settings.api-keys.index'))
                     ->and($notification->via($this->actingSuperAdmin))->toBe(['mail']);
@@ -282,7 +282,7 @@ describe('the other instance admins are told about the keys', function (): void 
             },
         );
 
-        expect($apiKey->fresh()?->isRevoked())->toBeFalse();
+        expect($apiKey->fresh()?->isRevoked())->toBeTrue();
     });
 
     it('tells the admins about every key a deletion revokes, even when the creator was demoted earlier', function (): void {
@@ -373,7 +373,7 @@ describe('the other instance admins are told about the keys', function (): void 
             $italianAdmin,
             ApiKeyCreatorDemotedNotification::class,
             static fn (ApiKeyCreatorDemotedNotification $notification): bool => $notification->toMail($italianAdmin)->subject
-                === 'Chiave API Sync key 1: il suo creatore non è più admin di istanza',
+                === 'La chiave API Sync key 1 è stata revocata',
         );
     });
 
@@ -388,7 +388,7 @@ describe('the other instance admins are told about the keys', function (): void 
             $adminWithoutLocale,
             ApiKeyCreatorDemotedNotification::class,
             static fn (ApiKeyCreatorDemotedNotification $notification): bool => $notification->toMail($adminWithoutLocale)->subject
-                === 'API-Schlüssel Sync key 1: Ersteller ist kein Instanz-Admin mehr',
+                === 'API-Schlüssel Sync key 1 wurde widerrufen',
         );
     });
 

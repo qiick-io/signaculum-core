@@ -6,7 +6,9 @@ namespace App\Http\Requests\Admin;
 
 use App\Models\User;
 use App\Models\UserGroup;
+use App\Rules\GroupAssignmentIdRule;
 use App\Services\Access\OrganisationPerimeterService;
+use App\Services\Authorization\RoleGrantService;
 use App\Services\Authorization\SuperAdminGuardService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
@@ -35,9 +37,9 @@ class StoreUserGroupRequest extends FormRequest
                 ->where('organisation_id', $this->organisationBoundary())->withoutTrashed()],
             'description' => ['nullable', 'string', 'max:2000'],
             'user_ids' => ['nullable', 'array'],
-            'user_ids.*' => ['integer', 'exists:users,id'],
+            'user_ids.*' => ['bail', 'required', new GroupAssignmentIdRule, 'exists:users,id'],
             'role_ids' => ['nullable', 'array'],
-            'role_ids.*' => ['integer', Rule::exists('roles', 'id')->where('is_assignable', true)],
+            'role_ids.*' => ['bail', 'required', new GroupAssignmentIdRule, Rule::exists('roles', 'id')->where('is_assignable', true)],
         ];
     }
 
@@ -68,14 +70,14 @@ class StoreUserGroupRequest extends FormRequest
     }
 
     /**
-     * Block attaching the super-admin role unless the actor is a super-admin.
+     * Validate the grant ceiling separately from role availability and exclusivity.
      */
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
             $roleIds = $this->input('role_ids', []);
 
-            if (! is_array($roleIds) || $roleIds === []) {
+            if (! is_array($roleIds) || $roleIds === [] || $validator->errors()->hasAny(['role_ids', 'role_ids.*'])) {
                 return;
             }
 
@@ -87,6 +89,14 @@ class StoreUserGroupRequest extends FormRequest
 
             foreach ($guard->exclusiveRoleErrors($roleIds) as $message) {
                 $validator->errors()->add('role_ids', $message);
+            }
+
+            /** @var User $actor */
+            $actor = $this->user();
+
+            if (! $validator->errors()->hasAny(['role_ids', 'role_ids.*'])
+                && ! app(RoleGrantService::class)->canGrantRoles($actor, array_values($roleIds), $this->organisationBoundary())) {
+                $validator->errors()->add('role_ids', __('You can only grant roles whose permissions you hold.'));
             }
         });
     }

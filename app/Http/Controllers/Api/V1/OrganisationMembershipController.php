@@ -17,6 +17,7 @@ use App\Services\Access\OrganisationPerimeterService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Qiick\HttpBasics\Http\PaginationLinkHeaderBuilder;
@@ -63,13 +64,11 @@ final class OrganisationMembershipController extends Controller
             'roles.*' => ['required', 'string', Rule::in(OrganisationRoleEnum::values())],
         ]);
 
+        $roles = $this->grantableRoles($validated['roles']);
         $actor = $request->user();
         abort_unless($actor instanceof User, 403);
         $member = app(OrganisationPerimeterService::class)->visibleUsers($actor, 'manage')
             ->where('subject', $validated['user_id'])->firstOrFail();
-
-        /** @var list<string> $roles */
-        $roles = array_values(array_unique($validated['roles']));
 
         $membership = $addOrganisationMemberAction->execute($organisation, $member, $roles, $actor);
         $membership->load('user');
@@ -94,10 +93,8 @@ final class OrganisationMembershipController extends Controller
             'roles.*' => ['required', 'string', Rule::in(OrganisationRoleEnum::values())],
         ]);
 
+        $roles = $this->grantableRoles($validated['roles']);
         $member = $this->memberBySubject($organisation, $userId);
-
-        /** @var list<string> $roles */
-        $roles = array_values(array_unique($validated['roles']));
 
         $membership = $updateOrganisationMemberRolesAction->execute($organisation, $member, $roles, $actor);
         $membership->load('user');
@@ -120,6 +117,21 @@ final class OrganisationMembershipController extends Controller
         $removeOrganisationMemberAction->execute($organisation, $member, $actor);
 
         return response()->json(null, 204);
+    }
+
+    /**
+     * Ownership grants require a person who can confirm their identity in the console.
+     *
+     * @param  array<string>  $roles
+     * @return list<string>
+     */
+    private function grantableRoles(array $roles): array
+    {
+        if (in_array(OrganisationRoleEnum::Owner->value, $roles, true)) {
+            abort(403, Lang::string('Grant the owner role in the web console with identity confirmation.'));
+        }
+
+        return array_values(array_unique($roles));
     }
 
     /**

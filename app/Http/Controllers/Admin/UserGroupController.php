@@ -16,10 +16,13 @@ use App\Models\OrganisationMembership;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\UserGroup;
+use App\Services\Access\OrganisationOwnerAuthorizationService;
 use App\Services\Access\OrganisationPerimeterService;
 use App\Services\Access\PlatformTeamResolverService;
+use App\Services\Authorization\RoleGrantService;
 use App\Services\Authorization\SuperAdminGuardService;
 use App\Services\InstanceAdminDemotionService;
+use App\Services\StepUp\SignaculumStepUpActionService;
 use App\Support\InertiaFlashToast;
 use App\Support\LiteralSearch;
 use App\Support\RequestText;
@@ -111,11 +114,13 @@ class UserGroupController extends Controller
     {
         $validated = $request->validated();
         $organisationId = $request->organisationBoundary();
+        $actor = $request->user();
+        abort_unless($actor instanceof User, 403);
 
         app(SuperAdminGuardService::class)->guardRoleWrite(
             app(SuperAdminGuardService::class)->usersByIds($validated['user_ids'] ?? []),
-            function () use ($validated, $organisationId): void {
-                $this->verifyAssignments($organisationId, $validated['user_ids'] ?? [], $validated['role_ids'] ?? []);
+            function () use ($actor, $validated, $organisationId): void {
+                $this->verifyAssignments($actor, $organisationId, $validated['user_ids'] ?? [], $validated['role_ids'] ?? []);
                 $group = new UserGroup([
                     'name' => $validated['name'],
                     'description' => $validated['description'] ?? null,
@@ -128,7 +133,7 @@ class UserGroupController extends Controller
                     $group->roles()->sync($validated['role_ids'] ?? []);
                 });
             },
-            $request->user(),
+            $actor,
             'role_ids',
         );
 
@@ -141,6 +146,8 @@ class UserGroupController extends Controller
     {
         $validated = $request->validated();
         $guard = app(SuperAdminGuardService::class);
+        $actor = $request->user();
+        abort_unless($actor instanceof User, 403);
 
         $nextUserIds = array_key_exists('user_ids', $validated)
             ? array_values(array_map('intval', $validated['user_ids'] ?? []))
@@ -161,9 +168,19 @@ class UserGroupController extends Controller
 
         $affectedUsers = app(SuperAdminGuardService::class)->usersByIds([...$group->users()->pluck('users.id')->all(), ...($nextUserIds ?? [])]);
 
-        $this->groupMemberDemotions($group, function () use ($group, $validated, $nextUserIds, $nextRoleIds, $affectedUsers, $request): void {
-            app(SuperAdminGuardService::class)->guardRoleWrite($affectedUsers, function () use ($group, $validated, $nextUserIds, $nextRoleIds): void {
-                $this->verifyAssignments($group->organisation_id, $nextUserIds ?? [], $nextRoleIds ?? []);
+        $this->groupMemberDemotions($group, function () use ($actor, $group, $validated, $nextUserIds, $nextRoleIds, $affectedUsers, $request): void {
+            app(SuperAdminGuardService::class)->guardRoleWrite($affectedUsers, function () use ($actor, $group, $validated, $nextUserIds, $nextRoleIds, $request): void {
+                $group = UserGroup::query()->lockForUpdate()->findOrFail($group->id);
+                Gate::forUser($actor)->authorize('update', $group);
+                $request->route()?->setParameter('group', $group);
+
+                if ($request->attributes->get(OrganisationOwnerAuthorizationService::CONFIRMED_ATTRIBUTE) !== true
+                    && app(SignaculumStepUpActionService::class)->requiresConfirmation($request, $actor)) {
+                    throw ValidationException::withMessages(['role_ids' => __('The group changed while you were editing it. Reload the page and try again.')]);
+                }
+
+                $this->verifyAssignments($actor, $group->organisation_id, $nextUserIds ?? [], $nextRoleIds
+                    ?? ($nextUserIds === null ? [] : array_values($group->roles()->pluck('roles.id')->map(intval(...))->all())));
                 $group->fill([
                     'name' => $validated['name'],
                     'description' => $validated['description'] ?? null,
@@ -178,7 +195,7 @@ class UserGroupController extends Controller
                         $group->roles()->sync($nextRoleIds);
                     }
                 });
-            }, $request->user(), $nextRoleIds !== null ? 'role_ids' : 'user_ids');
+            }, $actor, $nextRoleIds !== null ? 'role_ids' : 'user_ids');
         });
 
         InertiaFlashToast::flash('success', __('Group updated.'));
@@ -216,7 +233,7 @@ class UserGroupController extends Controller
      * @param  list<int|string>  $userIds
      * @param  list<int|string>  $roleIds
      */
-    private function verifyAssignments(?string $organisationId, array $userIds, array $roleIds): void
+    private function verifyAssignments(User $actor, ?string $organisationId, array $userIds, array $roleIds): void
     {
         if ($organisationId !== null && OrganisationMembership::query()->where('organisation_id', $organisationId)
             ->whereIn('user_id', $userIds)->count() !== count(array_unique($userIds))) {
@@ -232,6 +249,10 @@ class UserGroupController extends Controller
 
         if ($allowedRoles->count() !== count(array_unique($roleIds))) {
             throw ValidationException::withMessages(['role_ids' => __('Select roles available to this group.')]);
+        }
+
+        if (! app(RoleGrantService::class)->canGrantRoles($actor, $roleIds, $organisationId)) {
+            throw ValidationException::withMessages(['role_ids' => __('You can only grant roles whose permissions you hold.')]);
         }
     }
 

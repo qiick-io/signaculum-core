@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use App\Models\User;
+use App\Services\Access\OrganisationOwnerAuthorizationService;
 use App\Services\StepUp\FactorRecoveryService;
 use App\Services\StepUp\SignaculumStepUpActionService;
 use Closure;
+use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Qiick\Access\Contracts\StepUpProductContract;
@@ -63,6 +65,10 @@ final readonly class RequireIdentityConfirmationMiddleware
         }
 
         if (! $this->actions->requiresConfirmation($request, $user)) {
+            if ($request->routeIs('instance.security.update')) {
+                return app(RequirePassword::class)->handle($request, $next);
+            }
+
             return $next($request);
         }
 
@@ -152,12 +158,12 @@ final readonly class RequireIdentityConfirmationMiddleware
     /** @param Closure(Request): Response $next */
     private function runConfirmed(Request $request, Closure $next): Response
     {
-        $request->attributes->set('signaculum.confirmed_identity', true);
+        $request->attributes->set(OrganisationOwnerAuthorizationService::CONFIRMED_ATTRIBUTE, true);
 
         try {
             return $next($request);
         } finally {
-            $request->attributes->remove('signaculum.confirmed_identity');
+            $request->attributes->remove(OrganisationOwnerAuthorizationService::CONFIRMED_ATTRIBUTE);
         }
     }
 
