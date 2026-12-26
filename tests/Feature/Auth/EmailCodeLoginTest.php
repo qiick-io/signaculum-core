@@ -114,6 +114,58 @@ test('expired and wrong codes are refused', function () {
     ])->assertSessionHasErrors('code');
 });
 
+test('issuing or using a code ends every older code of the same account only', function () {
+    Notification::fake();
+    $user = User::factory()->create(['email' => 'older@example.test']);
+    $unusedCode = fn (string $email, string $plainCode): EmailLoginCode => EmailLoginCode::query()->create([
+        'email' => $email,
+        'code_hash' => Hash::make($plainCode),
+        'expires_at' => Date::now()->addMinutes(10),
+        'delivery_secret' => $plainCode,
+        'delivery_encryption' => EmailLoginCode::DELIVERY_ENCRYPTION,
+    ]);
+    $otherAccountCode = $unusedCode('other@example.test', '999999');
+    $beforeIssue = $unusedCode($user->email, '111111');
+
+    $this->post(route('login.email-code.store'), ['email' => $user->email])->assertRedirect();
+
+    $issued = EmailLoginCode::query()->where('email', $user->email)->latest('id')->firstOrFail();
+    expect($beforeIssue->refresh()->consumed_at)->not->toBeNull()
+        ->and($beforeIssue->delivery_secret)->toBeNull()
+        ->and($issued->consumed_at)->toBeNull();
+
+    // Two requests at the same moment can leave more than one unused code.
+    $unusedCode($user->email, '222222');
+    $unusedCode($user->email, '333333');
+
+    $this->post(route('login.email-code.verify'), ['email' => $user->email, 'code' => '333333'])
+        ->assertRedirect(route('dashboard'));
+    $this->post(route('logout'));
+
+    $this->post(route('login.email-code.verify'), ['email' => $user->email, 'code' => '222222'])
+        ->assertSessionHasErrors('code');
+    $this->assertGuest();
+    expect($otherAccountCode->refresh()->consumed_at)->toBeNull();
+});
+
+test('a code that another request consumed first does not sign in', function () {
+    $user = User::factory()->create(['email' => 'race@example.test']);
+    $code = EmailLoginCode::query()->create([
+        'email' => $user->email,
+        'code_hash' => Hash::make('444444'),
+        'expires_at' => Date::now()->addMinutes(10),
+    ]);
+    Hash::partialMock()->shouldReceive('check')->once()->andReturnUsing(function () use ($code): bool {
+        EmailLoginCode::query()->whereKey($code->id)->update(['consumed_at' => Date::now()]);
+
+        return true;
+    });
+
+    $this->post(route('login.email-code.verify'), ['email' => $user->email, 'code' => '444444'])
+        ->assertSessionHasErrors('code');
+    $this->assertGuest();
+});
+
 test('locked accounts get the generic send response and still cannot redeem a code', function () {
     Notification::fake();
 

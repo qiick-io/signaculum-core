@@ -74,7 +74,9 @@ it('offers recovery codes for a passkey-only account and asks for its passkey', 
     $browser = $page->page();
     $browser->getByRole('button', ['name' => 'View recovery codes', 'exact' => true])->click();
     $dialog = $browser->getByRole('alertdialog');
-    $dialog->getByRole('button', ['name' => 'Passkey', 'exact' => true])->waitFor();
+    // The shared dialog names its only method and starts it with Continue.
+    $dialog->getByText('Confirm with the passkey on this device.')->waitFor();
+    $dialog->getByRole('button', ['name' => 'Continue', 'exact' => true])->waitFor();
 
     expect($dialog->locator('input[autocomplete="current-password"]')->count())->toBe(0);
     $page->assertNoJavaScriptErrors();

@@ -65,7 +65,7 @@ it('adds one stable code to every mapped framework error on the product api', fu
     'bare api address' => ['GET', '/api', 404, 'not_found'],
     'model not found' => ['GET', '/api/__test/api-error/model-not-found', 404, 'not_found'],
     'method not allowed' => ['POST', '/api/__test/api-error/method', 405, 'method_not_allowed'],
-    'other 4xx by status' => ['GET', '/api/__test/api-error/bad-request', 400, 'bad_request'],
+    'other 4xx by status' => ['GET', '/api/__test/api-error/bad-request', 400, 'http_error'],
     'other 5xx by status' => ['GET', '/api/__test/api-error/unavailable', 503, 'server_error'],
 ]);
 
