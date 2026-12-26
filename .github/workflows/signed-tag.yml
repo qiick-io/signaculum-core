@@ -1,0 +1,14 @@
+name: signed tag
+
+# Fleet rule F23: a release tag must be an annotated tag that GitHub shows as Verified.
+# A job that publishes from a tag belongs in this workflow with `needs: signed-tag`.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  signed-tag:
+    uses: qiick-io/app-ui/.github/workflows/signed-tag.yml@00a954830ee8582dbccb8657659db59c3218b73f # app-ui develop after #516
