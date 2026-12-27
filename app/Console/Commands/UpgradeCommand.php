@@ -29,6 +29,7 @@ use Illuminate\Support\Facades\Process;
  * Preview and confirmation stay on the operator terminal: the silent F35 worker
  * neither relays output nor reads stdin. After a merge, a cache worker re-runs
  * without --sync-upstream so migrate boots from the merged release files.
+ * That migrate worker inherits the upgrade lock and never relays stdio (F35).
  */
 #[Signature('signaculum:upgrade {--force : Allow production and a dirty git working tree} {--no-migrate : Skip migrations} {--convert-legacy-outbound : Convert trusted rc.5 webhook ciphertext during the first cutover} {--sync-upstream= : Merge a release tag from the official repository} {--dry-run : With --sync-upstream, list files and do not merge} {--yes : Skip the confirmation before merging upstream}')]
 #[Description('Migrate, check packages and restart queues after an update')]
@@ -48,6 +49,9 @@ final class UpgradeCommand extends Command
 
     /** Brief wait so a finishing upgrade can release the lock before the next run starts. */
     public const int LOCK_WAIT_SECONDS = 5;
+
+    /** Owner token passed to the post-merge worker so the lock stays held across both phases. */
+    public const string LOCK_OWNER_ENVIRONMENT_VARIABLE = 'SIGNACULUM_UPGRADE_LOCK_OWNER';
 
     private ?Lock $upgradeLock = null;
 
@@ -124,10 +128,8 @@ final class UpgradeCommand extends Command
 
                 // This worker booted from the files that existed before the merge.
                 // A fresh process loads the merged release, including provider boot.
+                // The lock stays held until that worker finishes.
                 if (UpgradeCacheWorkflow::isCacheWorker()) {
-                    $this->upgradeLock?->release();
-                    $this->upgradeLock = null;
-
                     return $this->runUpgradeFromMergedConfiguration($this->targetEnvironmentForUpgrade());
                 }
             }
@@ -219,6 +221,22 @@ final class UpgradeCommand extends Command
             return true;
         }
 
+        $restoredOwner = $this->upgradeLockOwnerFromEnvironment();
+
+        if ($restoredOwner !== null) {
+            $upgradeLock = Cache::restoreLock(self::LOCK_NAME, $restoredOwner);
+
+            if (! method_exists($upgradeLock, 'isOwnedByCurrentProcess') || ! $upgradeLock->isOwnedByCurrentProcess()) {
+                $this->components->error('Could not restore the upgrade lock for the post-merge worker.');
+
+                return false;
+            }
+
+            $this->upgradeLock = $upgradeLock;
+
+            return true;
+        }
+
         $upgradeLock = Cache::lock(self::LOCK_NAME, self::LOCK_SECONDS);
 
         try {
@@ -232,6 +250,18 @@ final class UpgradeCommand extends Command
         $this->upgradeLock = $upgradeLock;
 
         return true;
+    }
+
+    /**
+     * Owner token inherited from the merge process, if this is the post-merge worker.
+     */
+    private function upgradeLockOwnerFromEnvironment(): ?string
+    {
+        $owner = $_ENV[self::LOCK_OWNER_ENVIRONMENT_VARIABLE]
+            ?? $_SERVER[self::LOCK_OWNER_ENVIRONMENT_VARIABLE]
+            ?? getenv(self::LOCK_OWNER_ENVIRONMENT_VARIABLE);
+
+        return is_string($owner) && $owner !== '' ? $owner : null;
     }
 
     /**
@@ -262,6 +292,12 @@ final class UpgradeCommand extends Command
     {
         $command = [PHP_BINARY, 'artisan', $this->upgradeCommandName()];
 
+        // Keep the parent's interaction mode: a piped yes must not merge when the
+        // uncached command would decline under --no-interaction.
+        if (! $this->input->isInteractive() || $this->input->hasParameterOption(['--no-interaction', '-n'], true)) {
+            $command[] = '--no-interaction';
+        }
+
         if ($targetEnvironment !== null && $targetEnvironment !== '') {
             $command[] = '--env='.$targetEnvironment;
         }
@@ -289,34 +325,30 @@ final class UpgradeCommand extends Command
 
     /**
      * Re-runs upgrade after a cache worker merged upstream, without --sync-upstream.
-     * The child boots from the merged files. Stdin and stdout stay attached so the
-     * operator still sees migrate on the same terminal that confirmed the merge.
+     * The child boots from the merged files and inherits the held lock. F35 forbids
+     * relaying that child's stdout or stderr.
      */
     private function runUpgradeFromMergedConfiguration(?string $targetEnvironment): int
     {
-        $command = [PHP_BINARY, 'artisan', $this->upgradeCommandName()];
+        $command = UpgradeCacheWorkflow::buildUpgradeCommand(
+            PHP_BINARY,
+            $this->upgradeCommandName(),
+            $this->upgradeRerunOptionNames(),
+            fn (string $option) => $this->option($option),
+            $targetEnvironment,
+        );
 
-        if ($targetEnvironment !== null && $targetEnvironment !== '') {
-            $command[] = '--env='.$targetEnvironment;
+        $environment = UpgradeCacheWorkflow::workerEnvironment($targetEnvironment);
+
+        if ($this->upgradeLock !== null) {
+            $environment[self::LOCK_OWNER_ENVIRONMENT_VARIABLE] = $this->upgradeLock->owner();
         }
 
-        foreach ($this->upgradeRerunOptionNames() as $optionName) {
-            if ($this->option($optionName)) {
-                $command[] = '--'.$optionName;
-            }
-        }
-
-        $this->info('Running '.$this->upgradeCommandName().'…');
-
-        $result = Process::path(base_path())
-            ->forever()
-            ->env(UpgradeCacheWorkflow::workerEnvironment($targetEnvironment))
-            ->inheritStdio()
-            ->run($command);
-        $exitCode = UpgradeCacheWorkflow::preserveExitCode($result->exitCode() ?? self::FAILURE);
-        $this->line($this->upgradeCommandName().' exited '.$exitCode.'.');
-
-        return $exitCode;
+        return $this->runChildArtisanStep(
+            $this->upgradeCommandName(),
+            $command,
+            $environment,
+        );
     }
 
     /**
