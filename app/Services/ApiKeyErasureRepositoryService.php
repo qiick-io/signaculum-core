@@ -11,7 +11,7 @@ use Illuminate\Database\Connection;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Qiick\ApiKeys\Contracts\ApiKeyErasureRepositoryContract;
+use Qiick\ApiKeys\Contracts\ApiKeyLinkedTextErasureRepositoryContract;
 use Qiick\ApiKeys\Enums\ApiKeyRevocationReasonEnum;
 use Qiick\ApiKeys\Erasure\ApiKeysEraser;
 use RuntimeException;
@@ -20,7 +20,7 @@ use stdClass;
 
 /**
  * Signaculum's `api_keys` persistence for qiick/laravel-api-keys' ApiKeysEraser
- * (ApiKeyErasureRepositoryContract), bound for ErasureOrchestratorService only. Same shape as
+ * (ApiKeyLinkedTextErasureRepositoryContract), bound for ErasureOrchestratorService only. Same shape as
  * Excubia's adapter (excubia-app #551), the reference of the fleet erasure standard.
  *
  * Owned keys are the ones the user is the owner of (`owner_id`, the admin a key acts as; the
@@ -31,7 +31,7 @@ use stdClass;
  * Keys linked through creation or revocation lose the person's attribution and eligible text
  * identifiers. Query-builder writes keep the old values out of model events and activity entries.
  */
-final class ApiKeyErasureRepositoryService implements ApiKeyErasureRepositoryContract
+final class ApiKeyErasureRepositoryService implements ApiKeyLinkedTextErasureRepositoryContract
 {
     private const ERASED_TEXT = '[erased]';
 

@@ -68,15 +68,6 @@ final readonly class ActivityAnonymiserService implements AuditAnonymiserContrac
         string $mode,
         bool $isDryRun,
     ): ErasureReport {
-        $identifiers = array_filter($subject->identifiers, fn (string $identifier): bool => $identifier === $this->verifiedEmail
-            || filter_var($identifier, FILTER_VALIDATE_EMAIL, FILTER_FLAG_EMAIL_UNICODE) !== false
-            || filter_var($identifier, FILTER_VALIDATE_IP) !== false
-            || in_array($identifier, $publicIds, true));
-
-        if (count($identifiers) !== count($subject->identifiers)) {
-            $subject = new ErasureSubjectData($subject->refs, $subject->tombstone, array_values($identifiers));
-        }
-
         $report = $this->packageAnonymiser->anonymiseForErasure($activityModel, $subject, $publicIds, $organisationId, $mode, $isDryRun);
         $connection = $activityModel->getConnection();
         $now = Date::now('UTC');

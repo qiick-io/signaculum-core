@@ -232,7 +232,7 @@ it('preserves change details about another audit subject while scrubbing account
     $description = 'Changed Production to viewer';
     $log = fn (User $causer) => activity('default')->causedBy($causer)->performedOn($other)->event('updated')
         ->withProperties(['note' => 'Production viewer', 'request_ip' => '203.0.113.5'])
-        ->withChanges(['attributes' => ['role' => 'viewer', 'note' => "{$user->email}, {$user->subject}"]])
+        ->withChanges(['attributes' => ['role' => 'viewer', 'note' => "{$user->email}, {$user->subject}, 203.0.113.5, 203.0.113.50, ref-{$user->subject}"]])
         ->log($description);
     $linked = $log($user);
     $unlinked = $log($other);
@@ -242,7 +242,7 @@ it('preserves change details about another audit subject while scrubbing account
     expect($linked->refresh()->description)->toBe($description)
         ->and($linked->properties['note'])->toBe('Production viewer')
         ->and($linked->properties['request_ip'])->toBe('[erased]')
-        ->and($linked->attribute_changes['attributes'])->toEqual(['role' => 'viewer', 'note' => '[erased], [erased]'])
+        ->and($linked->attribute_changes['attributes'])->toEqual(['role' => 'viewer', 'note' => "[erased], [erased], [erased], 203.0.113.50, ref-{$user->subject}"])
         ->and($unlinked->fresh()->attribute_changes)->toEqual($unlinked->attribute_changes)
         ->and($unlinked->fresh()->anonymised_at)->toBeNull();
 });
