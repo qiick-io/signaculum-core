@@ -15,6 +15,15 @@ use Illuminate\Support\Facades\Schema;
  * The time limits of the scheduled activity log purge on a server database, with the cache and its
  * locks on the connection of the purge, as in production with CACHE_STORE=database.
  */
+/**
+ * On MySQL and MariaDB, laravel-audit tries its locking delete up to three times after a lock wait
+ * timeout (rc.14). Each try waits at most the purge's lock limit, far below the session default.
+ */
+const PURGE_LOCK_WAIT_ATTEMPTS = 3;
+
+/** Setup and the outcome entry around the lock waits. */
+const PURGE_TIME_MARGIN_SECONDS = 5.0;
+
 beforeEach(function (): void {
     if (! in_array(DB::getDriverName(), ['pgsql', 'mysql', 'mariadb'], true)) {
         $this->markTestSkipped('Needs a database with row locks and session limits.');
@@ -102,7 +111,7 @@ it('stops when an entry is locked, frees the purge lock without its limits and l
     $startedAt = microtime(true);
 
     expect(fn () => app(PurgeActivityLogAction::class)->execute())->toThrow(QueryException::class)
-        ->and(microtime(true) - $startedAt)->toBeLessThan(15.0)
+        ->and(microtime(true) - $startedAt)->toBeLessThan(config()->integer('audit.prune.lock_timeout_seconds') * PURGE_LOCK_WAIT_ATTEMPTS + PURGE_TIME_MARGIN_SECONDS)
         ->and($limitsAtRelease)->toBe([$originalLimits])
         ->and(sessionLimits())->toBe($originalLimits)
         ->and(isPurgeLockHeld())->toBeFalse();
