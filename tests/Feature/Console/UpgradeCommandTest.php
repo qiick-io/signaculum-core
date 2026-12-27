@@ -1086,6 +1086,8 @@ function storeLegacyOutboundSecret(WebhookEndpointSecret $secret): string
     [, $cipher, $keyId] = explode(':', $secret->getRawOriginal('secret'), 4);
     $legacySecret = 'v1:'.$cipher.':'.$keyId.':'.Crypt::encryptString($secret->secret);
     DB::table($secret->getTable())->where('id', $secret->id)->update(['secret' => $legacySecret]);
+    // An rc.5 database still holds legacy values when it migrates, so Outbound records no completed conversion.
+    DB::table('webhook_encryption_conversions')->delete();
 
     return $legacySecret;
 }

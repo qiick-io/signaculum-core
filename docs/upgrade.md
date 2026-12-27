@@ -102,6 +102,20 @@ After re-encrypting settings, rollback to the old code requires the pre-upgrade 
 
 From `1.0.0-rc.1` packages, run `composer install` and `php artisan signaculum:upgrade --force`; the later release candidates add no schema change for Signaculum. Guzzle must be 7.19.1 or 8.8.1 or later.
 
+#### 27 December release candidates
+
+These releases fix GHSA-7rvv-w5rp-w6m2 (Access 1.0.0-rc.10), GHSA-h4cv-jrq6-fh72 (MCP OAuth 1.0.0-rc.11) and GHSA-m74w-v24f-9vjr (Outbound 1.0.0-rc.7).
+
+1. **Allow `proc_open`.** Outbound resolves webhook hosts in a short-lived PHP CLI process so that a DNS lookup has a time limit. Remove `proc_open` from `disable_functions` for the web, queue worker and scheduler processes, and keep a supported `php` on their `PATH`. The Docker image already allows it.
+2. Pause the queue workers, deploy and run `php artisan signaculum:upgrade --force`. One package migration adds the table `webhook_encryption_conversions`. On an installation that finished the 26 December cutover it records the conversion as complete, and webhook ciphertext stays as it is. After that record exists, values in a legacy format are refused for good.
+3. Restart the queue workers and the scheduler once the upgrade passes.
+
+What else changes:
+
+- **Webhook timeouts.** `OUTBOUND_WEBHOOK_TIMEOUT_SECONDS` now caps the timeout of every endpoint, including existing values.
+- **Identity confirmation.** More than 60 confirmation attempts per account in one minute get `429 Too Many Requests`.
+- **MCP OAuth.** Signaculum does not run the MCP OAuth provider, so there are no MCP redirect host blocks to apply again.
+
 #### 26 December release candidates
 
 Before starting the upgraded release, follow the [one-time Outbound cutover, rollback and erasure instructions](../UPGRADING.md#26-december-release-candidates).
