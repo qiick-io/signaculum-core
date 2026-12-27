@@ -181,8 +181,10 @@ final readonly class ActivityAnonymiserService implements AuditAnonymiserContrac
 
         $properties['identifier'] = $subject->tombstone;
 
-        if (isset($properties['ip'])) {
-            $properties['ip'] = $subject->tombstone;
+        foreach (['ip', 'user_agent'] as $key) {
+            if (isset($properties[$key])) {
+                $properties[$key] = $subject->tombstone;
+            }
         }
 
         return $properties;
