@@ -16,6 +16,7 @@ use Qiick\Audit\Data\ErasureSubjectData;
 use Qiick\Audit\Erasure\ErasureReport;
 use Qiick\Audit\Events\ActivityAnonymisedEvent;
 use Qiick\Audit\Models\Activity;
+use SensitiveParameter;
 use stdClass;
 
 /**
@@ -28,21 +29,22 @@ final readonly class ActivityAnonymiserService implements AuditAnonymiserContrac
     public function __construct(
         private ActivityAnonymiser $packageAnonymiser,
         private ?int $lastReferenceId = null,
-        private ?CarbonInterface $emailAssignedAt = null,
+        #[SensitiveParameter] private ?string $verifiedEmail = null,
+        private ?CarbonInterface $emailOwnedSince = null,
         /** @var list<string> */
         private array $acceptedInvitationIds = [],
     ) {}
 
     /**
      * Limits the rows without an account to those that are certainly about this person. A failed sign-in
-     * only names the email, so it must fall after the account got it and before the erasure freed it; one
-     * in the second of the change is ambiguous and stays. An invitation must be one the account accepted.
+     * only names the email, so it must fall after the account got and verified it and before the erasure
+     * freed it. An invitation must be one the account accepted.
      *
      * @param  list<string>  $acceptedInvitationIds
      */
-    public function forErasure(?CarbonInterface $emailAssignedAt, int $lastActivityId, array $acceptedInvitationIds): self
+    public function forErasure(#[SensitiveParameter] ?string $verifiedEmail, ?CarbonInterface $emailOwnedSince, int $lastActivityId, array $acceptedInvitationIds): self
     {
-        return new self($this->packageAnonymiser, $lastActivityId, $emailAssignedAt, $acceptedInvitationIds);
+        return new self($this->packageAnonymiser, $lastActivityId, $verifiedEmail, $emailOwnedSince, $acceptedInvitationIds);
     }
 
     public function anonymise(ErasureSubjectData $subject): AnonymisationReportData
@@ -66,6 +68,15 @@ final readonly class ActivityAnonymiserService implements AuditAnonymiserContrac
         string $mode,
         bool $isDryRun,
     ): ErasureReport {
+        $identifiers = array_filter($subject->identifiers, fn (string $identifier): bool => $identifier === $this->verifiedEmail
+            || filter_var($identifier, FILTER_VALIDATE_EMAIL, FILTER_FLAG_EMAIL_UNICODE) !== false
+            || filter_var($identifier, FILTER_VALIDATE_IP) !== false
+            || in_array($identifier, $publicIds, true));
+
+        if (count($identifiers) !== count($subject->identifiers)) {
+            $subject = new ErasureSubjectData($subject->refs, $subject->tombstone, array_values($identifiers));
+        }
+
         $report = $this->packageAnonymiser->anonymiseForErasure($activityModel, $subject, $publicIds, $organisationId, $mode, $isDryRun);
         $connection = $activityModel->getConnection();
         $now = Date::now('UTC');
@@ -138,16 +149,17 @@ final readonly class ActivityAnonymiserService implements AuditAnonymiserContrac
     private function referenceRows(Activity $activity, ?string $organisationId): Builder
     {
         return $activity->getConnection()->table($activity->getTable())
-            ->whereIn('event', [
-                ActivityEventEnum::Failed->value,
-                ...ActivityEventEnum::withInvitedEmail(),
-            ])
+            ->where(fn (Builder $query) => $query
+                ->whereIn('event', ActivityEventEnum::withInvitedEmail())
+                // Fortify's login field in Signaculum is email. The profile username is an OIDC claim.
+                ->when($this->verifiedEmail !== null && $this->emailOwnedSince !== null, fn (Builder $owned) => $owned
+                    ->orWhere(fn (Builder $signIns) => $signIns
+                        ->where('log_name', 'auth')
+                        ->where('event', ActivityEventEnum::Failed->value)
+                        ->whereNull(['causer_type', Activity::idColumn('causer_id'), 'subject_type', Activity::idColumn('subject_id')])
+                        ->where('created_at', '>', $activity->fromDateTime($this->emailOwnedSince)))))
             ->whereNotNull('properties')
-            ->when($this->lastReferenceId !== null, fn (Builder $query) => $query
-                ->where('id', '<=', $this->lastReferenceId)
-                ->where(fn (Builder $owned) => $owned
-                    ->where('event', '!=', ActivityEventEnum::Failed->value)
-                    ->when($this->emailAssignedAt !== null, fn (Builder $signIns) => $signIns->orWhere('created_at', '>', $activity->fromDateTime($this->emailAssignedAt)))))
+            ->when($this->lastReferenceId !== null, fn (Builder $query) => $query->where('id', '<=', $this->lastReferenceId))
             ->when($organisationId !== null, fn (Builder $query) => $query->where('organisation_id', $organisationId));
     }
 
@@ -172,7 +184,7 @@ final readonly class ActivityAnonymiserService implements AuditAnonymiserContrac
 
         $identifier = $properties['identifier'] ?? null;
 
-        if (! is_string($identifier) || ! in_array(mb_strtolower($identifier), array_map(mb_strtolower(...), $subject->identifiers), true)) {
+        if ($this->verifiedEmail === null || ! is_string($identifier) || mb_strtolower($identifier) !== mb_strtolower($this->verifiedEmail)) {
             return null;
         }
 

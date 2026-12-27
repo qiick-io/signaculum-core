@@ -14,7 +14,9 @@ use Illuminate\Support\Str;
 use Qiick\ApiKeys\Contracts\ApiKeyErasureRepositoryContract;
 use Qiick\ApiKeys\Enums\ApiKeyRevocationReasonEnum;
 use Qiick\ApiKeys\Erasure\ApiKeysEraser;
+use RuntimeException;
 use SensitiveParameter;
+use stdClass;
 
 /**
  * Signaculum's `api_keys` persistence for qiick/laravel-api-keys' ApiKeysEraser
@@ -26,9 +28,8 @@ use SensitiveParameter;
  * `anonymise` (Signaculum's mode) keeps them as inert rows: revoked, their token material
  * replaced, a new UUID, every free-text, usage and restriction column cleared. They stay on the
  * user's tombstone row (`owner_id` is RESTRICT, so audit links survive). `delete` removes them.
- * Other people's keys lose the person's attribution (`created_by`, `revoked_by`) and any
- * identifier in their free text. Query-builder writes only: no model event and no activity entry
- * carries the old values.
+ * Keys linked through creation or revocation lose the person's attribution and eligible text
+ * identifiers. Query-builder writes keep the old values out of model events and activity entries.
  */
 final class ApiKeyErasureRepositoryService implements ApiKeyErasureRepositoryContract
 {
@@ -71,7 +72,7 @@ final class ApiKeyErasureRepositoryService implements ApiKeyErasureRepositoryCon
 
     /**
      * @param  list<string>  $publicIds
-     * @param  list<string>  $identifiers
+     * @param  list<string>  $identifiers  verified emails and recorded IPs
      * @return array{deleted: int, anonymised: int, keyIdsByPublicId: array<string, int|string>}
      */
     public function eraseForUser(
@@ -93,7 +94,7 @@ final class ApiKeyErasureRepositoryService implements ApiKeyErasureRepositoryCon
             ->where('owner_id', $userId)
             ->orWhereIn('public_id', $publicIds));
         /** @var array<string, int|string> $keyIdsByPublicId */
-        $keyIdsByPublicId = $ownedKeys()->pluck('id', 'public_id')->all();
+        $keyIdsByPublicId = $ownedKeys()->lockForUpdate()->pluck('id', 'public_id')->all();
         $ownedIds = array_values($keyIdsByPublicId);
         // Not yet a tombstone: the persisted state decides, never the name alone (an owner may
         // have named a key `[erased]`). A rotated UUID is part of it, so a key still carrying a
@@ -117,10 +118,9 @@ final class ApiKeyErasureRepositoryService implements ApiKeyErasureRepositoryCon
         $ownedToChange = $mode === ApiKeysEraser::DELETE ? count($ownedIds) : $notYetErased()->count();
         $attributed = (clone $boundary)->whereNotIn('id', $ownedIds)
             ->where(fn (Builder $keys) => $keys->where('created_by', $userId)->orWhere('revoked_by', $userId))
-            ->pluck('id')
-            ->all();
-        $textMatches = $this->freeTextMatches(clone $boundary, $ownedIds, $identifiers);
-        $anonymisedOthers = count(array_unique([...$attributed, ...array_keys($textMatches)]));
+            ->lockForUpdate()
+            ->get(['id', 'created_by', 'revoked_by', 'name', 'description', 'revocation_note', 'metadata']);
+        $anonymisedOthers = $attributed->count();
 
         if ($isDryRun) {
             return [
@@ -130,11 +130,16 @@ final class ApiKeyErasureRepositoryService implements ApiKeyErasureRepositoryCon
             ];
         }
 
-        (clone $boundary)->whereIn('id', $attributed)->where('created_by', $userId)->update(['created_by' => null]);
-        (clone $boundary)->whereIn('id', $attributed)->where('revoked_by', $userId)->update(['revoked_by' => null]);
+        $pattern = $this->identifierPattern($userPublicId, $publicIds, $identifiers);
 
-        foreach ($textMatches as $keyId => $scrubbedColumns) {
-            (clone $boundary)->where('id', $keyId)->update($scrubbedColumns);
+        foreach ($attributed as $key) {
+            $attribution = (string) $key->created_by === $userId ? ['created_by' => null] : [];
+
+            if ((string) $key->revoked_by === $userId) {
+                $attribution += ['revoked_by' => null, 'revocation_note' => null];
+            }
+
+            (clone $boundary)->where('id', $key->id)->update($attribution + $this->redactedText($key, $pattern));
         }
 
         if ($mode === ApiKeysEraser::DELETE) {
@@ -174,38 +179,85 @@ final class ApiKeyErasureRepositoryService implements ApiKeyErasureRepositoryCon
     }
 
     /**
-     * Other people's keys whose name, description or revocation note holds an identifier, with
-     * the scrubbed values to write.
-     *
-     * @param  list<int|string>  $ownedIds
+     * @param  list<string>  $publicIds
      * @param  list<string>  $identifiers
-     * @return array<int|string, array<string, string>>
      */
-    private function freeTextMatches(Builder $boundary, array $ownedIds, array $identifiers): array
+    private function identifierPattern(string $userPublicId, array $publicIds, array $identifiers): string
     {
-        if ($identifiers === []) {
-            return [];
+        $emails = array_filter($identifiers, static fn (string $identifier): bool => filter_var($identifier, FILTER_VALIDATE_EMAIL) !== false);
+        $ips = array_filter($identifiers, static fn (string $identifier): bool => filter_var($identifier, FILTER_VALIDATE_IP) !== false);
+        $patterns = [$this->wholeTokenPattern([$userPublicId, ...$publicIds], '\p{L}\p{M}\p{N}_\-')];
+
+        if ($emails !== []) {
+            $patterns[] = $this->wholeTokenPattern($emails, '\p{L}\p{M}\p{N}_@!#$%&\x27*+\/=?^\x60{|}\x7e\-', hasDottedParts: true);
         }
 
-        $matches = [];
-        $keys = $boundary->whereNotIn('id', $ownedIds)->get(['id', 'name', 'description', 'revocation_note']);
+        if ($ips !== []) {
+            // A colon may join IPv6 segments, including an IPv4-mapped suffix.
+            $patterns[] = $this->wholeTokenPattern($ips, '\p{L}\p{N}_%:/\-', hasDottedParts: true);
+        }
 
-        foreach ($keys as $key) {
-            $scrubbedColumns = [];
+        return '~'.implode('|', $patterns).'~iur';
+    }
 
-            foreach (['name', 'description', 'revocation_note'] as $column) {
-                $value = $key->{$column};
+    /** @param  array<int, string>  $identifiers */
+    private function wholeTokenPattern(array $identifiers, string $tokenCharacters, bool $hasDottedParts = false): string
+    {
+        $alternatives = array_map(static fn (string $identifier): string => preg_quote($identifier, '~'), $identifiers);
 
-                if (is_string($value) && Str::contains($value, $identifiers, ignoreCase: true)) {
-                    $scrubbedColumns[$column] = str_ireplace($identifiers, self::ERASED_TEXT, $value);
+        // A dot can continue a domain or IP address, or end a sentence.
+        $leadingDot = $hasDottedParts ? '(?<![\p{L}\p{M}\p{N}]\.)' : '';
+        $trailingDot = $hasDottedParts ? '|\.[\p{L}\p{M}\p{N}]' : '';
+
+        return '(?<!['.$tokenCharacters.'])'.$leadingDot.'(?:'.implode('|', $alternatives).')(?!['.$tokenCharacters.']'.$trailingDot.')';
+    }
+
+    /** @return array<string, string> */
+    private function redactedText(stdClass $key, string $pattern): array
+    {
+        $changes = [];
+
+        foreach (['name', 'description', 'revocation_note'] as $column) {
+            if (is_string($key->{$column})) {
+                $changes[$column] = $this->redact($pattern, $key->{$column});
+            }
+        }
+
+        if (is_string($key->metadata)) {
+            $metadata = json_decode($key->metadata, flags: JSON_THROW_ON_ERROR);
+            $redacted = $this->redactMetadata($pattern, $metadata);
+
+            if ($redacted != $metadata) {
+                $changes['metadata'] = json_encode($redacted, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION);
+            }
+        }
+
+        return $changes;
+    }
+
+    private function redact(string $pattern, string $text): string
+    {
+        return preg_replace($pattern, '*', $text) ?? throw new RuntimeException('Erasure could not redact credential text.');
+    }
+
+    private function redactMetadata(string $pattern, mixed $value): mixed
+    {
+        if (is_array($value)) {
+            return array_map(fn (mixed $item): mixed => $this->redactMetadata($pattern, $item), $value);
+        }
+
+        if ($value instanceof stdClass) {
+            $redacted = new stdClass;
+
+            foreach (get_object_vars($value) as $property => $item) {
+                if ($this->redact($pattern, (string) $property) === (string) $property) {
+                    $redacted->{$property} = $this->redactMetadata($pattern, $item);
                 }
             }
 
-            if ($scrubbedColumns !== []) {
-                $matches[$key->id] = $scrubbedColumns;
-            }
+            return $redacted;
         }
 
-        return $matches;
+        return is_string($value) ? $this->redact($pattern, $value) : $value;
     }
 }

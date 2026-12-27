@@ -69,12 +69,19 @@ final readonly class EraseActivityAction
      */
     private function eraseFreeRows(array $subject, int $lastActivityId): array
     {
-        $emailAssignedAt = $subject['emailAssignedAt'];
-        $anonymiser = $this->anonymiser->forErasure($emailAssignedAt === null ? null : Date::parse($emailAssignedAt), $lastActivityId, $subject['invitationIds']);
+        $emailOwnedSince = $subject['emailOwnedSince'] ?? null;
+        $anonymiser = $this->anonymiser->forErasure(
+            $subject['verifiedEmail'] ?? null,
+            $emailOwnedSince === null ? null : Date::parse($emailOwnedSince),
+            $lastActivityId,
+            $subject['invitationIds'],
+        );
+        // Held erasures from earlier versions did not record the source of their identifiers.
+        $identifiers = array_key_exists('verifiedEmail', $subject) ? $subject['identifiers'] : [];
         // Looked up before and after, so a hold that ends or starts in between is not forgotten.
         $hadHeldRows = $this->hasHeldRows($anonymiser, $subject);
         $changedRows = new AuditEraser($anonymiser)
-            ->erase($subject['userId'], $subject['userPublicId'], AuditEraser::ANONYMISE, $subject['publicIds'], $subject['identifiers'])
+            ->erase($subject['userId'], $subject['userPublicId'], AuditEraser::ANONYMISE, $subject['publicIds'], $identifiers)
             ->changed();
 
         return [$changedRows, $hadHeldRows || $this->hasHeldRows($anonymiser, $subject)];
@@ -97,7 +104,7 @@ final readonly class EraseActivityAction
         );
         $rows = $anonymiser->ownedRowsForExport(
             $activity,
-            new ErasureSubjectData($references, config()->string('audit.erasure_tombstone'), $subject['identifiers']),
+            new ErasureSubjectData($references, config()->string('audit.erasure_tombstone')),
             array_map(strtolower(...), [$subject['userPublicId'], ...$subject['publicIds']]),
             null,
         );

@@ -69,6 +69,7 @@ What Signaculum does out of the box (Art. 25):
     - activity log rows, with the person's values replaced by `[erased]`: security audit. Rows under a legal hold stay unchanged until the hold ends, then a daily task erases them;
     - invitations the person sent: erasing the sender also removes the invited email from the activity log entries of the sender. The invitation itself can still be accepted, unless it grants the owner role, which needs a current owner as the sender;
     - their API keys, revoked and anonymised: audit links.
+- **Free text:** erasure searches linked API key and audit records for the account's verified email, recorded sign-in IP and public IDs. Names and usernames are cleared from personal fields. Mentions can remain in free text or in other people's records. Legacy anonymous sign-in entries are matched to the verified email only within its confirmed ownership period.
 - **Telling recipients (Art. 19):** subscribed webhook endpoints receive `user.deleted` (the subject only) when the erasure completes. The completion entry in the activity log (`erasure_completed`) lists `webhook_recipient_endpoint_ids`, the endpoints that were sent data about the person and are still known (delivery rows are pruned after 90 days), so the operator can tell them. Relying parties hold their own copies of the claims; the operator tells them.
 
 ## Telemetry
