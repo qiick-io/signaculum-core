@@ -903,6 +903,7 @@
         }
     },
     "activityLog": {
+        "unknownEvent": "Evento sconosciuto",
         "title": "Registro attività",
         "description": "Traccia di audit in sola lettura di modifiche ai modelli e eventi di autenticazione.",
         "searchPlaceholder": "Cerca descrizione o soggetto…",
@@ -985,7 +986,17 @@
             "ldap_sync_conflict": "Conflitto sincronizzazione LDAP",
             "erasure_completed": "Utente cancellato",
             "activity_exported": "Registro attività esportato",
-            "activity_purged": "Registro attività ripulito"
+            "activity_purged": "Registro attività ripulito",
+            "anonymised": "Attività anonimizzata",
+            "restored": "Ripristinato",
+            "cleared": "Impostazione rimossa"
+        },
+        "descriptions": {
+            "settings": {
+                "created": "È stata creata un’impostazione.",
+                "updated": "È stata aggiornata un’impostazione.",
+                "cleared": "È stata rimossa un’impostazione."
+            }
         },
         "logs": {
             "audit": "Audit",

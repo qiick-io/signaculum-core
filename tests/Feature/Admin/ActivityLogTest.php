@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
+use Qiick\Audit\Audit;
 use Qiick\Outbound\Models\WebhookEndpoint;
 use Spatie\Activitylog\Models\Activity;
 
@@ -465,3 +466,15 @@ test('writes activity csv exports that hold no formula for a reader with any sep
             ->and(array_column($rows, array_search('description', $rows[0], true)))->toContain("'=1+1", 'Mozilla\\",=1+1,"');
     }
 })->with(['comma' => ',', 'semicolon' => ';', 'tab' => "\t"]);
+
+it('logs a package erasure proof with a translated event type', function (): void {
+    $entry = activity()->event('updated')->log('Audit label fixture');
+
+    expect($entry)->not->toBeNull();
+
+    $entry->getConnection()->transaction(fn () => Audit::recordErasure([$entry->public_id]));
+
+    $proofEvent = Activity::query()->where('is_erasure_record', true)->sole()->event;
+
+    expect($this->recordedActivityEvents)->toHaveKey($proofEvent);
+});

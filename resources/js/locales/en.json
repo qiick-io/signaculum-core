@@ -894,6 +894,7 @@
         }
     },
     "activityLog": {
+        "unknownEvent": "Unknown event",
         "title": "Activity Log",
         "description": "Read-only audit trail of model changes and authentication events.",
         "searchPlaceholder": "Search description or subject…",
@@ -976,7 +977,17 @@
             "ldap_sync_conflict": "LDAP sync conflict",
             "erasure_completed": "User erased",
             "activity_exported": "Activity log exported",
-            "activity_purged": "Activity log purged"
+            "activity_purged": "Activity log purged",
+            "anonymised": "Activity anonymised",
+            "restored": "Restored",
+            "cleared": "Setting cleared"
+        },
+        "descriptions": {
+            "settings": {
+                "created": "A setting was created.",
+                "updated": "A setting was updated.",
+                "cleared": "A setting was cleared."
+            }
         },
         "logs": {
             "audit": "Audit",

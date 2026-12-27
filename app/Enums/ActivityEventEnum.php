@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
+use Qiick\Settings\Data\SettingChangeData;
+
 /**
  * Activity-log event names offered by the activity log filter: Spatie's model events plus the
  * manual events written for auth, second-factor changes, consent, token revocation, secret
@@ -30,6 +32,7 @@ enum ActivityEventEnum: string
     case PasskeyRegistered = 'passkey_registered';
     case PasskeyDeleted = 'passkey_deleted';
     case SettingsUpdated = 'settings_updated';
+    case SettingsCleared = SettingChangeData::CLEARED;
     case ConsentGranted = 'consent_granted';
     case TokenRevoked = 'token_revoked';
     case SecretRotated = 'secret_rotated';
@@ -74,6 +77,8 @@ enum ActivityEventEnum: string
     case GroupDeleted = 'group-delete';
     case GroupForceDeleted = 'group-force-delete';
     case GroupAccessRemoved = 'group-grant-removal';
+    case Anonymised = 'anonymised';
+    case Restored = 'restored';
 
     /**
      * The events whose entries hold the invited email.

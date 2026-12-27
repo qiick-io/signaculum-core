@@ -32,6 +32,7 @@ import type {
     FilterOption,
     FilterValues,
 } from '@/lib/filter-bar';
+import { activityEventLabel } from '@/lib/activity-event-label';
 import { formatDateTime } from '@/lib/format';
 import { normalizePaginated } from '@/lib/pagination';
 import type { LaravelPaginated } from '@/lib/pagination';
@@ -151,15 +152,8 @@ export default function AdminActivityLogsIndex({
         formatDateTime(value, undefined, undefined, accountTimeZone);
 
     const eventLabel = useCallback(
-        (eventName: string | null | undefined): string => {
-            if (!eventName) {
-                return '—';
-            }
-
-            return t(`activityLog.events.${eventName}`, {
-                defaultValue: eventName,
-            });
-        },
+        (eventName: string | null | undefined): string =>
+            activityEventLabel(t, eventName),
         [t],
     );
 
@@ -297,9 +291,34 @@ export default function AdminActivityLogsIndex({
             id: 'description',
             header: t('activityLog.columns.description'),
             meta: { cellClassName: 'max-w-xs text-sm' },
-            cell: ({ row }) => (
-                <TruncatedText text={row.original.description || '—'} />
-            ),
+            cell: ({ row }) => {
+                const { description, event, log_name } = row.original;
+
+                if (
+                    event &&
+                    log_name === 'settings' &&
+                    description === `settings.${event}`
+                ) {
+                    return (
+                        <TruncatedText
+                            text={t(
+                                `activityLog.descriptions.settings.${event}`,
+                                { defaultValue: eventLabel(event) },
+                            )}
+                        />
+                    );
+                }
+
+                return (
+                    <TruncatedText
+                        text={
+                            description === event
+                                ? eventLabel(event)
+                                : description || '—'
+                        }
+                    />
+                );
+            },
         },
         {
             id: 'subject',
