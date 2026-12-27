@@ -894,6 +894,7 @@
         }
     },
     "activityLog": {
+        "unknownEvent": "Unknown event",
         "title": "Activity Log",
         "description": "Read-only audit trail of model changes and authentication events.",
         "searchPlaceholder": "Search description or subject…",

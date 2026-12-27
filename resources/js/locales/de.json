@@ -894,6 +894,7 @@
         }
     },
     "activityLog": {
+        "unknownEvent": "Unbekanntes Ereignis",
         "title": "Aktivitätsprotokoll",
         "description": "Schreibgeschützter Audit-Trail von Modelländerungen und Authentifizierungsereignissen.",
         "searchPlaceholder": "Beschreibung oder Betreff suchen…",

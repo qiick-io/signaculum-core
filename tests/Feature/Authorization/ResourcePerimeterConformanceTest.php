@@ -23,6 +23,17 @@ use Qiick\Access\Resources\WriteResourceGrantAction;
 use Qiick\Access\Testing\PerimeterConformanceService;
 use Qiick\ApiKeys\Testing\CredentialCeilingConformanceService;
 use Qiick\Audit\Models\Activity;
+use Tests\Support\ActivityEventLabelsTestTrait;
+
+pest()->use(ActivityEventLabelsTestTrait::class);
+
+beforeEach(function (): void {
+    $this->recordActivityEventsForLabelCheck();
+});
+
+afterEach(function (): void {
+    $this->assertRecordedActivityEventLabels();
+});
 
 it('protects accounts with a higher role in a managed organisation', function (): void {
     $administrator = permissionAdmin();

@@ -32,6 +32,7 @@ import type {
     FilterOption,
     FilterValues,
 } from '@/lib/filter-bar';
+import { activityEventLabel } from '@/lib/activity-event-label';
 import { formatDateTime } from '@/lib/format';
 import { normalizePaginated } from '@/lib/pagination';
 import type { LaravelPaginated } from '@/lib/pagination';
@@ -151,15 +152,8 @@ export default function AdminActivityLogsIndex({
         formatDateTime(value, undefined, undefined, accountTimeZone);
 
     const eventLabel = useCallback(
-        (eventName: string | null | undefined): string => {
-            if (!eventName) {
-                return '—';
-            }
-
-            return t(`activityLog.events.${eventName}`, {
-                defaultValue: eventName,
-            });
-        },
+        (eventName: string | null | undefined): string =>
+            activityEventLabel(t, eventName),
         [t],
     );
 
@@ -315,7 +309,15 @@ export default function AdminActivityLogsIndex({
                     );
                 }
 
-                return <TruncatedText text={description || '—'} />;
+                return (
+                    <TruncatedText
+                        text={
+                            description === event
+                                ? eventLabel(event)
+                                : description || '—'
+                        }
+                    />
+                );
             },
         },
         {
