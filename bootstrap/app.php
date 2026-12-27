@@ -42,6 +42,7 @@ use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Qiick\Access\Http\Middleware\EnsureTwoFactorIsEnabledMiddleware;
 use Qiick\Access\Http\Middleware\EnsureUserHasPermissionMiddleware;
+use Qiick\HttpBasics\RequestId\AssignRequestIdMiddleware;
 use Symfony\Component\Console\Input\ArgvInput;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
@@ -70,7 +71,11 @@ $application = Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Request id outermost, then defense headers, so unmatched 404/405 and machine
+        // doors still carry X-Request-Id and nosniff (qiick/laravel-http-basics).
+        $middleware->prepend(SetSecurityHeadersMiddleware::class);
         $middleware->prepend(SetStrictTransportSecurityMiddleware::class);
+        $middleware->prepend(AssignRequestIdMiddleware::class);
 
         $middleware->append(StripBidirectionalControlsMiddleware::class);
 
@@ -122,8 +127,6 @@ $application = Application::configure(basePath: dirname(__DIR__))
             AddLinkHeadersForPreloadedAssets::class,
             EnsureTwoFactorIsEnabledMiddleware::class,
             EnsureOrganisationMfaIsSatisfiedMiddleware::class,
-            // Last so defense headers apply to the final HTML (app-ui security-headers.md).
-            SetSecurityHeadersMiddleware::class,
         ]);
 
         // Locale and Content-Language on the machine doors too, including their error responses.

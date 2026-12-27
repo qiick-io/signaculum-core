@@ -81,6 +81,8 @@ test('defense headers are not applied to oidc discovery json', function (): void
     $response->assertOk();
     expect($response->headers->has('Content-Security-Policy'))->toBeFalse()
         ->and($response->headers->has('X-Frame-Options'))->toBeFalse();
+    $response->assertHeader('X-Content-Type-Options', 'nosniff')
+        ->assertHeader('X-Request-Id');
 });
 
 test('an existing Content-Security-Policy header is not overwritten', function (): void {
