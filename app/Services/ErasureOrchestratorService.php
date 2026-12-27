@@ -131,7 +131,6 @@ final class ErasureOrchestratorService
                     $verifiedEmail,
                     filter_var($user->last_login_ip, FILTER_VALIDATE_IP) !== false ? $user->last_login_ip : null,
                 ], is_string(...))),
-                'email' => $user->email,
                 'verifiedEmail' => $verifiedEmail,
                 'emailOwnedSince' => $emailOwnedSince,
                 'invitationIds' => $this->acceptedInvitationIds($user),
@@ -426,7 +425,7 @@ final class ErasureOrchestratorService
             'api-keys' => $this->apiKeysEraser->erase($userId, $userPublicId, ApiKeysEraser::ANONYMISE, $publicIds, $identifiers)->changed(),
             'outbound' => $this->outboundEraser->erase($userId, $userPublicId, OutboundEraser::DELETE, $publicIds)->changed(),
             'product' => $this->oidcEraser->erase($userId, $userPublicId, OidcEraser::ANONYMISE)->changed()
-                + $this->eraseProductData($userId, $subject['email']),
+                + $this->eraseProductData($userId, $subject['verifiedEmail'] ?? null),
             'settings' => $this->settingsEraser->erase($userId, $userPublicId, SettingsEraser::ANONYMISE, $publicIds, $identifiers)->changed(),
             'access' => $this->accessEraser->erase($userId, $userPublicId, AccessEraser::ANONYMISE, $publicIds, $identifiers)->changed()
                 + $this->tombstoneUser($userId, $userPublicId),
@@ -444,7 +443,7 @@ final class ErasureOrchestratorService
     }
 
     /** Delete the product's dedicated rows before tombstoning the account. */
-    private function eraseProductData(string $userId, string $email): int
+    private function eraseProductData(string $userId, ?string $verifiedEmail): int
     {
         $morphClass = (new User)->getMorphClass();
         $accessTokens = Passport::token()->newQuery()->where('user_id', $userId);
@@ -455,14 +454,18 @@ final class ErasureOrchestratorService
             + Passport::authCode()->newQuery()->where('user_id', $userId)->delete()
             + DB::table('oauth_device_codes')->where('user_id', $userId)->delete()
             + DB::table('client_sessions')->where('user_id', $userId)->delete()
-            + DB::table('oidc_sessions')->where('user_id', $userId)->delete()
-            // The subject's own email field, never the free-text identifiers: a name may equal
-            // another account's email.
-            + DB::table('email_login_codes')->where('email', $email)->delete()
-            + DB::table('password_reset_tokens')->where('email', $email)->delete()
-            // One accepted by another account that had the email before is about that person.
-            + DB::table('organisation_invitations')->where('accepted_by_user_id', $userId)
-                ->orWhere(fn (Builder $pending) => $pending->where('email', $email)->whereNull('accepted_at'))->delete()
+            + DB::table('oidc_sessions')->where('user_id', $userId)->delete();
+
+        $invitations = DB::table('organisation_invitations')->where('accepted_by_user_id', $userId);
+
+        if ($verifiedEmail !== null) {
+            $changed += DB::table('email_login_codes')->where('email', $verifiedEmail)->delete()
+                + DB::table('password_reset_tokens')->where('email', $verifiedEmail)->delete();
+            // An invitation accepted by a previous owner of the address belongs to that account.
+            $invitations->orWhere(fn (Builder $pending) => $pending->where('email', $verifiedEmail)->whereNull('accepted_at'));
+        }
+
+        $changed += $invitations->delete()
             // Rows that exist only for the person: the erased tombstone must not stay a member, an
             // owner the last-owner rule would count, of any organisation.
             + DB::table('organisation_user')->where('user_id', $userId)->delete()

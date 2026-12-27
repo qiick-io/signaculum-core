@@ -124,6 +124,27 @@ it('leaves no reset link or sign-in code of an address the account had before', 
         ->and(DB::table('password_reset_tokens')->pluck('email')->all())->toBe(['someone@example.test']);
 });
 
+it('erases email-addressed records only for a verified address', function (bool $isVerified): void {
+    Notification::fake();
+    $user = User::factory()->create(['email_verified_at' => $isVerified ? now() : null]);
+    $email = $user->email;
+    $invitation = app(InviteOrganisationMemberAction::class)->execute(
+        Organisation::factory()->create(),
+        $email,
+        [OrganisationRoleEnum::Member->value],
+        User::factory()->instanceAdmin()->create(),
+    );
+    DB::table('email_login_codes')->insert(['email' => $email, 'code_hash' => 'code', 'expires_at' => now()->addMinutes(5), 'created_at' => now(), 'updated_at' => now()]);
+    DB::table('password_reset_tokens')->insert(['email' => $email, 'token' => 'token', 'created_at' => now()]);
+
+    app(DeleteUserAction::class)->execute($user);
+
+    expect(ErasureRequest::query()->sole()->status)->toBe(ErasureRequest::STATUS_COMPLETED)
+        ->and(DB::table('email_login_codes')->where('email', $email)->exists())->toBe(! $isVerified)
+        ->and(DB::table('password_reset_tokens')->where('email', $email)->exists())->toBe(! $isVerified)
+        ->and(OrganisationInvitation::query()->whereKey($invitation->id)->exists())->toBe(! $isVerified);
+})->with([true, false]);
+
 it('deletes expired password reset tokens every day', function (): void {
     $clearResets = collect(app(Schedule::class)->events())->sole(fn ($event): bool => str_contains((string) $event->command, 'auth:clear-resets'));
     DB::table('password_reset_tokens')->insert([
@@ -144,7 +165,7 @@ it('deletes the OAuth tokens and OIDC sessions and scrubs failed logins under th
     DB::table('oauth_refresh_tokens')->insert(['id' => 'refresh-1', 'access_token_id' => 'token-1', 'revoked' => false, 'expires_at' => now()->addDay()]);
     // Attempts in the second the account got its email are ambiguous.
     $this->travel(1)->minutes();
-    AuditContext::rememberHttpRequest(Request::create('/login', 'POST', server: ['REMOTE_ADDR' => '203.0.113.5']));
+    AuditContext::rememberHttpRequest(Request::create('/login', 'POST', server: ['REMOTE_ADDR' => '203.0.113.5', 'HTTP_USER_AGENT' => 'Test browser']));
     activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier' => 'Erase-Me@example.test'])->log('Failed login attempt');
     activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier' => 'someone@example.test'])->log('Failed login attempt');
     // New attempts have a pseudonym, which only the retention removes.
@@ -159,7 +180,9 @@ it('deletes the OAuth tokens and OIDC sessions and scrubs failed logins under th
         ->and(DB::table('oauth_refresh_tokens')->count())->toBe(0)
         ->and($failedLogins[0]->properties['identifier'])->toBe('[erased]')
         ->and($failedLogins[0]->properties['ip'])->toBe('[erased]')
+        ->and($failedLogins[0]->properties['user_agent'])->toBe('[erased]')
         ->and($failedLogins[1]->properties['identifier'])->toBe('someone@example.test')
+        ->and($failedLogins[1]->properties['user_agent'])->toBe('Test browser')
         ->and($failedLogins[2]->properties['identifier_hash'])->toBe($identifierHash)
         ->and($failedLogins[2]->anonymised_at)->toBeNull();
 });
