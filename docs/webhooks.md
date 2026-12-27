@@ -102,9 +102,12 @@ allows.
 Five seconds is the scheduler's cadence, not a latency bound: a backlog larger
 than one run, or slow receivers, push attempts to later runs.
 
-The queue worker and the scheduler must both run. Sub-minute tasks need
-`php artisan schedule:work` (or an equivalent loop); `schedule:run` from cron
-every minute cannot honour a five-second cadence. `onOneServer()` needs a cache
+The queue worker and the scheduler must both run. A cron that runs
+`php artisan schedule:run` every minute stays alive until the end of the
+minute and runs sub-minute tasks, including this five-second cadence
+(Laravel 13). `php artisan schedule:work` does the same for local use.
+After a deploy, `php artisan schedule:interrupt` stops a `schedule:run`
+that is still using the previous code. `onOneServer()` needs a cache
 store with locks (`database` or Redis, the defaults).
 
 A failed attempt (any non-2xx answer, a timeout or a connection error) is

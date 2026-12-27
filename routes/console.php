@@ -55,7 +55,9 @@ Schedule::job(new SyncLdapUsersJob)->everyMinute()->name('ldap:sync');
 // the event; this run sends the retries (due by `next_attempt_at`, so they survive a queue
 // loss) and anything a lost job left behind. Every five seconds, as the package README
 // schedules it, so a backlog is not capped at two deliveries a minute per endpoint.
-// Sub-minute cadence needs `schedule:work` (or an equivalent loop), not cron `schedule:run`.
+// Laravel 13 `schedule:run` stays alive until the end of the minute and runs these
+// sub-minute tasks. `runInBackground()` keeps a slow run from delaying the next tick.
+// After a deploy, `schedule:interrupt` stops a `schedule:run` that is still using the previous code.
 // The package schedules `outbound:prune-deliveries` itself (outbound.webhooks.schedule).
 Schedule::command('outbound:work-deliveries --limit=200 --max-seconds=60')
     ->everyFiveSeconds()

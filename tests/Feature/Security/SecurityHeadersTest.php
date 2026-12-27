@@ -136,6 +136,19 @@ test('the browser may not store the pages of a signed-in person', function (): v
     $this->actingAs($user)->post(route('logout'))->assertHeaderContains('Cache-Control', 'no-store');
 });
 
+test('a cookie-session logout is not stored by the browser', function (): void {
+    $user = User::factory()->create();
+
+    $this->post(route('login.store'), [
+        'email' => $user->email,
+        'password' => 'password',
+    ])->assertRedirect();
+
+    $this->assertAuthenticated();
+
+    $this->post(route('logout'))->assertHeaderContains('Cache-Control', 'no-store');
+});
+
 test('the first signed-out page clears the encrypted browser history', function (): void {
     $this->get('/login')->assertInertia(fn (AssertableInertia $page) => expect($page->toArray())->toHaveKey('clearHistory', true));
 });

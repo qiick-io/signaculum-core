@@ -2,9 +2,10 @@
 
 - API, OIDC and error responses now carry `X-Request-Id`.
 - API, 404 and 405 responses send `X-Content-Type-Options: nosniff`.
-- `outbound:work-deliveries` runs every five seconds, so a backlog is not limited to two deliveries a minute per endpoint. The scheduler must run with `php artisan schedule:work`.
+- `outbound:work-deliveries` runs every five seconds, so a backlog is not limited to two deliveries a minute per endpoint. A cron `schedule:run` every minute honours that cadence on Laravel 13.
 - A second `signaculum:upgrade` waits briefly for the first, then exits with a clear message instead of failing on a MySQL deadlock.
+- A cookie-session logout sends `Cache-Control: no-store` again.
 
 ### Upgrade notes
 
-- Run the scheduler with `php artisan schedule:work`. A cron `schedule:run` every minute does not honour the five-second outbound delivery cadence.
+- Keep the scheduler on cron `php artisan schedule:run` every minute. On Laravel 13 that command stays alive for the rest of the minute and runs the five-second outbound delivery task. After a deploy, run `php artisan schedule:interrupt` so a `schedule:run` still using the previous code stops.

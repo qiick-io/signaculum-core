@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Services\Upgrade\LegacyMcpOAuthEnvironmentService;
-use App\Services\Upgrade\UpgradeCacheWorkflow;
 use App\Traits\EnsuresFreshConfigurationForUpgradeTrait;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -23,6 +22,8 @@ use Illuminate\Support\Facades\Process;
  * local files with a tag from the official repository. A build-time config cache
  * is cleared before any step and never rebuilt here (fleet convention F35).
  * Concurrent runs take one cache lock so MySQL migrations cannot deadlock each other.
+ * The lock is taken only after F35 clears a stale configuration cache, so the lock
+ * store and table come from the files this process is about to migrate against.
  */
 #[Signature('signaculum:upgrade {--force : Allow production and a dirty git working tree} {--no-migrate : Skip migrations} {--convert-legacy-outbound : Convert trusted rc.5 webhook ciphertext during the first cutover} {--sync-upstream= : Merge a release tag from the official repository} {--dry-run : With --sync-upstream, list files and do not merge} {--yes : Skip the confirmation before merging upstream}')]
 #[Description('Migrate, check packages and restart queues after an update')]
@@ -46,53 +47,6 @@ final class UpgradeCommand extends Command
     private ?Lock $upgradeLock = null;
 
     public function handle(): int
-    {
-        // The F35 worker is started by a parent that already holds the lock.
-        if (! UpgradeCacheWorkflow::isCacheWorker() && ! $this->waitForUpgradeLock()) {
-            return self::FAILURE;
-        }
-
-        try {
-            return $this->performUpgrade();
-        } finally {
-            $this->upgradeLock?->release();
-            $this->upgradeLock = null;
-        }
-    }
-
-    /**
-     * Take the upgrade lock when the default cache store exists.
-     *
-     * A missing store is left for the later quota check, which already fails closed.
-     */
-    private function waitForUpgradeLock(): bool
-    {
-        $defaultStore = config('cache.default');
-        $definedStores = config('cache.stores', []);
-
-        if (! is_string($defaultStore) || ! is_array($definedStores) || ! array_key_exists($defaultStore, $definedStores)) {
-            return true;
-        }
-
-        $upgradeLock = Cache::lock(self::LOCK_NAME, self::LOCK_SECONDS);
-
-        try {
-            $upgradeLock->block(self::LOCK_WAIT_SECONDS);
-        } catch (LockTimeoutException) {
-            $this->components->error('Another signaculum:upgrade is already running. Wait for it to finish, then retry.');
-
-            return false;
-        }
-
-        $this->upgradeLock = $upgradeLock;
-
-        return true;
-    }
-
-    /**
-     * Upgrade steps after the exclusive lock is held, or inside the F35 cache worker.
-     */
-    private function performUpgrade(): int
     {
         $force = (bool) $this->option('force');
         $syncTag = $this->normalizedSyncTag();
@@ -132,77 +86,117 @@ final class UpgradeCommand extends Command
             return self::FAILURE;
         }
 
+        // F35: clear a stale cache (and re-run in a fresh process) before reading cache.default
+        // for the lock. A parent that booted from cache returns the worker's exit code here.
         if (($exitCode = $this->beginUpgradeWithFreshConfiguration()) !== null) {
             return $exitCode;
         }
 
-        // api-keys:check only warns about a store that counts per process.
-        if ($this->laravel->isProduction() && ! $this->isSharedCacheStore(config('api-keys.cache_store') ?? config('cache.default') ?? 'null')) {
-            $this->components->error('The API key quotas use a cache store that is not defined or not shared between processes, so they do not hold. Unset API_KEYS_CACHE_STORE to use CACHE_STORE, and set the store that applies to database or redis.');
-
+        if (! $this->waitForUpgradeLock()) {
             return self::FAILURE;
         }
 
-        $this->components->warn('signaculum:upgrade does not run Composer or npm.');
-        $this->line('After the new code is in place: composer install --no-dev --optimize-autoloader && npm ci && npm run build');
-        $this->newLine();
+        try {
+            // api-keys:check only warns about a store that counts per process.
+            if ($this->laravel->isProduction() && ! $this->isSharedCacheStore(config('api-keys.cache_store') ?? config('cache.default') ?? 'null')) {
+                $this->components->error('The API key quotas use a cache store that is not defined or not shared between processes, so they do not hold. Unset API_KEYS_CACHE_STORE to use CACHE_STORE, and set the store that applies to database or redis.');
 
-        if (! $this->option('no-migrate')) {
-            $this->components->info('Running migrations…');
-            $code = $this->call('migrate', ['--force' => true]);
-
-            if ($code !== self::SUCCESS) {
-                return $code;
+                return self::FAILURE;
             }
+
+            $this->components->warn('signaculum:upgrade does not run Composer or npm.');
+            $this->line('After the new code is in place: composer install --no-dev --optimize-autoloader && npm ci && npm run build');
+            $this->newLine();
+
+            if (! $this->option('no-migrate')) {
+                $this->components->info('Running migrations…');
+                $code = $this->call('migrate', ['--force' => true]);
+
+                if ($code !== self::SUCCESS) {
+                    return $code;
+                }
+            }
+
+            $this->components->info('Syncing permissions…');
+            $syncCode = $this->call('signaculum:sync-permissions');
+
+            if ($syncCode !== self::SUCCESS) {
+                return $syncCode;
+            }
+
+            $outboundCode = $this->call('signaculum:upgrade-outbound', [
+                '--convert-legacy' => $this->option('convert-legacy-outbound'),
+            ]);
+
+            if ($outboundCode !== self::SUCCESS) {
+                return $outboundCode;
+            }
+
+            // F2: qiick/laravel-access checks its config, the permission resolver and its tables,
+            // and lists accounts holding super-admin with another role (no bypass since beta.3).
+            $this->components->info('Checking access…');
+            $accessCode = $this->call('access:check');
+
+            if ($accessCode !== self::SUCCESS) {
+                return $accessCode;
+            }
+
+            $versionCode = $this->runVersionSteps();
+
+            if ($versionCode !== self::SUCCESS) {
+                return $versionCode;
+            }
+
+            $this->components->info('Checking API keys…');
+            $checkCode = $this->call('api-keys:check');
+
+            if ($checkCode !== self::SUCCESS) {
+                return $checkCode;
+            }
+
+            $this->components->info('Clearing caches…');
+            $this->call('optimize:clear');
+
+            $this->components->info('Restarting queue workers…');
+            $this->call('queue:restart');
+
+            $this->newLine();
+            $this->components->info('Upgrade complete.');
+
+            return self::SUCCESS;
+        } finally {
+            $this->upgradeLock?->release();
+            $this->upgradeLock = null;
+        }
+    }
+
+    /**
+     * Take the upgrade lock when the default cache store exists.
+     *
+     * A missing store is left for the later quota check, which already fails closed.
+     */
+    private function waitForUpgradeLock(): bool
+    {
+        $defaultStore = config('cache.default');
+        $definedStores = config('cache.stores', []);
+
+        if (! is_string($defaultStore) || ! is_array($definedStores) || ! array_key_exists($defaultStore, $definedStores)) {
+            return true;
         }
 
-        $this->components->info('Syncing permissions…');
-        $syncCode = $this->call('signaculum:sync-permissions');
+        $upgradeLock = Cache::lock(self::LOCK_NAME, self::LOCK_SECONDS);
 
-        if ($syncCode !== self::SUCCESS) {
-            return $syncCode;
+        try {
+            $upgradeLock->block(self::LOCK_WAIT_SECONDS);
+        } catch (LockTimeoutException) {
+            $this->components->error('Another signaculum:upgrade is already running. Wait for it to finish, then retry.');
+
+            return false;
         }
 
-        $outboundCode = $this->call('signaculum:upgrade-outbound', [
-            '--convert-legacy' => $this->option('convert-legacy-outbound'),
-        ]);
+        $this->upgradeLock = $upgradeLock;
 
-        if ($outboundCode !== self::SUCCESS) {
-            return $outboundCode;
-        }
-
-        // F2: qiick/laravel-access checks its config, the permission resolver and its tables,
-        // and lists accounts holding super-admin with another role (no bypass since beta.3).
-        $this->components->info('Checking access…');
-        $accessCode = $this->call('access:check');
-
-        if ($accessCode !== self::SUCCESS) {
-            return $accessCode;
-        }
-
-        $versionCode = $this->runVersionSteps();
-
-        if ($versionCode !== self::SUCCESS) {
-            return $versionCode;
-        }
-
-        $this->components->info('Checking API keys…');
-        $checkCode = $this->call('api-keys:check');
-
-        if ($checkCode !== self::SUCCESS) {
-            return $checkCode;
-        }
-
-        $this->components->info('Clearing caches…');
-        $this->call('optimize:clear');
-
-        $this->components->info('Restarting queue workers…');
-        $this->call('queue:restart');
-
-        $this->newLine();
-        $this->components->info('Upgrade complete.');
-
-        return self::SUCCESS;
+        return true;
     }
 
     /**

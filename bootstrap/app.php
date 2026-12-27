@@ -43,6 +43,7 @@ use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Qiick\Access\Http\Middleware\EnsureTwoFactorIsEnabledMiddleware;
 use Qiick\Access\Http\Middleware\EnsureUserHasPermissionMiddleware;
 use Qiick\HttpBasics\RequestId\AssignRequestIdMiddleware;
+use Qiick\HttpBasics\Security\SetSecurityHeadersMiddleware as PackageSetSecurityHeadersMiddleware;
 use Symfony\Component\Console\Input\ArgvInput;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
@@ -71,9 +72,9 @@ $application = Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // Request id outermost, then defense headers, so unmatched 404/405 and machine
-        // doors still carry X-Request-Id and nosniff (qiick/laravel-http-basics).
-        $middleware->prepend(SetSecurityHeadersMiddleware::class);
+        // Request id outermost, then package baseline headers, so unmatched 404/405 and
+        // machine doors still carry X-Request-Id and nosniff (qiick/laravel-http-basics).
+        $middleware->prepend(PackageSetSecurityHeadersMiddleware::class);
         $middleware->prepend(SetStrictTransportSecurityMiddleware::class);
         $middleware->prepend(AssignRequestIdMiddleware::class);
 
@@ -116,6 +117,10 @@ $application = Application::configure(basePath: dirname(__DIR__))
         $middleware->web(replace: [
             PreventRequestForgery::class => VerifyCsrfTokenMiddleware::class,
         ], append: [
+            // After StartSession so a cookie-session logout still sees the signed-in user
+            // and sends Cache-Control: no-store. Baseline nosniff / Referrer / Permissions
+            // come from the package middleware prepended above.
+            SetSecurityHeadersMiddleware::class,
             CaptureOrganisationBrandingMiddleware::class,
             // Before EnsureUserIsActive so an expired target restores the actor first.
             ExpireImpersonationMiddleware::class,

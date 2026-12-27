@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Console\Commands\UpgradeCommand;
+use App\Services\Upgrade\UpgradeCacheWorkflow;
 use Illuminate\Console\Command;
 use Illuminate\Console\OutputStyle;
 use Illuminate\Contracts\Process\ProcessResult;
@@ -23,6 +24,23 @@ beforeEach(function (): void {
 
 test('signaculum:upgrade is registered', function () {
     expect(Artisan::all())->toHaveKey('signaculum:upgrade');
+});
+
+test('upgrade handle clears configuration before migrate, the lock and queue restart', function () {
+    $source = file_get_contents(app_path('Console/Commands/UpgradeCommand.php'));
+    expect($source)->toBeString();
+
+    preg_match('/public function handle\(\): int\n    \{.*?\n    \}/s', $source, $matches);
+    $handleBody = $matches[0] ?? '';
+
+    expect(UpgradeCacheWorkflow::validateHandleWiring($handleBody))->toBe([]);
+
+    $beginPosition = strpos($handleBody, 'beginUpgradeWithFreshConfiguration');
+    $lockPosition = strpos($handleBody, 'waitForUpgradeLock');
+
+    expect($beginPosition)->not->toBeFalse()
+        ->and($lockPosition)->not->toBeFalse()
+        ->and($beginPosition)->toBeLessThan($lockPosition);
 });
 
 test('upgrade waits for a lock and then exits cleanly when another upgrade holds it', function () {

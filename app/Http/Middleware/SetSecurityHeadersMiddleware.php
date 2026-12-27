@@ -12,11 +12,13 @@ use Qiick\HttpBasics\Security\RequestCspNonceProvider;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Defense headers for every response, including unmatched 404/405 and machine doors.
+ * Browser defense headers that the shared package does not own: nonce CSP,
+ * X-Frame-Options, and Cache-Control no-store for a signed-in session.
  *
- * API, OIDC discovery and UserInfo stay baseline-only: nosniff, Referrer-Policy and
- * Permissions-Policy, without CSP or X-Frame-Options. Browser HTML keeps the full set.
- * A Content-Security-Policy already on the response is left unchanged.
+ * Runs on the web group after StartSession so a cookie-session logout still sees
+ * the user who was signed in. API, OIDC discovery and UserInfo stay without CSP
+ * or X-Frame-Options. Baseline nosniff, Referrer-Policy and Permissions-Policy
+ * come from qiick/laravel-http-basics.
  *
  * Pages of a signed-in person are never stored by the browser, so Back after a logout cannot show
  * them again. Responses that opt in to caching (branding images) keep their own policy.
@@ -40,16 +42,6 @@ final class SetSecurityHeadersMiddleware
 
         $wasSignedIn = Auth::guard('web')->check();
         $response = $next($request);
-
-        $response->headers->set('X-Content-Type-Options', 'nosniff');
-        $response->headers->set(
-            'Referrer-Policy',
-            (string) config('security.referrer_policy', 'strict-origin-when-cross-origin'),
-        );
-        $response->headers->set(
-            'Permissions-Policy',
-            (string) config('security.permissions_policy'),
-        );
 
         if ($isMachineDoor) {
             return $response;
