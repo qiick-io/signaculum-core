@@ -50,6 +50,7 @@ use Qiick\Outbound\Testing\FakeHostResolver;
 use Qiick\Outbound\Testing\FakeOutboundHttpFactory;
 use Qiick\Outbound\Webhooks\SecretRotator;
 use Tests\BrowserTestCase;
+use Tests\Support\ActivityEventLabelsTestTrait;
 use Tests\TestCase;
 
 // Before any test: once Timebox has called the global microtime(), PHP keeps using it, and a
@@ -68,7 +69,13 @@ require_once __DIR__.'/Support/FakeTimeboxClock.php';
 */
 
 pest()->extend(TestCase::class)
-    ->use(RefreshDatabase::class)
+    ->use(RefreshDatabase::class, ActivityEventLabelsTestTrait::class)
+    ->beforeEach(function (): void {
+        $this->recordActivityEventsForLabelCheck();
+    })
+    ->afterEach(function (): void {
+        $this->assertRecordedActivityEventLabels();
+    })
     ->in('Feature');
 
 // These tests exercise policy, validation or execution after a permitted

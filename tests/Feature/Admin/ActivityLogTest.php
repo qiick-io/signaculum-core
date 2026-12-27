@@ -27,17 +27,6 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Qiick\Audit\Audit;
 use Qiick\Outbound\Models\WebhookEndpoint;
 use Spatie\Activitylog\Models\Activity;
-use Tests\Support\ActivityEventLabelsTestTrait;
-
-pest()->use(ActivityEventLabelsTestTrait::class);
-
-beforeEach(function (): void {
-    $this->recordActivityEventsForLabelCheck();
-});
-
-afterEach(function (): void {
-    $this->assertRecordedActivityEventLabels();
-});
 
 /**
  * Activity log (S6 / #46): auth events, model changes, settings keys, filters and retention.

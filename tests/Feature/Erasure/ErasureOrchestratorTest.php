@@ -598,6 +598,7 @@ it('ends the permissions of a user locked out for erasure within the same reques
 });
 
 it('finishes the erasure of held activity when the hold ends, without touching a new account with the same email', function (): void {
+    $this->allowSyntheticActivityEvents('held');
     $user = erasableUser();
     $this->travel(1)->minutes();
     $this->freezeSecond();
@@ -636,6 +637,7 @@ it('finishes the erasure of held activity when the hold ends, without touching a
 });
 
 it('keeps no record of an erasure when only activity of others is under legal hold', function (): void {
+    $this->allowSyntheticActivityEvents('held');
     $user = erasableUser();
     $other = activity('default')->causedBy(User::factory()->create())->event('held')->log('held');
     DB::table('activity_log')->where('id', $other->id)->update(['retain_until' => now('UTC')->addYear()]);
