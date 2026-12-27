@@ -26,6 +26,9 @@ use Illuminate\Support\Facades\Process;
  * The lock is taken only after F35 clears a stale configuration cache, so the lock
  * store and table come from the files this process is about to migrate against.
  * `--sync-upstream` fetch and merge run only after that lock is held.
+ * Preview and confirmation stay on the operator terminal: the silent F35 worker
+ * neither relays output nor reads stdin. After a merge, a cache worker re-runs
+ * without --sync-upstream so migrate boots from the merged release files.
  */
 #[Signature('signaculum:upgrade {--force : Allow production and a dirty git working tree} {--no-migrate : Skip migrations} {--convert-legacy-outbound : Convert trusted rc.5 webhook ciphertext during the first cutover} {--sync-upstream= : Merge a release tag from the official repository} {--dry-run : With --sync-upstream, list files and do not merge} {--yes : Skip the confirmation before merging upstream}')]
 #[Description('Migrate, check packages and restart queues after an update')]
@@ -78,9 +81,27 @@ final class UpgradeCommand extends Command
             return self::FAILURE;
         }
 
+        // A cached parent must not send --sync-upstream into the silent F35 worker:
+        // that child drops the file list and cannot read a confirmation from stdin.
+        if (
+            $syncTag !== null
+            && $this->laravel->configurationIsCached()
+            && ! UpgradeCacheWorkflow::isCacheWorker()
+        ) {
+            $cachedConfigurationPath = $this->laravel->getCachedConfigPath();
+            $targetEnvironment = $this->targetEnvironmentForUpgrade();
+
+            if (! $this->clearConfigurationCacheForUpgrade($cachedConfigurationPath, $targetEnvironment)) {
+                return self::FAILURE;
+            }
+
+            $this->warn('The configuration was cached at the start of this upgrade: cleared it and continuing in a fresh process.');
+
+            return $this->runInteractiveUpgradeWithUpstreamSync($targetEnvironment, $syncTag);
+        }
+
         // F35: clear a stale cache (and re-run in a fresh process) before reading cache.default
         // for the lock. A parent that booted from cache returns the worker's exit code here.
-        // The worker must receive --sync-upstream, because this parent has not merged yet.
         if (($exitCode = $this->beginUpgradeWithFreshConfiguration()) !== null) {
             return $exitCode;
         }
@@ -91,14 +112,23 @@ final class UpgradeCommand extends Command
 
         try {
             if ($syncTag !== null) {
-                $sync = $this->syncFromUpstream($syncTag, $isDryRun, $force);
+                $syncExitCode = $this->syncFromUpstream($syncTag, $isDryRun, $force);
 
-                if ($sync !== self::SUCCESS) {
-                    return $sync;
+                if ($syncExitCode !== self::SUCCESS) {
+                    return $syncExitCode;
                 }
 
                 if ($isDryRun) {
                     return self::SUCCESS;
+                }
+
+                // This worker booted from the files that existed before the merge.
+                // A fresh process loads the merged release, including provider boot.
+                if (UpgradeCacheWorkflow::isCacheWorker()) {
+                    $this->upgradeLock?->release();
+                    $this->upgradeLock = null;
+
+                    return $this->runUpgradeFromMergedConfiguration($this->targetEnvironmentForUpgrade());
                 }
             }
 
@@ -214,41 +244,79 @@ final class UpgradeCommand extends Command
 
     /**
      * Boolean options forwarded to the fresh-process upgrade worker (F35).
-     * `--sync-upstream` is a valued option, so it is forwarded in runUpgradeInFreshProcess.
+     * `--sync-upstream` is never forwarded to that silent worker: the parent already
+     * applied it, or an interactive child applies it with the operator terminal.
      *
      * @return list<string>
      */
     protected function upgradeRerunOptionNames(): array
     {
-        return ['force', 'no-migrate', 'convert-legacy-outbound', 'yes', 'dry-run'];
+        return ['force', 'no-migrate', 'convert-legacy-outbound'];
     }
 
     /**
-     * Re-runs this upgrade in a fresh process, including `--sync-upstream=TAG`.
-     * The parent clears a cached configuration before any fetch or merge, so the
-     * worker must apply the same upstream tag after it holds the lock.
+     * Re-runs a cached-config upgrade that still has to preview or merge upstream.
+     * Stdin and stdout stay attached so the file list and confirmation work.
      */
-    protected function runUpgradeInFreshProcess(?string $targetEnvironment): int
+    private function runInteractiveUpgradeWithUpstreamSync(?string $targetEnvironment, string $syncTag): int
     {
-        $command = UpgradeCacheWorkflow::buildUpgradeCommand(
-            PHP_BINARY,
-            $this->upgradeCommandName(),
-            $this->upgradeRerunOptionNames(),
-            fn (string $option) => $this->option($option),
-            $targetEnvironment,
-        );
+        $command = [PHP_BINARY, 'artisan', $this->upgradeCommandName()];
 
-        $syncTag = $this->normalizedSyncTag();
-
-        if ($syncTag !== null) {
-            $command[] = '--sync-upstream='.$syncTag;
+        if ($targetEnvironment !== null && $targetEnvironment !== '') {
+            $command[] = '--env='.$targetEnvironment;
         }
 
-        return $this->runChildArtisanStep(
-            $this->upgradeCommandName(),
-            $command,
-            UpgradeCacheWorkflow::workerEnvironment($targetEnvironment),
-        );
+        foreach (['force', 'no-migrate', 'convert-legacy-outbound', 'yes', 'dry-run'] as $optionName) {
+            if ($this->option($optionName)) {
+                $command[] = '--'.$optionName;
+            }
+        }
+
+        $command[] = '--sync-upstream='.$syncTag;
+
+        $this->info('Running '.$this->upgradeCommandName().'…');
+
+        $result = Process::path(base_path())
+            ->forever()
+            ->env(UpgradeCacheWorkflow::workerEnvironment($targetEnvironment))
+            ->inheritStdio()
+            ->run($command);
+        $exitCode = UpgradeCacheWorkflow::preserveExitCode($result->exitCode() ?? self::FAILURE);
+        $this->line($this->upgradeCommandName().' exited '.$exitCode.'.');
+
+        return $exitCode;
+    }
+
+    /**
+     * Re-runs upgrade after a cache worker merged upstream, without --sync-upstream.
+     * The child boots from the merged files. Stdin and stdout stay attached so the
+     * operator still sees migrate on the same terminal that confirmed the merge.
+     */
+    private function runUpgradeFromMergedConfiguration(?string $targetEnvironment): int
+    {
+        $command = [PHP_BINARY, 'artisan', $this->upgradeCommandName()];
+
+        if ($targetEnvironment !== null && $targetEnvironment !== '') {
+            $command[] = '--env='.$targetEnvironment;
+        }
+
+        foreach ($this->upgradeRerunOptionNames() as $optionName) {
+            if ($this->option($optionName)) {
+                $command[] = '--'.$optionName;
+            }
+        }
+
+        $this->info('Running '.$this->upgradeCommandName().'…');
+
+        $result = Process::path(base_path())
+            ->forever()
+            ->env(UpgradeCacheWorkflow::workerEnvironment($targetEnvironment))
+            ->inheritStdio()
+            ->run($command);
+        $exitCode = UpgradeCacheWorkflow::preserveExitCode($result->exitCode() ?? self::FAILURE);
+        $this->line($this->upgradeCommandName().' exited '.$exitCode.'.');
+
+        return $exitCode;
     }
 
     /**

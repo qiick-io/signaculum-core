@@ -273,7 +273,7 @@ test('upgrade re-runs in a fresh process when the parent booted from a cached co
         && in_array('--convert-legacy-outbound', upgradeProcessArguments($process), true));
 });
 
-test('upgrade forwards --sync-upstream to the fresh process when the parent booted from a cached configuration', function () {
+test('a cached-config --sync-upstream upgrade re-runs in an interactive process so preview and confirmation stay on the terminal', function () {
     $cachePath = upgradeFixtureConfigCachePath();
     file_put_contents($cachePath, "<?php return ['app' => ['env' => 'production']];\n");
     upgradePointConfigCacheAt($cachePath);
@@ -295,7 +295,8 @@ test('upgrade forwards --sync-upstream to the fresh process when the parent boot
 
     Process::assertRan(fn (PendingProcess $process): bool => upgradeIsChildCommand($process, 'signaculum:upgrade')
         && in_array('--sync-upstream=v1.0.0', upgradeProcessArguments($process), true)
-        && in_array('--yes', upgradeProcessArguments($process), true));
+        && in_array('--yes', upgradeProcessArguments($process), true)
+        && ! in_array('--no-interaction', upgradeProcessArguments($process), true));
 });
 
 test('upgrade worker refuses to migrate when it booted from a configuration cache', function () {
@@ -548,6 +549,7 @@ test('upgrade dry-runs --sync-upstream without merging', function () {
         '--dry-run' => true,
         '--no-migrate' => true,
     ])
+        ->expectsOutputToContain('M	README.md')
         ->expectsOutputToContain('Dry-run only')
         ->assertSuccessful();
 
@@ -739,6 +741,117 @@ test('upgrade reports when diff against the tag fails', function () {
     ])
         ->expectsOutputToContain('Could not diff HEAD')
         ->assertFailed();
+});
+
+test('a cache worker dry-run lists the files that --sync-upstream would change', function () {
+    $_ENV['QIICK_UPGRADE_CACHE_WORKER'] = '1';
+    fakeUpgradeProcesses([
+        'rev-parse --is-inside-work-tree' => Process::result("true\n"),
+        'status --porcelain' => Process::result(''),
+        'remote' => Process::result("origin\nupstream\n"),
+        'fetch --tags upstream' => Process::result(''),
+        'rev-parse --verify refs/tags/v1.0.0' => Process::result("abc123\n"),
+        'diff --name-status HEAD v1.0.0' => Process::result("M\tREADME.md\n"),
+    ]);
+
+    try {
+        $this->artisan(UpgradeCommand::class, [
+            '--sync-upstream' => 'v1.0.0',
+            '--dry-run' => true,
+            '--no-migrate' => true,
+        ])
+            ->expectsOutputToContain('M	README.md')
+            ->expectsOutputToContain('Dry-run only')
+            ->assertSuccessful();
+    } finally {
+        unset($_ENV['QIICK_UPGRADE_CACHE_WORKER']);
+    }
+});
+
+test('a cache worker asks for confirmation on stdin before merging --sync-upstream', function () {
+    $_ENV['QIICK_UPGRADE_CACHE_WORKER'] = '1';
+    fakeUpgradeProcesses([
+        'rev-parse --is-inside-work-tree' => Process::result("true\n"),
+        'status --porcelain' => Process::result(''),
+        'remote' => Process::result("origin\nupstream\n"),
+        'fetch --tags upstream' => Process::result(''),
+        'rev-parse --verify refs/tags/v1.0.0' => Process::result("abc123\n"),
+        'diff --name-status HEAD v1.0.0' => Process::result("M\tREADME.md\n"),
+    ]);
+
+    try {
+        $this->artisan(UpgradeCommand::class, [
+            '--sync-upstream' => 'v1.0.0',
+            '--force' => true,
+            '--no-migrate' => true,
+        ])
+            ->expectsConfirmation('1 files will change. Continue?', 'no')
+            ->expectsOutputToContain('Aborted')
+            ->assertFailed();
+    } finally {
+        unset($_ENV['QIICK_UPGRADE_CACHE_WORKER']);
+    }
+});
+
+test('a cache worker re-runs after --sync-upstream so migrate boots from the merged release', function () {
+    $markerPath = config_path('upgrade-merge-marker.php');
+    file_put_contents($markerPath, "<?php\n\ndeclare(strict_types=1);\n\nreturn ['value' => 'before'];\n");
+    config(['upgrade-merge-marker.value' => 'before']);
+    $_ENV['QIICK_UPGRADE_CACHE_WORKER'] = '1';
+
+    Process::preventStrayProcesses();
+    Process::fake(function (PendingProcess $process) use ($markerPath): ProcessResult {
+        $arguments = upgradeProcessArguments($process);
+
+        if (($arguments[0] ?? '') === 'git') {
+            $gitCommand = implode(' ', array_slice($arguments, 1));
+
+            return match ($gitCommand) {
+                'rev-parse --is-inside-work-tree' => Process::result("true\n"),
+                'status --porcelain' => Process::result(''),
+                'remote' => Process::result("origin\nupstream\n"),
+                'fetch --tags upstream' => Process::result(''),
+                'rev-parse --verify refs/tags/v1.0.0' => Process::result("abc123\n"),
+                'diff --name-status HEAD v1.0.0' => Process::result("M\tconfig/upgrade-merge-marker.php\n"),
+                'merge --no-edit v1.0.0' => tap(Process::result(''), function () use ($markerPath): void {
+                    file_put_contents($markerPath, "<?php\n\ndeclare(strict_types=1);\n\nreturn ['value' => 'after'];\n");
+                }),
+                default => throw new RuntimeException('Unexpected git invocation: git '.$gitCommand),
+            };
+        }
+
+        if (($arguments[1] ?? '') === 'artisan' && in_array($arguments[2] ?? '', ['config:clear', 'signaculum:upgrade'], true)) {
+            return Process::result('');
+        }
+
+        throw new RuntimeException('Unexpected process: '.implode(' ', $arguments));
+    });
+
+    try {
+        $this->artisan(UpgradeCommand::class, [
+            '--sync-upstream' => 'v1.0.0',
+            '--yes' => true,
+            '--force' => true,
+            '--no-migrate' => true,
+        ])
+            ->expectsOutputToContain('Synced tag v1.0.0')
+            ->doesntExpectOutputToContain('Checking API keys…')
+            ->assertSuccessful();
+
+        $mergedMarker = require $markerPath;
+
+        // The merge process still holds the values it booted with; the child reads the file.
+        expect(config('upgrade-merge-marker.value'))->toBe('before')
+            ->and($mergedMarker['value'] ?? null)->toBe('after');
+    } finally {
+        unset($_ENV['QIICK_UPGRADE_CACHE_WORKER']);
+        @unlink($markerPath);
+    }
+
+    Process::assertRan(fn (PendingProcess $process): bool => upgradeIsChildCommand($process, 'signaculum:upgrade')
+        && ! in_array('--sync-upstream=v1.0.0', upgradeProcessArguments($process), true)
+        && in_array('--force', upgradeProcessArguments($process), true)
+        && in_array('--no-migrate', upgradeProcessArguments($process), true));
 });
 
 test('upgrade aborts the merge when the confirmation is declined', function () {
