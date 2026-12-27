@@ -12,8 +12,13 @@ use Qiick\HttpBasics\Security\RequestCspNonceProvider;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Defense headers for Inertia/web HTML. Skips OIDC discovery/API JSON and
- * responses that already set Content-Security-Policy.
+ * Browser defense headers that the shared package does not own: nonce CSP,
+ * X-Frame-Options, and Cache-Control no-store for a signed-in session.
+ *
+ * Runs on the web group after StartSession so a cookie-session logout still sees
+ * the user who was signed in. API, OIDC discovery and UserInfo stay without CSP
+ * or X-Frame-Options. Baseline nosniff, Referrer-Policy and Permissions-Policy
+ * come from qiick/laravel-http-basics.
  *
  * Pages of a signed-in person are never stored by the browser, so Back after a logout cannot show
  * them again. Responses that opt in to caching (branding images) keep their own policy.
@@ -29,13 +34,18 @@ final class SetSecurityHeadersMiddleware
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->is('api/*') || $request->is('.well-known/*') || $request->is('oauth/userinfo')) {
-            return $next($request);
+        $isMachineDoor = $this->isMachineDoor($request);
+
+        if (! $isMachineDoor) {
+            Vite::useCspNonce($this->nonces->nonceFor($request));
         }
 
-        Vite::useCspNonce($this->nonces->nonceFor($request));
         $wasSignedIn = Auth::guard('web')->check();
         $response = $next($request);
+
+        if ($isMachineDoor) {
+            return $response;
+        }
 
         if (($wasSignedIn || Auth::guard('web')->check())
             && ! $response->headers->hasCacheControlDirective('public')
@@ -43,18 +53,9 @@ final class SetSecurityHeadersMiddleware
             $response->headers->set('Cache-Control', 'no-store, private');
         }
 
-        $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set(
             'X-Frame-Options',
             (string) config('security.x_frame_options', 'DENY'),
-        );
-        $response->headers->set(
-            'Referrer-Policy',
-            (string) config('security.referrer_policy', 'strict-origin-when-cross-origin'),
-        );
-        $response->headers->set(
-            'Permissions-Policy',
-            (string) config('security.permissions_policy'),
         );
 
         if (! $response->headers->has('Content-Security-Policy')) {
@@ -65,6 +66,24 @@ final class SetSecurityHeadersMiddleware
         }
 
         return $response;
+    }
+
+    /**
+     * JSON and OIDC protocol doors stay without browser CSP or framing policy.
+     */
+    private function isMachineDoor(Request $request): bool
+    {
+        return $request->is(
+            'api',
+            'api/*',
+            '.well-known/*',
+            'oauth/userinfo',
+            'oauth/token',
+            'oauth/introspect',
+            'oauth/revoke',
+            'oauth/par',
+            'oauth/device/code',
+        );
     }
 
     /**

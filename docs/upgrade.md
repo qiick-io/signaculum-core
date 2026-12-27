@@ -27,7 +27,7 @@ Existing accounts keep setup closed. Initialize a newly provisioned empty instan
     php artisan signaculum:upgrade --force
     ```
 
-`signaculum:upgrade` migrates (unless `--no-migrate`), syncs permissions, runs the outbound, access, audit, settings, API key and upstream OIDC checks, runs the data upgrade steps, clears runtime caches and restarts the queue. It does **not** run Composer or npm.
+`signaculum:upgrade` migrates (unless `--no-migrate`), syncs permissions, runs the outbound, access, audit, settings, API key and upstream OIDC checks, runs the data upgrade steps, clears runtime caches and restarts the queue. It does **not** run Composer or npm. A second upgrade started while the first is still running waits a few seconds, then exits with `Another signaculum:upgrade is already running`.
 
 The upgrade never trusts a configuration cache left by an earlier build: it clears one first, re-checks before migrating, and resolves the target from CLI `--env` or process `APP_ENV` only — never from a cached environment name. It **does not** rebuild `config:cache` (or route/event/view caches); the deploy pipeline owns that step and must use the same process `APP_ENV` for build, caching and runtime. If Artisan cannot boot on a stale cache, delete it with `php scripts/clear-config-cache.php` and retry. See the [deploy runbook](./runbooks/deploy.md) for the full order and rollback steps.
 

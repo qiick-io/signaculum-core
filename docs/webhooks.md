@@ -84,10 +84,9 @@ as the change it reports, and queues a small job (`SendWebhookDeliveriesJob`,
 after the database commit) that sends the first attempts at once. The job starts
 no new send after 20 seconds, so with a send taking at most 30 seconds it ends
 inside a queue worker's default 60-second timeout; what is left stays due. The
-scheduler runs `outbound:work-deliveries` **once a minute** (`onOneServer()`, up
-to 50 attempts a run, a run still busy skips the next), for the retries and for
-anything a lost job left behind; nothing polls more often, so an idle instance
-costs nothing between events. Each delivery is leased just before its send, so
+scheduler runs `outbound:work-deliveries` **every five seconds** (`onOneServer()`,
+`--limit=200 --max-seconds=60`, a run still busy skips the next), for the retries
+and for anything a lost job left behind. Each delivery is leased just before its send, so
 the job and the scheduled run never send one twice; a send cut off by a worker
 timeout is sent again once its lease runs out, which delivery at least once
 allows.
@@ -97,15 +96,19 @@ allows.
 | Attempt                      | Sent                                                                        |
 | ---------------------------- | --------------------------------------------------------------------------- |
 | First                        | when a queue worker picks up the job (at once with `QUEUE_CONNECTION=sync`) |
-| First, if the job never runs | by a scheduled run, which starts every minute                               |
+| First, if the job never runs | by a scheduled run, which starts every five seconds                         |
 | Retry                        | by the first scheduled run after it is due (`next_attempt_at`)              |
 
-Sixty seconds is the scheduler's cadence, not a latency bound: a backlog of more
-than 50 due attempts, or slow receivers, push attempts to later runs.
+Five seconds is the scheduler's cadence, not a latency bound: a backlog larger
+than one run, or slow receivers, push attempts to later runs.
 
-The queue worker and the scheduler (`php artisan schedule:run` every minute, or
-`schedule:work`) must both run; `onOneServer()` needs a cache store with locks
-(`database` or Redis, the defaults).
+The queue worker and the scheduler must both run. A cron that runs
+`php artisan schedule:run` every minute stays alive until the end of the
+minute and runs sub-minute tasks, including this five-second cadence
+(Laravel 13). `php artisan schedule:work` does the same for local use.
+After a deploy, `php artisan schedule:interrupt` stops a `schedule:run`
+that is still using the previous code. `onOneServer()` needs a cache
+store with locks (`database` or Redis, the defaults).
 
 A failed attempt (any non-2xx answer, a timeout or a connection error) is
 retried on the Standard Webhooks schedule, 10 attempts over about 75 hours,

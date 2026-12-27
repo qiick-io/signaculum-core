@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Services\Upgrade\LegacyMcpOAuthEnvironmentService;
+use App\Services\Upgrade\UpgradeCacheWorkflow;
 use App\Traits\EnsuresFreshConfigurationForUpgradeTrait;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Contracts\Cache\Lock;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Process\ProcessResult;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Process;
 
 /**
@@ -18,6 +22,14 @@ use Illuminate\Support\Facades\Process;
  * Does not run Composer or npm. `--sync-upstream` is opt-in and can overwrite
  * local files with a tag from the official repository. A build-time config cache
  * is cleared before any step and never rebuilt here (fleet convention F35).
+ * Concurrent runs take one cache lock so MySQL migrations cannot deadlock each other.
+ * The lock is taken only after F35 clears a stale configuration cache, so the lock
+ * store and table come from the files this process is about to migrate against.
+ * `--sync-upstream` fetch and merge run only after that lock is held.
+ * Preview and confirmation stay on the operator terminal: the silent F35 worker
+ * neither relays output nor reads stdin. After a merge, a cache worker re-runs
+ * without --sync-upstream so migrate boots from the merged release files.
+ * That migrate worker inherits the upgrade lock and never relays stdio (F35).
  */
 #[Signature('signaculum:upgrade {--force : Allow production and a dirty git working tree} {--no-migrate : Skip migrations} {--convert-legacy-outbound : Convert trusted rc.5 webhook ciphertext during the first cutover} {--sync-upstream= : Merge a release tag from the official repository} {--dry-run : With --sync-upstream, list files and do not merge} {--yes : Skip the confirmation before merging upstream}')]
 #[Description('Migrate, check packages and restart queues after an update')]
@@ -28,6 +40,20 @@ final class UpgradeCommand extends Command
     public const string UPSTREAM_REMOTE = 'upstream';
 
     public const string UPSTREAM_URL = 'https://github.com/qiick-io/signaculum-core.git';
+
+    /** Cache lock shared by every upgrade process on this installation. */
+    public const string LOCK_NAME = 'signaculum:upgrade';
+
+    /** Longer than a slow migrate on a populated instance; expires if the process is killed. */
+    public const int LOCK_SECONDS = 3600;
+
+    /** Brief wait so a finishing upgrade can release the lock before the next run starts. */
+    public const int LOCK_WAIT_SECONDS = 5;
+
+    /** Owner token passed to the post-merge worker so the lock stays held across both phases. */
+    public const string LOCK_OWNER_ENVIRONMENT_VARIABLE = 'SIGNACULUM_UPGRADE_LOCK_OWNER';
+
+    private ?Lock $upgradeLock = null;
 
     public function handle(): int
     {
@@ -53,93 +79,189 @@ final class UpgradeCommand extends Command
             return self::FAILURE;
         }
 
-        if ($syncTag !== null) {
-            $sync = $this->syncFromUpstream($syncTag, $isDryRun, $force);
-
-            if ($sync !== self::SUCCESS) {
-                return $sync;
-            }
-
-            if ($isDryRun) {
-                return self::SUCCESS;
-            }
-        } elseif (! $force && $this->gitTreeIsDirty()) {
+        if ($syncTag === null && ! $force && $this->gitTreeIsDirty()) {
             $this->components->error('Git working tree is dirty. Commit or stash changes, or pass --force.');
 
             return self::FAILURE;
         }
 
+        // A cached parent must not send --sync-upstream into the silent F35 worker:
+        // that child drops the file list and cannot read a confirmation from stdin.
+        if (
+            $syncTag !== null
+            && $this->laravel->configurationIsCached()
+            && ! UpgradeCacheWorkflow::isCacheWorker()
+        ) {
+            $cachedConfigurationPath = $this->laravel->getCachedConfigPath();
+            $targetEnvironment = $this->targetEnvironmentForUpgrade();
+
+            if (! $this->clearConfigurationCacheForUpgrade($cachedConfigurationPath, $targetEnvironment)) {
+                return self::FAILURE;
+            }
+
+            $this->warn('The configuration was cached at the start of this upgrade: cleared it and continuing in a fresh process.');
+
+            return $this->runInteractiveUpgradeWithUpstreamSync($targetEnvironment, $syncTag);
+        }
+
+        // F35: clear a stale cache (and re-run in a fresh process) before reading cache.default
+        // for the lock. A parent that booted from cache returns the worker's exit code here.
         if (($exitCode = $this->beginUpgradeWithFreshConfiguration()) !== null) {
             return $exitCode;
         }
 
-        // api-keys:check only warns about a store that counts per process.
-        if ($this->laravel->isProduction() && ! $this->isSharedCacheStore(config('api-keys.cache_store') ?? config('cache.default') ?? 'null')) {
-            $this->components->error('The API key quotas use a cache store that is not defined or not shared between processes, so they do not hold. Unset API_KEYS_CACHE_STORE to use CACHE_STORE, and set the store that applies to database or redis.');
-
+        if (! $this->waitForUpgradeLock()) {
             return self::FAILURE;
         }
 
-        $this->components->warn('signaculum:upgrade does not run Composer or npm.');
-        $this->line('After the new code is in place: composer install --no-dev --optimize-autoloader && npm ci && npm run build');
-        $this->newLine();
+        try {
+            if ($syncTag !== null) {
+                $syncExitCode = $this->syncFromUpstream($syncTag, $isDryRun, $force);
 
-        if (! $this->option('no-migrate')) {
-            $this->components->info('Running migrations…');
-            $code = $this->call('migrate', ['--force' => true]);
+                if ($syncExitCode !== self::SUCCESS) {
+                    return $syncExitCode;
+                }
 
-            if ($code !== self::SUCCESS) {
-                return $code;
+                if ($isDryRun) {
+                    return self::SUCCESS;
+                }
+
+                // This worker booted from the files that existed before the merge.
+                // A fresh process loads the merged release, including provider boot.
+                // The lock stays held until that worker finishes.
+                if (UpgradeCacheWorkflow::isCacheWorker()) {
+                    return $this->runUpgradeFromMergedConfiguration($this->targetEnvironmentForUpgrade());
+                }
             }
+
+            // api-keys:check only warns about a store that counts per process.
+            if ($this->laravel->isProduction() && ! $this->isSharedCacheStore(config('api-keys.cache_store') ?? config('cache.default') ?? 'null')) {
+                $this->components->error('The API key quotas use a cache store that is not defined or not shared between processes, so they do not hold. Unset API_KEYS_CACHE_STORE to use CACHE_STORE, and set the store that applies to database or redis.');
+
+                return self::FAILURE;
+            }
+
+            $this->components->warn('signaculum:upgrade does not run Composer or npm.');
+            $this->line('After the new code is in place: composer install --no-dev --optimize-autoloader && npm ci && npm run build');
+            $this->newLine();
+
+            if (! $this->option('no-migrate')) {
+                $this->components->info('Running migrations…');
+                $code = $this->call('migrate', ['--force' => true]);
+
+                if ($code !== self::SUCCESS) {
+                    return $code;
+                }
+            }
+
+            $this->components->info('Syncing permissions…');
+            $syncCode = $this->call('signaculum:sync-permissions');
+
+            if ($syncCode !== self::SUCCESS) {
+                return $syncCode;
+            }
+
+            $outboundCode = $this->call('signaculum:upgrade-outbound', [
+                '--convert-legacy' => $this->option('convert-legacy-outbound'),
+            ]);
+
+            if ($outboundCode !== self::SUCCESS) {
+                return $outboundCode;
+            }
+
+            // F2: qiick/laravel-access checks its config, the permission resolver and its tables,
+            // and lists accounts holding super-admin with another role (no bypass since beta.3).
+            $this->components->info('Checking access…');
+            $accessCode = $this->call('access:check');
+
+            if ($accessCode !== self::SUCCESS) {
+                return $accessCode;
+            }
+
+            $versionCode = $this->runVersionSteps();
+
+            if ($versionCode !== self::SUCCESS) {
+                return $versionCode;
+            }
+
+            $this->components->info('Checking API keys…');
+            $checkCode = $this->call('api-keys:check');
+
+            if ($checkCode !== self::SUCCESS) {
+                return $checkCode;
+            }
+
+            $this->components->info('Clearing caches…');
+            $this->call('optimize:clear');
+
+            $this->components->info('Restarting queue workers…');
+            $this->call('queue:restart');
+
+            $this->newLine();
+            $this->components->info('Upgrade complete.');
+
+            return self::SUCCESS;
+        } finally {
+            $this->upgradeLock?->release();
+            $this->upgradeLock = null;
+        }
+    }
+
+    /**
+     * Take the upgrade lock when the default cache store exists.
+     *
+     * A missing store is left for the later quota check, which already fails closed.
+     */
+    private function waitForUpgradeLock(): bool
+    {
+        $defaultStore = config('cache.default');
+        $definedStores = config('cache.stores', []);
+
+        if (! is_string($defaultStore) || ! is_array($definedStores) || ! array_key_exists($defaultStore, $definedStores)) {
+            return true;
         }
 
-        $this->components->info('Syncing permissions…');
-        $syncCode = $this->call('signaculum:sync-permissions');
+        $restoredOwner = $this->upgradeLockOwnerFromEnvironment();
 
-        if ($syncCode !== self::SUCCESS) {
-            return $syncCode;
+        if ($restoredOwner !== null) {
+            $upgradeLock = Cache::restoreLock(self::LOCK_NAME, $restoredOwner);
+
+            if (! method_exists($upgradeLock, 'isOwnedByCurrentProcess') || ! $upgradeLock->isOwnedByCurrentProcess()) {
+                $this->components->error('Could not restore the upgrade lock for the post-merge worker.');
+
+                return false;
+            }
+
+            $this->upgradeLock = $upgradeLock;
+
+            return true;
         }
 
-        $outboundCode = $this->call('signaculum:upgrade-outbound', [
-            '--convert-legacy' => $this->option('convert-legacy-outbound'),
-        ]);
+        $upgradeLock = Cache::lock(self::LOCK_NAME, self::LOCK_SECONDS);
 
-        if ($outboundCode !== self::SUCCESS) {
-            return $outboundCode;
+        try {
+            $upgradeLock->block(self::LOCK_WAIT_SECONDS);
+        } catch (LockTimeoutException) {
+            $this->components->error('Another signaculum:upgrade is already running. Wait for it to finish, then retry.');
+
+            return false;
         }
 
-        // F2: qiick/laravel-access checks its config, the permission resolver and its tables,
-        // and lists accounts holding super-admin with another role (no bypass since beta.3).
-        $this->components->info('Checking access…');
-        $accessCode = $this->call('access:check');
+        $this->upgradeLock = $upgradeLock;
 
-        if ($accessCode !== self::SUCCESS) {
-            return $accessCode;
-        }
+        return true;
+    }
 
-        $versionCode = $this->runVersionSteps();
+    /**
+     * Owner token inherited from the merge process, if this is the post-merge worker.
+     */
+    private function upgradeLockOwnerFromEnvironment(): ?string
+    {
+        $owner = $_ENV[self::LOCK_OWNER_ENVIRONMENT_VARIABLE]
+            ?? $_SERVER[self::LOCK_OWNER_ENVIRONMENT_VARIABLE]
+            ?? getenv(self::LOCK_OWNER_ENVIRONMENT_VARIABLE);
 
-        if ($versionCode !== self::SUCCESS) {
-            return $versionCode;
-        }
-
-        $this->components->info('Checking API keys…');
-        $checkCode = $this->call('api-keys:check');
-
-        if ($checkCode !== self::SUCCESS) {
-            return $checkCode;
-        }
-
-        $this->components->info('Clearing caches…');
-        $this->call('optimize:clear');
-
-        $this->components->info('Restarting queue workers…');
-        $this->call('queue:restart');
-
-        $this->newLine();
-        $this->components->info('Upgrade complete.');
-
-        return self::SUCCESS;
+        return is_string($owner) && $owner !== '' ? $owner : null;
     }
 
     /**
@@ -152,13 +274,81 @@ final class UpgradeCommand extends Command
 
     /**
      * Boolean options forwarded to the fresh-process upgrade worker (F35).
-     * `--sync-upstream` is never forwarded: the parent applies it before the worker starts.
+     * `--sync-upstream` is never forwarded to that silent worker: the parent already
+     * applied it, or an interactive child applies it with the operator terminal.
      *
      * @return list<string>
      */
     protected function upgradeRerunOptionNames(): array
     {
         return ['force', 'no-migrate', 'convert-legacy-outbound'];
+    }
+
+    /**
+     * Re-runs a cached-config upgrade that still has to preview or merge upstream.
+     * Stdin and stdout stay attached so the file list and confirmation work.
+     */
+    private function runInteractiveUpgradeWithUpstreamSync(?string $targetEnvironment, string $syncTag): int
+    {
+        $command = [PHP_BINARY, 'artisan', $this->upgradeCommandName()];
+
+        // Keep the parent's interaction mode: a piped yes must not merge when the
+        // uncached command would decline under --no-interaction.
+        if (! $this->input->isInteractive() || $this->input->hasParameterOption(['--no-interaction', '-n'], true)) {
+            $command[] = '--no-interaction';
+        }
+
+        if ($targetEnvironment !== null && $targetEnvironment !== '') {
+            $command[] = '--env='.$targetEnvironment;
+        }
+
+        foreach (['force', 'no-migrate', 'convert-legacy-outbound', 'yes', 'dry-run'] as $optionName) {
+            if ($this->option($optionName)) {
+                $command[] = '--'.$optionName;
+            }
+        }
+
+        $command[] = '--sync-upstream='.$syncTag;
+
+        $this->info('Running '.$this->upgradeCommandName().'…');
+
+        $result = Process::path(base_path())
+            ->forever()
+            ->env(UpgradeCacheWorkflow::workerEnvironment($targetEnvironment))
+            ->inheritStdio()
+            ->run($command);
+        $exitCode = UpgradeCacheWorkflow::preserveExitCode($result->exitCode() ?? self::FAILURE);
+        $this->line($this->upgradeCommandName().' exited '.$exitCode.'.');
+
+        return $exitCode;
+    }
+
+    /**
+     * Re-runs upgrade after a cache worker merged upstream, without --sync-upstream.
+     * The child boots from the merged files and inherits the held lock. F35 forbids
+     * relaying that child's stdout or stderr.
+     */
+    private function runUpgradeFromMergedConfiguration(?string $targetEnvironment): int
+    {
+        $command = UpgradeCacheWorkflow::buildUpgradeCommand(
+            PHP_BINARY,
+            $this->upgradeCommandName(),
+            $this->upgradeRerunOptionNames(),
+            fn (string $option) => $this->option($option),
+            $targetEnvironment,
+        );
+
+        $environment = UpgradeCacheWorkflow::workerEnvironment($targetEnvironment);
+
+        if ($this->upgradeLock !== null) {
+            $environment[self::LOCK_OWNER_ENVIRONMENT_VARIABLE] = $this->upgradeLock->owner();
+        }
+
+        return $this->runChildArtisanStep(
+            $this->upgradeCommandName(),
+            $command,
+            $environment,
+        );
     }
 
     /**

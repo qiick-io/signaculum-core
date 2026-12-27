@@ -22,7 +22,7 @@ Commands in order, and what success looks like after each one (fleet convention 
     php artisan signaculum:upgrade --force
     ```
 
-    It clears a stale on-disk configuration cache first (refusing to trust a cache it did not build), re-checks before migrating, runs migrations, `signaculum:sync-permissions`, version-specific steps and `api-keys:check`, then clears runtime caches and restarts the queue. Success is a **zero exit status** ending in `Upgrade complete.`. A package `:check` failure prints the exact remedy; a failure inside a child process prints only the step name and exit status, so re-run the failing Artisan command directly for its full message.
+    It clears a stale on-disk configuration cache first (refusing to trust a cache it did not build), re-checks before migrating, runs migrations, `signaculum:sync-permissions`, version-specific steps and `api-keys:check`, then clears runtime caches and restarts the queue. Success is a **zero exit status** ending in `Upgrade complete.`. A package `:check` failure prints the exact remedy; a failure inside a child process prints only the step name and exit status, so re-run the failing Artisan command directly for its full message. Do not start a second upgrade while one is running: the second waits briefly, then exits with `Another signaculum:upgrade is already running`.
 
     The upgrade never builds a configuration, route, event or view cache. Leave that to the deploy pipeline.
 

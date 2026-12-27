@@ -81,6 +81,8 @@ test('defense headers are not applied to oidc discovery json', function (): void
     $response->assertOk();
     expect($response->headers->has('Content-Security-Policy'))->toBeFalse()
         ->and($response->headers->has('X-Frame-Options'))->toBeFalse();
+    $response->assertHeader('X-Content-Type-Options', 'nosniff')
+        ->assertHeader('X-Request-Id');
 });
 
 test('an existing Content-Security-Policy header is not overwritten', function (): void {
@@ -132,6 +134,40 @@ test('the browser may not store the pages of a signed-in person', function (): v
     }
 
     $this->actingAs($user)->post(route('logout'))->assertHeaderContains('Cache-Control', 'no-store');
+});
+
+test('a cookie-session logout is not stored by the browser', function (): void {
+    // Rebuild the session and web guard on the database driver so login writes
+    // login_web into a store the next request can reload from the cookie alone.
+    config(['session.driver' => 'database']);
+    $this->app->forgetInstance('session');
+    $this->app->forgetInstance('session.store');
+    $this->app->make('auth')->forgetGuards();
+
+    $user = User::factory()->create();
+
+    $this->post(route('login.store'), [
+        'email' => $user->email,
+        'password' => 'password',
+    ])->assertRedirect();
+
+    $this->assertAuthenticated();
+
+    $sessionCookieName = (string) config('session.cookie');
+    $sessionIdentifier = session()->getId();
+    session()->save();
+
+    // Drop the in-memory guard and leftover session attributes. Logout then
+    // authenticates only after StartSession reads the cookie.
+    $this->app->make('session')->forgetDrivers();
+    $this->app->forgetInstance('session.store');
+    $this->app->make('auth')->forgetGuards();
+
+    $this->withCredentials()
+        ->withCookie($sessionCookieName, $sessionIdentifier)
+        ->post(route('logout'))
+        ->assertRedirect()
+        ->assertHeaderContains('Cache-Control', 'no-store');
 });
 
 test('the first signed-out page clears the encrypted browser history', function (): void {
