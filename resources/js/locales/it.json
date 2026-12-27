@@ -987,7 +987,15 @@
             "activity_exported": "Registro attività esportato",
             "activity_purged": "Registro attività ripulito",
             "anonymised": "Attività anonimizzata",
-            "restored": "Ripristinato"
+            "restored": "Ripristinato",
+            "cleared": "Impostazione rimossa"
+        },
+        "descriptions": {
+            "settings": {
+                "created": "È stata creata un’impostazione.",
+                "updated": "È stata aggiornata un’impostazione.",
+                "cleared": "È stata rimossa un’impostazione."
+            }
         },
         "logs": {
             "audit": "Audit",

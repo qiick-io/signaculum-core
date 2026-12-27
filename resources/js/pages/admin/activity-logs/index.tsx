@@ -297,9 +297,26 @@ export default function AdminActivityLogsIndex({
             id: 'description',
             header: t('activityLog.columns.description'),
             meta: { cellClassName: 'max-w-xs text-sm' },
-            cell: ({ row }) => (
-                <TruncatedText text={row.original.description || '—'} />
-            ),
+            cell: ({ row }) => {
+                const { description, event, log_name } = row.original;
+
+                if (
+                    event &&
+                    log_name === 'settings' &&
+                    description === `settings.${event}`
+                ) {
+                    return (
+                        <TruncatedText
+                            text={t(
+                                `activityLog.descriptions.settings.${event}`,
+                                { defaultValue: eventLabel(event) },
+                            )}
+                        />
+                    );
+                }
+
+                return <TruncatedText text={description || '—'} />;
+            },
         },
         {
             id: 'subject',

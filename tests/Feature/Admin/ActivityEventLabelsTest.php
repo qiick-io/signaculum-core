@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\ActivityEventEnum;
 use Illuminate\Support\Facades\File;
+use Qiick\Settings\Data\SettingChangeData;
 
 /**
  * The activity log shows events and log names through `activityLog.events.*` and
@@ -50,6 +51,10 @@ test('every activity event and log name has a label in each locale', function (s
         $label = data_get($translations['events'], $eventName);
 
         expect($label)->toBeString()->not->toBeIn(['', $eventName]);
+    }
+
+    foreach ([SettingChangeData::CREATED, SettingChangeData::UPDATED, SettingChangeData::CLEARED] as $operation) {
+        expect(data_get($translations, 'descriptions.settings.'.$operation))->toBeString()->not->toBeEmpty();
     }
 
     foreach ([...activityNamesWrittenByTheApp()['logs'], 'default'] as $logName) {

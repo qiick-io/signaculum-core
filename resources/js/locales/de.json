@@ -978,7 +978,15 @@
             "activity_exported": "Aktivitätsprotokoll exportiert",
             "activity_purged": "Aktivitätsprotokoll bereinigt",
             "anonymised": "Aktivität anonymisiert",
-            "restored": "Wiederhergestellt"
+            "restored": "Wiederhergestellt",
+            "cleared": "Einstellung zurückgesetzt"
+        },
+        "descriptions": {
+            "settings": {
+                "created": "Eine Einstellung wurde erstellt.",
+                "updated": "Eine Einstellung wurde aktualisiert.",
+                "cleared": "Eine Einstellung wurde zurückgesetzt."
+            }
         },
         "logs": {
             "audit": "Audit",
