@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Services\Upgrade\LegacyMcpOAuthEnvironmentService;
+use App\Services\Upgrade\UpgradeCacheWorkflow;
 use App\Traits\EnsuresFreshConfigurationForUpgradeTrait;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -24,6 +25,7 @@ use Illuminate\Support\Facades\Process;
  * Concurrent runs take one cache lock so MySQL migrations cannot deadlock each other.
  * The lock is taken only after F35 clears a stale configuration cache, so the lock
  * store and table come from the files this process is about to migrate against.
+ * `--sync-upstream` fetch and merge run only after that lock is held.
  */
 #[Signature('signaculum:upgrade {--force : Allow production and a dirty git working tree} {--no-migrate : Skip migrations} {--convert-legacy-outbound : Convert trusted rc.5 webhook ciphertext during the first cutover} {--sync-upstream= : Merge a release tag from the official repository} {--dry-run : With --sync-upstream, list files and do not merge} {--yes : Skip the confirmation before merging upstream}')]
 #[Description('Migrate, check packages and restart queues after an update')]
@@ -70,17 +72,7 @@ final class UpgradeCommand extends Command
             return self::FAILURE;
         }
 
-        if ($syncTag !== null) {
-            $sync = $this->syncFromUpstream($syncTag, $isDryRun, $force);
-
-            if ($sync !== self::SUCCESS) {
-                return $sync;
-            }
-
-            if ($isDryRun) {
-                return self::SUCCESS;
-            }
-        } elseif (! $force && $this->gitTreeIsDirty()) {
+        if ($syncTag === null && ! $force && $this->gitTreeIsDirty()) {
             $this->components->error('Git working tree is dirty. Commit or stash changes, or pass --force.');
 
             return self::FAILURE;
@@ -88,6 +80,7 @@ final class UpgradeCommand extends Command
 
         // F35: clear a stale cache (and re-run in a fresh process) before reading cache.default
         // for the lock. A parent that booted from cache returns the worker's exit code here.
+        // The worker must receive --sync-upstream, because this parent has not merged yet.
         if (($exitCode = $this->beginUpgradeWithFreshConfiguration()) !== null) {
             return $exitCode;
         }
@@ -97,6 +90,18 @@ final class UpgradeCommand extends Command
         }
 
         try {
+            if ($syncTag !== null) {
+                $sync = $this->syncFromUpstream($syncTag, $isDryRun, $force);
+
+                if ($sync !== self::SUCCESS) {
+                    return $sync;
+                }
+
+                if ($isDryRun) {
+                    return self::SUCCESS;
+                }
+            }
+
             // api-keys:check only warns about a store that counts per process.
             if ($this->laravel->isProduction() && ! $this->isSharedCacheStore(config('api-keys.cache_store') ?? config('cache.default') ?? 'null')) {
                 $this->components->error('The API key quotas use a cache store that is not defined or not shared between processes, so they do not hold. Unset API_KEYS_CACHE_STORE to use CACHE_STORE, and set the store that applies to database or redis.');
@@ -209,13 +214,41 @@ final class UpgradeCommand extends Command
 
     /**
      * Boolean options forwarded to the fresh-process upgrade worker (F35).
-     * `--sync-upstream` is never forwarded: the parent applies it before the worker starts.
+     * `--sync-upstream` is a valued option, so it is forwarded in runUpgradeInFreshProcess.
      *
      * @return list<string>
      */
     protected function upgradeRerunOptionNames(): array
     {
-        return ['force', 'no-migrate', 'convert-legacy-outbound'];
+        return ['force', 'no-migrate', 'convert-legacy-outbound', 'yes', 'dry-run'];
+    }
+
+    /**
+     * Re-runs this upgrade in a fresh process, including `--sync-upstream=TAG`.
+     * The parent clears a cached configuration before any fetch or merge, so the
+     * worker must apply the same upstream tag after it holds the lock.
+     */
+    protected function runUpgradeInFreshProcess(?string $targetEnvironment): int
+    {
+        $command = UpgradeCacheWorkflow::buildUpgradeCommand(
+            PHP_BINARY,
+            $this->upgradeCommandName(),
+            $this->upgradeRerunOptionNames(),
+            fn (string $option) => $this->option($option),
+            $targetEnvironment,
+        );
+
+        $syncTag = $this->normalizedSyncTag();
+
+        if ($syncTag !== null) {
+            $command[] = '--sync-upstream='.$syncTag;
+        }
+
+        return $this->runChildArtisanStep(
+            $this->upgradeCommandName(),
+            $command,
+            UpgradeCacheWorkflow::workerEnvironment($targetEnvironment),
+        );
     }
 
     /**

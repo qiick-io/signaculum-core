@@ -37,10 +37,13 @@ test('upgrade handle clears configuration before migrate, the lock and queue res
 
     $beginPosition = strpos($handleBody, 'beginUpgradeWithFreshConfiguration');
     $lockPosition = strpos($handleBody, 'waitForUpgradeLock');
+    $syncPosition = strpos($handleBody, 'syncFromUpstream');
 
     expect($beginPosition)->not->toBeFalse()
         ->and($lockPosition)->not->toBeFalse()
-        ->and($beginPosition)->toBeLessThan($lockPosition);
+        ->and($syncPosition)->not->toBeFalse()
+        ->and($beginPosition)->toBeLessThan($lockPosition)
+        ->and($lockPosition)->toBeLessThan($syncPosition);
 });
 
 test('upgrade waits for a lock and then exits cleanly when another upgrade holds it', function () {
@@ -58,6 +61,35 @@ test('upgrade waits for a lock and then exits cleanly when another upgrade holds
     } finally {
         $heldLock->release();
     }
+});
+
+test('a contending --sync-upstream upgrade does not merge while another upgrade holds the lock', function () {
+    fakeUpgradeProcesses([
+        'rev-parse --is-inside-work-tree' => Process::result("true\n"),
+        'status --porcelain' => Process::result(''),
+        'remote' => Process::result("origin\nupstream\n"),
+        'fetch --tags upstream' => Process::result(''),
+        'rev-parse --verify refs/tags/v1.0.0' => Process::result("abc123\n"),
+        'diff --name-status HEAD v1.0.0' => Process::result("M\tREADME.md\n"),
+        'merge --no-edit v1.0.0' => Process::result(''),
+    ]);
+    $heldLock = Cache::lock(UpgradeCommand::LOCK_NAME, UpgradeCommand::LOCK_SECONDS);
+    expect($heldLock->get())->toBeTrue();
+
+    try {
+        $this->artisan(UpgradeCommand::class, [
+            '--sync-upstream' => 'v1.0.0',
+            '--yes' => true,
+            '--force' => true,
+            '--no-migrate' => true,
+        ])
+            ->expectsOutputToContain('Another signaculum:upgrade is already running.')
+            ->assertFailed();
+    } finally {
+        $heldLock->release();
+    }
+
+    Process::assertRanTimes(fn (PendingProcess $process): bool => implode(' ', upgradeGitArguments($process)) === 'merge --no-edit v1.0.0', 0);
 });
 
 test('upgrade refuses production without --force', function () {
@@ -239,6 +271,31 @@ test('upgrade re-runs in a fresh process when the parent booted from a cached co
 
     Process::assertRan(fn (PendingProcess $process): bool => upgradeIsChildCommand($process, 'signaculum:upgrade')
         && in_array('--convert-legacy-outbound', upgradeProcessArguments($process), true));
+});
+
+test('upgrade forwards --sync-upstream to the fresh process when the parent booted from a cached configuration', function () {
+    $cachePath = upgradeFixtureConfigCachePath();
+    file_put_contents($cachePath, "<?php return ['app' => ['env' => 'production']];\n");
+    upgradePointConfigCacheAt($cachePath);
+    $this->app->instance('config_loaded_from_cache', true);
+    fakeUpgradeProcesses();
+
+    try {
+        $this->artisan(UpgradeCommand::class, [
+            '--force' => true,
+            '--no-migrate' => true,
+            '--sync-upstream' => 'v1.0.0',
+            '--yes' => true,
+        ])
+            ->expectsOutputToContain('cleared it and continuing in a fresh process')
+            ->assertSuccessful();
+    } finally {
+        upgradeForgetConfigCachePath($cachePath);
+    }
+
+    Process::assertRan(fn (PendingProcess $process): bool => upgradeIsChildCommand($process, 'signaculum:upgrade')
+        && in_array('--sync-upstream=v1.0.0', upgradeProcessArguments($process), true)
+        && in_array('--yes', upgradeProcessArguments($process), true));
 });
 
 test('upgrade worker refuses to migrate when it booted from a configuration cache', function () {
