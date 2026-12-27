@@ -8,6 +8,7 @@ use App\Services\ResilientQueueWorkerService;
 use Illuminate\Cache\DatabaseStore;
 use Illuminate\Database\MySqlConnection;
 use Illuminate\Queue\Console\WorkCommand;
+use Illuminate\Queue\Worker;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -36,6 +37,10 @@ final class ResilientQueueWorkCommand extends WorkCommand
      */
     protected function runWorker($connection, $queue): ?int
     {
+        // Pause polling costs two cache reads per loop on the database store, for a signal Signaculum never sends.
+        // Stop the workers to contain a runaway job (docs/runbooks/incident.md).
+        Worker::$pausable = false;
+
         if ($this->option('once')) {
             return parent::runWorker($connection, $queue);
         }
