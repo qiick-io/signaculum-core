@@ -114,6 +114,10 @@ final class ErasureOrchestratorService
         $principals = Principal::query()->where('user_id', $user->getKey())->get();
         /** @var array<string, int> $apiKeyIdsByPublicId */
         $apiKeyIdsByPublicId = ApiKey::query()->where('owner_id', $user->getKey())->pluck('id', 'public_id')->all();
+        $verifiedEmail = $user->email_verified_at !== null ? $user->email : null;
+        $emailOwnedSince = $user->email_verified_at !== null && $user->email_assigned_at !== null
+            ? $user->email_assigned_at->max($user->email_verified_at)->toIso8601String()
+            : null;
 
         $erasureRequest = ErasureRequest::query()->create([
             'mode' => self::MODE,
@@ -123,15 +127,13 @@ final class ErasureOrchestratorService
                 'userId' => (string) $user->getKey(),
                 'userPublicId' => $user->subject,
                 'publicIds' => [...$principals->modelKeys(), ...array_keys($apiKeyIdsByPublicId)],
-                // Only values specific enough to search free text everywhere: a lone first name
-                // would match other people's text ("Ann" in "Annual"). The user's own activity
-                // rows lose their name columns by key by the audit anonymiser instead.
-                'identifiers' => array_values(array_unique(array_filter(
-                    [$user->email, $user->username, $user->name, $user->last_login_ip],
-                    static fn (mixed $identifier): bool => is_string($identifier) && mb_strlen(trim($identifier)) >= 3,
-                ))),
+                'identifiers' => array_values(array_filter([
+                    $verifiedEmail,
+                    filter_var($user->last_login_ip, FILTER_VALIDATE_IP) !== false ? $user->last_login_ip : null,
+                ], is_string(...))),
                 'email' => $user->email,
-                'emailAssignedAt' => $user->email_assigned_at?->toIso8601String(),
+                'verifiedEmail' => $verifiedEmail,
+                'emailOwnedSince' => $emailOwnedSince,
                 'invitationIds' => $this->acceptedInvitationIds($user),
                 'apiKeyIdsByPublicId' => $apiKeyIdsByPublicId,
             ],
@@ -416,7 +418,9 @@ final class ErasureOrchestratorService
      */
     private function runStep(ErasureRequest $erasureRequest, string $step, array $subject): int
     {
-        ['userId' => $userId, 'userPublicId' => $userPublicId, 'publicIds' => $publicIds, 'identifiers' => $identifiers] = $subject;
+        ['userId' => $userId, 'userPublicId' => $userPublicId, 'publicIds' => $publicIds] = $subject;
+        // Earlier snapshots mixed verified and user-entered values without recording their source.
+        $identifiers = array_key_exists('verifiedEmail', $subject) ? $subject['identifiers'] : [];
 
         return match ($step) {
             'api-keys' => $this->apiKeysEraser->erase($userId, $userPublicId, ApiKeysEraser::ANONYMISE, $publicIds, $identifiers)->changed(),
@@ -430,8 +434,9 @@ final class ErasureOrchestratorService
                 'userId' => $userId,
                 'userPublicId' => $userPublicId,
                 'publicIds' => $publicIds,
-                'identifiers' => [$subject['email'], ...$identifiers],
-                'emailAssignedAt' => $subject['emailAssignedAt'] ?? null,
+                'identifiers' => $identifiers,
+                'verifiedEmail' => $subject['verifiedEmail'] ?? null,
+                'emailOwnedSince' => $subject['emailOwnedSince'] ?? null,
                 'invitationIds' => $subject['invitationIds'] ?? [],
             ], $erasureRequest->steps['access']['last_activity_id'] ?? throw new LogicException('The access step runs before the audit step.')),
             default => throw new LogicException('Unknown erasure step.'),

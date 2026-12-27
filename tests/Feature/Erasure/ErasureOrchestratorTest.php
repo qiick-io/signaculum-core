@@ -22,6 +22,7 @@ use App\Models\Organisation;
 use App\Models\OrganisationInvitation;
 use App\Models\OrganisationMembership;
 use App\Models\User;
+use App\Services\ActivityAnonymiserService;
 use App\Services\ErasureOrchestratorService;
 use App\Services\LdapUserSyncService;
 use App\Services\SignInIdentifierService;
@@ -36,7 +37,6 @@ use Laravel\Passport\Passport;
 use LdapRecord\Laravel\Testing\DirectoryEmulator;
 use Qiick\Access\EffectivePermissionResolver;
 use Qiick\Audit\AuditContext;
-use Qiick\Audit\Contracts\AuditAnonymiserContract;
 use Qiick\Audit\Data\ErasureSubjectData;
 use Qiick\Audit\Data\MorphReferenceData;
 use Qiick\Audit\Models\Activity;
@@ -162,6 +162,125 @@ it('deletes the OAuth tokens and OIDC sessions and scrubs failed logins under th
         ->and($failedLogins[1]->properties['identifier'])->toBe('someone@example.test')
         ->and($failedLogins[2]->properties['identifier_hash'])->toBe($identifierHash)
         ->and($failedLogins[2]->anonymised_at)->toBeNull();
+});
+
+it('preserves failed sign-ins for values outside the verified login email', function (bool $isVerified): void {
+    $user = erasableUser();
+    $user->forceFill([
+        'email_verified_at' => null,
+        'first_name' => 'colleague@example.test',
+        'last_name' => null,
+        'last_login_ip' => '203.0.113.5',
+    ])->save();
+    AuditContext::rememberHttpRequest(Request::create('/login', 'POST', server: ['REMOTE_ADDR' => '203.0.113.8']));
+    $failedSignIn = fn (string $identifier) => activity('auth')->causedByAnonymous()->event('failed')
+        ->withProperties(['identifier' => $identifier])->log('Failed login attempt');
+    $this->travel(1)->minutes();
+    $beforeVerification = $failedSignIn($user->email);
+
+    if ($isVerified) {
+        $user->markEmailAsVerified();
+    }
+
+    $this->travel(1)->minutes();
+    $ownSignIn = $failedSignIn($user->email);
+    $otherSignIns = [$failedSignIn('colleague@example.test'), $failedSignIn($user->username), $failedSignIn($user->last_login_ip), $beforeVerification];
+    $email = $user->email;
+
+    app(DeleteUserAction::class)->execute($user);
+
+    foreach ($otherSignIns as $signIn) {
+        expect($signIn->fresh()->properties)->toEqual($signIn->properties)
+            ->and($signIn->fresh()->anonymised_at)->toBeNull();
+    }
+
+    expect($ownSignIn->refresh()->properties['identifier'])->toBe($isVerified ? '[erased]' : $email);
+})->with([true, false]);
+
+it('redacts verified identifiers only on API keys linked to the account', function (): void {
+    $user = erasableUser();
+    $user->forceFill(['username' => 'release', 'first_name' => 'Production', 'last_name' => null, 'last_login_ip' => '203.0.113.5'])->save();
+    $unlinked = adminApiKey()['apiKey'];
+    $created = adminApiKey()['apiKey'];
+    $revoked = adminApiKey()['apiKey'];
+    $description = "Erase-Me@EXAMPLE.TEST, 203.0.113.5. {$user->subject}; billing.erase-me@example.test, 203.0.113.50, ::ffff:203.0.113.5";
+    $text = ['name' => 'Production release', 'description' => $description, 'revocation_note' => 'Check erase-me@example.test'];
+    $unlinked->forceFill($text)->saveQuietly();
+    $created->forceFill([...$text, 'created_by' => $user->id, 'metadata' => [
+        $user->subject => 'remove this key',
+        'note' => ['Production', 'erase-me@example.test'],
+    ]])->saveQuietly();
+    $revoked->forceFill([...$text, 'revoked_at' => now(), 'revoked_by' => $user->id])->saveQuietly();
+
+    app(DeleteUserAction::class)->execute($user);
+
+    expect($unlinked->fresh()->only(array_keys($text)))->toBe($text)
+        ->and($created->refresh()->name)->toBe('Production release')
+        ->and($created->description)->toBe('*, *. *; billing.erase-me@example.test, 203.0.113.50, ::ffff:203.0.113.5')
+        ->and($created->revocation_note)->toBe('Check *')
+        ->and($created->metadata)->toBe(['note' => ['Production', '*']])
+        ->and($created->created_by)->toBeNull()
+        ->and($revoked->refresh()->revoked_by)->toBeNull()
+        ->and($revoked->revocation_note)->toBeNull()
+        ->and($revoked->created_by)->not->toBeNull();
+});
+
+it('preserves change details about another audit subject while scrubbing account identifiers', function (): void {
+    $user = erasableUser();
+    $user->forceFill(['username' => 'viewer', 'first_name' => 'Production', 'last_name' => null, 'last_login_ip' => '203.0.113.5'])->save();
+    $other = User::factory()->create();
+    $description = 'Changed Production to viewer';
+    $log = fn (User $causer) => activity('default')->causedBy($causer)->performedOn($other)->event('updated')
+        ->withProperties(['note' => 'Production viewer', 'request_ip' => '203.0.113.5'])
+        ->withChanges(['attributes' => ['role' => 'viewer', 'note' => "{$user->email}, {$user->subject}, 203.0.113.5, 203.0.113.50, ref-{$user->subject}"]])
+        ->log($description);
+    $linked = $log($user);
+    $unlinked = $log($other);
+
+    app(DeleteUserAction::class)->execute($user);
+
+    expect($linked->refresh()->description)->toBe($description)
+        ->and($linked->properties['note'])->toBe('Production viewer')
+        ->and($linked->properties['request_ip'])->toBe('[erased]')
+        ->and($linked->attribute_changes['attributes'])->toEqual(['role' => 'viewer', 'note' => "[erased], [erased], [erased], 203.0.113.50, ref-{$user->subject}"])
+        ->and($unlinked->fresh()->attribute_changes)->toEqual($unlinked->attribute_changes)
+        ->and($unlinked->fresh()->anonymised_at)->toBeNull();
+});
+
+it('resumes snapshots that predate verified identifiers using structured links', function (): void {
+    $user = erasableUser();
+    $other = User::factory()->create();
+    $email = $other->email;
+    $this->travel(1)->minutes();
+    $signIn = activity('auth')->causedByAnonymous()->event('failed')->withProperties(['identifier' => $email])->log('Failed login attempt');
+    $heldChange = activity('default')->causedBy($user)->performedOn($other)->event('updated')
+        ->withChanges(['attributes' => ['email' => $email]])->log('Updated email');
+    DB::table('activity_log')->where('id', $heldChange->id)->update(['retain_until' => now('UTC')->addHour()]);
+    $orchestrator = app(ErasureOrchestratorService::class);
+    $request = DB::transaction(fn () => $orchestrator->begin($user));
+    $snapshot = $request->readSubject();
+    unset($snapshot['verifiedEmail'], $snapshot['emailOwnedSince']);
+    $snapshot['identifiers'] = [$email];
+    $snapshot['emailAssignedAt'] = $user->email_assigned_at->toIso8601String();
+    $request->forceFill(['subject' => $snapshot])->save();
+
+    expect($orchestrator->run($request))->toBeTrue()
+        ->and($signIn->refresh()->properties['identifier'])->toBe($email);
+
+    $held = HeldActivityErasure::query()->sole();
+    $heldSnapshot = $held->subject;
+    unset($heldSnapshot['verifiedEmail'], $heldSnapshot['emailOwnedSince']);
+    $heldSnapshot['identifiers'] = [$email];
+    $heldSnapshot['emailAssignedAt'] = $snapshot['emailAssignedAt'];
+    $held->forceFill(['subject' => $heldSnapshot])->save();
+    $this->travel(2)->hours();
+
+    app(EraseActivityAction::class)->resume();
+
+    expect($heldChange->refresh()->anonymised_at)->not->toBeNull()
+        ->and($heldChange->attribute_changes['attributes']['email'])->toBe($email)
+        ->and($signIn->refresh()->properties['identifier'])->toBe($email)
+        ->and(HeldActivityErasure::query()->exists())->toBeFalse();
 });
 
 it('cancels pending deliveries about the person and sends user.deleted with the subject only', function (): void {
@@ -366,6 +485,8 @@ it('scrubs the email from the invitations the person accepted, and from no other
 it('scrubs anonymous login references without breaking the audit chain and respects legal holds', function (): void {
     $user = User::factory()->createQuietly();
     $subject = new ErasureSubjectData([MorphReferenceData::of($user)], '[erased]', [$user->email]);
+    $emailOwnedSince = now();
+    $this->travel(1)->minutes();
     $held = activity('auth')->causedByAnonymous()->event('failed')
         ->withProperties(['identifier' => $user->email])->log('Held failed login');
     $eligible = activity('auth')->causedByAnonymous()->event('failed')
@@ -373,7 +494,7 @@ it('scrubs anonymous login references without breaking the audit chain and respe
     DB::table($held->getTable())->where('id', $held->id)->update(['retain_until' => now()->addDay()]);
     $this->artisan('audit:seal')->assertSuccessful();
 
-    $anonymiser = app(AuditAnonymiserContract::class);
+    $anonymiser = app(ActivityAnonymiserService::class)->forErasure($user->email, $emailOwnedSince, $eligible->id, []);
 
     expect($anonymiser->anonymise($subject)->rows)->toBe(1)
         ->and($held->refresh()->properties['identifier'])->toBe($user->email)
