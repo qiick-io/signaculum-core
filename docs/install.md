@@ -12,6 +12,7 @@ How to bring up a new Signaculum instance. Updates use [Upgrade](./upgrade.md) â
 | **Database**     | **SQLite** (default for install, tests and CI); **MySQL 8** or **PostgreSQL 17** for production if you prefer.                                               |
 | **HTTPS**        | Required in production for cookies, passkeys and OIDC redirects. Local: [Laravel Herd](https://herd.laravel.com) with `herd secure`.                         |
 | **Queue worker** | Needed for mail (verification, password reset, organisation invitations, email-code login), outbound [webhooks](./webhooks.md) and back-channel logout jobs. |
+| **Scheduler**    | Run `php artisan schedule:work`. Outbound retries run every five seconds, which `schedule:run` from cron every minute cannot honour. |
 
 Queue, cache and session default to the `database` driver. The [activity log purge](./activity-log.md#cache-store) requires `CACHE_STORE=database` or `redis`. Redis is optional (Horizon when Redis is configured).
 

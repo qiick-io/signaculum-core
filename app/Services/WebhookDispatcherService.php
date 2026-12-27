@@ -18,7 +18,7 @@ use Qiick\Outbound\Webhooks\WebhookMessage;
  *
  * Side effects: stores one pending delivery per subscribed endpoint, with the exact body every
  * attempt signs, and queues one {@see SendWebhookDeliveriesJob} (after commit) for the first
- * attempt; `outbound:work-deliveries`, scheduled every minute, sends the retries.
+ * attempt; `outbound:work-deliveries`, scheduled every five seconds, sends the retries.
  *
  * Every delivery about a person carries that user's `subject` (the fleet public id) as
  * `subject_public_id`, so the erasure orchestrator's OutboundEraser can cancel it and clear

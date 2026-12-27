@@ -53,9 +53,15 @@ Schedule::job(new SyncLdapUsersJob)->everyMinute()->name('ldap:sync');
 
 // qiick/laravel-outbound: a first attempt goes out from SendWebhookDeliveriesJob right after
 // the event; this run sends the retries (due by `next_attempt_at`, so they survive a queue
-// loss) and anything a lost job left behind. Once a minute, on one server: no polling cost.
+// loss) and anything a lost job left behind. Every five seconds, as the package README
+// schedules it, so a backlog is not capped at two deliveries a minute per endpoint.
+// Sub-minute cadence needs `schedule:work` (or an equivalent loop), not cron `schedule:run`.
 // The package schedules `outbound:prune-deliveries` itself (outbound.webhooks.schedule).
-Schedule::command('outbound:work-deliveries')->everyMinute()->withoutOverlapping()->onOneServer();
+Schedule::command('outbound:work-deliveries --limit=200 --max-seconds=60')
+    ->everyFiveSeconds()
+    ->withoutOverlapping(5)
+    ->onOneServer()
+    ->runInBackground();
 
 // Resumable user erasure (#220): retries cases a failed step or a crashed worker left open.
 Schedule::command('signaculum:resume-erasures')->hourly()->withoutOverlapping()->onOneServer();
