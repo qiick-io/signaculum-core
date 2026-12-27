@@ -107,12 +107,12 @@ From `1.0.0-rc.1` packages, run `composer install` and `php artisan signaculum:u
 These releases fix GHSA-7rvv-w5rp-w6m2 (Access 1.0.0-rc.10), GHSA-h4cv-jrq6-fh72 (MCP OAuth 1.0.0-rc.11) and GHSA-m74w-v24f-9vjr (Outbound 1.0.0-rc.7).
 
 1. **Allow `proc_open`.** Outbound resolves webhook hosts in a short-lived PHP CLI process so that a DNS lookup has a time limit. Remove `proc_open` from `disable_functions` for the web, queue worker and scheduler processes, and keep a supported `php` on their `PATH`. The Docker image already allows it.
-2. Pause the queue workers, deploy and run `php artisan signaculum:upgrade --force`. One package migration adds the table `webhook_encryption_conversions`. On an installation that finished the 26 December cutover it records the conversion as complete, and webhook ciphertext stays as it is. After that record exists, values in a legacy format are refused for good.
+2. Pause delivery: stop the queue workers and the scheduler, which runs `outbound:work-deliveries` every minute. Then deploy and run `php artisan signaculum:upgrade --force`. One package migration adds the table `webhook_encryption_conversions`. On an installation that finished the 26 December cutover it records the conversion as complete, and webhook ciphertext stays as it is. After that record exists, values in a legacy format are refused for good. If you are still on Outbound 1.0.0-rc.5 or earlier, first complete the [one-time Outbound cutover](../UPGRADING.md#26-december-release-candidates) with `php artisan signaculum:upgrade --force --convert-legacy-outbound`, before you restart anything.
 3. Restart the queue workers and the scheduler once the upgrade passes.
 
 What else changes:
 
-- **Webhook timeouts.** `OUTBOUND_WEBHOOK_TIMEOUT_SECONDS` now caps the timeout of every endpoint, including existing values.
+- **Webhook timeouts.** Every webhook POST now times out after at most 15 seconds, including endpoints that stored a longer timeout. Signaculum fixes this cap in `config/outbound.php` (`outbound.webhooks.timeout_seconds`). It does not read `OUTBOUND_WEBHOOK_TIMEOUT_SECONDS`, which is a [retired variable](./runbooks/deploy.md#laravel-cloud-variables-to-remove).
 - **Identity confirmation.** More than 60 confirmation attempts per account in one minute get `429 Too Many Requests`.
 - **MCP OAuth.** Signaculum does not run the MCP OAuth provider, so there are no MCP redirect host blocks to apply again.
 
