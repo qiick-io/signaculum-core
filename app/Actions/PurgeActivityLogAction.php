@@ -10,6 +10,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Log;
 use Qiick\Audit\Audit;
 use Qiick\Audit\Data\RetentionPurgeResultData;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -24,7 +25,7 @@ final readonly class PurgeActivityLogAction
         private ClearExpiredInvitedEmailAction $clearExpiredInvitedEmail,
     ) {}
 
-    /** @throws Throwable the failure of the purge, after recording it */
+    /** @throws Throwable the failure of the purge, or the chains it skipped, after recording it */
     public function execute(): void
     {
         try {
@@ -39,6 +40,11 @@ final readonly class PurgeActivityLogAction
         }
 
         $this->record($result, $invitations['clearedRows'], $result->hasRemainingWork || $invitations['hasRemainingWork']);
+
+        if ($result->failedChains !== []) {
+            // Healthy chains were purged; a chain that failed verification keeps its rows for investigation.
+            throw new RuntimeException('The activity log purge skipped audit chains that failed verification: '.implode(', ', $result->failedChains).'. Run audit:verify for findings.');
+        }
     }
 
     /**
@@ -47,7 +53,8 @@ final readonly class PurgeActivityLogAction
     private function record(?RetentionPurgeResultData $result, ?int $clearedInvitationRows, bool $hasRemainingWork): void
     {
         $outcome = [
-            'is_successful' => $result !== null,
+            // A partial purge counts as failed, so the settings page points to the status and the log.
+            'is_successful' => $result !== null && $result->failedChains === [],
             'deleted_rows' => $result === null ? null : $result->generalRows + $result->securityRows,
             'cleared_rows' => $result?->clearedContextRows,
             // Apart, because one entry can lose both.

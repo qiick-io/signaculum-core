@@ -235,6 +235,18 @@ it('keeps the email of entries that are not invitations', function (): void {
     expect(Activity::query()->where('description', 'not an invitation')->sole()->properties->get('email'))->toBe('someone@example.test');
 });
 
+it('purges healthy chains, records a failure and throws when a chain failed verification', function (): void {
+    agedActivity('default', 800);
+    DB::table('audit_chain_evidence')->insert([
+        'activity_table' => 'activity_log', 'chain_partition' => '', 'first_position' => 1, 'last_position' => 1,
+        'content_hash' => 'damaged', 'created_at' => now('UTC'), 'kind' => 'historical-break', 'digest' => 'damaged',
+    ]);
+
+    expect(fn () => app(PurgeActivityLogAction::class)->execute())->toThrow(RuntimeException::class, 'skipped audit chains that failed verification: instance');
+
+    expect(Activity::query()->where('event', ActivityEventEnum::ActivityPurged->value)->sole()->properties['is_successful'])->toBeFalse();
+});
+
 it('throws the failure of the purge when neither its outcome nor that failure can be written', function (): void {
     config(['cache.default' => 'array']);
     Activity::creating(fn () => throw new RuntimeException('activity log unavailable'));

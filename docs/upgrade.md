@@ -104,16 +104,19 @@ From `1.0.0-rc.1` packages, run `composer install` and `php artisan signaculum:u
 
 #### 27 December release candidates
 
-These releases fix GHSA-7rvv-w5rp-w6m2 (Access 1.0.0-rc.10), GHSA-h4cv-jrq6-fh72 (MCP OAuth 1.0.0-rc.11) and GHSA-m74w-v24f-9vjr (Outbound 1.0.0-rc.7).
+These releases fix GHSA-7rvv-w5rp-w6m2 (Access 1.0.0-rc.10), GHSA-h4cv-jrq6-fh72 (MCP OAuth 1.0.0-rc.11), GHSA-m74w-v24f-9vjr (Outbound 1.0.0-rc.7) and GHSA-c6mc-4387-6jgj (Audit 1.0.0-rc.14).
 
 1. **Allow `proc_open`.** Outbound resolves webhook hosts in a short-lived PHP CLI process so that a DNS lookup has a time limit. Remove `proc_open` from `disable_functions` for the web, queue worker and scheduler processes, and keep a supported `php` on their `PATH`. The Docker image already allows it.
-2. Pause delivery: stop the queue workers and the scheduler, which runs `outbound:work-deliveries` every minute. Then deploy and run `php artisan signaculum:upgrade --force`. One package migration adds the table `webhook_encryption_conversions`. On an installation that finished the 26 December cutover it records the conversion as complete, and webhook ciphertext stays as it is. After that record exists, values in a legacy format are refused for good. If you are still on Outbound 1.0.0-rc.5 or earlier, first complete the [one-time Outbound cutover](../UPGRADING.md#26-december-release-candidates) and its dry run, instead of the command above, before you restart anything.
+2. Back up the database, including the audit tables, and keep the audit signing keys (`AUDIT_CHAIN_KEY` and `AUDIT_CHAIN_PREVIOUS_KEYS`) available. Pause delivery and audit maintenance: stop the queue workers and the scheduler, which runs `outbound:work-deliveries`, the audit seal and the activity log purge. Then deploy and run `php artisan signaculum:upgrade --force`. Audit adds `activity_log.retention_digest` and the table `audit_chain_evidence`, and signs the retention state of every sealed entry. The upgrade then runs `audit:check`, `audit:seal` and `audit:verify`. Outbound adds the table `webhook_encryption_conversions`. On an installation that finished the 26 December cutover it records the conversion as complete, and webhook ciphertext stays as it is. After that record exists, values in a legacy format are refused for good. If you are still on Outbound 1.0.0-rc.5 or earlier, first complete the [one-time Outbound cutover](../UPGRADING.md#26-december-release-candidates) and its dry run, instead of the command above, before you restart anything.
 3. Restart the queue workers and the scheduler once the upgrade passes.
 
 What else changes:
 
 - **Webhook timeouts.** Every webhook POST now times out after at most 15 seconds, including endpoints that stored a longer timeout. Signaculum fixes this cap in `config/outbound.php` (`outbound.webhooks.timeout_seconds`). It does not read `OUTBOUND_WEBHOOK_TIMEOUT_SECONDS`, which is a [retired variable](./runbooks/deploy.md#laravel-cloud-variables-to-remove).
 - **Identity confirmation.** More than 60 confirmation attempts per account in one minute get `429 Too Many Requests`.
+- **Audit chain gaps and breaks.** If `audit:verify` reports a gap or a break in an existing chain, compare it with a protected backup or export. Once you have confirmed the range, a trusted maintenance process can record the review with `Audit::acknowledgeHistoricalGap()` or `Audit::acknowledgeHistoricalBreak()`, as the [Audit upgrade guide](https://github.com/qiick-io/laravel-audit/blob/v1.0.0-rc.14/UPGRADING.md#from-100-rc13-to-100-rc14) describes. A break stops sealing of its chain until it is acknowledged.
+- **Activity log purge.** A chain that fails verification keeps its rows. The purge still cleans the healthy chains, then reports the run as failed on Settings → General and in the application log. `audit:prune` and `activitylog:clean` exit `1` in that case.
+- **Legal holds.** Signaculum does not set legal holds. A hold written straight to `activity_log.retain_until` of a sealed entry no longer matches its signature, so set holds with `Audit::placeLegalHold()`.
 - **MCP OAuth.** Signaculum does not run the MCP OAuth provider, so there are no MCP redirect host blocks to apply again.
 
 #### 26 December release candidates
