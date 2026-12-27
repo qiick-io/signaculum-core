@@ -8,6 +8,7 @@ use App\Actions\SetInstanceAdminAction;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
@@ -78,7 +79,25 @@ class UserFactory extends Factory
         return $this->afterCreating(function (User $user): void {
             // Roles live in sync-permissions, not the migration (core-hardening).
             Artisan::call('signaculum:sync-permissions');
-            app(SetInstanceAdminAction::class)->execute($user, true);
+
+            // Fixture creation is a system write. Some tests build fixtures after signing in.
+            $guard = Auth::guard('web');
+            $signedInUser = $guard->hasUser() ? $guard->user() : null;
+            $sessionKey = $guard->getName();
+            $sessionUserId = session()->pull($sessionKey);
+            $guard->forgetUser();
+
+            try {
+                app(SetInstanceAdminAction::class)->execute($user, true);
+            } finally {
+                if ($sessionUserId !== null) {
+                    session()->put($sessionKey, $sessionUserId);
+                }
+
+                if ($signedInUser !== null) {
+                    $guard->setUser($signedInUser);
+                }
+            }
         });
     }
 
