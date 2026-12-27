@@ -74,6 +74,8 @@ enum ActivityEventEnum: string
     case GroupDeleted = 'group-delete';
     case GroupForceDeleted = 'group-force-delete';
     case GroupAccessRemoved = 'group-grant-removal';
+    case Anonymised = 'anonymised';
+    case Restored = 'restored';
 
     /**
      * The events whose entries hold the invited email.

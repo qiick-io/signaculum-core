@@ -976,7 +976,9 @@
             "ldap_sync_conflict": "LDAP sync conflict",
             "erasure_completed": "User erased",
             "activity_exported": "Activity log exported",
-            "activity_purged": "Activity log purged"
+            "activity_purged": "Activity log purged",
+            "anonymised": "Activity anonymised",
+            "restored": "Restored"
         },
         "logs": {
             "audit": "Audit",

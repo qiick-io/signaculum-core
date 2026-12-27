@@ -985,7 +985,9 @@
             "ldap_sync_conflict": "Conflitto sincronizzazione LDAP",
             "erasure_completed": "Utente cancellato",
             "activity_exported": "Registro attività esportato",
-            "activity_purged": "Registro attività ripulito"
+            "activity_purged": "Registro attività ripulito",
+            "anonymised": "Attività anonimizzata",
+            "restored": "Ripristinato"
         },
         "logs": {
             "audit": "Audit",
