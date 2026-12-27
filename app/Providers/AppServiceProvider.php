@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Console\QueueResumeCommand;
 use App\Console\ResilientQueueWorkCommand;
 use App\Enums\EmailTemplateTypeEnum;
 use App\Enums\OidcScopeEnum;
@@ -81,7 +82,9 @@ use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Queue\Console\ResumeCommand;
 use Illuminate\Queue\Console\WorkCommand;
+use Illuminate\Queue\Worker;
 use Illuminate\Routing\Route as MatchedRoute;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
@@ -156,6 +159,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->extend(ResumeCommand::class, fn (): ResumeCommand => new QueueResumeCommand);
         $this->app->extend(WorkCommand::class, fn (): WorkCommand => new ResilientQueueWorkCommand(
             $this->app->make('queue.worker'), $this->app->make('cache.store'),
         ));
@@ -249,6 +253,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Pause polling costs two cache reads per worker loop on the database store. Off for every
+        // process, so queue:pause and queue:resume refuse instead of claiming a pause no worker reads.
+        Worker::$pausable = false;
+
         // Eloquent and vendor writers use PHP's default zone for offset-free DATETIME
         // values. Apply display time zones only when formatting for a person.
         date_default_timezone_set('UTC');
