@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Services\Upgrade\LegacyMcpOAuthEnvironmentService;
+use App\Services\Upgrade\UpgradeCacheWorkflow;
 use App\Traits\EnsuresFreshConfigurationForUpgradeTrait;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Contracts\Cache\Lock;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Process\ProcessResult;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Process;
 
 /**
@@ -18,6 +22,7 @@ use Illuminate\Support\Facades\Process;
  * Does not run Composer or npm. `--sync-upstream` is opt-in and can overwrite
  * local files with a tag from the official repository. A build-time config cache
  * is cleared before any step and never rebuilt here (fleet convention F35).
+ * Concurrent runs take one cache lock so MySQL migrations cannot deadlock each other.
  */
 #[Signature('signaculum:upgrade {--force : Allow production and a dirty git working tree} {--no-migrate : Skip migrations} {--convert-legacy-outbound : Convert trusted rc.5 webhook ciphertext during the first cutover} {--sync-upstream= : Merge a release tag from the official repository} {--dry-run : With --sync-upstream, list files and do not merge} {--yes : Skip the confirmation before merging upstream}')]
 #[Description('Migrate, check packages and restart queues after an update')]
@@ -29,7 +34,65 @@ final class UpgradeCommand extends Command
 
     public const string UPSTREAM_URL = 'https://github.com/qiick-io/signaculum-core.git';
 
+    /** Cache lock shared by every upgrade process on this installation. */
+    public const string LOCK_NAME = 'signaculum:upgrade';
+
+    /** Longer than a slow migrate on a populated instance; expires if the process is killed. */
+    public const int LOCK_SECONDS = 3600;
+
+    /** Brief wait so a finishing upgrade can release the lock before the next run starts. */
+    public const int LOCK_WAIT_SECONDS = 5;
+
+    private ?Lock $upgradeLock = null;
+
     public function handle(): int
+    {
+        // The F35 worker is started by a parent that already holds the lock.
+        if (! UpgradeCacheWorkflow::isCacheWorker() && ! $this->waitForUpgradeLock()) {
+            return self::FAILURE;
+        }
+
+        try {
+            return $this->performUpgrade();
+        } finally {
+            $this->upgradeLock?->release();
+            $this->upgradeLock = null;
+        }
+    }
+
+    /**
+     * Take the upgrade lock when the default cache store exists.
+     *
+     * A missing store is left for the later quota check, which already fails closed.
+     */
+    private function waitForUpgradeLock(): bool
+    {
+        $defaultStore = config('cache.default');
+        $definedStores = config('cache.stores', []);
+
+        if (! is_string($defaultStore) || ! is_array($definedStores) || ! array_key_exists($defaultStore, $definedStores)) {
+            return true;
+        }
+
+        $upgradeLock = Cache::lock(self::LOCK_NAME, self::LOCK_SECONDS);
+
+        try {
+            $upgradeLock->block(self::LOCK_WAIT_SECONDS);
+        } catch (LockTimeoutException) {
+            $this->components->error('Another signaculum:upgrade is already running. Wait for it to finish, then retry.');
+
+            return false;
+        }
+
+        $this->upgradeLock = $upgradeLock;
+
+        return true;
+    }
+
+    /**
+     * Upgrade steps after the exclusive lock is held, or inside the F35 cache worker.
+     */
+    private function performUpgrade(): int
     {
         $force = (bool) $this->option('force');
         $syncTag = $this->normalizedSyncTag();

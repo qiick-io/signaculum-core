@@ -8,6 +8,7 @@ use Illuminate\Console\OutputStyle;
 use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Process;
@@ -22,6 +23,23 @@ beforeEach(function (): void {
 
 test('signaculum:upgrade is registered', function () {
     expect(Artisan::all())->toHaveKey('signaculum:upgrade');
+});
+
+test('upgrade waits for a lock and then exits cleanly when another upgrade holds it', function () {
+    fakeUpgradeProcesses();
+    $heldLock = Cache::lock(UpgradeCommand::LOCK_NAME, UpgradeCommand::LOCK_SECONDS);
+    expect($heldLock->get())->toBeTrue();
+
+    try {
+        $this->artisan(UpgradeCommand::class, [
+            '--force' => true,
+            '--no-migrate' => true,
+        ])
+            ->expectsOutputToContain('Another signaculum:upgrade is already running.')
+            ->assertFailed();
+    } finally {
+        $heldLock->release();
+    }
 });
 
 test('upgrade refuses production without --force', function () {
