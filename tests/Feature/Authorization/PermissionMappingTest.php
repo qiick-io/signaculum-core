@@ -37,7 +37,7 @@ it('refuses a user without the permission on every former instance-admin GET', f
 
 it('allows delegated admins to open tenant surfaces and refuses installation settings', function (string $routeName): void {
     $admin = User::factory()->create();
-    accessFixtureWrite($admin, fn () => $admin->assignRole(RoleEnum::Admin->value));
+    assignFixtureRole($admin, RoleEnum::Admin->value);
 
     if ($routeName === 'admin.api-keys.index') {
         $this->actingAs($admin)->get(route($routeName))->assertRedirect(route('settings.api-keys.index'));

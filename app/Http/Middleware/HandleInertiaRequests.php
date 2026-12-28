@@ -7,6 +7,7 @@ namespace App\Http\Middleware;
 use App\Enums\PermissionEnum;
 use App\Models\Client;
 use App\Models\User;
+use App\Policies\SettingPolicy;
 use App\Services\ImpersonationService;
 use App\Services\OrganisationBrandingService;
 use App\Services\SettingsRepositoryService;
@@ -16,7 +17,6 @@ use Inertia\Inertia;
 use Inertia\Middleware;
 use Qiick\Access\EffectivePermissionResolver;
 use Qiick\Audit\Models\Activity;
-use Qiick\Settings\Models\Setting;
 
 /**
  * Shares Inertia props every page needs (auth user, branding, locale, flash)
@@ -93,7 +93,7 @@ class HandleInertiaRequests extends Middleware
                     'roleNames' => $user ? $permissionResolver->roleNamesFor($user) : [],
                     'isSuperAdmin' => $user ? $permissionResolver->isSuperAdmin($user) : false,
                     // Derived booleans keep existing nav props working; prefer useCan() in new UI.
-                    'canManageSettings' => (bool) $user?->can('update', Setting::class),
+                    'canManageSettings' => (bool) $user?->can(SettingPolicy::UPDATE_ABILITY),
                     'canManageUsers' => (bool) $user?->can('viewAny', User::class),
                     'canManageApplications' => (bool) $user?->can('viewAny', Client::class),
                     'canShowActivityLogs' => (bool) $user?->can('viewAny', Activity::class),

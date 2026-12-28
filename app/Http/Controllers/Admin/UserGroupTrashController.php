@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\BulkUserGroupActionRequest;
 use App\Http\Requests\Admin\ForceDeleteUserGroupRequest;
 use App\Models\UserGroup;
+use App\Services\Access\ResourceAccessGovernanceService;
 use App\Services\Authorization\SuperAdminGuardService;
 use App\Support\InertiaFlashToast;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -15,7 +16,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Qiick\Access\EffectivePermissionResolver;
-use Qiick\Access\Resources\ResourceRoleWriteContextService;
+use Qiick\Access\Groups\WriteResourceGroupAction;
 
 /**
  * Restore and permanent delete for soft-deleted user groups.
@@ -30,9 +31,8 @@ class UserGroupTrashController extends Controller
         // A restored group grants its roles again: the same rules as any other role write.
         $this->restoreOrRejectNameConflict(fn () => app(SuperAdminGuardService::class)->guardRoleWrite(
             app(SuperAdminGuardService::class)->usersByIds($userGroup->users()->pluck('users.id')->all()),
-            fn () => app(ResourceRoleWriteContextService::class)->run($userGroup, function () use ($userGroup): void {
-                $userGroup->restore();
-            }),
+            fn () => app(ResourceAccessGovernanceService::class)->writeGroup($userGroup, request()->user(), ['group-restore'],
+                fn () => app(WriteResourceGroupAction::class)->restore($userGroup)),
             request()->user(),
             'group',
         )
@@ -53,9 +53,8 @@ class UserGroupTrashController extends Controller
             ]);
         }
 
-        $userGroup->getConnection()->transaction(fn () => app(ResourceRoleWriteContextService::class)->run($userGroup, function () use ($userGroup): void {
-            $userGroup->forceDelete();
-        }));
+        app(ResourceAccessGovernanceService::class)->writeGroup($userGroup, $request->user(), ['group-force-delete'],
+            fn () => app(WriteResourceGroupAction::class)->forceDelete($userGroup));
         app(EffectivePermissionResolver::class)->forget();
 
         InertiaFlashToast::flash('success', __('Group permanently deleted.'));
@@ -85,15 +84,15 @@ class UserGroupTrashController extends Controller
 
         $memberIds = $groups->flatMap(fn (UserGroup $group) => $group->users()->pluck('users.id'))->all();
 
-        $this->restoreOrRejectNameConflict(fn () => app(SuperAdminGuardService::class)->guardRoleWrite(app(SuperAdminGuardService::class)->usersByIds($memberIds), function () use ($groups, $action): void {
+        $this->restoreOrRejectNameConflict(fn () => app(SuperAdminGuardService::class)->guardRoleWrite(app(SuperAdminGuardService::class)->usersByIds($memberIds), function () use ($groups, $action, $request): void {
+            $writer = app(WriteResourceGroupAction::class);
+            $governance = app(ResourceAccessGovernanceService::class);
             foreach ($groups as $group) {
-                app(ResourceRoleWriteContextService::class)->run($group, function () use ($action, $group): void {
-                    if ($action === 'restore') {
-                        $group->restore();
-                    } else {
-                        $group->forceDelete();
-                    }
-                });
+                if ($action === 'restore') {
+                    $governance->writeGroup($group, $request->user(), ['group-restore'], fn () => $writer->restore($group));
+                } else {
+                    $governance->writeGroup($group, $request->user(), ['group-force-delete'], fn () => $writer->forceDelete($group));
+                }
             }
         }, $request->user(), 'ids')
         );

@@ -217,7 +217,7 @@ test('revoking super-admin that comes from a group is refused and names the grou
     accessFixtureWrite($group, fn () => $group->users()->attach($target->id));
 
     if ($hasDirectRole) {
-        accessFixtureWrite($target, fn () => $target->assignRole($superAdminRole));
+        assignFixtureRole($target, $superAdminRole);
     }
 
     $this->actingAs($admin)

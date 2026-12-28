@@ -17,8 +17,6 @@ use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
 use PragmaRX\Google2FA\Google2FA;
-use Qiick\Access\StepUp\StepUpStateService;
-use Qiick\Access\StepUp\StepUpStoreService;
 
 beforeEach(function () {
     app(SettingsRepositoryService::class)->save(['email_code_login_enabled' => true]);
@@ -262,11 +260,10 @@ test('a user with two-factor enabled is challenged after a valid email code', fu
     ]);
 
     $lockoutFailures = 100;
-    $store = app(StepUpStoreService::class);
-    $store->write((string) $user->id, function (StepUpStateService $state) use ($lockoutFailures): void {
-        $state->put('factor:password', $lockoutFailures);
-        $state->put('factor:totp', $lockoutFailures);
-    });
+    seedStepUpCounters($user, [
+        'factor:password' => $lockoutFailures,
+        'factor:totp' => $lockoutFailures,
+    ]);
 
     $this->post(route('login.email-code.store'), ['email' => 'mfa-otp@example.test']);
 
@@ -299,9 +296,7 @@ test('a user with two-factor enabled is challenged after a valid email code', fu
 
     $this->assertAuthenticatedAs($user);
 
-    $failures = $store->write((string) $user->id, fn (StepUpStateService $state): array => [
-        $state->get('factor:password'), $state->get('factor:totp'),
-    ]);
+    $failures = readStepUpCounters($user, ['factor:password', 'factor:totp']);
     expect($failures)->toBe([$lockoutFailures, null]);
 
     expect(app(AuthenticationContextService::class)->methodsFor($user->getKey()))

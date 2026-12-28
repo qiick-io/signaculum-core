@@ -13,15 +13,15 @@ use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
 use Laravel\Fortify\Features;
 use Laravel\Passport\Passport;
 use Qiick\Access\Contracts\StepUpProductContract;
 use Qiick\Access\Data\StepUpConfirmationData;
-use Qiick\Access\StepUp\StepUpMethodPolicy;
-use Qiick\Access\StepUp\StepUpSessionService;
-use Qiick\Access\StepUp\StepUpStoreService;
+use Qiick\Access\Enums\StepUpMethodEnum;
+use Qiick\Access\StepUp\StepUpService;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 abstract class TestCase extends BaseTestCase
@@ -89,7 +89,7 @@ abstract class TestCase extends BaseTestCase
         }
 
         $request = app(Request::class);
-        $proof = $this->confirmedActionFixture($request, $actor);
+        $proof = $this->confirmedActionFixture($request, $actor, $response->json('context'));
         $cookie = $request->session()->getName();
         $this->withCookie($cookie, $request->session()->getId());
         $cookies[$cookie] = $this->prepareCookiesForRequest()[$cookie];
@@ -114,19 +114,30 @@ abstract class TestCase extends BaseTestCase
     }
 
     /** A fixture supplies assurance only when the production route permits the action. */
-    private function confirmedActionFixture(Request $request, User $actor): string
+    private function confirmedActionFixture(Request $request, User $actor, string $context): string
     {
         $action = app(SignaculumStepUpActionService::class)->forRequest($request, $actor);
         self::assertNotNull($action);
-        $factors = app(StepUpProductContract::class)->factors($request, $actor);
-        $method = app(StepUpMethodPolicy::class)->methods($action->requirement, $factors)[0] ?? null;
+        $confirmationRequest = Request::create(route('access.step-up.begin'), 'POST', ['context' => $context]);
+        $confirmationRequest->setLaravelSession($request->session());
+        $confirmationRequest->setUserResolver($request->getUserResolver());
+
+        $discovery = app(StepUpService::class)->begin($confirmationRequest);
+        self::assertSame(200, $discovery->status);
+        $method = StepUpMethodEnum::tryFrom($discovery->body['methods'][0] ?? '');
         self::assertNotNull($method);
-        $prefix = StepUpSessionService::prefix($request->session()->getId());
-        $proof = bin2hex(random_bytes(32));
-        $key = $action->needsProof() ? 'proof:'.hash('sha256', $proof) : 'recent';
-        $confirmation = new StepUpConfirmationData($method, $factors->credentialVersion, now()->timestamp, $action);
-        app(StepUpStoreService::class)->write((string) $actor->id, fn ($state) => $state
-            ->put($prefix.$key, $confirmation, now()->timestamp + $action->freshness));
+
+        $factors = app(StepUpProductContract::class)->factors($request, $actor);
+        $verifiedAt = now()->timestamp;
+        $proof = $action->needsProof() ? bin2hex(random_bytes(32)) : '';
+        $sessionKey = 'session:'.hash_hmac('sha256', $request->session()->getId(), Crypt::getKey());
+        $entryKey = $action->needsProof() ? 'proof:'.hash('sha256', $proof) : 'recent';
+        writeStepUpFixture($actor, [
+            $sessionKey.':'.$entryKey => [
+                'value' => new StepUpConfirmationData($method, $factors->credentialVersion, $verifiedAt, $action),
+                'expires' => $verifiedAt + $action->freshness,
+            ],
+        ]);
 
         return $proof;
     }

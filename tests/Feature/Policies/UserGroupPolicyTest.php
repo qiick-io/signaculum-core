@@ -14,7 +14,7 @@ beforeEach(function (): void {
     syncPermissions();
 
     $this->superAdmin = User::factory()->create();
-    accessFixtureWrite($this->superAdmin, fn () => $this->superAdmin->assignRole(RoleEnum::SuperAdmin->value));
+    assignFixtureRole($this->superAdmin, RoleEnum::SuperAdmin->value);
 
     $this->superAdminGroup = UserGroup::query()->create(['name' => 'Owners']);
     accessFixtureWrite($this->superAdminGroup, fn () => $this->superAdminGroup->roles()->sync([Role::findByName(RoleEnum::SuperAdmin->value)->id]));
@@ -46,7 +46,7 @@ beforeEach(function (): void {
         PermissionEnum::CanRestoreGroups->value,
         PermissionEnum::CanForceDeleteGroups->value,
     ]);
-    accessFixtureWrite($this->manager, fn () => $this->manager->assignRole($managerRole));
+    assignFixtureRole($this->manager, $managerRole);
 
     $this->outsider = User::factory()->create();
 });

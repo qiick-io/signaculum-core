@@ -118,7 +118,7 @@ it('refuses an installation key when its issuer loses their role even with anoth
     instanceAdmin();
     $this->withToken($plain)->getJson('/api/v1/users')->assertOk();
 
-    accessFixtureWrite($creator, fn () => $creator->syncRoles([]));
+    $creator->roles()->detach();
 
     assertInvalidToken($this->withToken($plain)->getJson('/api/v1/users'), 'API key owner may not use the API.');
 });
@@ -141,7 +141,7 @@ it('refuses the installation powers of a key issued by a super-admin demoted to 
     $this->withToken($plain)->getJson('/api/v1/applications')->assertOk();
 
     app(SetInstanceAdminAction::class)->execute($issuer, false, $otherSuperAdmin);
-    accessFixtureWrite($issuer, fn () => $issuer->assignRole(RoleEnum::Admin->value));
+    assignFixtureRole($issuer, RoleEnum::Admin->value);
     $this->actingAs($issuer)->get(route('admin.applications.index'))->assertForbidden();
     Auth::forgetGuards();
 

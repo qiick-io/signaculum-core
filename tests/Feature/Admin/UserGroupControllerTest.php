@@ -154,7 +154,8 @@ it('edits a group, keeping what the edit leaves out and clearing what it empties
         ->and($group->roles()->pluck('roles.id')->all())->toBe([$this->adminRole->id])
         ->and($resolver->hasPermission($member, PermissionEnum::CanManageApiKeys->value))->toBeFalse();
 
-    accessFixtureWrite($group, fn () => $group->users()->attach($member));
+    $expiresAt = now()->addDay();
+    accessFixtureWrite($group, fn () => $group->users()->attach($member, ['expires_at' => $expiresAt]));
     $resolver->forget();
 
     $this->actingAs($this->admin)
@@ -163,6 +164,11 @@ it('edits a group, keeping what the edit leaves out and clearing what it empties
 
     expect($group->roles()->count())->toBe(0)
         ->and($group->users()->pluck('users.id')->all())->toBe([$member->id]);
+    $this->assertDatabaseHas('user_group_user', [
+        'user_group_id' => $group->id,
+        'user_id' => $member->id,
+        'expires_at' => $expiresAt->toDateTimeString(),
+    ]);
 });
 
 it('deletes a group, effective at once', function (): void {

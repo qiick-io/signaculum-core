@@ -7,7 +7,7 @@ use Illuminate\Database\MySqlConnection;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Qiick\Access\Laravel\MigrationSettings;
+use Qiick\Access\Laravel\AccessSchema;
 
 /**
  * Based on Laravel Access's principals migration.
@@ -20,7 +20,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $usersTable = MigrationSettings::usersTable();
+        $usersTable = AccessSchema::usersTable();
         $connection = Schema::getConnection();
 
         // MySQL's migrate:fresh drops tables but keeps views unless --drop-views is set.

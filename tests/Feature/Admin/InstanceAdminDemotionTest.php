@@ -140,7 +140,8 @@ describe('every demotion path raises the event once', function (): void {
     it('raises it when the account is deactivated through the Admin API', function (): void {
         ['plain' => $plainTextToken] = adminApiKey([ApiKeyScopeEnum::UsersWrite->value]);
         // A key never acts on a super-admin, so the creator is an instance admin by the admin role.
-        accessFixtureWrite($this->creator, fn () => $this->creator->syncRoles([RoleEnum::Admin->value]));
+        $this->creator->roles()->detach();
+        assignFixtureRole($this->creator, RoleEnum::Admin->value);
         app(EffectivePermissionResolver::class)->forget();
         Event::fake([InstanceAdminDemotedEvent::class]);
 
@@ -172,7 +173,7 @@ describe('every demotion path raises the event once', function (): void {
 
     it('does not raise it while another path still makes the user an admin', function (): void {
         ['user' => $groupAdmin, 'group' => $group] = groupOnlyAdmin();
-        accessFixtureWrite($groupAdmin, fn () => $groupAdmin->assignRole(RoleEnum::SuperAdmin->value));
+        assignFixtureRole($groupAdmin, RoleEnum::SuperAdmin->value);
 
         app(SetInstanceAdminAction::class)->execute($groupAdmin, false, $this->actingSuperAdmin);
 

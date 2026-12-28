@@ -10,9 +10,7 @@ use Illuminate\Validation\Rules\Password;
 use Qiick\Access\Enums\PasswordPolicyEnum;
 use Qiick\Access\Passwords\PasswordPolicyService;
 use Qiick\Audit\Audit;
-use Qiick\Settings\Cache\SettingsGroupMemo;
 use Qiick\Settings\Contracts\SettingsContract;
-use Qiick\Settings\ScopeRef;
 use Qiick\Settings\StaleSettingException;
 
 /**
@@ -64,7 +62,6 @@ final class SettingsRepositoryService
 
     public function __construct(
         private readonly SettingsContract $store,
-        private readonly SettingsGroupMemo $memo,
     ) {}
 
     /**
@@ -134,12 +131,11 @@ final class SettingsRepositoryService
     }
 
     /**
-     * Drops the values this instance read, so the next read sees what is stored now: this is a
-     * singleton, and another request or process may have saved since.
+     * Refresh the group's snapshot before reading settings that another process may have changed.
      */
     public function forgetReadValues(): void
     {
-        $this->memo->forget(ScopeRef::instance(), self::GROUP_APP);
+        $this->revision();
     }
 
     /**

@@ -17,12 +17,14 @@ use App\Models\Organisation;
 use App\Models\OrganisationMembership;
 use App\Models\SigningKey;
 use App\Models\User;
+use App\Models\UserGroup;
 use App\Services\SigningKeyService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory as HttpFactory;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -39,7 +41,7 @@ use Lcobucci\JWT\UnencryptedToken;
 use Lcobucci\JWT\Validation\Constraint\SignedWith;
 use Lcobucci\JWT\Validation\Validator;
 use LdapRecord\Laravel\Testing\DirectoryEmulator;
-use Qiick\Access\Resources\ResourceRoleWriteContextService;
+use Qiick\Access\EffectivePermissionResolver;
 use Qiick\Outbound\Contracts\HostResolverContract;
 use Qiick\Outbound\Delivery\WebhookDeliveryCoordinator;
 use Qiick\Outbound\Http\OutboundHttpLimits;
@@ -49,6 +51,7 @@ use Qiick\Outbound\Ssrf\RemoteUrlGuard;
 use Qiick\Outbound\Testing\FakeHostResolver;
 use Qiick\Outbound\Testing\FakeOutboundHttpFactory;
 use Qiick\Outbound\Webhooks\SecretRotator;
+use Spatie\Permission\Models\Role;
 use Tests\BrowserTestCase;
 use Tests\Support\ActivityEventLabelsTestTrait;
 use Tests\TestCase;
@@ -565,7 +568,7 @@ function permissionAdmin(): User
     syncPermissions();
 
     $user = User::factory()->create();
-    accessFixtureWrite($user, fn () => $user->assignRole(RoleEnum::Admin->value));
+    assignFixtureRole($user, RoleEnum::Admin->value);
 
     return $user;
 }
@@ -578,7 +581,7 @@ function permissionReader(): User
     syncPermissions();
 
     $user = User::factory()->create();
-    accessFixtureWrite($user, fn () => $user->assignRole(RoleEnum::Reader->value));
+    assignFixtureRole($user, RoleEnum::Reader->value);
 
     return $user;
 }
@@ -723,14 +726,74 @@ function securitySettingsPayload(array $overrides = []): array
 }
 
 /**
- * Build a role fixture without invoking an HTTP action. Production mutations still require
- * the Access writer or Signaculum's exclusive super-admin writer.
+ * Seed a persisted authenticator lockout for tests of the real sign-in listeners.
+ *
+ * @param  array<string, int>  $counters
  */
-function accessFixtureWrite(Model $subject, Closure $write): void
+function seedStepUpCounters(User $user, array $counters): void
 {
-    $subject->getConnection()->transaction(
-        fn () => app(ResourceRoleWriteContextService::class)->run($subject, $write),
+    writeStepUpFixture($user, array_map(static fn (int $count): array => ['expires' => null, 'value' => $count], $counters));
+}
+
+/**
+ * Seed encrypted database rows while the focused step-up tests exercise the real ceremony.
+ *
+ * @param  array<string, array{expires: int|null, value: mixed}>  $entries
+ */
+function writeStepUpFixture(User $user, array $entries): void
+{
+    $accountKey = hash_hmac('sha256', (string) $user->id, Crypt::getKey());
+    DB::table('access_step_up_states')->updateOrInsert(
+        ['account_key' => $accountKey],
+        ['payload' => Crypt::encrypt([...readStepUpFixture($user), ...$entries])],
     );
+}
+
+/** @return array<string, array{expires: int|null, value: mixed}> */
+function readStepUpFixture(User $user): array
+{
+    $payload = DB::table('access_step_up_states')
+        ->where('account_key', hash_hmac('sha256', (string) $user->id, Crypt::getKey()))
+        ->value('payload');
+
+    return is_string($payload) ? Crypt::decrypt($payload) : [];
+}
+
+/**
+ * @param  list<string>  $keys
+ * @return list<int|null>
+ */
+function readStepUpCounters(User $user, array $keys): array
+{
+    $entries = readStepUpFixture($user);
+
+    return array_map(static fn (string $key): ?int => $entries[$key]['value'] ?? null, $keys);
+}
+
+/** Seed a role assignment without the policy of the workflow under test. */
+function assignFixtureRole(User $user, Role|string $role): void
+{
+    $role = is_string($role) ? Role::findByName($role, 'web') : $role;
+    $user->roles()->syncWithoutDetaching([$role->getKey() => ['organisation_id' => getPermissionsTeamId()]]);
+    $user->unsetRelation('roles');
+    app(EffectivePermissionResolver::class)->forget($user);
+}
+
+/**
+ * Seed group state with the package's resource gate disabled only for the fixture write.
+ * Team scoping and ordinary database constraints still apply during setup.
+ */
+function accessFixtureWrite(UserGroup $subject, Closure $write): void
+{
+    $isEnabled = config('access.resource_grants.enabled');
+    config(['access.resource_grants.enabled' => false]);
+
+    try {
+        $subject->getConnection()->transaction(fn () => UserGroup::withoutEvents($write));
+        app(EffectivePermissionResolver::class)->forget();
+    } finally {
+        config(['access.resource_grants.enabled' => $isEnabled]);
+    }
 }
 
 /**

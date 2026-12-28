@@ -6,13 +6,14 @@ namespace App\Actions;
 
 use App\Enums\InstanceAdminDemotionReasonEnum;
 use App\Enums\RoleEnum;
+use App\Models\Role;
 use App\Models\User;
+use App\Services\Access\ResourceAccessGovernanceService;
 use App\Services\Authorization\SuperAdminGuardService;
 use App\Services\InstanceAdminDemotionService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Validation\ValidationException;
 use Qiick\Access\EffectivePermissionResolver;
-use Qiick\Access\Resources\ResourceRoleWriteContextService;
 
 /**
  * Grants or revokes the `super-admin` role (replaces the former `is_instance_admin` flag).
@@ -28,7 +29,7 @@ final class SetInstanceAdminAction
         private readonly EffectivePermissionResolver $permissionResolver,
         private readonly SuperAdminGuardService $superAdminGuard,
         private readonly InstanceAdminDemotionService $instanceAdminDemotionService,
-        private readonly ResourceRoleWriteContextService $roles,
+        private readonly ResourceAccessGovernanceService $roles,
     ) {}
 
     /**
@@ -61,17 +62,12 @@ final class SetInstanceAdminAction
             ]);
         }
 
-        $this->instanceAdminDemotionService->track([$user->getKey()], InstanceAdminDemotionReasonEnum::RoleRevoked, function () use ($user, $isInstanceAdmin, $actor): void {
+        $this->instanceAdminDemotionService->track([$user->getKey()], InstanceAdminDemotionReasonEnum::RoleRevoked, function () use ($user, $isInstanceAdmin, $actor, $isTrustedConsole): void {
             // Super-admin stands alone and the last effective one stays (qiick/laravel-access):
             // promoting a user who holds another role is refused until that role is removed.
-            $this->superAdminGuard->guardRoleWrite([$user], function () use ($user, $isInstanceAdmin): void {
-                $this->roles->run($user, function () use ($user, $isInstanceAdmin): void {
-                    if ($isInstanceAdmin) {
-                        $user->assignRole(RoleEnum::SuperAdmin->value);
-                    } else {
-                        $user->removeRole(RoleEnum::SuperAdmin->value);
-                    }
-                });
+            $this->superAdminGuard->guardRoleWrite([$user], function () use ($user, $isInstanceAdmin, $actor, $isTrustedConsole): void {
+                $role = Role::findByName(RoleEnum::SuperAdmin->value, 'web');
+                $this->roles->writePlatformRole($user, (int) $role->getKey(), $isInstanceAdmin, $actor, isProvisioning: $isTrustedConsole);
             }, $actor, 'user');
         });
     }

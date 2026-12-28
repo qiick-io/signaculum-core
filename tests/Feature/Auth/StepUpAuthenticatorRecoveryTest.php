@@ -6,21 +6,16 @@ use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Laravel\Passkeys\Events\PasskeyVerified;
 use PragmaRX\Google2FA\Google2FA;
-use Qiick\Access\StepUp\StepUpStateService;
-use Qiick\Access\StepUp\StepUpStoreService;
 
 const STEP_UP_LOCKOUT_FAILURES = 100;
 
 it('restores password confirmation only after a successful password sign-in', function (): void {
     $user = User::factory()->create();
-    $state = app(StepUpStoreService::class);
-    $readFailures = fn (): array => $state->write((string) $user->id, fn (StepUpStateService $state): array => [
-        $state->get('factor:password'), $state->get('factor:totp'),
+    $readFailures = fn (): array => readStepUpCounters($user, ['factor:password', 'factor:totp']);
+    seedStepUpCounters($user, [
+        'factor:password' => STEP_UP_LOCKOUT_FAILURES,
+        'factor:totp' => STEP_UP_LOCKOUT_FAILURES,
     ]);
-    $state->write((string) $user->id, function (StepUpStateService $state): void {
-        $state->put('factor:password', STEP_UP_LOCKOUT_FAILURES);
-        $state->put('factor:totp', STEP_UP_LOCKOUT_FAILURES);
-    });
 
     $this->post(route('login.store'), ['email' => $user->email, 'password' => 'wrong-password']);
     $this->assertGuest();
@@ -33,9 +28,8 @@ it('restores password confirmation only after a successful password sign-in', fu
 
 it('restores TOTP confirmation after verifying a replacement authenticator', function (): void {
     $user = User::factory()->instanceAdmin()->withTwoFactor()->create();
-    $state = app(StepUpStoreService::class);
-    $readFailures = fn (): mixed => $state->write((string) $user->id, fn (StepUpStateService $state): mixed => $state->get('factor:totp'));
-    $state->write((string) $user->id, fn (StepUpStateService $state) => $state->put('factor:totp', STEP_UP_LOCKOUT_FAILURES));
+    $readFailures = fn (): ?int => readStepUpCounters($user, ['factor:totp'])[0];
+    seedStepUpCounters($user, ['factor:totp' => STEP_UP_LOCKOUT_FAILURES]);
 
     $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
         ->assertRedirect(route('two-factor.login'));
@@ -59,15 +53,12 @@ it('restores only the factors verified in a completed two-factor sign-in', funct
         'two_factor_recovery_codes' => encrypt(json_encode(['saved-recovery-code'])),
         'two_factor_confirmed_at' => now(),
     ]);
-    $state = app(StepUpStoreService::class);
-    $readFailures = fn (): array => $state->write((string) $user->id, fn (StepUpStateService $state): array => [
-        $state->get('factor:password'), $state->get('factor:totp'), $state->get('factor:recovery_code'),
+    $readFailures = fn (): array => readStepUpCounters($user, ['factor:password', 'factor:totp', 'factor:recovery_code']);
+    seedStepUpCounters($user, [
+        'factor:password' => STEP_UP_LOCKOUT_FAILURES,
+        'factor:totp' => STEP_UP_LOCKOUT_FAILURES,
+        'factor:recovery_code' => STEP_UP_LOCKOUT_FAILURES,
     ]);
-    $state->write((string) $user->id, function (StepUpStateService $state): void {
-        $state->put('factor:password', STEP_UP_LOCKOUT_FAILURES);
-        $state->put('factor:totp', STEP_UP_LOCKOUT_FAILURES);
-        $state->put('factor:recovery_code', STEP_UP_LOCKOUT_FAILURES);
-    });
 
     $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
         ->assertRedirect(route('two-factor.login'));
@@ -95,14 +86,11 @@ it('restores just the verified passkey when sign-in completes', function (): voi
     ]);
     $verifiedCounter = 'factor:passkey:'.hash('sha256', $passkey->credential_id);
     $otherCounter = 'factor:passkey:'.hash('sha256', 'other-key');
-    $state = app(StepUpStoreService::class);
-    $readFailures = fn (): array => $state->write((string) $user->id, fn (StepUpStateService $state): array => [
-        $state->get($verifiedCounter), $state->get($otherCounter),
+    $readFailures = fn (): array => readStepUpCounters($user, [$verifiedCounter, $otherCounter]);
+    seedStepUpCounters($user, [
+        $verifiedCounter => STEP_UP_LOCKOUT_FAILURES,
+        $otherCounter => STEP_UP_LOCKOUT_FAILURES,
     ]);
-    $state->write((string) $user->id, function (StepUpStateService $state) use ($verifiedCounter, $otherCounter): void {
-        $state->put($verifiedCounter, STEP_UP_LOCKOUT_FAILURES);
-        $state->put($otherCounter, STEP_UP_LOCKOUT_FAILURES);
-    });
     request()->setRouteResolver(fn () => app('router')->getRoutes()->getByName('passkey.login'));
     request()->setLaravelSession(app('session.store'));
 

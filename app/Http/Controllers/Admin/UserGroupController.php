@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Models\UserGroup;
 use App\Services\Access\OrganisationPerimeterService;
 use App\Services\Access\PlatformTeamResolverService;
+use App\Services\Access\ResourceAccessGovernanceService;
 use App\Services\Authorization\SuperAdminGuardService;
 use App\Services\InstanceAdminDemotionService;
 use App\Support\InertiaFlashToast;
@@ -31,7 +32,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
-use Qiick\Access\Resources\ResourceRoleWriteContextService;
+use Qiick\Access\Groups\WriteResourceGroupAction;
 
 /**
  * Admin list, create, edit and soft-delete for user groups and their memberships.
@@ -114,7 +115,7 @@ class UserGroupController extends Controller
 
         app(SuperAdminGuardService::class)->guardRoleWrite(
             app(SuperAdminGuardService::class)->usersByIds($validated['user_ids'] ?? []),
-            function () use ($validated, $organisationId): void {
+            function () use ($validated, $organisationId, $request): void {
                 $this->verifyAssignments($organisationId, $validated['user_ids'] ?? [], $validated['role_ids'] ?? []);
                 $group = new UserGroup([
                     'name' => $validated['name'],
@@ -123,10 +124,11 @@ class UserGroupController extends Controller
 
                 $group->forceFill(['organisation_id' => $organisationId, 'is_instance' => $organisationId === null])->save();
 
-                app(ResourceRoleWriteContextService::class)->run($group, function () use ($group, $validated): void {
-                    $group->users()->sync($validated['user_ids'] ?? []);
-                    $group->roles()->sync($validated['role_ids'] ?? []);
-                });
+                app(ResourceAccessGovernanceService::class)->writeGroup($group, $request->user(), ['group-role-sync', 'group-membership'], fn () => app(WriteResourceGroupAction::class)->syncMembershipAndRoles(
+                    $group,
+                    array_values($validated['user_ids'] ?? []),
+                    array_values(array_map('intval', $validated['role_ids'] ?? [])),
+                ));
             },
             $request->user(),
             'role_ids',
@@ -162,22 +164,21 @@ class UserGroupController extends Controller
         $affectedUsers = app(SuperAdminGuardService::class)->usersByIds([...$group->users()->pluck('users.id')->all(), ...($nextUserIds ?? [])]);
 
         $this->groupMemberDemotions($group, function () use ($group, $validated, $nextUserIds, $nextRoleIds, $affectedUsers, $request): void {
-            app(SuperAdminGuardService::class)->guardRoleWrite($affectedUsers, function () use ($group, $validated, $nextUserIds, $nextRoleIds): void {
+            app(SuperAdminGuardService::class)->guardRoleWrite($affectedUsers, function () use ($group, $validated, $nextUserIds, $nextRoleIds, $request): void {
                 $this->verifyAssignments($group->organisation_id, $nextUserIds ?? [], $nextRoleIds ?? []);
                 $group->fill([
                     'name' => $validated['name'],
                     'description' => $validated['description'] ?? null,
                 ])->save();
 
-                app(ResourceRoleWriteContextService::class)->run($group, function () use ($group, $nextUserIds, $nextRoleIds): void {
-                    if ($nextUserIds !== null) {
-                        $group->users()->sync($nextUserIds);
-                    }
-
-                    if ($nextRoleIds !== null) {
-                        $group->roles()->sync($nextRoleIds);
-                    }
-                });
+                if ($nextUserIds !== null) {
+                    $roleIds = $nextRoleIds ?? array_values($group->roles()->pluck('roles.id')->map(static fn (mixed $id): int => (int) $id)->all());
+                    app(ResourceAccessGovernanceService::class)->writeGroup($group, $request->user(), ['group-role-sync', 'group-membership', 'group-member-removal'],
+                        fn () => app(WriteResourceGroupAction::class)->syncMembershipAndRoles($group, $nextUserIds, $roleIds));
+                } elseif ($nextRoleIds !== null) {
+                    app(ResourceAccessGovernanceService::class)->writeGroup($group, $request->user(), ['group-role-sync'],
+                        fn () => app(WriteResourceGroupAction::class)->syncRoles($group, $nextRoleIds));
+                }
             }, $request->user(), $nextRoleIds !== null ? 'role_ids' : 'user_ids');
         });
 
@@ -199,9 +200,8 @@ class UserGroupController extends Controller
         $this->groupMemberDemotions($group, function () use ($group): void {
             app(SuperAdminGuardService::class)->guardRoleWrite(
                 app(SuperAdminGuardService::class)->usersByIds($group->users()->pluck('users.id')->all()),
-                fn () => app(ResourceRoleWriteContextService::class)->run($group, function () use ($group): void {
-                    $group->delete();
-                }),
+                fn () => app(ResourceAccessGovernanceService::class)->writeGroup($group, request()->user(), ['group-delete'],
+                    fn () => app(WriteResourceGroupAction::class)->delete($group)),
                 request()->user(),
                 'group',
             );
