@@ -347,11 +347,17 @@ final class UpgradeCommand extends Command
             $environment[self::LOCK_OWNER_ENVIRONMENT_VARIABLE] = $this->upgradeLock->owner();
         }
 
-        return $this->runChildArtisanStep(
+        $exitCode = $this->runChildArtisanStep(
             $this->upgradeCommandName(),
             $command,
             $environment,
         );
+
+        if ($exitCode === self::SUCCESS) {
+            $this->reportAuditReviewAfterWorker($targetEnvironment);
+        }
+
+        return $exitCode;
     }
 
     /**
@@ -402,14 +408,38 @@ final class UpgradeCommand extends Command
         $buffer = new BufferedOutput;
         // An OutputStyle of its own keeps the JSON out of this command's output.
         $code = $this->runCommand('audit:verify', ['--json' => true], new OutputStyle(new ArrayInput([]), $buffer));
-        $report = json_decode($buffer->fetch(), true);
+
+        return $this->reportAuditVerification($code, $buffer->fetch()) ?? $this->call('audit:verify');
+    }
+
+    /**
+     * F35 never relays a silent worker's output, so a fresh process reads the audit report again for
+     * the review step. The report holds chain IDs, positions and counts only.
+     */
+    protected function reportAuditReviewAfterWorker(?string $targetEnvironment): void
+    {
+        $result = Process::path(base_path())->forever()
+            ->env(UpgradeCacheWorkflow::workerEnvironment($targetEnvironment))
+            ->run([PHP_BINARY, 'artisan', 'audit:verify', '--json']);
+
+        $this->reportAuditVerification($result->exitCode() ?? self::FAILURE, $result->output());
+    }
+
+    /** Prints the package warnings, breaks and the review step; null when the report is unreadable. */
+    private function reportAuditVerification(int $code, string $json): ?int
+    {
+        $report = json_decode($json, true);
+
+        if (! is_array($report) || ! is_array($report['breaks'] ?? null) || ! is_array($report['reviews'] ?? null) || ! is_array($report['warnings'] ?? null)) {
+            return null;
+        }
+
+        foreach ($report['warnings'] as $warning) {
+            $this->components->warn('Audit: '.$warning);
+        }
 
         if ($code === self::SUCCESS) {
             return self::SUCCESS;
-        }
-
-        if (! is_array($report) || ! is_array($report['breaks'] ?? null) || ! is_array($report['reviews'] ?? null)) {
-            return $this->call('audit:verify');
         }
 
         foreach ($report['breaks'] as $chainName => $break) {
