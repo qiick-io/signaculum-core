@@ -167,7 +167,7 @@ it('validates and hashes in the user actions themselves, whatever the caller', f
 it('applies the policy when a user changes their password', function () {
     $user = User::factory()->create(['password' => Hash::make('password')]);
 
-    $this->actingAs($user)
+    $this->withIdentityConfirmationFixture()->actingAs($user)
         ->from(route('security.edit'))
         ->put(route('user-password.update'), [
             'current_password' => 'password',
@@ -176,7 +176,7 @@ it('applies the policy when a user changes their password', function () {
         ])
         ->assertSessionHasErrors('password');
 
-    $this->actingAs($user)
+    $this->withIdentityConfirmationFixture()->actingAs($user)
         ->from(route('security.edit'))
         ->put(route('user-password.update'), [
             'current_password' => 'password',

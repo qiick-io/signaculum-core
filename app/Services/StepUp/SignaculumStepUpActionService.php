@@ -46,6 +46,7 @@ final class SignaculumStepUpActionService
         'settings.mail.update',
         'instance.email-templates.update',
         'profile.update',
+        'user-password.update',
         'profile.destroy',
         'organisations.destroy',
         'organisations.update',
