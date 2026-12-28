@@ -236,8 +236,12 @@ final class TokenIntrospectionService
             return ['active' => false];
         }
 
+        // Passport's refresh grant treats a refresh token without its access-token row as revoked.
         /** @var RefreshToken|null $refreshToken */
-        $refreshToken = Passport::refreshToken()->newQuery()->find($refreshTokenId, ['revoked', 'expires_at']);
+        $refreshToken = Passport::refreshToken()->newQuery()
+            ->whereKey($refreshTokenId)
+            ->whereHas('accessToken')
+            ->first(['revoked', 'expires_at']);
 
         if ($refreshToken === null || $refreshToken->revoked || $refreshToken->expires_at === null || $refreshToken->expires_at->isPast()) {
             return ['active' => false];

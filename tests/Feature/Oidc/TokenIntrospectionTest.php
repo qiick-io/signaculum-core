@@ -181,6 +181,17 @@ test('a revoked refresh token is inactive', function () {
         ->assertExactJson(['active' => false]);
 });
 
+test('a refresh token without its access token is inactive, as the refresh grant refuses it', function () {
+    $tokens = issueTokens($this);
+
+    Passport::token()->newQuery()->delete();
+
+    refreshTokens($this, $tokens['refresh_token'])->assertBadRequest()->assertJsonPath('error', 'invalid_grant');
+    introspectAs($this, $tokens['refresh_token'], ['token_type_hint' => 'refresh_token'])
+        ->assertOk()
+        ->assertExactJson(['active' => false]);
+});
+
 test('missing client authentication is refused', function () {
     $tokens = issueTokens($this);
 
