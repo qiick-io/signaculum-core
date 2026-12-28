@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Process;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
+use Symfony\Component\Process\Exception\ProcessSignaledException;
 
 /**
  * Post-update steps for a tree that already has the new code and its dependencies.
@@ -427,6 +428,9 @@ final class UpgradeCommand extends Command
             $code = $this->reportAuditVerification($exitCode, $result->output());
         } catch (ProcessTimedOutException) {
             $exitCode = 'timeout after '.self::AUDIT_VERIFY_TIMEOUT_SECONDS.' s';
+            $code = null;
+        } catch (ProcessSignaledException $signaled) {
+            $exitCode = 'signal '.$signaled->getSignal();
             $code = null;
         }
 

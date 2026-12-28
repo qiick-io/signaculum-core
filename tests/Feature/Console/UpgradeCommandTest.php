@@ -424,6 +424,30 @@ test('a cached upgrade fails with a diagnostic when the follow-up audit verifica
     }
 });
 
+test('a cached upgrade fails with a diagnostic when a signal kills the follow-up audit verification', function () {
+    $cachePath = upgradeFixtureConfigCachePath();
+    file_put_contents($cachePath, "<?php return ['app' => ['env' => 'production']];\n");
+    upgradePointConfigCacheAt($cachePath);
+    $this->app->instance('config_loaded_from_cache', true);
+    Process::preventStrayProcesses();
+    Process::fake(function (PendingProcess $process): ProcessResult {
+        if (upgradeIsChildCommand($process, 'audit:verify')) {
+            // A real child killed by SIGTERM, so Symfony raises its own ProcessSignaledException.
+            (new SymfonyProcess(['sh', '-c', 'kill -TERM $$']))->run();
+        }
+
+        return Process::result('');
+    });
+
+    try {
+        $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true])
+            ->expectsOutputToContain('gave no report (exit signal 15). Run php artisan audit:verify yourself')
+            ->assertFailed();
+    } finally {
+        upgradeForgetConfigCachePath($cachePath);
+    }
+});
+
 test('a cached-config --sync-upstream upgrade re-runs in an interactive process so preview and confirmation stay on the terminal', function () {
     $cachePath = upgradeFixtureConfigCachePath();
     file_put_contents($cachePath, "<?php return ['app' => ['env' => 'production']];\n");
