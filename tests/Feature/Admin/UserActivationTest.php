@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Actions\DeactivateUserAction;
+use App\Actions\ReactivateUserAction;
 use App\Jobs\SendBackChannelLogoutJob;
 use App\Models\ClientSession;
 use App\Models\OidcSession;
@@ -295,3 +296,45 @@ test('on the sync queue a relying party that fails its logout does not keep the 
     'an error status' => fn () => fn () => Http::response('', 500),
     'an unreachable host' => fn () => fn () => Http::failedConnection(),
 ]);
+
+test('codes approved before deactivation issue no tokens, even after reactivation', function () {
+    Queue::fake();
+
+    $target = User::factory()->create();
+    $client = createOidcClient();
+    $deviceClient = deviceAuthorizationClient();
+    $pkce = pkcePair();
+
+    $this->actingAs($target);
+    $code = approveAuthorization($client, $pkce['challenge'])['code'];
+    $device = issueDeviceCode($deviceClient);
+    approveDeviceAuthorization($device['user_code']);
+
+    app(DeactivateUserAction::class)->execute($target);
+    app(ReactivateUserAction::class)->execute($target->refresh());
+
+    redeemCode($client, $code, $pkce['verifier'])->assertStatus(400)->assertJson(['error' => 'invalid_grant']);
+    redeemDeviceCode($deviceClient, $device['device_code'])->assertStatus(400);
+
+    expect(DB::table('oauth_access_tokens')->where('user_id', $target->getKey())->exists())->toBeFalse();
+});
+
+test('an inactive account cannot redeem an approved code', function () {
+    $target = User::factory()->create();
+    $client = createOidcClient();
+    $deviceClient = deviceAuthorizationClient();
+    $pkce = pkcePair();
+
+    $this->actingAs($target);
+    $code = approveAuthorization($client, $pkce['challenge'])['code'];
+    $device = issueDeviceCode($deviceClient);
+    approveDeviceAuthorization($device['user_code']);
+
+    // Flag only: proves the token endpoint reads the live account state on its own.
+    User::query()->whereKey($target->getKey())->update(['is_active' => false]);
+
+    redeemCode($client, $code, $pkce['verifier'])->assertStatus(400)->assertJson(['error' => 'invalid_grant']);
+    redeemDeviceCode($deviceClient, $device['device_code'])->assertStatus(400)->assertJson(['error' => 'invalid_grant']);
+
+    expect(DB::table('oauth_access_tokens')->where('user_id', $target->getKey())->exists())->toBeFalse();
+});

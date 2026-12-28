@@ -8,7 +8,7 @@ use App\Data\AuthorizationContextData;
 use App\Data\IdTokenRequestData;
 use App\Enums\OidcScopeEnum;
 use App\Models\ClientRegistration;
-use App\Models\User;
+use App\Services\ActiveTokenUserService;
 use App\Services\IdTokenService;
 use League\OAuth2\Server\Entities\AccessTokenEntityInterface;
 use League\OAuth2\Server\Entities\ScopeEntityInterface;
@@ -52,7 +52,8 @@ final class IdTokenResponse extends BearerTokenResponse
             return $response;
         }
 
-        $user = User::query()->findOrFail($userIdentifier);
+        // The grants lock and check the account too; this covers every grant that reaches an ID token.
+        $user = app(ActiveTokenUserService::class)->lockActive($userIdentifier);
 
         // Resolved here: league builds this object once, outside the container.
         $idToken = app(IdTokenService::class)->issue(new IdTokenRequestData(

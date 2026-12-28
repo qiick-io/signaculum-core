@@ -42,6 +42,7 @@ use App\Services\Access\AccessTwoFactorResponderService;
 use App\Services\Access\OrganisationPerimeterService;
 use App\Services\Access\ResourceAccessGovernanceService;
 use App\Services\AccessTokenKeyService;
+use App\Services\ActiveTokenUserService;
 use App\Services\ActivityActorService;
 use App\Services\ActivityAnonymiserService;
 use App\Services\ActivityOrganisationResolverService;
@@ -755,6 +756,7 @@ class AppServiceProvider extends ServiceProvider
                 $this->app->make(PendingAuthorizationService::class),
                 $this->app->make(TokenFamilyService::class),
                 $this->app->make(ResourceIndicatorService::class),
+                $this->app->make(ActiveTokenUserService::class),
             );
             $authCodeGrant->setRefreshTokenTTL(Passport::refreshTokensExpireIn());
 
@@ -787,6 +789,7 @@ class AppServiceProvider extends ServiceProvider
                     route('passport.device'),
                     $this->app->make(TokenFamilyService::class),
                     $this->app->make(ResourceIndicatorService::class),
+                    $this->app->make(ActiveTokenUserService::class),
                     5,
                 );
                 $deviceCodeGrant->setRefreshTokenTTL(Passport::refreshTokensExpireIn());

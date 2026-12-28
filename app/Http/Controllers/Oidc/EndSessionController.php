@@ -210,7 +210,8 @@ final class EndSessionController extends Controller
     }
 
     /**
-     * RP-Initiated Logout §3 requires an exact match when a redirect URI is supplied.
+     * RP-Initiated Logout §3 requires an exact match when a redirect URI is supplied. A revoked
+     * (deleted) application keeps its row, so only an active client may redirect.
      */
     private function ensureRegisteredPostLogoutRedirectUri(?string $clientId, ?string $postLogoutRedirectUri): void
     {
@@ -218,7 +219,7 @@ final class EndSessionController extends Controller
             return;
         }
 
-        $client = $clientId !== null ? $this->clientRepository->find($clientId) : null;
+        $client = $clientId !== null ? $this->clientRepository->findActive($clientId) : null;
 
         if (! $client instanceof Client || ! in_array($postLogoutRedirectUri, $client->post_logout_redirect_uris ?? [], true)) {
             abort(400, 'The post_logout_redirect_uri is not registered for this client.');

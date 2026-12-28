@@ -18,7 +18,7 @@ use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\Enums\DeactivationReasonEnum;
 
 /**
- * Deactivate an IdP account: refuse further login, revoke Passport tokens, clear
+ * Deactivate an IdP account: refuse further login, revoke Passport tokens and codes, clear
  * browser sessions, and fan out back-channel logout to every open client session.
  *
  * All of it happens in one transaction: either the account is deactivated and every relying
@@ -83,6 +83,12 @@ final class DeactivateUserAction
 
             (clone $accessTokens)->where('revoked', false)->update(['revoked' => true]);
             Passport::refreshToken()->newQuery()->whereIn('access_token_id', $accessTokens->select('id'))
+                ->where('revoked', false)->update(['revoked' => true]);
+
+            // Codes approved earlier would otherwise still redeem, also after a reactivation.
+            Passport::authCode()->newQuery()->where('user_id', $user->getKey())
+                ->where('revoked', false)->update(['revoked' => true]);
+            Passport::deviceCode()->newQuery()->where('user_id', $user->getKey())
                 ->where('revoked', false)->update(['revoked' => true]);
 
             DB::connection(config('session.connection'))

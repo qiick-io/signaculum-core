@@ -7,9 +7,11 @@ namespace App\Oidc;
 use App\Data\AuthorizationContextData;
 use App\Data\TokenFamilyData;
 use App\Enums\TokenFamilyRootEnum;
+use App\Services\ActiveTokenUserService;
 use App\Services\ResourceIndicatorService;
 use App\Services\TokenFamilyService;
 use DateInterval;
+use Illuminate\Support\Facades\DB;
 use Laravel\Passport\Passport;
 use League\OAuth2\Server\Entities\AccessTokenEntityInterface;
 use League\OAuth2\Server\Entities\ClientEntityInterface;
@@ -61,6 +63,7 @@ final class OidcDeviceCodeGrant extends DeviceCodeGrant
         string $verificationUri,
         private readonly TokenFamilyService $tokenFamilyService,
         private readonly ResourceIndicatorService $resourceIndicators,
+        private readonly ActiveTokenUserService $activeTokenUsers,
         int $retryInterval = 5,
     ) {
         parent::__construct(
@@ -114,13 +117,24 @@ final class OidcDeviceCodeGrant extends DeviceCodeGrant
         $this->resourceIndicator = null;
         $deviceCodeId = (string) $this->getRequestParameter('device_code', $request);
 
-        try {
-            $responseType = parent::respondToAccessTokenRequest($request, $responseType, $accessTokenTTL);
-        } catch (OAuthServerException $exception) {
+        // One transaction, so the account lock taken before issuing lasts until the tokens exist.
+        // A refusal is returned rather than thrown, which keeps what league persisted before it,
+        // such as the poll time slow_down reads.
+        $outcome = DB::transaction(function () use ($request, $responseType, $accessTokenTTL): ResponseTypeInterface|OAuthServerException {
+            try {
+                return parent::respondToAccessTokenRequest($request, $responseType, $accessTokenTTL);
+            } catch (OAuthServerException $exception) {
+                return $exception;
+            }
+        });
+
+        if ($outcome instanceof OAuthServerException) {
             $this->revokeTokenFamilyOfRedeemedDeviceCode($deviceCodeId);
 
-            throw $exception;
+            throw $outcome;
         }
+
+        $responseType = $outcome;
 
         if ($responseType instanceof IdTokenResponse && $deviceCodeId !== '') {
             $responseType->setAuthorizationContext($this->storedContext($deviceCodeId));
@@ -168,6 +182,8 @@ final class OidcDeviceCodeGrant extends DeviceCodeGrant
         ?string $userIdentifier,
         array $scopes = [],
     ): AccessTokenEntityInterface {
+        $this->activeTokenUsers->lockActive($userIdentifier);
+
         $accessToken = parent::issueAccessToken($accessTokenTTL, $client, $userIdentifier, $scopes);
         $this->resourceIndicators->bindAccessToken($accessToken, $this->resourceIndicator);
 
