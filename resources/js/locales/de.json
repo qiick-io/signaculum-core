@@ -677,8 +677,7 @@
                 "impersonate": "Imitieren"
             },
             "confirm": {
-                "deactivateTitle": "{{name}} deaktivieren?",
-                "deactivateDescription": "Anmeldung ist nicht mehr möglich. Tokens werden widerrufen und verbundene Apps erhalten einen Back-Channel-Logout.",
+                "deactivateDescription": "Bestätigen Sie die Deaktivierung, um die Anmeldung zu sperren, Tokens und von diesem Konto ausgestellte Instanz-API-Schlüssel zu widerrufen und verbundene Apps per Back-Channel abzumelden.",
                 "resetTwoFactorTitle": "Authentifizierungsfaktoren für {{name}} zurücksetzen?",
                 "resetTwoFactorDescription": "Passkeys, Authenticator und Wiederherstellungscodes werden entfernt. Die Person wird abgemeldet und muss ihre Faktoren erneut einrichten.",
                 "revokeInstanceAdminTitle": "Instanz-Admin von {{name}} entfernen?",

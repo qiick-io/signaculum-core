@@ -21,6 +21,13 @@ return [
         'action' => 'API-Schlüssel prüfen',
     ],
 
+    'creator_deactivated' => [
+        'subject' => 'API-Schlüssel :name wurde widerrufen',
+        'intro' => 'Der API-Schlüssel :name (:prefix) auf :app wurde widerrufen, weil das Konto von :creator deaktiviert wurde.',
+        'advice' => 'Integrationen, die diesen Schlüssel verwendet haben, funktionieren nicht mehr. Erstellen Sie bei Bedarf einen neuen Schlüssel.',
+        'action' => 'API-Schlüssel prüfen',
+    ],
+
     'creator_deleted' => [
         'subject' => 'API-Schlüssel :name wurde widerrufen',
         'intro' => 'Der API-Schlüssel :name (:prefix) auf :app wurde widerrufen, weil sein Ersteller :creator gelöscht wurde.',

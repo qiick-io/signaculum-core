@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Actions\CreateApiKeyAction;
+use App\Actions\ReactivateUserAction;
 use App\Actions\RevokeApiKeyAction;
 use App\Actions\RotateApiKeyAction;
 use App\Actions\SetInstanceAdminAction;
@@ -111,6 +113,63 @@ it('refuses an installation key when its issuer is deactivated even with another
     User::query()->whereKey($creator->id)->update(['is_active' => false]);
 
     assertInvalidToken($this->withToken($plain)->getJson('/api/v1/users'), 'API key owner may not use the API.');
+});
+
+it('permanently revokes installation keys issued by a deactivated account', function (): void {
+    Notification::fake();
+    ['plain' => $previousToken, 'admin' => $creator, 'apiKey' => $key] = adminApiKey([ApiKeyScopeEnum::UsersRead->value]);
+    ['plain' => $otherToken, 'admin' => $otherAdmin, 'apiKey' => $otherKey] = adminApiKey([ApiKeyScopeEnum::UsersRead->value]);
+    $currentToken = app(RotateApiKeyAction::class)->execute($key, $creator, apiKeyExpiry())->plainTextToken;
+    expect($key->refresh()->previous_key_hash)->not->toBeNull();
+
+    $url = route('admin.users.activation.update', $creator);
+    $this->actingAs($otherAdmin, 'web')->put($url, ['is_active' => false])->assertRedirect();
+    expect($key->refresh()->isRevoked())->toBeTrue()
+        ->and($key->previous_key_hash)->toBeNull()
+        ->and($key->previous_key_valid_until)->toBeNull()
+        ->and($otherKey->refresh()->isRevoked())->toBeFalse();
+    Notification::assertSentTo($otherAdmin, ApiKeyCreatorDemotedNotification::class,
+        fn (ApiKeyCreatorDemotedNotification $notification): bool => $notification->apiKey->is($key) && $notification->isRevoked);
+
+    $this->put($url, ['is_active' => true])->assertRedirect();
+    expect($creator->fresh()->is_active)->toBeTrue();
+    Auth::forgetGuards();
+    assertInvalidToken($this->withToken($currentToken)->getJson('/api/v1/users'), 'The API key has been revoked.');
+    assertInvalidToken($this->withToken($previousToken)->getJson('/api/v1/users'), 'The API key is not valid.');
+    $this->withToken($otherToken)->getJson('/api/v1/users')->assertOk();
+});
+
+it('backfills permanent installation key revocation for issuers already inactive at upgrade', function (): void {
+    ['admin' => $creator, 'apiKey' => $key] = adminApiKey([ApiKeyScopeEnum::UsersRead->value]);
+    ['apiKey' => $activeIssuerKey, 'plain' => $activeIssuerToken] = adminApiKey([ApiKeyScopeEnum::UsersRead->value]);
+    $currentToken = app(RotateApiKeyAction::class)->execute($key, $creator, apiKeyExpiry())->plainTextToken;
+    $alreadyRevoked = app(CreateApiKeyAction::class)->execute($creator, new ApiKeyData(
+        'Previously revoked key', [ApiKeyScopeEnum::UsersRead->value], apiKeyExpiry(),
+    ))->apiKey;
+    $organisation = createOrganisationWithOwner($creator);
+    $organisationKey = app(CreateApiKeyAction::class)->execute($creator, new ApiKeyData(
+        'Organisation key', [ApiKeyScopeEnum::UsersRead->value], apiKeyExpiry(), organisationId: $organisation->id,
+    ))->apiKey;
+    $alreadyRevoked->forceFill(['revoked_at' => now()->subDay(), 'revocation_reason' => 'user'])->save();
+    $previousRevocation = $alreadyRevoked->revoked_at;
+    User::query()->whereKey($creator->id)->update(['is_active' => false]);
+    expect($key->refresh()->isRevoked())->toBeFalse()
+        ->and($key->previous_key_hash)->not->toBeNull();
+
+    $migration = require database_path('migrations/2026_12_26_130000_revoke_installation_keys_of_inactive_issuers.php');
+    $migration->up();
+
+    expect($key->refresh()->isRevoked())->toBeTrue()
+        ->and($key->previous_key_hash)->toBeNull()
+        ->and($key->previous_key_valid_until)->toBeNull()
+        ->and($activeIssuerKey->refresh()->isRevoked())->toBeFalse()
+        ->and($organisationKey->refresh()->isRevoked())->toBeFalse()
+        ->and($alreadyRevoked->refresh()->revoked_at)->toEqual($previousRevocation)
+        ->and($alreadyRevoked->revocation_reason)->toBe('user');
+
+    app(ReactivateUserAction::class)->execute($creator);
+    assertInvalidToken($this->withToken($currentToken)->getJson('/api/v1/users'), 'The API key has been revoked.');
+    $this->withToken($activeIssuerToken)->getJson('/api/v1/users')->assertOk();
 });
 
 it('refuses an installation key when its issuer loses their role even with another super-admin', function (): void {

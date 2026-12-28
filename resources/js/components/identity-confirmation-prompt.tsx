@@ -41,17 +41,21 @@ function IdentityConfirmationDialog({
         () => identityConfirmationTransport(prompt.challenge),
         [prompt.challenge],
     );
-    const description =
-        prompt.challenge.purpose === 'profile.destroy'
-            ? t('settings.deleteAccount.warningDescription')
-            : prompt.challenge.purpose === 'organisations.destroy'
-              ? t('organisations.danger.confirmDescription')
-              : t('stepUp.description');
+    const descriptions: Record<string, string> = {
+        'profile.destroy': t('settings.deleteAccount.warningDescription'),
+        'organisations.destroy': t('organisations.danger.confirmDescription'),
+        'admin.users.activation.update': t(
+            'admin.users.confirm.deactivateDescription',
+        ),
+    };
 
     return (
         <StepUpDialog
             open
-            description={description}
+            description={
+                descriptions[prompt.challenge.purpose ?? ''] ??
+                t('stepUp.description')
+            }
             typedName={prompt.challenge.typedName ?? undefined}
             transport={transport}
             recoveryHref="/settings/security"

@@ -357,14 +357,8 @@ it('lets the last owner be demoted once a second owner exists', function (): voi
     organisationMembershipFixture([
         'organisation_id' => $organisation->id,
         'user_id' => $successor->id,
-        'roles' => [OrganisationRoleEnum::Member->value],
+        'roles' => [OrganisationRoleEnum::Owner->value],
     ]);
-
-    $this->withToken($plain)
-        ->patchJson('/api/v1/organisations/'.$organisation->id.'/memberships/'.$successor->subject, [
-            'roles' => [OrganisationRoleEnum::Owner->value],
-        ])
-        ->assertOk();
 
     $this->withToken($plain)
         ->patchJson('/api/v1/organisations/'.$organisation->id.'/memberships/'.$owner->subject, [
@@ -376,17 +370,24 @@ it('lets the last owner be demoted once a second owner exists', function (): voi
         ->and(membershipRolesOf($organisation, $successor))->toBe([OrganisationRoleEnum::Owner->value]);
 });
 
-it('lets an installation membership key appoint an owner', function (): void {
+it('requires the web console to grant ownership on both membership write endpoints', function (): void {
     ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::OrganisationsWrite->value]);
-    $organisation = Organisation::factory()->create();
-    $successor = User::factory()->create();
+    $member = User::factory()->create();
+    $organisation = sharedOrganisationFixture(User::factory()->create(), $member);
+    $candidate = User::factory()->create();
+    $roles = [OrganisationRoleEnum::Member->value, OrganisationRoleEnum::Owner->value];
+    $message = 'Grant the owner role in the web console with identity confirmation.';
 
     $this->withToken($plain)->postJson(route('api.v1.organisations.memberships.store', $organisation), [
-        'user_id' => $successor->subject,
-        'roles' => [OrganisationRoleEnum::Owner->value],
-    ])->assertCreated();
+        'user_id' => $candidate->subject,
+        'roles' => $roles,
+    ])->assertForbidden()->assertJsonPath('message', $message);
+    $this->patchJson(route('api.v1.organisations.memberships.update', [$organisation, $member->subject]), [
+        'roles' => $roles,
+    ])->assertForbidden()->assertJsonPath('message', $message);
 
-    expect(membershipRolesOf($organisation, $successor))->toBe([OrganisationRoleEnum::Owner->value]);
+    expect(membershipRolesOf($organisation, $candidate))->toBeNull()
+        ->and(membershipRolesOf($organisation, $member))->toBe([OrganisationRoleEnum::Member->value]);
 });
 
 it('denies owner changes to an organisation admin key', function (): void {

@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Validation\ValidationException;
 
 it('does not let an admin deactivate their own account', function (): void {
+    $this->withIdentityConfirmationFixture();
     instanceAdmin();
     $admin = instanceAdmin();
 
@@ -21,6 +22,7 @@ it('does not let an admin deactivate their own account', function (): void {
 });
 
 it('still lets an admin deactivate another account', function (): void {
+    $this->withIdentityConfirmationFixture();
     $user = User::factory()->create();
 
     $this->actingAs(instanceAdmin())->put(route('admin.users.activation.update', $user), ['is_active' => false])

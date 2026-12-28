@@ -21,8 +21,10 @@ it('adds a member found by name', function (): void {
         ->click('[role="option"]:has-text("Mia Member")')
         ->assertNoAccessibilityIssues(1);
     $page->page()->locator('body')->press('Escape');
-    $page->click('button:has-text("Add member")')
-        ->assertSee('Member added.')
+    $page->click('button:has-text("Add member")')->assertSee('Confirm it’s you');
+    expect(OrganisationMembership::query()->where('user_id', $candidate->id)->exists())->toBeFalse();
+
+    confirmBrowserIdentity($page)->assertSee('Member added.')
         ->assertPresent('tbody td:has-text("Mia Member")')
         ->assertPresent('[data-test="sidebar-menu-button"] [data-slot="avatar-fallback"][aria-hidden="true"]')
         ->assertPresent('button[aria-label="Save: Mia Member"]')

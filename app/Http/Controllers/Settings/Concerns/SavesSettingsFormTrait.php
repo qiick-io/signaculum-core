@@ -13,19 +13,24 @@ use Qiick\Settings\StaleSettingException;
 trait SavesSettingsFormTrait
 {
     /**
-     * A request without `settings_revision` is saved without the check, as before.
+     * A caller may also supply the revision used to decide whether the action required step-up.
      *
      * @param  array<string, mixed>  $values
      *
      * @throws ValidationException when the settings changed after the form was opened
      */
-    private function saveSettingsForm(Request $request, SettingsRepositoryService $settings, array $values): void
+    private function saveSettingsForm(Request $request, SettingsRepositoryService $settings, array $values, ?int $requestRevision = null): void
     {
         // The settings package refuses a revision without values.
         $hasRevision = $values !== [] && $request->has('settings_revision');
+        $revision = $hasRevision ? $request->integer('settings_revision') : $requestRevision;
 
         try {
-            $settings->save($values, $hasRevision ? $request->integer('settings_revision') : null);
+            if ($requestRevision !== null && $requestRevision !== $revision) {
+                throw new StaleSettingException;
+            }
+
+            $settings->save($values, $revision);
         } catch (StaleSettingException) {
             throw ValidationException::withMessages([
                 'settings_revision' => __('The settings changed after you opened this page. Reload the page, check the values and save again.'),

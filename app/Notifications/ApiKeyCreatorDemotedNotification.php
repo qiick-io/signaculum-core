@@ -14,7 +14,7 @@ use Illuminate\Notifications\Notification;
 /**
  * Mail to an instance admin: an Admin API key was created by someone who is no longer an
  * instance admin. The mail links to the console and explains why authentication stops.
- * After the creator's deletion the key was revoked and the mail says so. Copy lives in
+ * After the creator's deactivation or deletion the key was revoked and the mail says so. Copy lives in
  * `lang/<locale>/api_keys.php`.
  *
  * Carries the key's public details and the creator as text (name and public subject, or the
@@ -29,6 +29,7 @@ final class ApiKeyCreatorDemotedNotification extends Notification implements Sho
         public readonly ApiKey $apiKey,
         public readonly string $creatorLabel,
         public readonly bool $isRevoked,
+        public readonly bool $isCreatorDeactivated = false,
     ) {}
 
     /**
@@ -44,7 +45,11 @@ final class ApiKeyCreatorDemotedNotification extends Notification implements Sho
         $recipientLocale = data_get($notifiable, 'locale');
         $locale = is_string($recipientLocale) ? $recipientLocale : config()->string('app.locale');
 
-        $copy = $this->isRevoked ? 'api_keys.creator_deleted' : 'api_keys.creator_demoted';
+        $copy = match (true) {
+            $this->isCreatorDeactivated => 'api_keys.creator_deactivated',
+            $this->isRevoked => 'api_keys.creator_deleted',
+            default => 'api_keys.creator_demoted',
+        };
         $replacements = [
             'name' => $this->apiKey->name,
             'prefix' => $this->apiKey->key_prefix,

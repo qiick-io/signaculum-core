@@ -55,7 +55,6 @@ import { index as usersIndex } from '@/routes/admin/users';
 import type { AdminUserRow, BreadcrumbItem, Paginated } from '@/types';
 
 type PendingUserAction =
-    | { type: 'deactivate'; user: AdminUserRow }
     | { type: 'resetTwoFactor'; user: AdminUserRow }
     | { type: 'revokeInstanceAdmin'; user: AdminUserRow }
     | null;
@@ -72,7 +71,7 @@ const USER_SORT_FIELDS: UserSortField[] = [
 ];
 
 /** The refusal belongs to a row action, so no form field can show it. */
-function showInstanceAdminError(errors: Record<string, string>): void {
+function showUserActionError(errors: Record<string, string>): void {
     if (errors.user) {
         toast.error(errors.user);
     }
@@ -321,7 +320,11 @@ export default function AdminUsersIndex({
     const handleRowAction = useCallback(
         (user: AdminUserRow, key: string): void => {
             if (key === 'deactivate') {
-                setPendingAction({ type: 'deactivate', user });
+                router.put(
+                    updateActivation.url(user.id),
+                    { is_active: false },
+                    { preserveScroll: true, onError: showUserActionError },
+                );
 
                 return;
             }
@@ -354,7 +357,7 @@ export default function AdminUsersIndex({
                 router.put(
                     updateInstanceAdmin.url(user.id),
                     { is_instance_admin: true },
-                    { preserveScroll: true, onError: showInstanceAdminError },
+                    { preserveScroll: true, onError: showUserActionError },
                 );
 
                 return;
@@ -388,16 +391,6 @@ export default function AdminUsersIndex({
             },
         };
 
-        if (pendingAction.type === 'deactivate') {
-            router.put(
-                updateActivation.url(pendingAction.user.id),
-                { is_active: false },
-                finish,
-            );
-
-            return;
-        }
-
         if (pendingAction.type === 'resetTwoFactor') {
             router.delete(destroyTwoFactor.url(pendingAction.user.id), finish);
 
@@ -407,7 +400,7 @@ export default function AdminUsersIndex({
         router.put(
             updateInstanceAdmin.url(pendingAction.user.id),
             { is_instance_admin: false },
-            { ...finish, onError: showInstanceAdminError },
+            { ...finish, onError: showUserActionError },
         );
     };
 
@@ -624,22 +617,6 @@ export default function AdminUsersIndex({
                     }}
                 />
             </Drawer>
-
-            <ConfirmDestructiveDialog
-                open={pendingAction?.type === 'deactivate'}
-                onOpenChange={(open) => {
-                    if (!open) {
-                        setPendingAction(null);
-                    }
-                }}
-                title={t('admin.users.confirm.deactivateTitle', {
-                    name: pendingAction?.user.name ?? '',
-                })}
-                description={t('admin.users.confirm.deactivateDescription')}
-                confirmLabel={t('admin.users.actions.deactivate')}
-                confirming={isConfirming}
-                onConfirm={confirmPendingAction}
-            />
 
             <ConfirmDestructiveDialog
                 open={pendingAction?.type === 'resetTwoFactor'}

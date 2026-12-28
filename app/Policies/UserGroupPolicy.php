@@ -8,15 +8,15 @@ use App\Enums\PermissionEnum;
 use App\Models\User;
 use App\Models\UserGroup;
 use App\Services\Access\OrganisationPerimeterService;
+use App\Services\Authorization\RoleGrantService;
 use App\Services\Authorization\SuperAdminGuardService;
 use Qiick\Access\EffectivePermissionResolver;
 
 /**
  * Admin decisions on instance user groups (externa-core abilities, Signaculum permissions).
  *
- * Record abilities keep groups that grant the super-admin role out of reach of
- * delegated administrators: without this, a group manager could add themselves
- * to such a group and inherit super-admin.
+ * Record abilities enforce the grant ceiling because group management can
+ * change who inherits its roles.
  */
 final class UserGroupPolicy
 {
@@ -24,6 +24,7 @@ final class UserGroupPolicy
         private readonly EffectivePermissionResolver $permissionResolver,
         private readonly SuperAdminGuardService $superAdminGuard,
         private readonly OrganisationPerimeterService $perimeter,
+        private readonly RoleGrantService $roleGrants,
     ) {}
 
     public function viewAny(User $user): bool
@@ -76,7 +77,7 @@ final class UserGroupPolicy
     }
 
     /**
-     * Groups that grant super-admin are managed by super-admins only.
+     * The group's boundary and all roles it carries limit who can manage it.
      */
     private function canTouch(User $user, UserGroup $group): bool
     {
@@ -86,6 +87,7 @@ final class UserGroupPolicy
 
         return $group->organisation_id !== null
             && $this->perimeter->organisations($user, 'manage')->whereKey($group->organisation_id)->exists()
-            && ! $this->superAdminGuard->hasSuperAdminGroup([$group->id]);
+            && ! $this->superAdminGuard->hasSuperAdminGroup([$group->id])
+            && $this->roleGrants->canGrantRoles($user, array_values($group->roles()->useWritePdo()->pluck('roles.id')->map(intval(...))->all()), $group->organisation_id);
     }
 }

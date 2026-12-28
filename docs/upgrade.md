@@ -88,6 +88,13 @@ Run `php artisan signaculum:upgrade --force` when deploying this update to insta
 the Laravel Access identity-confirmation table. Use a server-side session driver
 and align any custom CSP with the application’s per-request script nonce.
 See the [browser trust boundary](browser-trust-boundary.md) for what the controls protect.
+See [Identity confirmation](identity-confirmation.md) for the administrative actions that require it.
+
+The upgrade also runs a one-off migration that revokes installation API keys
+issued by users who are already inactive. It clears any rotation grace period.
+Keep migrations enabled during this upgrade. Reactivating an issuer or rolling
+back the application leaves those keys revoked. Issue replacement keys for any
+integrations that still need access.
 
 ### qiick package release candidates
 

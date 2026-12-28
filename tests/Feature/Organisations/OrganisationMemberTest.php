@@ -21,6 +21,7 @@ function organisationOwnedBy(User $owner, array $attributes = []): Organisation
 }
 
 test('an owner adds a member with several roles', function () {
+    $this->withIdentityConfirmationFixture();
     $owner = User::factory()->create();
     $newMember = User::factory()->create();
     sharedOrganisationFixture($owner, $newMember);
@@ -48,6 +49,7 @@ test('an owner adds a member with several roles', function () {
 });
 
 test('an owner updates member roles', function () {
+    $this->withIdentityConfirmationFixture();
     $owner = User::factory()->create();
     $member = User::factory()->create();
     $organisation = organisationOwnedBy($owner, ['slug' => 'roles-update']);
@@ -195,6 +197,7 @@ test('a plain member cannot manage other members', function () {
 });
 
 test('an owner cannot add someone known only through a read-only organisation membership', function () {
+    $this->withIdentityConfirmationFixture();
     $actor = User::factory()->create();
     $managedOrganisation = organisationOwnedBy($actor);
     $otherMember = User::factory()->create();
@@ -215,6 +218,7 @@ test('an owner cannot add someone known only through a read-only organisation me
 });
 
 test('adding an existing member fails validation', function () {
+    $this->withIdentityConfirmationFixture();
     $owner = User::factory()->create();
     $organisation = organisationOwnedBy($owner, ['slug' => 'duplicate']);
 

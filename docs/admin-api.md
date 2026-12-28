@@ -60,12 +60,11 @@ rotation and expiry notices are the fleet's, and Signaculum adds its owner rule 
    limit is refused with `422` (the console form shows the error); the actions refuse it too.
    The console proposes an expiry 90 days ahead, or the configured maximum if it is lower.
    A maximum outside 1–365 days stops the application at boot. Signaculum converts submitted expiry offsets to UTC before checking and storing them. `api_keys.expires_at` is `NOT NULL`.
-10. **When the issuer loses instance access**, demotion and deactivation cause their installation
-    keys to return `401 invalid_token` on the next request. The unexpired, unrevoked key records
-    stay available for review. The other active super-admins get one mail per affected key with
-    a link to **Settings → Account → API keys**. An active super-admin can issue a replacement for any
-    integration that still needs access. Deleting the issuer permanently revokes their keys and
-    sends a separate notice, including for keys whose issuer had already been demoted.
+10. **When the issuer loses instance access**, their installation keys return `401 invalid_token`
+    on the next request. Deactivation and deletion permanently revoke the keys. Reactivating
+    the issuer leaves the keys revoked. The other active super-admins get one mail per affected
+    key and can review the records under **Settings → Account → API keys**. An active super-admin
+    can issue a replacement for any integration that still needs access.
 
 ## Scopes
 
@@ -101,8 +100,12 @@ divergence from the app-ui baseline: the identity provider gates its own resourc
 - `GET/POST /api/v1/organisations/{organisation_id}/memberships`
 - `PATCH/DELETE /api/v1/organisations/{organisation_id}/memberships/{user_subject}`
 
-Granting ownership or changing an owner's membership requires an owner-issued
-organisation key or an installation key with `organisations:write`.
+The membership endpoints accept the `admin`, `member` and `billing` roles. Grant
+the `owner` role in the web console with identity confirmation. The Admin API
+returns `403` if a membership request includes `owner`. Changing an existing
+owner's membership still requires an owner-issued organisation key or an
+installation key with `organisations:write`. Creating an organisation makes its
+creator the initial owner.
 
 - `GET/POST /api/v1/applications`, `GET /api/v1/applications/{id}`
 - `POST /api/v1/applications/{id}/rotate-secret`

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions;
 
 use App\Enums\InstanceAdminDemotionReasonEnum;
+use App\Models\ApiKey;
 use App\Models\OidcSession;
 use App\Models\Principal;
 use App\Models\User;
@@ -16,6 +17,7 @@ use Illuminate\Validation\ValidationException;
 use Laravel\Passport\Passport;
 use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\Enums\DeactivationReasonEnum;
+use Qiick\ApiKeys\Enums\ApiKeyRevocationReasonEnum;
 
 /**
  * Deactivate an IdP account: refuse further login, revoke Passport tokens, clear
@@ -34,15 +36,15 @@ final class DeactivateUserAction
     ) {}
 
     /**
-     * Side effects: token revocation, session row deletes, queued back-channel jobs, and
-     * InstanceAdminDemotedEvent (`deactivated`) when the user was an instance admin. Their
-     * Admin API keys stay valid.
+     * Revokes tokens and API keys, deletes sessions, queues back-channel logout and
+     * reports instance admin demotion. Account deletion handles issuer revocation itself
+     * so its erasure transaction records the keys and sends the deletion notice.
      *
      * @param  User|null  $actor  the person who asks for it; null for system work and account deletion
      *
      * @throws ValidationException when the target is the last active super-admin or the actor
      */
-    public function execute(User $user, ?User $actor = null): void
+    public function execute(User $user, ?User $actor = null, bool $shouldRevokeInstallationKeys = true): void
     {
         if ($actor !== null && $actor->is($user)) {
             throw ValidationException::withMessages([
@@ -59,13 +61,13 @@ final class DeactivateUserAction
         $this->instanceAdminDemotionService->track(
             [$user->getKey()],
             InstanceAdminDemotionReasonEnum::Deactivated,
-            fn () => $this->deactivate($user),
+            fn () => $this->deactivate($user, $actor, $shouldRevokeInstallationKeys),
         );
     }
 
-    private function deactivate(User $user): void
+    private function deactivate(User $user, ?User $actor, bool $shouldRevokeInstallationKeys): void
     {
-        DB::transaction(function () use ($user): void {
+        DB::transaction(function () use ($user, $actor, $shouldRevokeInstallationKeys): void {
             // The lock a new membership's principal reads the account state under. Every write
             // goes to the locked row, never to the caller's copy, which may already read `false`
             // and make Eloquent skip the write.
@@ -78,6 +80,10 @@ final class DeactivateUserAction
                 ->whereNull('deactivated_at')
                 ->get()
                 ->each(fn (Principal $principal) => $this->principalDirectory->deactivate($principal, DeactivationReasonEnum::Admin));
+
+            if ($shouldRevokeInstallationKeys) {
+                $this->revokeInstallationKeys($lockedUser, $actor);
+            }
 
             $accessTokens = Passport::token()->newQuery()->where('user_id', $user->getKey());
 
@@ -106,5 +112,30 @@ final class DeactivateUserAction
         });
 
         $user->refresh();
+    }
+
+    /** Installation keys belong to a shared principal, so revoke them by issuer. */
+    private function revokeInstallationKeys(User $user, ?User $actor): void
+    {
+        $apiKeys = ApiKey::query()->where('created_by', $user->id)->whereNull('organisation_id')
+            ->whereNull('revoked_at')->orderBy('id')->lockForUpdate()->get();
+
+        foreach ($apiKeys as $apiKey) {
+            $apiKey->forceFill([
+                'revoked_at' => now(),
+                'revocation_reason' => ApiKeyRevocationReasonEnum::Admin->value,
+                'previous_key_hash' => null,
+                'previous_key_valid_until' => null,
+            ])->save();
+
+            $audit = activity('api-keys')->performedOn($apiKey)->event('revoked')
+                ->withProperties(['name' => $apiKey->name, 'scopes' => $apiKey->scopes, 'reason' => 'issuer_deactivated']);
+
+            if ($actor !== null) {
+                $audit->causedBy($actor);
+            }
+
+            $audit->log('API key revoked on account deactivation');
+        }
     }
 }

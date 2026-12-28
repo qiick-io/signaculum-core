@@ -63,6 +63,9 @@ final class CreateApiKeyAction
 
         $secret = $this->tokenCodec->issue();
         $apiKey = DB::transaction(function () use ($issuer, $apiKeyData, $grantedScopes, $secret, $expiresAt): ApiKey {
+            // Use the issuer lock shared with deactivation so a new key cannot escape revocation.
+            $issuer = User::query()->lockForUpdate()->findOrFail($issuer->id);
+            abort_unless($issuer->is_active, 403);
             $owner = $this->credentialOwner($issuer, $apiKeyData->organisationId);
             $instanceCeiling = $owner->organisation_id === null
                 ? Principal::query()->where('type', 'ceiling')->whereNull('organisation_id')->firstOrFail()
