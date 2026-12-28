@@ -42,8 +42,8 @@ final readonly class PurgeActivityLogAction
         $this->record($result, $invitations['clearedRows'], $result->hasRemainingWork || $invitations['hasRemainingWork']);
 
         if ($result->failedChains !== []) {
-            // Healthy chains were purged; a chain that failed verification keeps its rows for investigation.
-            throw new RuntimeException('The activity log purge skipped audit chains that failed verification: '.implode(', ', $result->failedChains).'. Run audit:verify for findings.');
+            // Healthy chains were purged; a chain that failed verification or awaits review keeps its rows.
+            throw new RuntimeException('The activity log purge skipped audit chains that failed verification or await review: '.implode(', ', $result->failedChains).'. Run audit:verify for findings.');
         }
     }
 

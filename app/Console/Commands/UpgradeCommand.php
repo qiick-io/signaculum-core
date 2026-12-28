@@ -10,11 +10,14 @@ use App\Traits\EnsuresFreshConfigurationForUpgradeTrait;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Console\OutputStyle;
 use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Process;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\BufferedOutput;
 
 /**
  * Post-update steps for a tree that already has the new code and its dependencies.
@@ -378,7 +381,7 @@ final class UpgradeCommand extends Command
     private function runVersionSteps(): int
     {
         foreach (['audit:check', 'audit:seal', 'audit:verify', 'settings:check', 'settings:reencrypt', 'settings:verify', 'oidc:check'] as $command) {
-            $result = $this->call($command);
+            $result = $command === 'audit:verify' ? $this->verifyAudit() : $this->call($command);
 
             if ($result !== self::SUCCESS) {
                 return $result;
@@ -386,6 +389,46 @@ final class UpgradeCommand extends Command
         }
 
         app(LegacyMcpOAuthEnvironmentService::class)->preserveOptOuts();
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * Breaks fail the upgrade. Historical gaps from purges before laravel-audit 1.0.0-rc.14 only await
+     * a trusted review, so the upgrade completes and prints that step instead.
+     */
+    private function verifyAudit(): int
+    {
+        $buffer = new BufferedOutput;
+        // An OutputStyle of its own keeps the JSON out of this command's output.
+        $code = $this->runCommand('audit:verify', ['--json' => true], new OutputStyle(new ArrayInput([]), $buffer));
+        $report = json_decode($buffer->fetch(), true);
+
+        if ($code === self::SUCCESS) {
+            return self::SUCCESS;
+        }
+
+        if (! is_array($report) || ! is_array($report['breaks'] ?? null) || ! is_array($report['reviews'] ?? null)) {
+            return $this->call('audit:verify');
+        }
+
+        foreach ($report['breaks'] as $chainName => $break) {
+            $this->components->error("Audit chain {$chainName}: {$break}");
+        }
+
+        if ($report['breaks'] !== [] || $report['reviews'] === []) {
+            return self::FAILURE;
+        }
+
+        $this->components->warn('The audit log has historical gaps from purges before this release. They await review:');
+
+        foreach ($report['reviews'] as $chainName => $gaps) {
+            foreach ($gaps as $gap) {
+                $this->components->bulletList(["chain {$chainName}: seal positions {$gap['first_position']}-{$gap['last_position']}"]);
+            }
+        }
+
+        $this->components->info('Compare each range with the backup or export taken before the upgrade, then record the review with Audit::acknowledgeHistoricalGaps($organisationId, $firstPositions, $reason, $reviewer) and run php artisan audit:verify again. See docs/upgrade.md#27-december-release-candidates.');
 
         return self::SUCCESS;
     }

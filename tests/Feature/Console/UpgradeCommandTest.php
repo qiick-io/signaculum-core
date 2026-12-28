@@ -3,16 +3,21 @@
 declare(strict_types=1);
 
 use App\Console\Commands\UpgradeCommand;
+use App\Models\User;
 use App\Services\Upgrade\UpgradeCacheWorkflow;
+use Composer\InstalledVersions;
 use Illuminate\Console\Command;
 use Illuminate\Console\OutputStyle;
 use Illuminate\Contracts\Process\ProcessResult;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Facades\Schema;
+use Qiick\Audit\Audit;
 use Qiick\Outbound\Models\WebhookEndpointSecret;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -165,6 +170,37 @@ test('upgrade clears a stale config cache, checks packages and restarts queues',
 
     Process::assertRanTimes(fn (PendingProcess $process): bool => upgradeIsChildCommand($process, 'config:clear'), 1);
     Process::assertRanTimes(fn (PendingProcess $process): bool => upgradeIsChildCommand($process, 'config:cache'), 0);
+});
+
+test('upgrade completes with a review step for a purge gap from before laravel-audit 1.0.0-rc.14', function () {
+    fakeUpgradeProcesses();
+    sealedActivityPurgedBeforeRetentionReceipts();
+
+    $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true])
+        ->expectsOutputToContain('They await review')
+        ->expectsOutputToContain('chain instance: seal positions 1-2')
+        ->expectsOutputToContain('Audit::acknowledgeHistoricalGaps')
+        ->expectsOutputToContain('Upgrade complete.')
+        ->assertSuccessful();
+
+    expect(Artisan::call('audit:verify', ['--json' => true]))->toBe(Command::FAILURE)
+        ->and(json_decode(Artisan::output(), true)['reviews']['instance'][0])->toMatchArray(['first_position' => 1, 'last_position' => 2]);
+
+    Audit::acknowledgeHistoricalGaps(null, [1], 'Compared with the backup taken before the upgrade.', User::factory()->create());
+
+    expect(Artisan::call('audit:verify', ['--json' => true]))->toBe(Command::SUCCESS)
+        ->and(json_decode(Artisan::output(), true))->toMatchArray(['breaks' => [], 'reviews' => [], 'historical_gaps' => 1]);
+});
+
+test('upgrade still stops on a broken audit chain', function () {
+    fakeUpgradeProcesses();
+    sealedActivityPurgedBeforeRetentionReceipts();
+    DB::table('activity_log')->where('description', 'purge-history-4')->update(['description' => 'tampered']);
+
+    $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true])
+        ->expectsOutputToContain('Audit chain instance:')
+        ->doesntExpectOutputToContain('Upgrade complete.')
+        ->assertFailed();
 });
 
 test('upgrade converts an rc.5 webhook secret only on the first opted-in cutover', function () {
@@ -1078,6 +1114,26 @@ function upgradeIsChildCommand(PendingProcess $process, string $command): bool
     $arguments = upgradeProcessArguments($process);
 
     return ($arguments[1] ?? '') === 'artisan' && ($arguments[2] ?? '') === $command;
+}
+
+/**
+ * An install that sealed four entries and purged the two oldest on a release before laravel-audit
+ * 1.0.0-rc.14, which kept no retention receipts, then ran the rc.14 evidence migration.
+ */
+function sealedActivityPurgedBeforeRetentionReceipts(): void
+{
+    DB::table('activity_log')->delete();
+
+    foreach (range(1, 4) as $index) {
+        activity('default')->log("purge-history-{$index}");
+    }
+
+    DB::table('activity_log')->update(['created_at' => now('UTC')->subDays(400)]);
+    Artisan::call('audit:seal');
+    Schema::drop('audit_chain_evidence');
+    Schema::table('activity_log', fn (Blueprint $table) => $table->dropColumn('retention_digest'));
+    DB::table('activity_log')->orderBy('chain_position')->limit(2)->delete();
+    (require InstalledVersions::getInstallPath('qiick/laravel-audit').'/database/migrations/2026_12_27_000000_create_audit_chain_evidence_table.php')->up();
 }
 
 /** Supplies an rc.5 fixture for the same secret while using the configured test key. */

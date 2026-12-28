@@ -248,7 +248,7 @@ it('purges healthy chains, records a failure and throws when a chain failed veri
         'content_hash' => 'damaged', 'created_at' => now('UTC'), 'kind' => 'historical-break', 'digest' => 'damaged',
     ]);
 
-    expect(fn () => app(PurgeActivityLogAction::class)->execute())->toThrow(RuntimeException::class, "skipped audit chains that failed verification: {$damagedOrganisationId}");
+    expect(fn () => app(PurgeActivityLogAction::class)->execute())->toThrow(RuntimeException::class, "skipped audit chains that failed verification or await review: {$damagedOrganisationId}");
 
     // The healthy instance chain is purged; the damaged chain keeps its rows for investigation.
     expect(Activity::query()->whereNull('event')->pluck('description')->all())->toBe(['damaged-800'])

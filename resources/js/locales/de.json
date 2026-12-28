@@ -978,6 +978,7 @@
             "erasure_completed": "Benutzer gelöscht",
             "activity_exported": "Aktivitätsprotokoll exportiert",
             "activity_purged": "Aktivitätsprotokoll bereinigt",
+            "historical-gaps-acknowledged": "Historische Lücken im Aktivitätsprotokoll geprüft",
             "anonymised": "Aktivität anonymisiert",
             "restored": "Wiederhergestellt",
             "cleared": "Einstellung zurückgesetzt"
