@@ -194,15 +194,25 @@ final class OidcDeviceCodeGrant extends DeviceCodeGrant
         array $scopes = [],
     ): AccessTokenEntityInterface {
         $this->activeTokenUsers->lockActive($userIdentifier);
+        $family = $this->redeemingDeviceCodeId === null
+            ? null
+            : new TokenFamilyData(TokenFamilyRootEnum::DeviceCode, $this->redeemingDeviceCodeId);
+
+        // The family root before any token row, the order replay cleanup and refresh take:
+        // an exchange that lost the code to another one stops here and writes nothing.
+        if ($family !== null) {
+            $this->tokenFamilyService->lock($family);
+
+            if ((bool) Passport::deviceCode()->newQuery()->whereKey($family->rootId)->value('revoked')) {
+                throw OAuthServerException::invalidGrant('Device code has been revoked');
+            }
+        }
 
         $accessToken = parent::issueAccessToken($accessTokenTTL, $client, $userIdentifier, $scopes);
         $this->resourceIndicators->bindAccessToken($accessToken, $this->resourceIndicator);
 
-        if ($this->redeemingDeviceCodeId !== null) {
-            $this->tokenFamilyService->tag(
-                $accessToken->getIdentifier(),
-                new TokenFamilyData(TokenFamilyRootEnum::DeviceCode, $this->redeemingDeviceCodeId),
-            );
+        if ($family !== null) {
+            $this->tokenFamilyService->tag($accessToken->getIdentifier(), $family);
         }
 
         return $accessToken;

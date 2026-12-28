@@ -8,9 +8,12 @@ use App\Jobs\SendBackChannelLogoutJob;
 use App\Models\ClientSession;
 use App\Models\OidcSession;
 use App\Models\User;
+use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Laravel\Passport\Passport;
 
 /**
  * Admin user activation, 2FA reset and instance-admin flag (#22).
@@ -385,4 +388,35 @@ test('a browser session ended by deactivation cannot approve after reactivation'
 
     expect(DB::table('oauth_auth_codes')->where('user_id', $target->getKey())->exists())->toBeFalse()
         ->and(DB::table('oauth_device_codes')->whereNotNull('user_id')->exists())->toBeFalse();
+});
+
+test('an ID token is not signed for a grant revoked before a reactivation', function () {
+    Queue::fake();
+
+    $target = User::factory()->create(['email' => 'signing@example.test']);
+    $client = createOidcClient();
+    $pkce = pkcePair();
+
+    $this->post('/login', ['email' => 'signing@example.test', 'password' => 'password'])->assertRedirect();
+    $code = approveAuthorization($client, $pkce['challenge'])['code'];
+
+    // Right after the grant commits its tokens; the response, which signs the ID token, comes next.
+    $baseLevel = DB::transactionLevel();
+    $hasCycled = false;
+    Event::listen(TransactionCommitted::class, function () use (&$hasCycled, $baseLevel, $target): void {
+        if ($hasCycled || DB::transactionLevel() !== $baseLevel
+            || ! Passport::token()->newQuery()->where('user_id', $target->getKey())->exists()) {
+            return;
+        }
+
+        $hasCycled = true;
+        app(DeactivateUserAction::class)->execute(User::query()->findOrFail($target->getKey()));
+        app(ReactivateUserAction::class)->execute(User::query()->findOrFail($target->getKey()));
+    });
+
+    $response = redeemCode($client, $code, $pkce['verifier']);
+
+    expect($hasCycled)->toBeTrue()
+        ->and($response->json('id_token'))->toBeNull()
+        ->and(ClientSession::query()->where('user_id', $target->getKey())->whereNull('ended_at')->exists())->toBeFalse();
 });
