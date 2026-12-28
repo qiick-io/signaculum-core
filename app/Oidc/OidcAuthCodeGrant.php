@@ -9,6 +9,7 @@ use App\Data\ClaimsRequestData;
 use App\Data\TokenFamilyData;
 use App\Enums\OidcScopeEnum;
 use App\Enums\TokenFamilyRootEnum;
+use App\Services\ActiveTokenUserService;
 use App\Services\OAuthRedirectUriService;
 use App\Services\PendingAuthorizationService;
 use App\Services\ResourceIndicatorService;
@@ -73,6 +74,7 @@ final class OidcAuthCodeGrant extends AuthCodeGrant
         private readonly PendingAuthorizationService $pendingAuthorizationService,
         private readonly TokenFamilyService $tokenFamilyService,
         private readonly ResourceIndicatorService $resourceIndicators,
+        private readonly ActiveTokenUserService $activeTokenUsers,
     ) {
         parent::__construct($authCodeRepository, $refreshTokenRepository, $authCodeTTL);
     }
@@ -178,6 +180,7 @@ final class OidcAuthCodeGrant extends AuthCodeGrant
      * @param  array<ScopeEntityInterface>  $scopes
      *
      * @throws OAuthServerException `invalid_grant` when another exchange claimed the code first
+     *                              or the account is inactive
      */
     protected function issueAccessToken(
         DateInterval $accessTokenTTL,
@@ -185,6 +188,8 @@ final class OidcAuthCodeGrant extends AuthCodeGrant
         ?string $userIdentifier,
         array $scopes = [],
     ): AccessTokenEntityInterface {
+        $this->activeTokenUsers->lockActive($userIdentifier);
+
         $claimedCodeCount = Passport::authCode()->newQuery()
             ->whereKey($this->redeemingAuthCodeId)
             ->where('revoked', false)

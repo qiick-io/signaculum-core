@@ -165,7 +165,7 @@ test('setting a password from security settings is refused for an LDAP user', fu
         'password' => 'local-password',
     ]);
 
-    $response = $this->actingAs($user)->put(route('user-password.update'), [
+    $response = $this->withIdentityConfirmationFixture()->actingAs($user)->put(route('user-password.update'), [
         'current_password' => 'local-password',
         'password' => 'BrandNewPass1!',
         'password_confirmation' => 'BrandNewPass1!',

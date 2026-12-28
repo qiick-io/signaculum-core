@@ -6,12 +6,15 @@ namespace App\Oidc;
 
 use App\Models\Client;
 use App\Models\User;
+use App\Services\ActiveTokenUserService;
 use App\Services\PendingAuthorizationService;
 use App\Services\ResourceIndicatorService;
+use Illuminate\Support\Facades\DB;
 use Laravel\Passport\Bridge\AuthCodeRepository;
 use Laravel\Passport\Passport;
 use League\OAuth2\Server\Entities\AuthCodeEntityInterface;
 use League\OAuth2\Server\Entities\ScopeEntityInterface;
+use League\OAuth2\Server\Exception\OAuthServerException;
 
 /**
  * Passport's auth code repository, plus the OpenID Connect context (`nonce`,
@@ -24,9 +27,23 @@ final class OidcAuthCodeRepository extends AuthCodeRepository
     public function __construct(
         private readonly PendingAuthorizationService $pendingAuthorizationService,
         private readonly ResourceIndicatorService $resourceIndicators,
+        private readonly ActiveTokenUserService $activeTokenUsers,
     ) {}
 
+    /**
+     * Stores the code under the account lock, so a deactivation running meanwhile revokes it.
+     *
+     * @throws OAuthServerException `access_denied` when the account or its browser session is no longer active
+     */
     public function persistNewAuthCode(AuthCodeEntityInterface $authCodeEntity): void
+    {
+        DB::transaction(function () use ($authCodeEntity): void {
+            $this->activeTokenUsers->lockActiveApprover($authCodeEntity->getUserIdentifier());
+            $this->storeAuthCode($authCodeEntity);
+        });
+    }
+
+    private function storeAuthCode(AuthCodeEntityInterface $authCodeEntity): void
     {
         $clientId = $authCodeEntity->getClient()->getIdentifier();
         $authorizationContext = $this->pendingAuthorizationService->pull($clientId);

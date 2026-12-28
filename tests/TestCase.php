@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Tests;
 
+use App\Models\OidcSession;
 use App\Models\User;
+use App\Services\OidcSessionService;
 use App\Services\StepUp\SignaculumStepUpActionService;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
@@ -43,6 +46,22 @@ abstract class TestCase extends BaseTestCase
         $this->hasIdentityFixture = true;
 
         return $this;
+    }
+
+    /**
+     * actingAs() skips the sign-in listener that gives each signed-in browser its own `sid`,
+     * so a `sid` still bound to an earlier user would read as an ended browser session.
+     */
+    public function actingAs(Authenticatable $user, $guard = null)
+    {
+        $oidcSessionId = session(OidcSessionService::SESSION_KEY);
+
+        if (is_string($oidcSessionId) && OidcSession::query()->where('oidc_session_id', $oidcSessionId)
+            ->where('user_id', '!=', $user->getAuthIdentifier())->exists()) {
+            session()->forget(OidcSessionService::SESSION_KEY);
+        }
+
+        return parent::actingAs($user, $guard);
     }
 
     public function call($method, $uri, $parameters = [], $cookies = [], $files = [], $server = [], $content = null)

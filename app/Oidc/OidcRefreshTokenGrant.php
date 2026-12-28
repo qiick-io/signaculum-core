@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Oidc;
 
 use App\Data\TokenFamilyData;
+use App\Services\ActiveTokenUserService;
 use App\Services\ResourceIndicatorService;
 use App\Services\TokenFamilyService;
 use DateInterval;
@@ -28,7 +29,8 @@ use Throwable;
  * could only revoke the tokens issued at the code exchange, and a leaked code's
  * holder could keep access by refreshing once (RFC 9700 §4.5).
  *
- * A refresh runs in one transaction that first locks the family root (the code or device code row),
+ * A refresh runs in one transaction that first locks the account row, as deactivation does,
+ * so a deactivation either refuses the refresh or revokes its new tokens. It then locks the family root (the code or device code row),
  * the same lock the replay revocation takes: a refresh in flight while a replay
  * revokes the family either finishes first (and its new tokens are revoked with the
  * family) or starts after (and finds its refresh token revoked). The refresh token is
@@ -56,6 +58,7 @@ final class OidcRefreshTokenGrant extends RefreshTokenGrant
         RefreshTokenRepositoryInterface $refreshTokenRepository,
         private readonly TokenFamilyService $tokenFamilyService,
         private readonly ResourceIndicatorService $resourceIndicators,
+        private readonly ActiveTokenUserService $activeTokenUsers,
     ) {
         parent::__construct($refreshTokenRepository);
     }
@@ -87,11 +90,13 @@ final class OidcRefreshTokenGrant extends RefreshTokenGrant
      * @return array<string, mixed>
      *
      * @throws OAuthServerException `invalid_grant` when the refresh token was revoked or
-     *                              claimed by a parallel refresh
+     *                              claimed by a parallel refresh, or the account is inactive
      */
     protected function validateOldRefreshToken(ServerRequestInterface $request, string $clientId): array
     {
         $refreshTokenData = parent::validateOldRefreshToken($request, $clientId);
+        // Before the family and token locks: the order deactivation takes them in.
+        $this->activeTokenUsers->lockActive($refreshTokenData['user_id'] ?? null);
         $this->family = $this->tokenFamilyService->familyOfAccessToken($refreshTokenData['access_token_id'] ?? null);
 
         if ($this->family !== null) {

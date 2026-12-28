@@ -78,6 +78,28 @@ it('requires a strong method for passkey owners managing factors', function (): 
     $this->postJson(route('two-factor.enable'))->assertStatus(423);
 });
 
+it('requires a strong method before a passkey owner changes the password', function (): void {
+    $account = User::factory()->create();
+    $account->passkeys()->create([
+        'name' => 'Office key',
+        'credential_id' => Base64UrlSafe::encodeUnpadded('office-credential'),
+        'credential' => ['transports' => ['usb']],
+    ]);
+    $this->actingAs($account)->withSession([Auth::guard('web')->getName() => $account->id]);
+    $this->withCredentials()->withCookie(config('session.cookie'), session()->getId());
+    $passwordHash = $account->password;
+
+    $context = $this->putJson(route('user-password.update'), [
+        'current_password' => 'password',
+        'password' => 'a-new-Passphrase-42!',
+        'password_confirmation' => 'a-new-Passphrase-42!',
+    ])->assertStatus(423)->json('context');
+
+    $this->postJson(route('access.step-up.begin'), ['context' => $context])
+        ->assertOk()->assertJsonPath('methods', ['passkey']);
+    expect($account->fresh()->password)->toBe($passwordHash);
+});
+
 it('permits confirmed first-factor enrollment when the instance requires MFA', function (): void {
     app(SettingsRepositoryService::class)->save(['two_factor_required' => true]);
     $account = User::factory()->create();
