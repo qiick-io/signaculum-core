@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Console\Commands\UpgradeCommand;
 use App\Models\User;
 use App\Services\Upgrade\UpgradeCacheWorkflow;
-use Composer\InstalledVersions;
 use Illuminate\Console\Command;
 use Illuminate\Console\OutputStyle;
 use Illuminate\Contracts\Process\ProcessResult;
@@ -172,21 +171,40 @@ test('upgrade clears a stale config cache, checks packages and restarts queues',
     Process::assertRanTimes(fn (PendingProcess $process): bool => upgradeIsChildCommand($process, 'config:cache'), 0);
 });
 
+test('upgrade migrates sealed activity from before the evidence table without losing or changing an entry', function () {
+    fakeUpgradeProcesses();
+    sealedActivityBeforeEvidence(hasOldPurge: false);
+    $before = DB::table('activity_log')->orderBy('id')->get(['id', 'description', 'chain_position', 'content_hash'])->toArray();
+
+    $this->artisan(UpgradeCommand::class, ['--force' => true])
+        ->doesntExpectOutputToContain('await review')
+        ->expectsOutputToContain('Upgrade complete.')
+        ->assertSuccessful();
+
+    expect(DB::table('activity_log')->whereIn('id', array_column($before, 'id'))->orderBy('id')->get(['id', 'description', 'chain_position', 'content_hash'])->toArray())->toEqual($before)
+        ->and(Artisan::call('audit:verify', ['--json' => true]))->toBe(Command::SUCCESS)
+        ->and(json_decode(Artisan::output(), true))->toMatchArray(['verified' => 4, 'breaks' => [], 'reviews' => [], 'historical_gaps' => 0]);
+});
+
 test('upgrade completes with a review step for a purge gap from before laravel-audit 1.0.0-rc.14', function () {
     fakeUpgradeProcesses();
-    sealedActivityPurgedBeforeRetentionReceipts();
+    sealedActivityBeforeEvidence(hasOldPurge: true);
 
-    $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true])
+    $this->artisan(UpgradeCommand::class, ['--force' => true])
         ->expectsOutputToContain('They await review')
         ->expectsOutputToContain('chain instance: seal positions 1-2')
-        ->expectsOutputToContain('Audit::acknowledgeHistoricalGaps')
+        ->expectsOutputToContain("Qiick\\Audit\\Audit::acknowledgeHistoricalGaps(null, [1], '', \$reviewer);")
         ->expectsOutputToContain('Upgrade complete.')
         ->assertSuccessful();
 
     expect(Artisan::call('audit:verify', ['--json' => true]))->toBe(Command::FAILURE)
         ->and(json_decode(Artisan::output(), true)['reviews']['instance'][0])->toMatchArray(['first_position' => 1, 'last_position' => 2]);
 
-    Audit::acknowledgeHistoricalGaps(null, [1], 'Compared with the backup taken before the upgrade.', User::factory()->create());
+    $reviewer = User::factory()->create();
+    // The printed call keeps an empty reason, which the package refuses until the reviewer writes one.
+    expect(fn () => Audit::acknowledgeHistoricalGaps(null, [1], '', $reviewer))->toThrow(InvalidArgumentException::class);
+
+    Audit::acknowledgeHistoricalGaps(null, [1], 'Compared with the backup taken before the upgrade.', $reviewer);
 
     expect(Artisan::call('audit:verify', ['--json' => true]))->toBe(Command::SUCCESS)
         ->and(json_decode(Artisan::output(), true))->toMatchArray(['breaks' => [], 'reviews' => [], 'historical_gaps' => 1]);
@@ -194,7 +212,8 @@ test('upgrade completes with a review step for a purge gap from before laravel-a
 
 test('upgrade still stops on a broken audit chain', function () {
     fakeUpgradeProcesses();
-    sealedActivityPurgedBeforeRetentionReceipts();
+    sealedActivityBeforeEvidence(hasOldPurge: true);
+    Artisan::call('migrate', ['--force' => true]);
     DB::table('activity_log')->where('description', 'purge-history-4')->update(['description' => 'tampered']);
 
     $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true])
@@ -1117,10 +1136,10 @@ function upgradeIsChildCommand(PendingProcess $process, string $command): bool
 }
 
 /**
- * An install that sealed four entries and purged the two oldest on a release before laravel-audit
- * 1.0.0-rc.14, which kept no retention receipts, then ran the rc.14 evidence migration.
+ * An install on laravel-audit before 1.0.0-rc.14 with four sealed entries, so without the evidence
+ * table and retention digests. With an old purge, the two oldest entries left without a receipt.
  */
-function sealedActivityPurgedBeforeRetentionReceipts(): void
+function sealedActivityBeforeEvidence(bool $hasOldPurge): void
 {
     DB::table('activity_log')->delete();
 
@@ -1132,8 +1151,11 @@ function sealedActivityPurgedBeforeRetentionReceipts(): void
     Artisan::call('audit:seal');
     Schema::drop('audit_chain_evidence');
     Schema::table('activity_log', fn (Blueprint $table) => $table->dropColumn('retention_digest'));
-    DB::table('activity_log')->orderBy('chain_position')->limit(2)->delete();
-    (require InstalledVersions::getInstallPath('qiick/laravel-audit').'/database/migrations/2026_12_27_000000_create_audit_chain_evidence_table.php')->up();
+    DB::table('migrations')->where('migration', '2026_12_27_000000_create_audit_chain_evidence_table')->delete();
+
+    if ($hasOldPurge) {
+        DB::table('activity_log')->orderBy('chain_position')->limit(2)->delete();
+    }
 }
 
 /** Supplies an rc.5 fixture for the same secret while using the configured test key. */

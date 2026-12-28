@@ -426,9 +426,14 @@ final class UpgradeCommand extends Command
             foreach ($gaps as $gap) {
                 $this->components->bulletList(["chain {$chainName}: seal positions {$gap['first_position']}-{$gap['last_position']}"]);
             }
+
+            $organisation = $chainName === 'instance' ? 'null' : var_export((string) $chainName, true);
+            $firstPositions = implode(', ', array_map(static fn (array $gap): string => (string) (int) $gap['first_position'], $gaps));
+            // The reason stays empty on purpose: the package refuses a blank reason, so nothing runs until the reviewer writes one.
+            $this->line("  Qiick\\Audit\\Audit::acknowledgeHistoricalGaps({$organisation}, [{$firstPositions}], '', \$reviewer);");
         }
 
-        $this->components->info('Compare each range with the backup or export taken before the upgrade, then record the review with Audit::acknowledgeHistoricalGaps($organisationId, $firstPositions, $reason, $reviewer) and run php artisan audit:verify again. See docs/upgrade.md#27-december-release-candidates.');
+        $this->components->info('Compare each range with the backup or export taken before the upgrade. Then, in php artisan tinker, set $reviewer to the stored user who reviewed it, write the reason of the review between the empty quotes and run the call. Run php artisan audit:verify again afterwards. See docs/upgrade.md#historical-audit-gaps.');
 
         return self::SUCCESS;
     }

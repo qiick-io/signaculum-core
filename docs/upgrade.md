@@ -133,12 +133,12 @@ An installation that purged activity on an audit release before 1.0.0-rc.14 has 
     Qiick\Audit\Audit::acknowledgeHistoricalGaps(
         null, // the instance chain; use the organisation ID for its chain
         [1], // the first_position of each gap you reviewed
-        'Compared with the backup of 27 December: only the retention purge removed these entries.',
+        '', // write the reason of your review here: a blank reason is refused
         App\Models\User::query()->where('email', 'admin@example.com')->sole(),
     );
     ```
 
-    The reason must not be blank. The call logs the review with the reviewer as causer. Pass only positions from the report you reviewed, so a gap that appears later needs its own review.
+    `signaculum:upgrade` prints this call for each chain with its positions and an empty reason. The call refuses a blank reason, so it runs only after you have written one. It logs the review with the reviewer as causer. Pass only positions from the report you reviewed, so a gap that appears later needs its own review.
 
 4. Run `php artisan audit:verify --json` again. It exits `0` when `reviews` and `breaks` are empty.
 
