@@ -14,6 +14,7 @@ use Illuminate\Console\OutputStyle;
 use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Process\ProcessResult;
+use Illuminate\Process\Exceptions\ProcessTimedOutException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Process;
 use Symfony\Component\Console\Input\ArrayInput;
@@ -49,6 +50,9 @@ final class UpgradeCommand extends Command
 
     /** Longer than a slow migrate on a populated instance; expires if the process is killed. */
     public const int LOCK_SECONDS = 3600;
+
+    /** Verifying every chain of a large audit log can take minutes; Laravel's 60-second default is too short. */
+    public const int AUDIT_VERIFY_TIMEOUT_SECONDS = 1800;
 
     /** Brief wait so a finishing upgrade can release the lock before the next run starts. */
     public const int LOCK_WAIT_SECONDS = 5;
@@ -353,11 +357,7 @@ final class UpgradeCommand extends Command
             $environment,
         );
 
-        if ($exitCode === self::SUCCESS) {
-            $this->reportAuditReviewAfterWorker($targetEnvironment);
-        }
-
-        return $exitCode;
+        return $exitCode === self::SUCCESS ? $this->reportAuditReviewAfterWorker($targetEnvironment) : $exitCode;
     }
 
     /**
@@ -414,15 +414,29 @@ final class UpgradeCommand extends Command
 
     /**
      * F35 never relays a silent worker's output, so a fresh process reads the audit report again for
-     * the review step. The report holds chain IDs, positions and counts only.
+     * the review step. The report holds chain IDs, positions and counts only. A break fails the
+     * upgrade, as it does in the worker; a missing report fails it too, because its state is unknown.
      */
-    protected function reportAuditReviewAfterWorker(?string $targetEnvironment): void
+    protected function reportAuditReviewAfterWorker(?string $targetEnvironment): int
     {
-        $result = Process::path(base_path())->forever()
-            ->env(UpgradeCacheWorkflow::workerEnvironment($targetEnvironment))
-            ->run([PHP_BINARY, 'artisan', 'audit:verify', '--json']);
+        try {
+            $result = Process::path(base_path())->timeout(self::AUDIT_VERIFY_TIMEOUT_SECONDS)
+                ->env(UpgradeCacheWorkflow::workerEnvironment($targetEnvironment))
+                ->run([PHP_BINARY, 'artisan', 'audit:verify', '--json']);
+            $exitCode = $result->exitCode() ?? self::FAILURE;
+            $code = $this->reportAuditVerification($exitCode, $result->output());
+        } catch (ProcessTimedOutException) {
+            $exitCode = 'timeout after '.self::AUDIT_VERIFY_TIMEOUT_SECONDS.' s';
+            $code = null;
+        }
 
-        $this->reportAuditVerification($result->exitCode() ?? self::FAILURE, $result->output());
+        if ($code === null) {
+            $this->components->error("The audit verification after the upgrade gave no report (exit {$exitCode}). Run php artisan audit:verify yourself and resolve what it reports before you restart the workers.");
+
+            return self::FAILURE;
+        }
+
+        return $code;
     }
 
     /** Prints the package warnings, breaks and the review step; null when the report is unreadable. */

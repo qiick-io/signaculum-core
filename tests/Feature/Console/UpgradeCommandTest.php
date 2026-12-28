@@ -9,6 +9,7 @@ use Illuminate\Console\Command;
 use Illuminate\Console\OutputStyle;
 use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Process\Exceptions\ProcessTimedOutException;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
@@ -20,6 +21,8 @@ use Qiick\Audit\Audit;
 use Qiick\Outbound\Models\WebhookEndpointSecret;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
+use Symfony\Component\Process\Exception\ProcessTimedOutException as SymfonyProcessTimedOutException;
+use Symfony\Component\Process\Process as SymfonyProcess;
 
 beforeEach(function (): void {
     // audit:check requires a cache store with shared locks, as in production.
@@ -356,6 +359,69 @@ test('a cached upgrade shows the audit review step and warnings that its silent 
     }
 
     Process::assertRan(fn (PendingProcess $process): bool => upgradeIsChildCommand($process, 'audit:verify'));
+});
+
+test('a cached upgrade fails when the follow-up audit verification finds a break', function () {
+    $cachePath = upgradeFixtureConfigCachePath();
+    file_put_contents($cachePath, "<?php return ['app' => ['env' => 'production']];\n");
+    upgradePointConfigCacheAt($cachePath);
+    $this->app->instance('config_loaded_from_cache', true);
+    fakeUpgradeProcesses(auditReport: Process::result(
+        '{"verified":3,"gaps":0,"historical_gaps":0,"breaks":{"instance":"content hash mismatch at seal position 2"},"reviews":{},"warnings":[]}',
+        exitCode: 1,
+    ));
+
+    try {
+        $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true])
+            ->expectsOutputToContain('signaculum:upgrade exited 0.')
+            ->expectsOutputToContain('Audit chain instance: content hash mismatch at seal position 2')
+            ->doesntExpectOutputToContain('acknowledgeHistoricalGaps')
+            ->assertFailed();
+    } finally {
+        upgradeForgetConfigCachePath($cachePath);
+    }
+});
+
+test('a cached upgrade fails with a diagnostic when the follow-up audit verification gives no report', function () {
+    $cachePath = upgradeFixtureConfigCachePath();
+    file_put_contents($cachePath, "<?php return ['app' => ['env' => 'production']];\n");
+    upgradePointConfigCacheAt($cachePath);
+    $this->app->instance('config_loaded_from_cache', true);
+    fakeUpgradeProcesses(auditReport: Process::result('', 'PHP Fatal error: Allowed memory size exhausted', 255));
+
+    try {
+        $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true])
+            ->expectsOutputToContain('The audit verification after the upgrade gave no report (exit 255). Run php artisan audit:verify yourself')
+            ->assertFailed();
+    } finally {
+        upgradeForgetConfigCachePath($cachePath);
+    }
+
+    Process::assertRan(fn (PendingProcess $process): bool => upgradeIsChildCommand($process, 'audit:verify')
+        && $process->timeout === UpgradeCommand::AUDIT_VERIFY_TIMEOUT_SECONDS);
+});
+
+test('a cached upgrade fails with a diagnostic when the follow-up audit verification times out', function () {
+    $cachePath = upgradeFixtureConfigCachePath();
+    file_put_contents($cachePath, "<?php return ['app' => ['env' => 'production']];\n");
+    upgradePointConfigCacheAt($cachePath);
+    $this->app->instance('config_loaded_from_cache', true);
+    Process::preventStrayProcesses();
+    Process::fake(function (PendingProcess $process): ProcessResult {
+        if (upgradeIsChildCommand($process, 'audit:verify')) {
+            throw new ProcessTimedOutException(new SymfonyProcessTimedOutException(new SymfonyProcess(['php']), SymfonyProcessTimedOutException::TYPE_GENERAL), Process::result(''));
+        }
+
+        return Process::result('');
+    });
+
+    try {
+        $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true])
+            ->expectsOutputToContain('gave no report (exit timeout after '.UpgradeCommand::AUDIT_VERIFY_TIMEOUT_SECONDS.' s). Run php artisan audit:verify yourself')
+            ->assertFailed();
+    } finally {
+        upgradeForgetConfigCachePath($cachePath);
+    }
 });
 
 test('a cached-config --sync-upstream upgrade re-runs in an interactive process so preview and confirmation stay on the terminal', function () {
