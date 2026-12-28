@@ -10,11 +10,16 @@ use App\Traits\EnsuresFreshConfigurationForUpgradeTrait;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Console\OutputStyle;
 use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Process\ProcessResult;
+use Illuminate\Process\Exceptions\ProcessTimedOutException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Process;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\BufferedOutput;
+use Symfony\Component\Process\Exception\ProcessSignaledException;
 
 /**
  * Post-update steps for a tree that already has the new code and its dependencies.
@@ -46,6 +51,9 @@ final class UpgradeCommand extends Command
 
     /** Longer than a slow migrate on a populated instance; expires if the process is killed. */
     public const int LOCK_SECONDS = 3600;
+
+    /** Verifying every chain of a large audit log can take minutes; Laravel's 60-second default is too short. */
+    public const int AUDIT_VERIFY_TIMEOUT_SECONDS = 1800;
 
     /** Brief wait so a finishing upgrade can release the lock before the next run starts. */
     public const int LOCK_WAIT_SECONDS = 5;
@@ -344,11 +352,13 @@ final class UpgradeCommand extends Command
             $environment[self::LOCK_OWNER_ENVIRONMENT_VARIABLE] = $this->upgradeLock->owner();
         }
 
-        return $this->runChildArtisanStep(
+        $exitCode = $this->runChildArtisanStep(
             $this->upgradeCommandName(),
             $command,
             $environment,
         );
+
+        return $exitCode === self::SUCCESS ? $this->reportAuditReviewAfterWorker($targetEnvironment) : $exitCode;
     }
 
     /**
@@ -378,7 +388,7 @@ final class UpgradeCommand extends Command
     private function runVersionSteps(): int
     {
         foreach (['audit:check', 'audit:seal', 'audit:verify', 'settings:check', 'settings:reencrypt', 'settings:verify', 'oidc:check'] as $command) {
-            $result = $this->call($command);
+            $result = $command === 'audit:verify' ? $this->verifyAudit() : $this->call($command);
 
             if ($result !== self::SUCCESS) {
                 return $result;
@@ -386,6 +396,103 @@ final class UpgradeCommand extends Command
         }
 
         app(LegacyMcpOAuthEnvironmentService::class)->preserveOptOuts();
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * Breaks fail the upgrade. Historical gaps from purges before laravel-audit 1.0.0-rc.14 only await
+     * a trusted review, so the upgrade completes and prints that step instead.
+     */
+    private function verifyAudit(): int
+    {
+        $buffer = new BufferedOutput;
+        // An OutputStyle of its own keeps the JSON out of this command's output.
+        $code = $this->runCommand('audit:verify', ['--json' => true], new OutputStyle(new ArrayInput([]), $buffer));
+
+        return $this->reportAuditVerification($code, $buffer->fetch()) ?? $this->call('audit:verify');
+    }
+
+    /**
+     * F35 never relays a silent worker's output, so a fresh process reads the audit report again for
+     * the review step. The report holds chain IDs, positions and counts only. A break fails the
+     * upgrade, as it does in the worker; a missing report fails it too, because its state is unknown.
+     */
+    protected function reportAuditReviewAfterWorker(?string $targetEnvironment): int
+    {
+        try {
+            $result = Process::path(base_path())->timeout(self::AUDIT_VERIFY_TIMEOUT_SECONDS)
+                ->env([
+                    ...UpgradeCacheWorkflow::workerEnvironment($targetEnvironment),
+                    // Like the worker, read the configuration files: a cache built since then may name another database.
+                    'APP_CONFIG_CACHE' => sys_get_temp_dir().'/signaculum-upgrade-no-config-cache-'.bin2hex(random_bytes(8)).'.php',
+                ])
+                ->run([PHP_BINARY, 'artisan', 'audit:verify', '--json']);
+            $exitCode = $result->exitCode() ?? self::FAILURE;
+            $code = $this->reportAuditVerification($exitCode, $result->output());
+        } catch (ProcessTimedOutException) {
+            $exitCode = 'timeout after '.self::AUDIT_VERIFY_TIMEOUT_SECONDS.' s';
+            $code = null;
+        } catch (ProcessSignaledException $signaled) {
+            $exitCode = 'signal '.$signaled->getSignal();
+            $code = null;
+        }
+
+        if ($code === null) {
+            $this->components->error("The audit verification after the upgrade gave no usable report (exit {$exitCode}). Run php artisan audit:verify yourself and resolve what it reports before you restart the workers.");
+
+            return self::FAILURE;
+        }
+
+        return $code;
+    }
+
+    /** Prints the package warnings, breaks and the review step; null when the report is unreadable or does not match the exit code. */
+    private function reportAuditVerification(int $code, string $json): ?int
+    {
+        $report = json_decode($json, true);
+
+        if (! is_array($report) || ! is_array($report['breaks'] ?? null) || ! is_array($report['reviews'] ?? null) || ! is_array($report['warnings'] ?? null)) {
+            return null;
+        }
+
+        $hasFindings = $report['breaks'] !== [] || $report['reviews'] !== [];
+
+        // audit:verify exits 0 with no findings and 1 with some: any other pairing is not a report to trust.
+        if ($code !== ($hasFindings ? self::FAILURE : self::SUCCESS)) {
+            return null;
+        }
+
+        foreach ($report['warnings'] as $warning) {
+            $this->components->warn('Audit: '.$warning);
+        }
+
+        if (! $hasFindings) {
+            return self::SUCCESS;
+        }
+
+        foreach ($report['breaks'] as $chainName => $break) {
+            $this->components->error("Audit chain {$chainName}: {$break}");
+        }
+
+        if ($report['breaks'] !== []) {
+            return self::FAILURE;
+        }
+
+        $this->components->warn('The audit log has historical gaps from purges before this release. They await review:');
+
+        foreach ($report['reviews'] as $chainName => $gaps) {
+            foreach ($gaps as $gap) {
+                $this->components->bulletList(["chain {$chainName}: seal positions {$gap['first_position']}-{$gap['last_position']}"]);
+            }
+
+            $organisation = $chainName === 'instance' ? 'null' : var_export((string) $chainName, true);
+            $firstPositions = implode(', ', array_map(static fn (array $gap): string => (string) (int) $gap['first_position'], $gaps));
+            // The reason stays empty on purpose: the package refuses a blank reason, so nothing runs until the reviewer writes one.
+            $this->line("  Qiick\\Audit\\Audit::acknowledgeHistoricalGaps({$organisation}, [{$firstPositions}], '', \$reviewer);");
+        }
+
+        $this->components->info('Compare each range with the backup or export taken before the upgrade. Then, in php artisan tinker, set $reviewer to the stored user who reviewed it, write the reason of the review between the empty quotes and run the call. Run php artisan audit:verify again afterwards. See docs/upgrade.md#historical-audit-gaps.');
 
         return self::SUCCESS;
     }

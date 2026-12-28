@@ -100,7 +100,47 @@ The current `develop` schema upgrades in place. The migration widens webhook sig
 
 After re-encrypting settings, rollback to the old code requires the pre-upgrade database backup and its matching key configuration. Record the cutover time with that backup so any writes made after the cutover can be accounted for before a restore.
 
-From `1.0.0-rc.1` packages, run `composer install` and `php artisan signaculum:upgrade --force`; the later release candidates add no schema change for Signaculum. Guzzle must be 7.19.1 or 8.8.1 or later.
+From `1.0.0-rc.1` packages, run `composer install` and `php artisan signaculum:upgrade --force`; the release candidates up to the 22 December ones add no schema change for Signaculum. The 24, 25, 26 and 27 December releases below add tables and columns. Of the audit releases, rc.15 and rc.16 add no schema change over rc.14. Guzzle must be 7.19.1 or 8.8.1 or later.
+
+#### 27 December release candidates
+
+These releases fix GHSA-7rvv-w5rp-w6m2 (Access 1.0.0-rc.10), GHSA-h4cv-jrq6-fh72 (MCP OAuth 1.0.0-rc.11), GHSA-m74w-v24f-9vjr (Outbound 1.0.0-rc.7) and GHSA-c6mc-4387-6jgj (Audit 1.0.0-rc.14, taken as 1.0.0-rc.16).
+
+1. **Allow `proc_open`.** Outbound resolves webhook hosts in a short-lived PHP CLI process so that a DNS lookup has a time limit. Remove `proc_open` from `disable_functions` for the web, queue worker and scheduler processes, and keep a supported `php` on their `PATH`. The Docker image already allows it.
+2. Back up the database, including the audit tables, and keep the audit signing keys (`AUDIT_CHAIN_KEY` and `AUDIT_CHAIN_PREVIOUS_KEYS`) available. Pause delivery and audit maintenance: stop the queue workers and the scheduler, which runs `outbound:work-deliveries`, the audit seal and the activity log purge. Then deploy and run `php artisan signaculum:upgrade --force`. Audit adds `activity_log.retention_digest` and the table `audit_chain_evidence`, and signs the retention state of every sealed entry. The upgrade then runs `audit:check`, `audit:seal` and `audit:verify`. Outbound adds the table `webhook_encryption_conversions`. On an installation that finished the 26 December cutover it records the conversion as complete, and webhook ciphertext stays as it is. After that record exists, values in a legacy format are refused for good. If you are still on Outbound 1.0.0-rc.5 or earlier, first complete the [one-time Outbound cutover](../UPGRADING.md#26-december-release-candidates) and its dry run, instead of the command above, before you restart anything.
+3. If the upgrade lists historical gaps that await review, it has still completed. Follow [Historical audit gaps](#historical-audit-gaps) below. If it reports a broken audit chain instead, it stops. Investigate the break before you restart anything.
+4. Restart the queue workers and the scheduler once the upgrade passes.
+
+What else changes:
+
+- **Webhook timeouts.** Every webhook POST now times out after at most 15 seconds, including endpoints that stored a longer timeout. Signaculum fixes this cap in `config/outbound.php` (`outbound.webhooks.timeout_seconds`). It does not read `OUTBOUND_WEBHOOK_TIMEOUT_SECONDS`, which is a [retired variable](./runbooks/deploy.md#laravel-cloud-variables-to-remove).
+- **Identity confirmation.** More than 60 confirmation attempts per account in one minute get `429 Too Many Requests`.
+- **Audit chain breaks.** If `audit:verify` reports a break in an existing chain, compare it with a protected backup or export. Once you have preserved and reviewed the damaged entries, a trusted maintenance process can record the review with `Audit::acknowledgeHistoricalBreak()`, as the [Audit upgrade guide](https://github.com/qiick-io/laravel-audit/blob/v1.0.0-rc.16/UPGRADING.md#from-100-rc13-to-100-rc14) describes. A break stops sealing of its chain until it is acknowledged.
+- **Interrupted audit migration.** If the upgrade stops after the evidence backfill has committed, run `php artisan signaculum:upgrade --force` again. The migration then checks the existing evidence the same way `audit:verify` does and completes without changes. The signed historical gaps and breaks that the backfill recorded are allowed there. The ordinary `audit:verify` that the upgrade runs next still reports them until you acknowledge them. The upgrade completes and prints the review step for gaps (see [Historical audit gaps](#historical-audit-gaps)). An unacknowledged break stops `signaculum:upgrade` after the migration has completed. In both cases the retry succeeded: the findings come from the existing chain and are not a failed migration. If it stops with “Audit chain evidence is already initialised but does not verify against the activity rows”, run `php artisan audit:verify --json` and investigate before you migrate again.
+- **Activity log purge.** A chain that fails verification or awaits a review keeps its rows. The purge still cleans the healthy chains, then reports the run as failed on Settings → General and in the application log. `audit:prune` and `activitylog:clean` exit `1` in that case.
+- **Legal holds.** Signaculum does not set legal holds. A hold written straight to `activity_log.retain_until` of a sealed entry no longer matches its signature, so set holds with `Audit::placeLegalHold()`.
+- **MCP OAuth.** Signaculum does not run the MCP OAuth provider, so there are no MCP redirect host blocks to apply again.
+
+##### Historical audit gaps
+
+An installation that purged activity on an audit release before 1.0.0-rc.14 has gaps in its chains without retention receipts. The migration records them, and `php artisan audit:verify --json` lists them under `reviews`, apart from `breaks`. It exits `1` until they are reviewed. `signaculum:upgrade` completes in that case and lists each chain and range, together with the package's warnings. When the configuration was cached, the upgrade runs in a silent worker, and the command then reads the report again in a fresh process to show the same list. That process reads the configuration files, like the worker, even if a configuration cache exists again. The upgrade counts the report only when it matches the exit code: no findings with exit `0`, findings with exit `1`. A break in that report fails the upgrade. So does a missing report, for example after a crash, a signal or a timeout of 30 minutes: then run `php artisan audit:verify` yourself before you restart the workers. Until the review, the daily purge skips those chains and reports its run as failed.
+
+1. List the gaps with `php artisan audit:verify --json`. Each entry under `reviews` names the chain (`instance` or an organisation ID) and its `first_position` and `last_position`.
+2. Compare each range with the backup or export taken before the upgrade, or with the purge records of the earlier release, and confirm that only the retention purge removed those entries.
+3. Record one acknowledgement per chain with a reason and a stored reviewer, for example an instance admin, in `php artisan tinker`:
+
+    ```php
+    Qiick\Audit\Audit::acknowledgeHistoricalGaps(
+        null, // the instance chain; use the organisation ID for its chain
+        [1], // the first_position of each gap you reviewed
+        '', // write the reason of your review here: a blank reason is refused
+        App\Models\User::query()->where('email', 'admin@example.com')->sole(),
+    );
+    ```
+
+    `signaculum:upgrade` prints this call for each chain with its positions and an empty reason. The call refuses a blank reason, so it runs only after you have written one. It logs the review with the reviewer as causer. Pass only positions from the report you reviewed, so a gap that appears later needs its own review.
+
+4. Run `php artisan audit:verify --json` again. It exits `0` when `reviews` and `breaks` are empty.
 
 #### 26 December release candidates
 

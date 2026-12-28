@@ -987,6 +987,7 @@
             "erasure_completed": "Utente cancellato",
             "activity_exported": "Registro attività esportato",
             "activity_purged": "Registro attività ripulito",
+            "historical-gaps-acknowledged": "Lacune storiche del registro attività verificate",
             "anonymised": "Attività anonimizzata",
             "restored": "Ripristinato",
             "cleared": "Impostazione rimossa"

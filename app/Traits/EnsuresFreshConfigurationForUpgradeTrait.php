@@ -187,12 +187,17 @@ trait EnsuresFreshConfigurationForUpgradeTrait
             $targetEnvironment,
         );
 
-        return $this->runChildArtisanStep(
+        $exitCode = $this->runChildArtisanStep(
             $this->upgradeCommandName(),
             $command,
             UpgradeCacheWorkflow::workerEnvironment($targetEnvironment),
         );
+
+        return $exitCode === self::SUCCESS ? $this->reportAuditReviewAfterWorker($targetEnvironment) : $exitCode;
     }
+
+    /** Shows what the silent worker's audit verification left for the operator. */
+    abstract protected function reportAuditReviewAfterWorker(?string $targetEnvironment): int;
 
     /**
      * Runs a child Artisan command without relaying stdout/stderr and without writing a log

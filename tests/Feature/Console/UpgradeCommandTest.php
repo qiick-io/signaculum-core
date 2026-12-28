@@ -3,19 +3,26 @@
 declare(strict_types=1);
 
 use App\Console\Commands\UpgradeCommand;
+use App\Models\User;
 use App\Services\Upgrade\UpgradeCacheWorkflow;
 use Illuminate\Console\Command;
 use Illuminate\Console\OutputStyle;
 use Illuminate\Contracts\Process\ProcessResult;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Process\Exceptions\ProcessTimedOutException;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Facades\Schema;
+use Qiick\Audit\Audit;
 use Qiick\Outbound\Models\WebhookEndpointSecret;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
+use Symfony\Component\Process\Exception\ProcessTimedOutException as SymfonyProcessTimedOutException;
+use Symfony\Component\Process\Process as SymfonyProcess;
 
 beforeEach(function (): void {
     // audit:check requires a cache store with shared locks, as in production.
@@ -167,6 +174,63 @@ test('upgrade clears a stale config cache, checks packages and restarts queues',
     Process::assertRanTimes(fn (PendingProcess $process): bool => upgradeIsChildCommand($process, 'config:cache'), 0);
 });
 
+test('upgrade migrates sealed activity from before the evidence table without losing or changing an entry', function () {
+    fakeUpgradeProcesses();
+    sealedActivityBeforeEvidence(hasOldPurge: false);
+    $before = DB::table('activity_log')->orderBy('id')->get()->map(fn (object $row): array => (array) $row)->all();
+    expect($before)->toHaveCount(4)->and($before[0])->not->toHaveKey('retention_digest');
+
+    $this->artisan(UpgradeCommand::class, ['--force' => true])
+        ->doesntExpectOutputToContain('await review')
+        ->expectsOutputToContain('Upgrade complete.')
+        ->assertSuccessful();
+
+    $after = DB::table('activity_log')->whereIn('id', array_column($before, 'id'))->orderBy('id')->get()->map(fn (object $row): array => (array) $row)->all();
+
+    // Every column the entry had keeps its value; the upgrade only adds a signed retention digest.
+    expect(array_map(fn (array $row): array => array_diff_key($row, ['retention_digest' => true]), $after))->toBe($before)
+        ->and(array_filter(array_column($after, 'retention_digest'), fn (mixed $digest): bool => is_string($digest) && $digest !== ''))->toHaveCount(4)
+        ->and(DB::table('audit_chain_evidence')->where('activity_table', 'activity_log')->where('chain_partition', '')->exists())->toBeTrue()
+        ->and(Artisan::call('audit:verify', ['--json' => true]))->toBe(Command::SUCCESS)
+        ->and(json_decode(Artisan::output(), true))->toMatchArray(['verified' => 4, 'breaks' => [], 'reviews' => [], 'historical_gaps' => 0, 'warnings' => []]);
+});
+
+test('upgrade completes with a review step for a purge gap from before laravel-audit 1.0.0-rc.14', function () {
+    fakeUpgradeProcesses();
+    sealedActivityBeforeEvidence(hasOldPurge: true);
+
+    $this->artisan(UpgradeCommand::class, ['--force' => true])
+        ->expectsOutputToContain('They await review')
+        ->expectsOutputToContain('chain instance: seal positions 1-2')
+        ->expectsOutputToContain("Qiick\\Audit\\Audit::acknowledgeHistoricalGaps(null, [1], '', \$reviewer);")
+        ->expectsOutputToContain('Upgrade complete.')
+        ->assertSuccessful();
+
+    expect(Artisan::call('audit:verify', ['--json' => true]))->toBe(Command::FAILURE)
+        ->and(json_decode(Artisan::output(), true)['reviews']['instance'][0])->toMatchArray(['first_position' => 1, 'last_position' => 2]);
+
+    $reviewer = User::factory()->create();
+    // The printed call keeps an empty reason, which the package refuses until the reviewer writes one.
+    expect(fn () => Audit::acknowledgeHistoricalGaps(null, [1], '', $reviewer))->toThrow(InvalidArgumentException::class);
+
+    Audit::acknowledgeHistoricalGaps(null, [1], 'Compared with the backup taken before the upgrade.', $reviewer);
+
+    expect(Artisan::call('audit:verify', ['--json' => true]))->toBe(Command::SUCCESS)
+        ->and(json_decode(Artisan::output(), true))->toMatchArray(['breaks' => [], 'reviews' => [], 'historical_gaps' => 1]);
+});
+
+test('upgrade still stops on a broken audit chain', function () {
+    fakeUpgradeProcesses();
+    sealedActivityBeforeEvidence(hasOldPurge: true);
+    Artisan::call('migrate', ['--force' => true]);
+    DB::table('activity_log')->where('description', 'purge-history-4')->update(['description' => 'tampered']);
+
+    $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true])
+        ->expectsOutputToContain('Audit chain instance:')
+        ->doesntExpectOutputToContain('Upgrade complete.')
+        ->assertFailed();
+});
+
 test('upgrade converts an rc.5 webhook secret only on the first opted-in cutover', function () {
     fakeUpgradeProcesses();
     $endpoint = existingWebhook();
@@ -272,6 +336,161 @@ test('upgrade re-runs in a fresh process when the parent booted from a cached co
     Process::assertRan(fn (PendingProcess $process): bool => upgradeIsChildCommand($process, 'signaculum:upgrade')
         && in_array('--convert-legacy-outbound', upgradeProcessArguments($process), true));
 });
+
+test('a cached upgrade shows the audit review step and warnings that its silent worker cannot relay', function () {
+    $cachePath = upgradeFixtureConfigCachePath();
+    file_put_contents($cachePath, "<?php return ['app' => ['env' => 'production']];\n");
+    upgradePointConfigCacheAt($cachePath);
+    $this->app->instance('config_loaded_from_cache', true);
+    fakeUpgradeProcesses(auditReport: Process::result(
+        '{"verified":2,"gaps":0,"historical_gaps":1,"breaks":{},"reviews":{"instance":[{"organisation_id":null,"first_position":1,"last_position":2,"predates_retention_floors":false}]},"warnings":["chain instance: 3 unsealed rows older than 65 minutes"]}',
+        exitCode: 1,
+    ));
+
+    try {
+        $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true])
+            ->expectsOutputToContain('signaculum:upgrade exited 0.')
+            ->expectsOutputToContain('Audit: chain instance: 3 unsealed rows older than 65 minutes')
+            ->expectsOutputToContain('chain instance: seal positions 1-2')
+            ->expectsOutputToContain("Qiick\\Audit\\Audit::acknowledgeHistoricalGaps(null, [1], '', \$reviewer);")
+            ->assertSuccessful();
+    } finally {
+        upgradeForgetConfigCachePath($cachePath);
+    }
+
+    Process::assertRan(fn (PendingProcess $process): bool => upgradeIsChildCommand($process, 'audit:verify'));
+});
+
+test('a cached upgrade fails when the follow-up audit verification finds a break', function () {
+    $cachePath = upgradeFixtureConfigCachePath();
+    file_put_contents($cachePath, "<?php return ['app' => ['env' => 'production']];\n");
+    upgradePointConfigCacheAt($cachePath);
+    $this->app->instance('config_loaded_from_cache', true);
+    fakeUpgradeProcesses(auditReport: Process::result(
+        '{"verified":3,"gaps":0,"historical_gaps":0,"breaks":{"instance":"content hash mismatch at seal position 2"},"reviews":{},"warnings":[]}',
+        exitCode: 1,
+    ));
+
+    try {
+        $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true])
+            ->expectsOutputToContain('signaculum:upgrade exited 0.')
+            ->expectsOutputToContain('Audit chain instance: content hash mismatch at seal position 2')
+            ->doesntExpectOutputToContain('acknowledgeHistoricalGaps')
+            ->assertFailed();
+    } finally {
+        upgradeForgetConfigCachePath($cachePath);
+    }
+});
+
+test('a cached upgrade fails with a diagnostic when the follow-up audit verification gives no report', function () {
+    $cachePath = upgradeFixtureConfigCachePath();
+    file_put_contents($cachePath, "<?php return ['app' => ['env' => 'production']];\n");
+    upgradePointConfigCacheAt($cachePath);
+    $this->app->instance('config_loaded_from_cache', true);
+    fakeUpgradeProcesses(auditReport: Process::result('', 'PHP Fatal error: Allowed memory size exhausted', 255));
+
+    try {
+        $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true])
+            ->expectsOutputToContain('The audit verification after the upgrade gave no usable report (exit 255). Run php artisan audit:verify yourself')
+            ->assertFailed();
+    } finally {
+        upgradeForgetConfigCachePath($cachePath);
+    }
+
+    Process::assertRan(fn (PendingProcess $process): bool => upgradeIsChildCommand($process, 'audit:verify')
+        && $process->timeout === UpgradeCommand::AUDIT_VERIFY_TIMEOUT_SECONDS);
+});
+
+test('a cached upgrade fails with a diagnostic when the follow-up audit verification times out', function () {
+    $cachePath = upgradeFixtureConfigCachePath();
+    file_put_contents($cachePath, "<?php return ['app' => ['env' => 'production']];\n");
+    upgradePointConfigCacheAt($cachePath);
+    $this->app->instance('config_loaded_from_cache', true);
+    Process::preventStrayProcesses();
+    Process::fake(function (PendingProcess $process): ProcessResult {
+        if (upgradeIsChildCommand($process, 'audit:verify')) {
+            throw new ProcessTimedOutException(new SymfonyProcessTimedOutException(new SymfonyProcess(['php']), SymfonyProcessTimedOutException::TYPE_GENERAL), Process::result(''));
+        }
+
+        return Process::result('');
+    });
+
+    try {
+        $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true])
+            ->expectsOutputToContain('gave no usable report (exit timeout after '.UpgradeCommand::AUDIT_VERIFY_TIMEOUT_SECONDS.' s). Run php artisan audit:verify yourself')
+            ->assertFailed();
+    } finally {
+        upgradeForgetConfigCachePath($cachePath);
+    }
+});
+
+test('a cached upgrade fails with a diagnostic when a signal kills the follow-up audit verification', function () {
+    $cachePath = upgradeFixtureConfigCachePath();
+    file_put_contents($cachePath, "<?php return ['app' => ['env' => 'production']];\n");
+    upgradePointConfigCacheAt($cachePath);
+    $this->app->instance('config_loaded_from_cache', true);
+    Process::preventStrayProcesses();
+    Process::fake(function (PendingProcess $process): ProcessResult {
+        if (upgradeIsChildCommand($process, 'audit:verify')) {
+            // A real child killed by SIGTERM, so Symfony raises its own ProcessSignaledException.
+            (new SymfonyProcess(['sh', '-c', 'kill -TERM $$']))->run();
+        }
+
+        return Process::result('');
+    });
+
+    try {
+        $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true])
+            ->expectsOutputToContain('gave no usable report (exit signal 15). Run php artisan audit:verify yourself')
+            ->assertFailed();
+    } finally {
+        upgradeForgetConfigCachePath($cachePath);
+    }
+});
+
+test('the follow-up audit verification boots from the configuration files, never from a cache', function () {
+    $cachePath = upgradeFixtureConfigCachePath();
+    file_put_contents($cachePath, "<?php return ['app' => ['env' => 'production']];\n");
+    upgradePointConfigCacheAt($cachePath);
+    $this->app->instance('config_loaded_from_cache', true);
+    fakeUpgradeProcesses();
+
+    try {
+        $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true])->assertSuccessful();
+    } finally {
+        upgradeForgetConfigCachePath($cachePath);
+    }
+
+    Process::assertRan(function (PendingProcess $process): bool {
+        $bypass = $process->environment['APP_CONFIG_CACHE'] ?? null;
+
+        return upgradeIsChildCommand($process, 'audit:verify')
+            && is_string($bypass) && $bypass !== '' && ! file_exists($bypass)
+            && ($process->environment[UpgradeCacheWorkflow::WORKER_ENVIRONMENT_VARIABLE] ?? null) === '1';
+    });
+});
+
+test('a cached upgrade accepts a review-only audit report only with exit 1 and a clean report only with exit 0', function (int $exitCode, string $report) {
+    $cachePath = upgradeFixtureConfigCachePath();
+    file_put_contents($cachePath, "<?php return ['app' => ['env' => 'production']];\n");
+    upgradePointConfigCacheAt($cachePath);
+    $this->app->instance('config_loaded_from_cache', true);
+    fakeUpgradeProcesses(auditReport: Process::result($report, exitCode: $exitCode));
+
+    try {
+        $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true])
+            ->expectsOutputToContain("gave no usable report (exit {$exitCode})")
+            ->doesntExpectOutputToContain('acknowledgeHistoricalGaps')
+            ->assertFailed();
+    } finally {
+        upgradeForgetConfigCachePath($cachePath);
+    }
+})->with([
+    'reviews with exit 0' => [0, '{"verified":2,"gaps":0,"historical_gaps":1,"breaks":{},"reviews":{"instance":[{"organisation_id":null,"first_position":1,"last_position":2,"predates_retention_floors":false}]},"warnings":[]}'],
+    'reviews with exit 2' => [2, '{"verified":2,"gaps":0,"historical_gaps":1,"breaks":{},"reviews":{"instance":[{"organisation_id":null,"first_position":1,"last_position":2,"predates_retention_floors":false}]},"warnings":[]}'],
+    'breaks with exit 0' => [0, '{"verified":3,"gaps":0,"historical_gaps":0,"breaks":{"instance":"content hash mismatch"},"reviews":{},"warnings":[]}'],
+    'no findings with exit 1' => [1, '{"verified":3,"gaps":0,"historical_gaps":0,"breaks":{},"reviews":{},"warnings":[]}'],
+]);
 
 test('a cached-config --sync-upstream upgrade re-runs in an interactive process so preview and confirmation stay on the terminal', function () {
     $cachePath = upgradeFixtureConfigCachePath();
@@ -824,6 +1043,9 @@ test('a cache worker re-runs after --sync-upstream so migrate boots from the mer
             return Process::result('');
         }
 
+        if (upgradeIsChildCommand($process, 'audit:verify')) {
+            return Process::result('{"verified":0,"gaps":0,"historical_gaps":0,"breaks":{},"reviews":{},"warnings":[]}');
+        }
         throw new RuntimeException('Unexpected process: '.implode(' ', $arguments));
     });
 
@@ -896,6 +1118,9 @@ test('the upgrade lock stays held while the post-merge worker starts', function 
             return Process::result('');
         }
 
+        if (upgradeIsChildCommand($process, 'audit:verify')) {
+            return Process::result('{"verified":0,"gaps":0,"historical_gaps":0,"breaks":{},"reviews":{},"warnings":[]}');
+        }
         throw new RuntimeException('Unexpected process: '.implode(' ', $arguments));
     });
 
@@ -1044,11 +1269,12 @@ test('upgrade aborts the merge when the confirmation is declined', function () {
  * Fakes both the git calls of `--sync-upstream` and the clear-first cache child processes.
  *
  * @param  array<string, ProcessResult>  $gitMap
+ * @param  ProcessResult|null  $auditReport  the answer of a fresh `audit:verify --json`; clean by default
  */
-function fakeUpgradeProcesses(array $gitMap = []): void
+function fakeUpgradeProcesses(array $gitMap = [], ?ProcessResult $auditReport = null): void
 {
     Process::preventStrayProcesses();
-    Process::fake(function (PendingProcess $process) use ($gitMap): ProcessResult {
+    Process::fake(function (PendingProcess $process) use ($gitMap, $auditReport): ProcessResult {
         $arguments = upgradeProcessArguments($process);
         $binary = $arguments[0] ?? '';
 
@@ -1066,6 +1292,10 @@ function fakeUpgradeProcesses(array $gitMap = []): void
             return Process::result('');
         }
 
+        if (($arguments[1] ?? '') === 'artisan' && ($arguments[2] ?? '') === 'audit:verify') {
+            return $auditReport ?? Process::result('{"verified":0,"gaps":0,"historical_gaps":0,"breaks":{},"reviews":{},"warnings":[]}');
+        }
+
         throw new RuntimeException('Unexpected process: '.implode(' ', $arguments));
     });
 }
@@ -1080,12 +1310,37 @@ function upgradeIsChildCommand(PendingProcess $process, string $command): bool
     return ($arguments[1] ?? '') === 'artisan' && ($arguments[2] ?? '') === $command;
 }
 
+/**
+ * An install on laravel-audit before 1.0.0-rc.14 with four sealed entries, so without the evidence
+ * table and retention digests. With an old purge, the two oldest entries left without a receipt.
+ */
+function sealedActivityBeforeEvidence(bool $hasOldPurge): void
+{
+    DB::table('activity_log')->delete();
+
+    foreach (range(1, 4) as $index) {
+        activity('default')->log("purge-history-{$index}");
+    }
+
+    DB::table('activity_log')->update(['created_at' => now('UTC')->subDays(400)]);
+    Artisan::call('audit:seal');
+    Schema::drop('audit_chain_evidence');
+    Schema::table('activity_log', fn (Blueprint $table) => $table->dropColumn('retention_digest'));
+    DB::table('migrations')->where('migration', '2026_12_27_000000_create_audit_chain_evidence_table')->delete();
+
+    if ($hasOldPurge) {
+        DB::table('activity_log')->orderBy('chain_position')->limit(2)->delete();
+    }
+}
+
 /** Supplies an rc.5 fixture for the same secret while using the configured test key. */
 function storeLegacyOutboundSecret(WebhookEndpointSecret $secret): string
 {
     [, $cipher, $keyId] = explode(':', $secret->getRawOriginal('secret'), 4);
     $legacySecret = 'v1:'.$cipher.':'.$keyId.':'.Crypt::encryptString($secret->secret);
     DB::table($secret->getTable())->where('id', $secret->id)->update(['secret' => $legacySecret]);
+    // An rc.5 database still holds legacy values when it migrates, so Outbound records no completed conversion.
+    DB::table('webhook_encryption_conversions')->delete();
 
     return $legacySecret;
 }

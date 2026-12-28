@@ -12,6 +12,7 @@ use Illuminate\Foundation\Testing\WithConsoleEvents;
 use Illuminate\Support\Env;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Qiick\Audit\Audit;
 use Qiick\Audit\Models\Activity;
@@ -233,6 +234,25 @@ it('keeps the email of entries that are not invitations', function (): void {
     app(PurgeActivityLogAction::class)->execute();
 
     expect(Activity::query()->where('description', 'not an invitation')->sole()->properties->get('email'))->toBe('someone@example.test');
+});
+
+it('purges healthy chains, records a failure and throws when a chain failed verification', function (): void {
+    app(SettingsRepositoryService::class)->save(['activity_keep_latest' => 0]);
+    DB::table('activity_log')->delete();
+    $damagedOrganisationId = (string) Str::uuid();
+    agedActivity('default', 800);
+    activity('default')->tap(Audit::inOrganisation($damagedOrganisationId))->log('damaged-800');
+    DB::table('activity_log')->where('description', 'damaged-800')->update(['created_at' => now('UTC')->subDays(800)]);
+    DB::table('audit_chain_evidence')->insert([
+        'activity_table' => 'activity_log', 'chain_partition' => $damagedOrganisationId, 'first_position' => 1, 'last_position' => 1,
+        'content_hash' => 'damaged', 'created_at' => now('UTC'), 'kind' => 'historical-break', 'digest' => 'damaged',
+    ]);
+
+    expect(fn () => app(PurgeActivityLogAction::class)->execute())->toThrow(RuntimeException::class, "skipped audit chains that failed verification or await review: {$damagedOrganisationId}");
+
+    // The healthy instance chain is purged; the damaged chain keeps its rows for investigation.
+    expect(Activity::query()->whereNull('event')->pluck('description')->all())->toBe(['damaged-800'])
+        ->and(Activity::query()->where('event', ActivityEventEnum::ActivityPurged->value)->sole()->properties['is_successful'])->toBeFalse();
 });
 
 it('throws the failure of the purge when neither its outcome nor that failure can be written', function (): void {

@@ -978,6 +978,7 @@
             "erasure_completed": "User erased",
             "activity_exported": "Activity log exported",
             "activity_purged": "Activity log purged",
+            "historical-gaps-acknowledged": "Historical activity log gaps reviewed",
             "anonymised": "Activity anonymised",
             "restored": "Restored",
             "cleared": "Setting cleared"
