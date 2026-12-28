@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Schema;
  */
 /**
  * On MySQL and MariaDB, laravel-audit tries its locking delete up to three times after a lock wait
- * timeout (rc.14). Each try waits at most the purge's lock limit, far below the session default.
+ * timeout (since rc.14). Each try waits at most the purge's lock limit, far below the session default.
  */
 const PURGE_LOCK_WAIT_ATTEMPTS = 3;
 
