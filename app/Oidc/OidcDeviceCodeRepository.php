@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Oidc;
 
+use App\Services\ActiveTokenUserService;
 use App\Services\PendingAuthorizationService;
 use App\Services\ResourceIndicatorService;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
 use Laravel\Passport\Bridge\DeviceCodeRepository;
 use Laravel\Passport\Passport;
 use League\OAuth2\Server\Entities\DeviceCodeEntityInterface;
@@ -25,6 +27,7 @@ final class OidcDeviceCodeRepository extends DeviceCodeRepository
     public function __construct(
         private readonly PendingAuthorizationService $pendingAuthorizationService,
         private readonly ResourceIndicatorService $resourceIndicators,
+        private readonly ActiveTokenUserService $activeTokenUsers,
     ) {}
 
     /** Pass the matched code's resource to the device consent page. */
@@ -43,7 +46,9 @@ final class OidcDeviceCodeRepository extends DeviceCodeRepository
     /**
      * @throws OAuthServerException when the code was already approved or denied: a
      *                              consent screen opened in another browser before that
-     *                              decision must not overturn it or swap the user.
+     *                              decision must not overturn it or swap the user, and
+     *                              `access_denied` when an approving account or its browser
+     *                              session is no longer active
      */
     public function persistDeviceCode(DeviceCodeEntityInterface $deviceCodeEntity): void
     {
@@ -53,6 +58,24 @@ final class OidcDeviceCodeRepository extends DeviceCodeRepository
             return;
         }
 
+        if (! $deviceCodeEntity->getUserApproved()) {
+            $this->recordDecision($deviceCodeEntity);
+
+            return;
+        }
+
+        // Under the account lock, so a deactivation running meanwhile revokes the approved code.
+        DB::transaction(function () use ($deviceCodeEntity): void {
+            $this->activeTokenUsers->lockActiveApprover($deviceCodeEntity->getUserIdentifier());
+            $this->recordDecision($deviceCodeEntity);
+        });
+    }
+
+    /**
+     * @throws OAuthServerException when the code was already approved or denied
+     */
+    private function recordDecision(DeviceCodeEntityInterface $deviceCodeEntity): void
+    {
         $attributes = [
             'user_id' => $deviceCodeEntity->getUserIdentifier(),
             'user_approved_at' => $deviceCodeEntity->getUserApproved() ? Date::now() : null,

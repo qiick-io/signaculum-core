@@ -71,6 +71,28 @@ final class OidcSessionService
             ->value('oidc_session_id');
     }
 
+    /**
+     * Whether the browser's `sid` is still open for this user. Read it before
+     * currentOidcSessionId(), which binds the `sid` again.
+     *
+     * shortcut: a browser without a `sid` counts as live, because sign-in always sets one;
+     * upgrade if a sign-in path ever skips RegenerateOidcSessionOnLoginListener.
+     */
+    public function isCurrentSessionLive(User $user): bool
+    {
+        $oidcSessionId = request()->hasSession() ? request()->session()->get(self::SESSION_KEY) : null;
+
+        if (! is_string($oidcSessionId) || $oidcSessionId === '') {
+            return true;
+        }
+
+        return OidcSession::query()
+            ->where('oidc_session_id', $oidcSessionId)
+            ->where('user_id', $user->getKey())
+            ->whereNull('ended_at')
+            ->exists();
+    }
+
     public function markEnded(string $oidcSessionId): void
     {
         OidcSession::query()

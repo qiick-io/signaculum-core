@@ -7,9 +7,11 @@ namespace App\Oidc;
 use App\Data\AuthorizationContextData;
 use App\Data\TokenFamilyData;
 use App\Enums\TokenFamilyRootEnum;
+use App\Services\ActiveTokenUserService;
 use App\Services\ResourceIndicatorService;
 use App\Services\TokenFamilyService;
 use DateInterval;
+use Illuminate\Support\Facades\DB;
 use Laravel\Passport\Passport;
 use League\OAuth2\Server\Entities\AccessTokenEntityInterface;
 use League\OAuth2\Server\Entities\ClientEntityInterface;
@@ -45,6 +47,9 @@ use Psr\Http\Message\ServerRequestInterface;
  */
 final class OidcDeviceCodeGrant extends DeviceCodeGrant
 {
+    /** RFC 8628 §3.5 answers to a poll before approval; they keep the poll time league stores. */
+    private const array POLLING_ERRORS = ['authorization_pending', 'slow_down'];
+
     /**
      * The device code of the current token request; the grant handles one request at a time.
      */
@@ -61,6 +66,7 @@ final class OidcDeviceCodeGrant extends DeviceCodeGrant
         string $verificationUri,
         private readonly TokenFamilyService $tokenFamilyService,
         private readonly ResourceIndicatorService $resourceIndicators,
+        private readonly ActiveTokenUserService $activeTokenUsers,
         int $retryInterval = 5,
     ) {
         parent::__construct(
@@ -114,13 +120,32 @@ final class OidcDeviceCodeGrant extends DeviceCodeGrant
         $this->resourceIndicator = null;
         $deviceCodeId = (string) $this->getRequestParameter('device_code', $request);
 
+        // One transaction, so the account lock taken before issuing lasts until the tokens exist.
+        // A failed issuance, such as a lost claim on the code, rolls its token rows back. Only
+        // pending and slow-down answers commit, which keeps the poll time slow_down reads.
         try {
-            $responseType = parent::respondToAccessTokenRequest($request, $responseType, $accessTokenTTL);
+            $outcome = DB::transaction(function () use ($request, $responseType, $accessTokenTTL): ResponseTypeInterface|OAuthServerException {
+                try {
+                    return parent::respondToAccessTokenRequest($request, $responseType, $accessTokenTTL);
+                } catch (OAuthServerException $exception) {
+                    if (in_array($exception->getErrorType(), self::POLLING_ERRORS, true)) {
+                        return $exception;
+                    }
+
+                    throw $exception;
+                }
+            });
         } catch (OAuthServerException $exception) {
+            $outcome = $exception;
+        }
+
+        if ($outcome instanceof OAuthServerException) {
             $this->revokeTokenFamilyOfRedeemedDeviceCode($deviceCodeId);
 
-            throw $exception;
+            throw $outcome;
         }
+
+        $responseType = $outcome;
 
         if ($responseType instanceof IdTokenResponse && $deviceCodeId !== '') {
             $responseType->setAuthorizationContext($this->storedContext($deviceCodeId));
@@ -168,14 +193,26 @@ final class OidcDeviceCodeGrant extends DeviceCodeGrant
         ?string $userIdentifier,
         array $scopes = [],
     ): AccessTokenEntityInterface {
+        $this->activeTokenUsers->lockActive($userIdentifier);
+        $family = $this->redeemingDeviceCodeId === null
+            ? null
+            : new TokenFamilyData(TokenFamilyRootEnum::DeviceCode, $this->redeemingDeviceCodeId);
+
+        // The family root before any token row, the order replay cleanup and refresh take:
+        // an exchange that lost the code to another one stops here and writes nothing.
+        if ($family !== null) {
+            $this->tokenFamilyService->lock($family);
+
+            if ((bool) Passport::deviceCode()->newQuery()->whereKey($family->rootId)->value('revoked')) {
+                throw OAuthServerException::invalidGrant('Device code has been revoked');
+            }
+        }
+
         $accessToken = parent::issueAccessToken($accessTokenTTL, $client, $userIdentifier, $scopes);
         $this->resourceIndicators->bindAccessToken($accessToken, $this->resourceIndicator);
 
-        if ($this->redeemingDeviceCodeId !== null) {
-            $this->tokenFamilyService->tag(
-                $accessToken->getIdentifier(),
-                new TokenFamilyData(TokenFamilyRootEnum::DeviceCode, $this->redeemingDeviceCodeId),
-            );
+        if ($family !== null) {
+            $this->tokenFamilyService->tag($accessToken->getIdentifier(), $family);
         }
 
         return $accessToken;

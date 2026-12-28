@@ -8,10 +8,13 @@ use App\Data\AuthorizationContextData;
 use App\Data\IdTokenRequestData;
 use App\Enums\OidcScopeEnum;
 use App\Models\ClientRegistration;
-use App\Models\User;
+use App\Services\ActiveTokenUserService;
 use App\Services\IdTokenService;
+use Illuminate\Support\Facades\DB;
+use Laravel\Passport\Passport;
 use League\OAuth2\Server\Entities\AccessTokenEntityInterface;
 use League\OAuth2\Server\Entities\ScopeEntityInterface;
+use League\OAuth2\Server\Exception\OAuthServerException;
 use League\OAuth2\Server\ResponseTypes\BearerTokenResponse;
 use SensitiveParameter;
 
@@ -52,15 +55,24 @@ final class IdTokenResponse extends BearerTokenResponse
             return $response;
         }
 
-        $user = User::query()->findOrFail($userIdentifier);
+        // League builds the response after the grant transaction commits. Signing and the client
+        // session it records run under the account lock again, and only while the access token
+        // is live: a deactivation in between revokes it, also when a reactivation follows.
+        $authorizationContext = $this->authorizationContext;
+        $idToken = DB::transaction(function () use ($accessToken, $userIdentifier, $scopes, $authorizationContext): string {
+            $user = app(ActiveTokenUserService::class)->lockActive($userIdentifier);
 
-        // Resolved here: league builds this object once, outside the container.
-        $idToken = app(IdTokenService::class)->issue(new IdTokenRequestData(
-            user: $user,
-            clientId: $accessToken->getClient()->getIdentifier(),
-            scopes: array_values($scopes),
-            context: $this->authorizationContext,
-        ));
+            if (! Passport::token()->newQuery()->whereKey($accessToken->getIdentifier())->where('revoked', false)->exists()) {
+                throw OAuthServerException::invalidGrant('The grant has been revoked');
+            }
+
+            return app(IdTokenService::class)->issue(new IdTokenRequestData(
+                user: $user,
+                clientId: $accessToken->getClient()->getIdentifier(),
+                scopes: array_values($scopes),
+                context: $authorizationContext,
+            ));
+        });
 
         return [...$response, 'id_token' => $idToken];
     }
