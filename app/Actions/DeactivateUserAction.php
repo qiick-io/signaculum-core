@@ -79,16 +79,17 @@ final class DeactivateUserAction
                 ->get()
                 ->each(fn (Principal $principal) => $this->principalDirectory->deactivate($principal, DeactivationReasonEnum::Admin));
 
+            // Codes approved earlier would otherwise still redeem, also after a reactivation. Codes
+            // (the token family roots) before tokens: the order the grants and replay revocation lock in.
+            Passport::authCode()->newQuery()->where('user_id', $user->getKey())
+                ->where('revoked', false)->update(['revoked' => true]);
+            Passport::deviceCode()->newQuery()->where('user_id', $user->getKey())
+                ->where('revoked', false)->update(['revoked' => true]);
+
             $accessTokens = Passport::token()->newQuery()->where('user_id', $user->getKey());
 
             (clone $accessTokens)->where('revoked', false)->update(['revoked' => true]);
             Passport::refreshToken()->newQuery()->whereIn('access_token_id', $accessTokens->select('id'))
-                ->where('revoked', false)->update(['revoked' => true]);
-
-            // Codes approved earlier would otherwise still redeem, also after a reactivation.
-            Passport::authCode()->newQuery()->where('user_id', $user->getKey())
-                ->where('revoked', false)->update(['revoked' => true]);
-            Passport::deviceCode()->newQuery()->where('user_id', $user->getKey())
                 ->where('revoked', false)->update(['revoked' => true]);
 
             DB::connection(config('session.connection'))

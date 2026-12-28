@@ -766,6 +766,7 @@ class AppServiceProvider extends ServiceProvider
                 $this->app->make(RefreshTokenRepository::class),
                 $this->app->make(TokenFamilyService::class),
                 $this->app->make(ResourceIndicatorService::class),
+                $this->app->make(ActiveTokenUserService::class),
             );
             $refreshTokenGrant->setRefreshTokenTTL(Passport::refreshTokensExpireIn());
 

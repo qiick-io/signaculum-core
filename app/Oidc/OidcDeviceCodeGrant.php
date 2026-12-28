@@ -47,6 +47,9 @@ use Psr\Http\Message\ServerRequestInterface;
  */
 final class OidcDeviceCodeGrant extends DeviceCodeGrant
 {
+    /** RFC 8628 §3.5 answers to a poll before approval; they keep the poll time league stores. */
+    private const array POLLING_ERRORS = ['authorization_pending', 'slow_down'];
+
     /**
      * The device code of the current token request; the grant handles one request at a time.
      */
@@ -118,15 +121,23 @@ final class OidcDeviceCodeGrant extends DeviceCodeGrant
         $deviceCodeId = (string) $this->getRequestParameter('device_code', $request);
 
         // One transaction, so the account lock taken before issuing lasts until the tokens exist.
-        // A refusal is returned rather than thrown, which keeps what league persisted before it,
-        // such as the poll time slow_down reads.
-        $outcome = DB::transaction(function () use ($request, $responseType, $accessTokenTTL): ResponseTypeInterface|OAuthServerException {
-            try {
-                return parent::respondToAccessTokenRequest($request, $responseType, $accessTokenTTL);
-            } catch (OAuthServerException $exception) {
-                return $exception;
-            }
-        });
+        // A failed issuance, such as a lost claim on the code, rolls its token rows back. Only
+        // pending and slow-down answers commit, which keeps the poll time slow_down reads.
+        try {
+            $outcome = DB::transaction(function () use ($request, $responseType, $accessTokenTTL): ResponseTypeInterface|OAuthServerException {
+                try {
+                    return parent::respondToAccessTokenRequest($request, $responseType, $accessTokenTTL);
+                } catch (OAuthServerException $exception) {
+                    if (in_array($exception->getErrorType(), self::POLLING_ERRORS, true)) {
+                        return $exception;
+                    }
+
+                    throw $exception;
+                }
+            });
+        } catch (OAuthServerException $exception) {
+            $outcome = $exception;
+        }
 
         if ($outcome instanceof OAuthServerException) {
             $this->revokeTokenFamilyOfRedeemedDeviceCode($deviceCodeId);

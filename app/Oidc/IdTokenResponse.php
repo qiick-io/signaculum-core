@@ -10,6 +10,7 @@ use App\Enums\OidcScopeEnum;
 use App\Models\ClientRegistration;
 use App\Services\ActiveTokenUserService;
 use App\Services\IdTokenService;
+use Illuminate\Support\Facades\DB;
 use League\OAuth2\Server\Entities\AccessTokenEntityInterface;
 use League\OAuth2\Server\Entities\ScopeEntityInterface;
 use League\OAuth2\Server\ResponseTypes\BearerTokenResponse;
@@ -52,16 +53,16 @@ final class IdTokenResponse extends BearerTokenResponse
             return $response;
         }
 
-        // The grants lock and check the account too; this covers every grant that reaches an ID token.
-        $user = app(ActiveTokenUserService::class)->lockActive($userIdentifier);
-
-        // Resolved here: league builds this object once, outside the container.
-        $idToken = app(IdTokenService::class)->issue(new IdTokenRequestData(
-            user: $user,
+        // League builds the response after the grant transaction commits. Signing and the client
+        // session it records run under the account lock again, so a deactivation either refuses
+        // the ID token or ends that client session in its logout sweep.
+        $authorizationContext = $this->authorizationContext;
+        $idToken = DB::transaction(fn (): string => app(IdTokenService::class)->issue(new IdTokenRequestData(
+            user: app(ActiveTokenUserService::class)->lockActive($userIdentifier),
             clientId: $accessToken->getClient()->getIdentifier(),
             scopes: array_values($scopes),
-            context: $this->authorizationContext,
-        ));
+            context: $authorizationContext,
+        )));
 
         return [...$response, 'id_token' => $idToken];
     }

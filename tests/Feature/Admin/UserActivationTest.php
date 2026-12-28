@@ -338,3 +338,51 @@ test('an inactive account cannot redeem an approved code', function () {
 
     expect(DB::table('oauth_access_tokens')->where('user_id', $target->getKey())->exists())->toBeFalse();
 });
+
+test('an inactive account cannot refresh its tokens', function () {
+    $target = User::factory()->create();
+    $client = createOidcClient();
+    $pkce = pkcePair();
+
+    $this->actingAs($target);
+    $code = approveAuthorization($client, $pkce['challenge'])['code'];
+    $refreshToken = redeemCode($client, $code, $pkce['verifier'])->assertOk()->json('refresh_token');
+
+    // Flag only: proves the refresh reads the live account state on its own.
+    User::query()->whereKey($target->getKey())->update(['is_active' => false]);
+
+    $this->post('/oauth/token', [
+        'grant_type' => 'refresh_token',
+        'client_id' => $client->getKey(),
+        'client_secret' => $client->plainSecret,
+        'refresh_token' => $refreshToken,
+    ])->assertStatus(400)->assertJson(['error' => 'invalid_grant']);
+
+    expect(DB::table('oauth_access_tokens')->where('user_id', $target->getKey())->count())->toBe(1);
+});
+
+test('a browser session ended by deactivation cannot approve after reactivation', function () {
+    Queue::fake();
+
+    $target = User::factory()->create(['email' => 'stale@example.test']);
+    $client = createOidcClient();
+    $deviceClient = deviceAuthorizationClient();
+    $pkce = pkcePair();
+
+    $this->post('/login', ['email' => 'stale@example.test', 'password' => 'password'])->assertRedirect();
+    $device = issueDeviceCode($deviceClient);
+
+    // The browser identity stays loaded, as in a request already past the account check.
+    app(DeactivateUserAction::class)->execute($target);
+    app(ReactivateUserAction::class)->execute($target->refresh());
+
+    if (! $this->get(authorizeUrl($client, $pkce['challenge']))->isRedirect()) {
+        $this->post('/oauth/authorize', ['auth_token' => session('authToken')]);
+    }
+
+    $this->get(route('passport.device.authorizations.authorize', ['user_code' => $device['user_code']]))->assertOk();
+    $this->post(route('passport.device.authorizations.approve'), ['auth_token' => session('authToken')]);
+
+    expect(DB::table('oauth_auth_codes')->where('user_id', $target->getKey())->exists())->toBeFalse()
+        ->and(DB::table('oauth_device_codes')->whereNotNull('user_id')->exists())->toBeFalse();
+});
