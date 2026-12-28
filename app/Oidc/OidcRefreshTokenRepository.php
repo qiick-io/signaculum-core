@@ -10,8 +10,8 @@ use Laravel\Passport\Bridge\RefreshTokenRepository;
 use League\OAuth2\Server\Entities\RefreshTokenEntityInterface;
 
 /**
- * Keep the grant's RFC 8707 resource with the refresh token. Expired access-token
- * rows can be pruned while the corresponding refresh token is still active.
+ * Keep the grant's RFC 8707 resource with the refresh token, so a refresh reads it
+ * from the refresh token's own record rather than from its access token.
  */
 final class OidcRefreshTokenRepository extends RefreshTokenRepository
 {
