@@ -391,7 +391,7 @@ test('a cached upgrade fails with a diagnostic when the follow-up audit verifica
 
     try {
         $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true])
-            ->expectsOutputToContain('The audit verification after the upgrade gave no report (exit 255). Run php artisan audit:verify yourself')
+            ->expectsOutputToContain('The audit verification after the upgrade gave no usable report (exit 255). Run php artisan audit:verify yourself')
             ->assertFailed();
     } finally {
         upgradeForgetConfigCachePath($cachePath);
@@ -417,7 +417,7 @@ test('a cached upgrade fails with a diagnostic when the follow-up audit verifica
 
     try {
         $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true])
-            ->expectsOutputToContain('gave no report (exit timeout after '.UpgradeCommand::AUDIT_VERIFY_TIMEOUT_SECONDS.' s). Run php artisan audit:verify yourself')
+            ->expectsOutputToContain('gave no usable report (exit timeout after '.UpgradeCommand::AUDIT_VERIFY_TIMEOUT_SECONDS.' s). Run php artisan audit:verify yourself')
             ->assertFailed();
     } finally {
         upgradeForgetConfigCachePath($cachePath);
@@ -441,12 +441,56 @@ test('a cached upgrade fails with a diagnostic when a signal kills the follow-up
 
     try {
         $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true])
-            ->expectsOutputToContain('gave no report (exit signal 15). Run php artisan audit:verify yourself')
+            ->expectsOutputToContain('gave no usable report (exit signal 15). Run php artisan audit:verify yourself')
             ->assertFailed();
     } finally {
         upgradeForgetConfigCachePath($cachePath);
     }
 });
+
+test('the follow-up audit verification boots from the configuration files, never from a cache', function () {
+    $cachePath = upgradeFixtureConfigCachePath();
+    file_put_contents($cachePath, "<?php return ['app' => ['env' => 'production']];\n");
+    upgradePointConfigCacheAt($cachePath);
+    $this->app->instance('config_loaded_from_cache', true);
+    fakeUpgradeProcesses();
+
+    try {
+        $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true])->assertSuccessful();
+    } finally {
+        upgradeForgetConfigCachePath($cachePath);
+    }
+
+    Process::assertRan(function (PendingProcess $process): bool {
+        $bypass = $process->environment['APP_CONFIG_CACHE'] ?? null;
+
+        return upgradeIsChildCommand($process, 'audit:verify')
+            && is_string($bypass) && $bypass !== '' && ! file_exists($bypass)
+            && ($process->environment[UpgradeCacheWorkflow::WORKER_ENVIRONMENT_VARIABLE] ?? null) === '1';
+    });
+});
+
+test('a cached upgrade accepts a review-only audit report only with exit 1 and a clean report only with exit 0', function (int $exitCode, string $report) {
+    $cachePath = upgradeFixtureConfigCachePath();
+    file_put_contents($cachePath, "<?php return ['app' => ['env' => 'production']];\n");
+    upgradePointConfigCacheAt($cachePath);
+    $this->app->instance('config_loaded_from_cache', true);
+    fakeUpgradeProcesses(auditReport: Process::result($report, exitCode: $exitCode));
+
+    try {
+        $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true])
+            ->expectsOutputToContain("gave no usable report (exit {$exitCode})")
+            ->doesntExpectOutputToContain('acknowledgeHistoricalGaps')
+            ->assertFailed();
+    } finally {
+        upgradeForgetConfigCachePath($cachePath);
+    }
+})->with([
+    'reviews with exit 0' => [0, '{"verified":2,"gaps":0,"historical_gaps":1,"breaks":{},"reviews":{"instance":[{"organisation_id":null,"first_position":1,"last_position":2,"predates_retention_floors":false}]},"warnings":[]}'],
+    'reviews with exit 2' => [2, '{"verified":2,"gaps":0,"historical_gaps":1,"breaks":{},"reviews":{"instance":[{"organisation_id":null,"first_position":1,"last_position":2,"predates_retention_floors":false}]},"warnings":[]}'],
+    'breaks with exit 0' => [0, '{"verified":3,"gaps":0,"historical_gaps":0,"breaks":{"instance":"content hash mismatch"},"reviews":{},"warnings":[]}'],
+    'no findings with exit 1' => [1, '{"verified":3,"gaps":0,"historical_gaps":0,"breaks":{},"reviews":{},"warnings":[]}'],
+]);
 
 test('a cached-config --sync-upstream upgrade re-runs in an interactive process so preview and confirmation stay on the terminal', function () {
     $cachePath = upgradeFixtureConfigCachePath();

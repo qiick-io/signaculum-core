@@ -422,7 +422,11 @@ final class UpgradeCommand extends Command
     {
         try {
             $result = Process::path(base_path())->timeout(self::AUDIT_VERIFY_TIMEOUT_SECONDS)
-                ->env(UpgradeCacheWorkflow::workerEnvironment($targetEnvironment))
+                ->env([
+                    ...UpgradeCacheWorkflow::workerEnvironment($targetEnvironment),
+                    // Like the worker, read the configuration files: a cache built since then may name another database.
+                    'APP_CONFIG_CACHE' => sys_get_temp_dir().'/signaculum-upgrade-no-config-cache-'.bin2hex(random_bytes(8)).'.php',
+                ])
                 ->run([PHP_BINARY, 'artisan', 'audit:verify', '--json']);
             $exitCode = $result->exitCode() ?? self::FAILURE;
             $code = $this->reportAuditVerification($exitCode, $result->output());
@@ -435,7 +439,7 @@ final class UpgradeCommand extends Command
         }
 
         if ($code === null) {
-            $this->components->error("The audit verification after the upgrade gave no report (exit {$exitCode}). Run php artisan audit:verify yourself and resolve what it reports before you restart the workers.");
+            $this->components->error("The audit verification after the upgrade gave no usable report (exit {$exitCode}). Run php artisan audit:verify yourself and resolve what it reports before you restart the workers.");
 
             return self::FAILURE;
         }
@@ -443,7 +447,7 @@ final class UpgradeCommand extends Command
         return $code;
     }
 
-    /** Prints the package warnings, breaks and the review step; null when the report is unreadable. */
+    /** Prints the package warnings, breaks and the review step; null when the report is unreadable or does not match the exit code. */
     private function reportAuditVerification(int $code, string $json): ?int
     {
         $report = json_decode($json, true);
@@ -452,11 +456,18 @@ final class UpgradeCommand extends Command
             return null;
         }
 
+        $hasFindings = $report['breaks'] !== [] || $report['reviews'] !== [];
+
+        // audit:verify exits 0 with no findings and 1 with some: any other pairing is not a report to trust.
+        if ($code !== ($hasFindings ? self::FAILURE : self::SUCCESS)) {
+            return null;
+        }
+
         foreach ($report['warnings'] as $warning) {
             $this->components->warn('Audit: '.$warning);
         }
 
-        if ($code === self::SUCCESS) {
+        if (! $hasFindings) {
             return self::SUCCESS;
         }
 
@@ -464,7 +475,7 @@ final class UpgradeCommand extends Command
             $this->components->error("Audit chain {$chainName}: {$break}");
         }
 
-        if ($report['breaks'] !== [] || $report['reviews'] === []) {
+        if ($report['breaks'] !== []) {
             return self::FAILURE;
         }
 
