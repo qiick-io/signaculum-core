@@ -13,16 +13,12 @@ use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
 use Laravel\Fortify\Features;
 use Laravel\Passport\Passport;
-use Qiick\Access\Contracts\StepUpProductContract;
-use Qiick\Access\Data\StepUpConfirmationData;
-use Qiick\Access\Enums\StepUpMethodEnum;
-use Qiick\Access\StepUp\StepUpService;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Tests\Support\StepUpFixture;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -118,28 +114,8 @@ abstract class TestCase extends BaseTestCase
     {
         $action = app(SignaculumStepUpActionService::class)->forRequest($request, $actor);
         self::assertNotNull($action);
-        $confirmationRequest = Request::create(route('access.step-up.begin'), 'POST', ['context' => $context]);
-        $confirmationRequest->setLaravelSession($request->session());
-        $confirmationRequest->setUserResolver($request->getUserResolver());
 
-        $discovery = app(StepUpService::class)->begin($confirmationRequest);
-        self::assertSame(200, $discovery->status);
-        $method = StepUpMethodEnum::tryFrom($discovery->body['methods'][0] ?? '');
-        self::assertNotNull($method);
-
-        $factors = app(StepUpProductContract::class)->factors($request, $actor);
-        $verifiedAt = now()->timestamp;
-        $proof = $action->needsProof() ? bin2hex(random_bytes(32)) : '';
-        $sessionKey = 'session:'.hash_hmac('sha256', $request->session()->getId(), Crypt::getKey());
-        $entryKey = $action->needsProof() ? 'proof:'.hash('sha256', $proof) : 'recent';
-        writeStepUpFixture($actor, [
-            $sessionKey.':'.$entryKey => [
-                'value' => new StepUpConfirmationData($method, $factors->credentialVersion, $verifiedAt, $action),
-                'expires' => $verifiedAt + $action->freshness,
-            ],
-        ]);
-
-        return $proof;
+        return StepUpFixture::confirm($request, $context, $action->typedName);
     }
 
     /**

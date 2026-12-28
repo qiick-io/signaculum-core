@@ -135,7 +135,8 @@ final class SettingsRepositoryService
      */
     public function forgetReadValues(): void
     {
-        $this->revision();
+        // The Settings contract refreshes the group memo when it reads the stored revision.
+        $this->store->revision(self::GROUP_APP);
     }
 
     /**

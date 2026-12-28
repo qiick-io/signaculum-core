@@ -17,6 +17,8 @@ use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
 use PragmaRX\Google2FA\Google2FA;
+use Qiick\Access\Enums\StepUpMethodEnum;
+use Tests\Support\StepUpFixture;
 
 beforeEach(function () {
     app(SettingsRepositoryService::class)->save(['email_code_login_enabled' => true]);
@@ -259,11 +261,9 @@ test('a user with two-factor enabled is challenged after a valid email code', fu
         'two_factor_secret' => encrypt($secret),
     ]);
 
-    $lockoutFailures = 100;
-    seedStepUpCounters($user, [
-        'factor:password' => $lockoutFailures,
-        'factor:totp' => $lockoutFailures,
-    ]);
+    $stepUp = new StepUpFixture($user);
+    $stepUp->lock(StepUpMethodEnum::Password);
+    $stepUp->lock(StepUpMethodEnum::Totp);
 
     $this->post(route('login.email-code.store'), ['email' => 'mfa-otp@example.test']);
 
@@ -296,8 +296,8 @@ test('a user with two-factor enabled is challenged after a valid email code', fu
 
     $this->assertAuthenticatedAs($user);
 
-    $failures = readStepUpCounters($user, ['factor:password', 'factor:totp']);
-    expect($failures)->toBe([$lockoutFailures, null]);
+    expect($stepUp->isLocked(StepUpMethodEnum::Password))->toBeTrue()
+        ->and($stepUp->isLocked(StepUpMethodEnum::Totp))->toBeFalse();
 
     expect(app(AuthenticationContextService::class)->methodsFor($user->getKey()))
         ->toBe([

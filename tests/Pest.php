@@ -24,7 +24,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory as HttpFactory;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -723,51 +722,6 @@ function securitySettingsPayload(array $overrides = []): array
         'email_code_login_enabled' => '0',
         ...$overrides,
     ];
-}
-
-/**
- * Seed a persisted authenticator lockout for tests of the real sign-in listeners.
- *
- * @param  array<string, int>  $counters
- */
-function seedStepUpCounters(User $user, array $counters): void
-{
-    writeStepUpFixture($user, array_map(static fn (int $count): array => ['expires' => null, 'value' => $count], $counters));
-}
-
-/**
- * Seed encrypted database rows while the focused step-up tests exercise the real ceremony.
- *
- * @param  array<string, array{expires: int|null, value: mixed}>  $entries
- */
-function writeStepUpFixture(User $user, array $entries): void
-{
-    $accountKey = hash_hmac('sha256', (string) $user->id, Crypt::getKey());
-    DB::table('access_step_up_states')->updateOrInsert(
-        ['account_key' => $accountKey],
-        ['payload' => Crypt::encrypt([...readStepUpFixture($user), ...$entries])],
-    );
-}
-
-/** @return array<string, array{expires: int|null, value: mixed}> */
-function readStepUpFixture(User $user): array
-{
-    $payload = DB::table('access_step_up_states')
-        ->where('account_key', hash_hmac('sha256', (string) $user->id, Crypt::getKey()))
-        ->value('payload');
-
-    return is_string($payload) ? Crypt::decrypt($payload) : [];
-}
-
-/**
- * @param  list<string>  $keys
- * @return list<int|null>
- */
-function readStepUpCounters(User $user, array $keys): array
-{
-    $entries = readStepUpFixture($user);
-
-    return array_map(static fn (string $key): ?int => $entries[$key]['value'] ?? null, $keys);
 }
 
 /** Seed a role assignment without the policy of the workflow under test. */

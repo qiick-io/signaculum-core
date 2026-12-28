@@ -172,7 +172,8 @@ class UserGroupController extends Controller
                 ])->save();
 
                 if ($nextUserIds !== null) {
-                    $roleIds = $nextRoleIds ?? array_values($group->roles()->pluck('roles.id')->map(static fn (mixed $id): int => (int) $id)->all());
+                    // The atomic writer takes a complete role list, even for a membership-only edit.
+                    $roleIds = $nextRoleIds ?? array_values(array_map('intval', $group->roles()->allRelatedIds()->all()));
                     app(ResourceAccessGovernanceService::class)->writeGroup($group, $request->user(), ['group-role-sync', 'group-membership', 'group-member-removal'],
                         fn () => app(WriteResourceGroupAction::class)->syncMembershipAndRoles($group, $nextUserIds, $roleIds));
                 } elseif ($nextRoleIds !== null) {

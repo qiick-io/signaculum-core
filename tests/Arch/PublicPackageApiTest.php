@@ -10,11 +10,21 @@ use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\ParserFactory;
 
-test('application code uses public Access, MCP OAuth and Settings classes', function (): void {
+test('product PHP uses public Qiick package classes', function (): void {
     $parser = (new ParserFactory)->createForHostVersion();
     $traverser = new NodeTraverser(new NameResolver);
     $finder = new NodeFinder;
-    $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(dirname(__DIR__, 2).'/app'));
+    $root = dirname(__DIR__, 2);
+    $files = new AppendIterator;
+    foreach (['app', 'database', 'routes', 'config', 'bootstrap', 'tests'] as $directory) {
+        $files->append(new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root.'/'.$directory)));
+    }
+
+    $deferredUses = [
+        'tests/Feature/Oidc/UpstreamOidcAdoptionTest.php' => [
+            'Qiick\\Oidc\\Services\\BackChannelLogoutService',
+        ],
+    ];
     $violations = [];
     $isInternal = [];
 
@@ -23,6 +33,7 @@ test('application code uses public Access, MCP OAuth and Settings classes', func
             continue;
         }
 
+        $path = substr($file->getPathname(), strlen($root) + 1);
         $nodes = $traverser->traverse($parser->parse(file_get_contents($file->getPathname())) ?? []);
         $names = array_map(static fn (FullyQualified $name): string => $name->toString(),
             $finder->findInstanceOf($nodes, FullyQualified::class));
@@ -34,16 +45,15 @@ test('application code uses public Access, MCP OAuth and Settings classes', func
         }
 
         foreach (array_unique($names) as $name) {
-            $namespace = explode('\\', strtolower($name), 3);
-            if ($namespace[0] !== 'qiick' || ! in_array($namespace[1] ?? null, ['access', 'mcpoauth', 'settings'], true)) {
+            if (! str_starts_with(strtolower($name), 'qiick\\')) {
                 continue;
             }
 
             $isInternal[$name] ??= (class_exists($name) || interface_exists($name) || trait_exists($name))
                 && preg_match('/@internal\b/', (new ReflectionClass($name))->getDocComment() ?: '') === 1;
 
-            if ($isInternal[$name]) {
-                $violations[] = $file->getPathname().' uses '.$name;
+            if ($isInternal[$name] && ! in_array($name, $deferredUses[$path] ?? [], true)) {
+                $violations[] = $path.' uses '.$name;
             }
         }
     }
