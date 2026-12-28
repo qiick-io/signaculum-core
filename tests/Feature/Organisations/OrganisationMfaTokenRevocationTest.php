@@ -379,7 +379,8 @@ test('changing a password from security settings revokes outstanding grants', fu
 
     $this->withToken($tokens['access_token'])->get('/oauth/userinfo')->assertOk();
 
-    $this->actingAs($this->member)
+    // The bearer request above leaves its token on the test client; the browser change sends none.
+    $this->withoutToken()->withIdentityConfirmationFixture()->actingAs($this->member, 'web')
         ->put(route('user-password.update'), [
             'current_password' => 'password',
             'password' => 'a-new-password-1A!',

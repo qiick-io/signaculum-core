@@ -12,7 +12,7 @@ it('keeps the inline Saved signal without a success toast on appearance save', f
 });
 
 it('keeps the inline Saved signal without a success toast on password save', function (): void {
-    $this->actingAs(instanceAdmin())
+    $this->withIdentityConfirmationFixture()->actingAs(instanceAdmin())
         ->from(route('security.edit'))
         ->put(route('user-password.update'), [
             'current_password' => 'password',

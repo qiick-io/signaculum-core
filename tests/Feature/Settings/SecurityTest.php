@@ -85,6 +85,7 @@ class SecurityTest extends TestCase
         $user = User::factory()->create();
 
         $response = $this
+            ->withIdentityConfirmationFixture()
             ->actingAs($user)
             ->from(route('security.edit'))
             ->put(route('user-password.update'), [
@@ -105,6 +106,7 @@ class SecurityTest extends TestCase
         $user = User::factory()->create();
 
         $response = $this
+            ->withIdentityConfirmationFixture()
             ->actingAs($user)
             ->from(route('security.edit'))
             ->put(route('user-password.update'), [
