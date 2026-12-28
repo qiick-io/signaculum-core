@@ -23,10 +23,10 @@ use App\Http\Controllers\Settings\SecurityController;
 use App\Http\Controllers\Settings\SettingsPlaceholderController;
 use App\Http\Controllers\Settings\SidebarSettingsController;
 use App\Http\Controllers\Settings\WebhookController;
+use App\Policies\SettingPolicy;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Features;
-use Qiick\Settings\Models\Setting;
 
 // The passkeys package binds the bigint key on its own route.
 app()->booted(static function (): void {
@@ -94,7 +94,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Instance settings, as Excubia's project settings, for instance admins (SettingPolicy).
     // `can` runs after route-model binding; `permission` checks the same permission before it,
     // so a missing webhook answers 403 like an existing one.
-    Route::middleware(['permission:'.PermissionEnum::CanManageSettings->value, 'can:update,'.Setting::class])->group(function () {
+    Route::middleware(['permission:'.PermissionEnum::CanManageSettings->value, 'can:'.SettingPolicy::UPDATE_ABILITY])->group(function () {
         Route::get('settings/general', [InstanceSettingsController::class, 'edit'])->name('instance.edit');
         Route::put('settings/general', [InstanceSettingsController::class, 'update'])->name('instance.update');
         Route::redirect('settings/instance', '/settings/general');

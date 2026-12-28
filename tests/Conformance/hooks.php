@@ -25,6 +25,7 @@ use App\Models\SigningKey;
 use App\Models\User;
 use App\Models\UserGroup;
 use App\Notifications\EmailLoginCodeNotification;
+use App\Services\Access\ResourceAccessGovernanceService;
 use App\Services\Authorization\SuperAdminGuardService;
 use App\Services\InitialSuperAdminPasswordService;
 use App\Services\LdapSettingsService;
@@ -58,6 +59,7 @@ use Qiick\Outbound\Models\WebhookDelivery;
 use Qiick\Outbound\Models\WebhookEndpointSecret;
 use Qiick\Outbound\Ssrf\RemoteUrlGuard;
 use Qiick\Standards\Conformance\Support\ConformanceBehaviourProbe;
+use Spatie\Permission\Events\RoleDetachedEvent;
 
 /**
  * Product-owned behaviour hooks for the fleet conformance suite.
@@ -208,7 +210,7 @@ return [
             throw new RuntimeException('Expected the reader group role to grant can-show-users before soft-delete.');
         }
 
-        accessFixtureWrite($group, $group->delete(...));
+        test()->actingAs(instanceAdmin())->delete(route('admin.groups.destroy', $group))->assertRedirect(route('admin.groups.index'));
         $resolver->forget($user);
         $user->unsetRelation('groups');
         $user->unsetRelation('roles');
@@ -649,17 +651,22 @@ return [
         syncPermissions();
 
         $user = User::factory()->create();
-        accessFixtureWrite($user, fn () => $user->assignRole(RoleEnum::Reader->value));
+        assignFixtureRole($user, RoleEnum::Reader->value);
         $resolver = app(EffectivePermissionResolver::class);
 
         if (! $resolver->hasPermission($user, PermissionEnum::CanShowUsers->value)) {
             throw new RuntimeException('Expected the reader role to grant can-show-users.');
         }
 
-        accessFixtureWrite($user, fn () => $user->removeRole(RoleEnum::Reader->value));
+        $role = Role::findByName(RoleEnum::Reader->value, 'web');
+        $didDetachRole = false;
+        app('events')->listen(RoleDetachedEvent::class, static function () use (&$didDetachRole): void {
+            $didDetachRole = true;
+        });
+        app(ResourceAccessGovernanceService::class)->writePlatformRole($user, (int) $role->getKey(), isGranted: false, isProvisioning: true);
 
-        if ($resolver->hasPermission($user, PermissionEnum::CanShowUsers->value)) {
-            throw new RuntimeException('Detaching a role must clear the resolver without a manual forget().');
+        if (! $didDetachRole || $resolver->hasPermission($user, PermissionEnum::CanShowUsers->value)) {
+            throw new RuntimeException('Detaching a role must emit the Spatie event and clear the resolver without a manual forget().');
         }
 
         $probe->pass();
@@ -740,7 +747,7 @@ return [
 
         $group = UserGroup::factory()->create(['name' => 'conformance-audit-'.uniqid()]);
         $group->forceFill(['name' => 'conformance-audit-renamed-'.uniqid()])->save();
-        accessFixtureWrite($group, $group->delete(...));
+        test()->actingAs(instanceAdmin())->delete(route('admin.groups.destroy', $group))->assertRedirect(route('admin.groups.index'));
 
         $entries = Activity::query()->where('subject_type', $group->getMorphClass())->where('subject_id', $group->getKey())->get();
 

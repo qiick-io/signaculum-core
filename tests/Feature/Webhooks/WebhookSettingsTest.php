@@ -20,7 +20,6 @@ use Qiick\Outbound\Events\WebhookEndpointDisabledEvent;
 use Qiick\Outbound\Models\WebhookDelivery;
 use Qiick\Outbound\Models\WebhookEndpoint;
 use Qiick\Outbound\Models\WebhookEndpointSecret;
-use Qiick\Settings\Models\Setting;
 
 /**
  * Settings → Webhooks (#180): who may see and change an outbound endpoint, what the update
@@ -70,8 +69,8 @@ it('sends a guest to login on every webhook settings route', function (): void {
     $this->put(route('instance.webhooks.private-urls.update'), ['webhooks_allow_private_urls' => true])->assertRedirect(route('login'));
     $this->delete(route('instance.webhooks.destroy', $webhook))->assertRedirect(route('login'));
 
-    expect($webhook->fresh()?->url)->toBe('https://hooks.example.com/existing')
-        ->and(Setting::query()->count())->toBe(0);
+    expect($webhook->fresh()?->url)->toBe('https://hooks.example.com/existing');
+    $this->assertDatabaseEmpty('settings');
 });
 
 it('refuses every webhook settings route to a user who is not an instance admin', function (): void {
@@ -88,8 +87,8 @@ it('refuses every webhook settings route to a user who is not an instance admin'
 
     expect($unchanged)->not->toBeNull()
         ->and($unchanged?->url)->toBe('https://hooks.example.com/existing')
-        ->and(webhookEvents($unchanged))->toBe([WebhookEventEnum::UserCreated->value])
-        ->and(Setting::query()->count())->toBe(0);
+        ->and(webhookEvents($unchanged))->toBe([WebhookEventEnum::UserCreated->value]);
+    $this->assertDatabaseEmpty('settings');
 });
 
 it('does not let an organisation owner reach the instance webhook endpoints', function (): void {

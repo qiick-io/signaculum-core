@@ -25,7 +25,7 @@ beforeEach(function (): void {
 function mixedSuperAdmin(): User
 {
     $user = User::factory()->instanceAdmin()->create();
-    accessFixtureWrite($user, fn () => $user->assignRole(RoleEnum::Reader->value));
+    assignFixtureRole($user, RoleEnum::Reader->value);
     app(EffectivePermissionResolver::class)->forget();
 
     return $user;
@@ -89,7 +89,7 @@ it('refuses adding a super-admin to a group that grants another role', function 
 it('refuses promoting a user who holds another role', function (): void {
     $actor = User::factory()->instanceAdmin()->create();
     $reader = User::factory()->create();
-    accessFixtureWrite($reader, fn () => $reader->assignRole(RoleEnum::Reader->value));
+    assignFixtureRole($reader, RoleEnum::Reader->value);
 
     expect(fn () => app(SetInstanceAdminAction::class)->execute($reader, true, $actor))->toThrow(ValidationException::class)
         ->and($reader->fresh()?->hasRole(RoleEnum::SuperAdmin->value))->toBeFalse();

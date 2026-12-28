@@ -34,6 +34,7 @@ use App\Oidc\OidcRefreshTokenRepository;
 use App\Policies\ActivityPolicy;
 use App\Policies\ApplicationPolicy;
 use App\Policies\DynamicClientRegistrationPolicy;
+use App\Policies\SettingPolicy;
 use App\Services\Access\AccessActiveUsersService;
 use App\Services\Access\AccessAuthorizationResponderService;
 use App\Services\Access\AccessRoleCatalogService;
@@ -123,7 +124,7 @@ use Qiick\Access\Contracts\TwoFactorPolicyContract;
 use Qiick\Access\Contracts\TwoFactorResponderContract;
 use Qiick\Access\Laravel\ContainerActorResolver;
 use Qiick\Access\Laravel\SpatieTeamContext;
-use Qiick\Access\Principals\UserDeletionGuard;
+use Qiick\Access\Principals\UserDeletionProtectionService;
 use Qiick\Access\Resources\ResourceRegistryService;
 use Qiick\ApiKeys\ApiKeyAuthenticationService;
 use Qiick\ApiKeys\ApiKeyUsageService;
@@ -267,7 +268,8 @@ class AppServiceProvider extends ServiceProvider
 
         // Inertia keeps shared props on a singleton: a long-lived worker would show one visitor's props to the next.
         Event::listen(RequestHandled::class, static fn () => Inertia::flushShared());
-        Event::listen('eloquent.deleting: *', (new UserDeletionGuard)(...));
+        UserDeletionProtectionService::register();
+        Gate::define(SettingPolicy::UPDATE_ABILITY, [SettingPolicy::class, 'update']);
         Event::listen(CommandStarting::class, static function (CommandStarting $event): void {
             if ($event->command === 'oidc:configure' && $event->input->hasParameterOption('--write-env')) {
                 throw new \InvalidArgumentException('OIDC_ISSUER is reserved for the Signaculum provider. Run oidc:configure without --write-env.');
@@ -931,7 +933,8 @@ class AppServiceProvider extends ServiceProvider
             $request = request();
 
             if ($event->user instanceof User && $request->hasSession() && $request->routeIs('two-factor.login.store')) {
-                app(FactorRecoveryService::class)->recordSignIn($request, $event->user);
+                $factors = app(StepUpProductContract::class)->factors($request, $event->user);
+                app(FactorRecoveryService::class)->recordSignIn($request, $event->user, $factors);
             }
         });
 

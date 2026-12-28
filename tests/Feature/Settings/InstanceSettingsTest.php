@@ -9,7 +9,6 @@ use App\Services\ThemePresetService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Inertia\Testing\AssertableInertia as Assert;
-use Qiick\Settings\Models\Setting;
 
 /**
  * Instance settings pages copied from Excubia's project settings (General, Localization,
@@ -63,7 +62,7 @@ it('keeps every instance settings write from users who are not instance admins',
         ->{$method}(route($route), [...generalSettingsPayload(), ...securitySettingsPayload(), 'default_language' => 'de', 'default_appearance' => 'dark'])
         ->assertForbidden();
 
-    expect(Setting::query()->count())->toBe(0);
+    $this->assertDatabaseEmpty('settings');
 })->with('instance settings writes');
 
 it('sends guests to the login page', function (string $route) {

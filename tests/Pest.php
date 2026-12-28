@@ -17,6 +17,7 @@ use App\Models\Organisation;
 use App\Models\OrganisationMembership;
 use App\Models\SigningKey;
 use App\Models\User;
+use App\Models\UserGroup;
 use App\Services\SigningKeyService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
@@ -39,7 +40,7 @@ use Lcobucci\JWT\UnencryptedToken;
 use Lcobucci\JWT\Validation\Constraint\SignedWith;
 use Lcobucci\JWT\Validation\Validator;
 use LdapRecord\Laravel\Testing\DirectoryEmulator;
-use Qiick\Access\Resources\ResourceRoleWriteContextService;
+use Qiick\Access\EffectivePermissionResolver;
 use Qiick\Outbound\Contracts\HostResolverContract;
 use Qiick\Outbound\Delivery\WebhookDeliveryCoordinator;
 use Qiick\Outbound\Http\OutboundHttpLimits;
@@ -49,6 +50,7 @@ use Qiick\Outbound\Ssrf\RemoteUrlGuard;
 use Qiick\Outbound\Testing\FakeHostResolver;
 use Qiick\Outbound\Testing\FakeOutboundHttpFactory;
 use Qiick\Outbound\Webhooks\SecretRotator;
+use Spatie\Permission\Models\Role;
 use Tests\BrowserTestCase;
 use Tests\Support\ActivityEventLabelsTestTrait;
 use Tests\TestCase;
@@ -565,7 +567,7 @@ function permissionAdmin(): User
     syncPermissions();
 
     $user = User::factory()->create();
-    accessFixtureWrite($user, fn () => $user->assignRole(RoleEnum::Admin->value));
+    assignFixtureRole($user, RoleEnum::Admin->value);
 
     return $user;
 }
@@ -578,7 +580,7 @@ function permissionReader(): User
     syncPermissions();
 
     $user = User::factory()->create();
-    accessFixtureWrite($user, fn () => $user->assignRole(RoleEnum::Reader->value));
+    assignFixtureRole($user, RoleEnum::Reader->value);
 
     return $user;
 }
@@ -722,15 +724,30 @@ function securitySettingsPayload(array $overrides = []): array
     ];
 }
 
-/**
- * Build a role fixture without invoking an HTTP action. Production mutations still require
- * the Access writer or Signaculum's exclusive super-admin writer.
- */
-function accessFixtureWrite(Model $subject, Closure $write): void
+/** Seed a role assignment without the policy of the workflow under test. */
+function assignFixtureRole(User $user, Role|string $role): void
 {
-    $subject->getConnection()->transaction(
-        fn () => app(ResourceRoleWriteContextService::class)->run($subject, $write),
-    );
+    $role = is_string($role) ? Role::findByName($role, 'web') : $role;
+    $user->roles()->syncWithoutDetaching([$role->getKey() => ['organisation_id' => getPermissionsTeamId()]]);
+    $user->unsetRelation('roles');
+    app(EffectivePermissionResolver::class)->forget($user);
+}
+
+/**
+ * Seed group state with the package's resource gate disabled only for the fixture write.
+ * Team scoping and ordinary database constraints still apply during setup.
+ */
+function accessFixtureWrite(UserGroup $subject, Closure $write): void
+{
+    $isEnabled = config('access.resource_grants.enabled');
+    config(['access.resource_grants.enabled' => false]);
+
+    try {
+        $subject->getConnection()->transaction(fn () => UserGroup::withoutEvents($write));
+        app(EffectivePermissionResolver::class)->forget();
+    } finally {
+        config(['access.resource_grants.enabled' => $isEnabled]);
+    }
 }
 
 /**

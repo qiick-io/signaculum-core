@@ -17,7 +17,6 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Testing\AssertableInertia;
 use Qiick\Settings\Contracts\SettingsContract;
-use Qiick\Settings\Models\Setting;
 
 beforeEach(function (): void {
     Password::defaults(fn (): Password => Password::min(12)->mixedCase()->numbers());
@@ -32,7 +31,7 @@ it('prints a fragment-only link and renders setup without disclosing the token',
     expect($matched)->toBe(1);
     $token = $link[1];
 
-    $row = Setting::query()->where('group', 'setup')->sole();
+    $row = DB::table('settings')->where('group', 'setup')->sole();
     $state = json_decode(app(SettingsContract::class)
         ->secret('first_owner')->reveal(), true, flags: JSON_THROW_ON_ERROR);
     expect($row->value)->not->toContain($token)

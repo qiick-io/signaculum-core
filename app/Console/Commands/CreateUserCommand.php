@@ -8,6 +8,7 @@ use App\Actions\CreateUserAction;
 use App\Enums\RoleEnum;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Access\ResourceAccessGovernanceService;
 use App\Services\Authorization\SuperAdminGuardService;
 use App\Services\InitialSuperAdminPasswordService;
 use App\Services\SetupTokenService;
@@ -18,7 +19,6 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Qiick\Access\Passwords\PasswordPolicyService;
-use Qiick\Access\Resources\ResourceRoleWriteContextService;
 
 use function Laravel\Prompts\password;
 use function Laravel\Prompts\select;
@@ -120,9 +120,8 @@ final class CreateUserCommand extends Command
         );
         // A trusted console write (no actor), still through the package's role-write rules.
         app(SuperAdminGuardService::class)->guardRoleWrite([$user], function () use ($user, $validated): void {
-            app(ResourceRoleWriteContextService::class)->run($user, function () use ($user, $validated): void {
-                $user->assignRole($validated['role']);
-            });
+            $role = Role::findByName($validated['role'], 'web');
+            app(ResourceAccessGovernanceService::class)->writePlatformRole($user, (int) $role->getKey(), isGranted: true, isProvisioning: true);
         }, null, 'role');
 
         $this->components->info("Created user {$user->email} with role {$validated['role']}.");

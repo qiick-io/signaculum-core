@@ -20,8 +20,9 @@ use Laravel\Passkeys\Actions\VerifyPasskey;
 use Laravel\Passkeys\Passkey;
 use Laravel\Passkeys\Support\WebAuthn;
 use PragmaRX\Google2FA\Google2FA;
-use Qiick\Access\Contracts\StepUpProductContract;
+use Qiick\Access\Contracts\StepUpFactorRecoveryContract;
 use Qiick\Access\Data\StepUpActionData;
+use Qiick\Access\Data\StepUpFactorRecoveryData;
 use Qiick\Access\Data\StepUpFactorsData;
 use Qiick\Access\Data\StepUpIdentityData;
 use Qiick\Access\Enums\StepUpMethodEnum;
@@ -30,7 +31,7 @@ use Webauthn\PublicKeyCredential;
 use Webauthn\PublicKeyCredentialRequestOptions;
 
 /** Adapts the shared Laravel Access confirmation flow to Signaculum's local authenticators. */
-final readonly class SignaculumStepUpService implements StepUpProductContract
+final readonly class SignaculumStepUpService implements StepUpFactorRecoveryContract
 {
     public const string RECOVERED_SESSION = 'identity_confirmation.recovered';
 
@@ -39,6 +40,7 @@ final readonly class SignaculumStepUpService implements StepUpProductContract
         private ImpersonationService $impersonation,
         private GenerateVerificationOptions $options,
         private VerifyPasskey $passkey,
+        private FactorRecoveryService $recovery,
     ) {}
 
     public function allowsBrowserSession(Request $request): bool
@@ -81,6 +83,11 @@ final readonly class SignaculumStepUpService implements StepUpProductContract
             isRecoveredSession: $request->session()->get(self::RECOVERED_SESSION) === true,
             totpGeneration: $live->two_factor_secret === null ? null : hash_hmac('sha256', $live->two_factor_secret, Crypt::getKey()),
         );
+    }
+
+    public function factorRecovery(Request $request, Authenticatable $user, StepUpActionData $action): ?StepUpFactorRecoveryData
+    {
+        return $this->recovery->policy($request, $action, $this->factors($request, $user));
     }
 
     public function verifiesPassword(Authenticatable $user, #[\SensitiveParameter] string $password): bool

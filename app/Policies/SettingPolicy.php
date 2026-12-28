@@ -14,6 +14,8 @@ use Qiick\Access\EffectivePermissionResolver;
  */
 class SettingPolicy
 {
+    public const string UPDATE_ABILITY = 'update-instance-settings';
+
     public function __construct(
         private readonly EffectivePermissionResolver $permissionResolver,
         private readonly OrganisationPerimeterService $perimeter,

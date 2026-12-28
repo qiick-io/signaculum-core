@@ -34,7 +34,7 @@ function grantGroupPermissions(User $user, array $permissions): void
         fn (PermissionEnum $permission): string => $permission->value,
         $permissions,
     ));
-    accessFixtureWrite($user, fn () => $user->assignRole($role));
+    assignFixtureRole($user, $role);
 }
 
 it('redirects guests away from user group routes', function (): void {

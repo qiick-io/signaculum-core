@@ -6,36 +6,29 @@ use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Laravel\Passkeys\Events\PasskeyVerified;
 use PragmaRX\Google2FA\Google2FA;
-use Qiick\Access\StepUp\StepUpStateService;
-use Qiick\Access\StepUp\StepUpStoreService;
-
-const STEP_UP_LOCKOUT_FAILURES = 100;
+use Qiick\Access\Enums\StepUpMethodEnum;
+use Tests\Support\StepUpFixture;
 
 it('restores password confirmation only after a successful password sign-in', function (): void {
     $user = User::factory()->create();
-    $state = app(StepUpStoreService::class);
-    $readFailures = fn (): array => $state->write((string) $user->id, fn (StepUpStateService $state): array => [
-        $state->get('factor:password'), $state->get('factor:totp'),
-    ]);
-    $state->write((string) $user->id, function (StepUpStateService $state): void {
-        $state->put('factor:password', STEP_UP_LOCKOUT_FAILURES);
-        $state->put('factor:totp', STEP_UP_LOCKOUT_FAILURES);
-    });
+    $stepUp = new StepUpFixture($user);
+    $readLocks = fn (): array => [$stepUp->isLocked(StepUpMethodEnum::Password), $stepUp->isLocked(StepUpMethodEnum::Totp)];
+    $stepUp->lock(StepUpMethodEnum::Password);
+    $stepUp->lock(StepUpMethodEnum::Totp);
 
     $this->post(route('login.store'), ['email' => $user->email, 'password' => 'wrong-password']);
     $this->assertGuest();
-    expect($readFailures())->toBe([STEP_UP_LOCKOUT_FAILURES, STEP_UP_LOCKOUT_FAILURES]);
+    expect($readLocks())->toBe([true, true]);
 
     $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])->assertRedirect();
     $this->assertAuthenticatedAs($user);
-    expect($readFailures())->toBe([null, STEP_UP_LOCKOUT_FAILURES]);
+    expect($readLocks())->toBe([false, true]);
 });
 
 it('restores TOTP confirmation after verifying a replacement authenticator', function (): void {
     $user = User::factory()->instanceAdmin()->withTwoFactor()->create();
-    $state = app(StepUpStoreService::class);
-    $readFailures = fn (): mixed => $state->write((string) $user->id, fn (StepUpStateService $state): mixed => $state->get('factor:totp'));
-    $state->write((string) $user->id, fn (StepUpStateService $state) => $state->put('factor:totp', STEP_UP_LOCKOUT_FAILURES));
+    $stepUp = new StepUpFixture($user);
+    $stepUp->lock(StepUpMethodEnum::Totp);
 
     $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
         ->assertRedirect(route('two-factor.login'));
@@ -44,12 +37,12 @@ it('restores TOTP confirmation after verifying a replacement authenticator', fun
 
     $this->deleteJson(route('two-factor.disable'))->assertOk();
     $this->postJson(route('two-factor.enable'))->assertOk();
-    expect($readFailures())->toBe(STEP_UP_LOCKOUT_FAILURES);
+    expect($stepUp->isLocked(StepUpMethodEnum::Totp))->toBeTrue();
 
     $secret = $this->getJson(route('two-factor.secret-key'))->assertOk()->json('secretKey');
     $this->postJson(route('two-factor.confirm'), ['code' => (new Google2FA)->getCurrentOtp($secret)])->assertOk();
 
-    expect($readFailures())->toBeNull();
+    expect($stepUp->isLocked(StepUpMethodEnum::Totp))->toBeFalse();
 });
 
 it('restores only the factors verified in a completed two-factor sign-in', function (bool $usesRecoveryCode): void {
@@ -59,31 +52,31 @@ it('restores only the factors verified in a completed two-factor sign-in', funct
         'two_factor_recovery_codes' => encrypt(json_encode(['saved-recovery-code'])),
         'two_factor_confirmed_at' => now(),
     ]);
-    $state = app(StepUpStoreService::class);
-    $readFailures = fn (): array => $state->write((string) $user->id, fn (StepUpStateService $state): array => [
-        $state->get('factor:password'), $state->get('factor:totp'), $state->get('factor:recovery_code'),
-    ]);
-    $state->write((string) $user->id, function (StepUpStateService $state): void {
-        $state->put('factor:password', STEP_UP_LOCKOUT_FAILURES);
-        $state->put('factor:totp', STEP_UP_LOCKOUT_FAILURES);
-        $state->put('factor:recovery_code', STEP_UP_LOCKOUT_FAILURES);
-    });
+    $stepUp = new StepUpFixture($user);
+    $readLocks = fn (): array => [
+        $stepUp->isLocked(StepUpMethodEnum::Password),
+        $stepUp->isLocked(StepUpMethodEnum::Totp),
+        $stepUp->isLocked(StepUpMethodEnum::RecoveryCode),
+    ];
+    $stepUp->lock(StepUpMethodEnum::Password);
+    $stepUp->lock(StepUpMethodEnum::Totp);
+    $stepUp->lock(StepUpMethodEnum::RecoveryCode);
 
     $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
         ->assertRedirect(route('two-factor.login'));
     $this->assertGuest();
-    expect($readFailures())->toBe(array_fill(0, 3, STEP_UP_LOCKOUT_FAILURES));
+    expect($readLocks())->toBe(array_fill(0, 3, true));
 
     $this->postJson(route('two-factor.login.store'), ['code' => 'invalid'])->assertUnprocessable();
     $this->assertGuest();
-    expect($readFailures())->toBe(array_fill(0, 3, STEP_UP_LOCKOUT_FAILURES));
+    expect($readLocks())->toBe(array_fill(0, 3, true));
 
     $credential = $usesRecoveryCode ? ['recovery_code' => 'saved-recovery-code'] : ['code' => (new Google2FA)->getCurrentOtp($secret)];
     $this->postJson(route('two-factor.login.store'), $credential)->assertNoContent();
     $this->assertAuthenticatedAs($user);
-    expect($readFailures())->toBe($usesRecoveryCode
-        ? [null, STEP_UP_LOCKOUT_FAILURES, null]
-        : [null, null, STEP_UP_LOCKOUT_FAILURES]);
+    expect($readLocks())->toBe($usesRecoveryCode
+        ? [false, true, false]
+        : [false, false, true]);
 })->with(['authenticator code' => false, 'saved recovery code' => true]);
 
 it('restores just the verified passkey when sign-in completes', function (): void {
@@ -93,22 +86,20 @@ it('restores just the verified passkey when sign-in completes', function (): voi
         'credential_id' => 'laptop-key',
         'credential' => ['transports' => ['internal']],
     ]);
-    $verifiedCounter = 'factor:passkey:'.hash('sha256', $passkey->credential_id);
-    $otherCounter = 'factor:passkey:'.hash('sha256', 'other-key');
-    $state = app(StepUpStoreService::class);
-    $readFailures = fn (): array => $state->write((string) $user->id, fn (StepUpStateService $state): array => [
-        $state->get($verifiedCounter), $state->get($otherCounter),
-    ]);
-    $state->write((string) $user->id, function (StepUpStateService $state) use ($verifiedCounter, $otherCounter): void {
-        $state->put($verifiedCounter, STEP_UP_LOCKOUT_FAILURES);
-        $state->put($otherCounter, STEP_UP_LOCKOUT_FAILURES);
-    });
+    $stepUp = new StepUpFixture($user);
+    $otherCredential = 'other-key';
+    $readLocks = fn (): array => [
+        $stepUp->isLocked(StepUpMethodEnum::Passkey, $passkey->credential_id),
+        $stepUp->isLocked(StepUpMethodEnum::Passkey, $otherCredential),
+    ];
+    $stepUp->lock(StepUpMethodEnum::Passkey, $passkey->credential_id);
+    $stepUp->lock(StepUpMethodEnum::Passkey, $otherCredential);
     request()->setRouteResolver(fn () => app('router')->getRoutes()->getByName('passkey.login'));
     request()->setLaravelSession(app('session.store'));
 
     PasskeyVerified::dispatch($user, $passkey);
-    expect($readFailures())->toBe([STEP_UP_LOCKOUT_FAILURES, STEP_UP_LOCKOUT_FAILURES]);
+    expect($readLocks())->toBe([true, true]);
 
     Auth::guard('web')->login($user);
-    expect($readFailures())->toBe([null, STEP_UP_LOCKOUT_FAILURES]);
+    expect($readLocks())->toBe([false, true]);
 });

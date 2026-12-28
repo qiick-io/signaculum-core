@@ -17,12 +17,8 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
 use Laravel\Fortify\Features;
 use Laravel\Passport\Passport;
-use Qiick\Access\Contracts\StepUpProductContract;
-use Qiick\Access\Data\StepUpConfirmationData;
-use Qiick\Access\StepUp\StepUpMethodPolicy;
-use Qiick\Access\StepUp\StepUpSessionService;
-use Qiick\Access\StepUp\StepUpStoreService;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Tests\Support\StepUpFixture;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -89,7 +85,7 @@ abstract class TestCase extends BaseTestCase
         }
 
         $request = app(Request::class);
-        $proof = $this->confirmedActionFixture($request, $actor);
+        $proof = $this->confirmedActionFixture($request, $actor, $response->json('context'));
         $cookie = $request->session()->getName();
         $this->withCookie($cookie, $request->session()->getId());
         $cookies[$cookie] = $this->prepareCookiesForRequest()[$cookie];
@@ -114,21 +110,12 @@ abstract class TestCase extends BaseTestCase
     }
 
     /** A fixture supplies assurance only when the production route permits the action. */
-    private function confirmedActionFixture(Request $request, User $actor): string
+    private function confirmedActionFixture(Request $request, User $actor, string $context): string
     {
         $action = app(SignaculumStepUpActionService::class)->forRequest($request, $actor);
         self::assertNotNull($action);
-        $factors = app(StepUpProductContract::class)->factors($request, $actor);
-        $method = app(StepUpMethodPolicy::class)->methods($action->requirement, $factors)[0] ?? null;
-        self::assertNotNull($method);
-        $prefix = StepUpSessionService::prefix($request->session()->getId());
-        $proof = bin2hex(random_bytes(32));
-        $key = $action->needsProof() ? 'proof:'.hash('sha256', $proof) : 'recent';
-        $confirmation = new StepUpConfirmationData($method, $factors->credentialVersion, now()->timestamp, $action);
-        app(StepUpStoreService::class)->write((string) $actor->id, fn ($state) => $state
-            ->put($prefix.$key, $confirmation, now()->timestamp + $action->freshness));
 
-        return $proof;
+        return StepUpFixture::confirm($request, $context, $action->typedName);
     }
 
     /**

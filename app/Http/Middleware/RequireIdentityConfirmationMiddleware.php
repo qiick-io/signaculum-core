@@ -31,6 +31,7 @@ final readonly class RequireIdentityConfirmationMiddleware
         private StepUpProtectionService $protection,
         private StepUpProductContract $product,
         private FactorRecoveryService $recovery,
+        private StepUpService $stepUp,
     ) {}
 
     /** @param Closure(Request): Response $next */
@@ -85,9 +86,11 @@ final readonly class RequireIdentityConfirmationMiddleware
                 return $this->executeConfirmed($request, $next, $user, $confirmation);
             });
         };
-        $recovered = $this->recovery->consume($request, $user, $action, $execute);
-        if ($recovered !== null) {
-            return $recovered;
+        if ($this->recovery->isReplacementAction($action)) {
+            $recovered = $this->stepUp->consumeFactorRecovery($request, $action, $execute);
+            if ($recovered !== null) {
+                return $recovered;
+            }
         }
 
         $proof = $request->header('X-Step-Up-Proof');
@@ -107,8 +110,11 @@ final readonly class RequireIdentityConfirmationMiddleware
             'purpose' => $action->purpose,
             'typedName' => $action->typedName,
         ];
-        if ($this->recovery->canOffer($request, $user, $action)) {
-            $challenge['canUseRecoveryCode'] = true;
+        if ($this->recovery->isReplacementAction($action)) {
+            $recoveryFactors = $this->product->factors($request, $user);
+            if ($recoveryFactors->hasRecoveryCode && $this->recovery->policy($request, $action, $recoveryFactors)?->canConfirm === true) {
+                $challenge['canUseRecoveryCode'] = true;
+            }
         }
 
         if ($request->isMethod('GET') && in_array('text/html', $request->getAcceptableContentTypes(), true)

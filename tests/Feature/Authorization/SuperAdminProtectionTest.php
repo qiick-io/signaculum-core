@@ -164,7 +164,7 @@ it('refuses impersonating a target whose permissions are not a subset of the act
     $extraPermission = Permission::findOrCreate(PermissionEnum::CanEditUsers->value, 'web');
 
     $actor = User::factory()->create();
-    accessFixtureWrite($actor, fn () => $actor->assignRole($impersonatorRole));
+    assignFixtureRole($actor, $impersonatorRole);
 
     $target = User::factory()->create();
     $target->givePermissionTo($extraPermission);
@@ -387,7 +387,7 @@ it('does not count an expired or non-instance group membership as a remaining su
         ->and($superAdminGuard->isLastActiveSuperAdmin($directSuperAdmin))->toBeTrue()
         ->and($superAdminGuard->wouldLeaveNoActiveSuperAdminAfterGroupUpdate($group, null, null))->toBeFalse();
 
-    accessFixtureWrite($directSuperAdmin, fn () => $directSuperAdmin->syncRoles([]));
+    $directSuperAdmin->roles()->detach();
     app(EffectivePermissionResolver::class)->forget();
 
     expect($superAdminGuard->countActiveSuperAdmins())->toBe(0);

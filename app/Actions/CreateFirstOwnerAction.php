@@ -6,10 +6,11 @@ namespace App\Actions;
 
 use App\Data\FirstOwnerData;
 use App\Enums\RoleEnum;
+use App\Models\Role;
 use App\Models\User;
+use App\Services\Access\ResourceAccessGovernanceService;
 use App\Services\Authorization\SuperAdminGuardService;
 use App\Services\SetupTokenService;
-use Qiick\Access\Resources\ResourceRoleWriteContextService;
 use SensitiveParameter;
 
 /** Provisions the first instance administrator and organisation in the setup claim. */
@@ -20,7 +21,7 @@ final class CreateFirstOwnerAction
         private readonly CreateUserAction $createUser,
         private readonly CreateOrganisationAction $createOrganisation,
         private readonly SuperAdminGuardService $superAdminGuard,
-        private readonly ResourceRoleWriteContextService $roles,
+        private readonly ResourceAccessGovernanceService $roles,
     ) {}
 
     public function execute(#[SensitiveParameter] FirstOwnerData $owner, #[SensitiveParameter] string $token): ?User
@@ -31,9 +32,8 @@ final class CreateFirstOwnerAction
 
             // A successful setup claim authorizes this system grant through the same Access guard as CLI grants.
             $this->superAdminGuard->guardRoleWrite([$user], function () use ($user): void {
-                $this->roles->run($user, function () use ($user): void {
-                    $user->assignRole(RoleEnum::SuperAdmin->value);
-                });
+                $role = Role::findByName(RoleEnum::SuperAdmin->value, 'web');
+                $this->roles->writePlatformRole($user, (int) $role->getKey(), isGranted: true, isProvisioning: true);
             }, null, 'email');
 
             return $user;

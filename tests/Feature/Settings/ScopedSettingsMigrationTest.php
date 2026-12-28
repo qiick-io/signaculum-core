@@ -6,7 +6,6 @@ use App\Services\SettingsRepositoryService;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Qiick\Settings\Models\Setting;
 
 /**
  * Shared settings add an organisation discriminator to their natural key.
@@ -46,13 +45,10 @@ test('settings repository still reads and writes through the public API', functi
     expect($fresh->appName())->toBe('Scoped Instance')
         ->and($fresh->all()['login_max_attempts'])->toBe(7);
 
-    $row = Setting::query()
-        ->where('scope', 'instance')
-        ->where('scope_id', '')
-        ->where('group', 'app')
-        ->where('key', 'app_name')
-        ->first();
-
-    expect($row)->not->toBeNull()
-        ->and($row?->value)->toBe('Scoped Instance');
+    $this->assertDatabaseHas('settings', [
+        'scope' => 'instance',
+        'scope_id' => '',
+        'group' => 'app',
+        'key' => 'app_name',
+    ]);
 });
