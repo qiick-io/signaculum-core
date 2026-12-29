@@ -4,25 +4,26 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
-use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Application;
-use Illuminate\Foundation\Bootstrap\LoadConfiguration;
 
 trait WithUpstreamOidcRoutes
 {
     /**
-     * The OIDC provider reads the route switch when the application boots.
+     * Select a test bootstrap before Laravel creates the application.
      */
     public function createApplication(): Application
     {
-        $application = require Application::inferBasePath().'/bootstrap/app.php';
+        $previousBasePath = $_ENV['APP_BASE_PATH'] ?? null;
+        $_ENV['APP_BASE_PATH'] = __DIR__.'/upstream-oidc';
 
-        $this->traitsUsedByTest = class_uses_recursive(static::class);
-        $application->afterBootstrapping(LoadConfiguration::class, static function (Application $application): void {
-            $application['config']->set('oidc.routes.enabled', true);
-        });
-        $application->make(Kernel::class)->bootstrap();
-
-        return $application;
+        try {
+            return parent::createApplication();
+        } finally {
+            if ($previousBasePath === null) {
+                unset($_ENV['APP_BASE_PATH']);
+            } else {
+                $_ENV['APP_BASE_PATH'] = $previousBasePath;
+            }
+        }
     }
 }
