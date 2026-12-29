@@ -8,8 +8,6 @@ use App\Models\OrganisationInvitation;
 use App\Models\Principal;
 use App\Models\User;
 use App\Models\UserGroup;
-use Illuminate\Http\Request;
-use Qiick\Audit\AuditContext;
 use Qiick\Audit\Models\Activity;
 use Qiick\Outbound\Models\WebhookEndpoint;
 
@@ -35,12 +33,11 @@ beforeEach(function (): void {
 it('shows a user causer, the subject and every recorded field', function (): void {
     $admin = User::factory()->create(['first_name' => 'Ada', 'last_name' => 'Admin', 'email' => 'ada@example.test']);
     $group = UserGroup::factory()->create(['name' => 'Operators']);
-    $httpRequest = Request::create('/admin/groups', server: ['REMOTE_ADDR' => '203.0.113.12', 'HTTP_USER_AGENT' => 'Audit fixture']);
-    AuditContext::rememberHttpRequest($httpRequest);
-
-    activity()->causedBy($admin)->performedOn($group)->event('updated')->useLog('default')
-        ->withProperties(['reason' => 'audit'])
-        ->log('Group updated');
+    recordAuditHttpRequest($this, ['REMOTE_ADDR' => '203.0.113.12', 'HTTP_USER_AGENT' => 'Audit fixture'], function () use ($admin, $group): void {
+        activity()->causedBy($admin)->performedOn($group)->event('updated')->useLog('default')
+            ->withProperties(['reason' => 'audit'])
+            ->log('Group updated');
+    });
 
     $row = activityLogRow(Activity::query()->latest('id')->firstOrFail());
 

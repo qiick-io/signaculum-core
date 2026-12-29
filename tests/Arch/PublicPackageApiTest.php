@@ -20,11 +20,6 @@ test('product PHP uses public Qiick package classes', function (): void {
         $files->append(new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root.'/'.$directory)));
     }
 
-    $deferredUses = [
-        'tests/Feature/Oidc/UpstreamOidcAdoptionTest.php' => [
-            'Qiick\\Oidc\\Services\\BackChannelLogoutService',
-        ],
-    ];
     $violations = [];
     $isInternal = [];
 
@@ -52,7 +47,7 @@ test('product PHP uses public Qiick package classes', function (): void {
             $isInternal[$name] ??= (class_exists($name) || interface_exists($name) || trait_exists($name))
                 && preg_match('/@internal\b/', (new ReflectionClass($name))->getDocComment() ?: '') === 1;
 
-            if ($isInternal[$name] && ! in_array($name, $deferredUses[$path] ?? [], true)) {
+            if ($isInternal[$name]) {
                 $violations[] = $path.' uses '.$name;
             }
         }

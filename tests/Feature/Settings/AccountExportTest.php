@@ -8,9 +8,7 @@ use App\Models\User;
 use App\Models\UserGroup;
 use App\Services\AccountExportService;
 use App\Services\SignInIdentifierService;
-use Illuminate\Http\Request;
 use Illuminate\Support\Str;
-use Qiick\Audit\AuditContext;
 
 test('a signed-in user downloads a JSON account export without secrets', function () {
     $user = User::factory()->create([
@@ -105,16 +103,17 @@ test('the export lists failed sign-ins with the email, without the request behin
 
     $this->travel(1)->minutes();
     $this->freezeSecond();
-    AuditContext::rememberHttpRequest(Request::create('/login', 'POST', server: ['REMOTE_ADDR' => '203.0.113.5']));
-    foreach ([
-        ['identifier_hash' => $currentKeyHash],
-        ['identifier_hash' => $previousKeyHash],
-        ['identifier' => 'Export@example.test'],
-        ['identifier_hash' => $signInIdentifiers->hash('someone@example.test')],
-        ['identifier_hash' => null],
-    ] as $properties) {
-        activity('auth')->causedByAnonymous()->event('failed')->withProperties($properties)->log('Failed login attempt');
-    }
+    recordAuditHttpRequest($this, ['REMOTE_ADDR' => '203.0.113.5'], function () use ($currentKeyHash, $previousKeyHash, $signInIdentifiers): void {
+        foreach ([
+            ['identifier_hash' => $currentKeyHash],
+            ['identifier_hash' => $previousKeyHash],
+            ['identifier' => 'Export@example.test'],
+            ['identifier_hash' => $signInIdentifiers->hash('someone@example.test')],
+            ['identifier_hash' => null],
+        ] as $properties) {
+            activity('auth')->causedByAnonymous()->event('failed')->withProperties($properties)->log('Failed login attempt');
+        }
+    });
 
     $payload = $this->actingAs($user)->get(route('profile.export'))->assertOk()->streamedContent();
 

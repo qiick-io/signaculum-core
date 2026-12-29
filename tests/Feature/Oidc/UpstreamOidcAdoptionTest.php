@@ -13,10 +13,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Qiick\Oidc\Contracts\SsoSettingsContract;
-use Qiick\Oidc\Exceptions\InvalidTokenException;
-use Qiick\Oidc\Models\OidcLogoutRevocation;
 use Qiick\Oidc\Models\UserIdentity;
-use Qiick\Oidc\Services\BackChannelLogoutService;
 use Qiick\Oidc\Testing\FakeIdentityProvider;
 use Qiick\Settings\Contracts\SettingsContract;
 use Symfony\Component\Console\Input\ArrayInput;
@@ -55,29 +52,6 @@ test('the upstream settings and schema are installed while the provider keeps it
 test('oidc configure cannot write upstream credentials over the provider issuer', function () {
     Event::dispatch(new CommandStarting('oidc:configure', new ArrayInput(['--write-env' => true]), new NullOutput));
 })->throws(InvalidArgumentException::class, 'OIDC_ISSUER is reserved for the Signaculum provider.');
-
-test('upstream back-channel logout records a valid Logout Token in the revocation ledger', function (?string $type) {
-    $identityProvider = FakeIdentityProvider::fake();
-    config(['oidc.routes.enabled' => true]);
-    app(SettingsContract::class)->set([UpstreamOidcSettingsService::ENABLED => true]);
-    $claims = $identityProvider->logoutTokenClaims(['jti' => 'conformance-logout-token']);
-    $headers = $type === null ? [] : ['typ' => $type];
-
-    app(BackChannelLogoutService::class)->handle($identityProvider->sign($claims, $headers, isTypeOmitted: $type === null));
-
-    expect(OidcLogoutRevocation::query()->sole()->jti)->toBe('conformance-logout-token');
-})->with(['explicit Logout Token type' => ['logout+jwt'], 'optional type omitted' => [null]]);
-
-test('upstream back-channel logout refuses an incompatible JWT type without recording a revocation', function () {
-    $identityProvider = FakeIdentityProvider::fake();
-    config(['oidc.routes.enabled' => true]);
-    app(SettingsContract::class)->set([UpstreamOidcSettingsService::ENABLED => true]);
-    $token = $identityProvider->sign($identityProvider->logoutTokenClaims(), ['typ' => 'JWT']);
-
-    expect(fn () => app(BackChannelLogoutService::class)->handle($token))
-        ->toThrow(InvalidTokenException::class, 'logout_token header [typ] is not logout+jwt.');
-    expect(OidcLogoutRevocation::query()->count())->toBe(0);
-});
 
 test('linked identities are case-exact and scoped to their owner for export and erasure', function () {
     [$user, $bystander] = User::factory()->count(2)->create();

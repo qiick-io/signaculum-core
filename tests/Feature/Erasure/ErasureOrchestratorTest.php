@@ -28,7 +28,6 @@ use App\Services\LdapUserSyncService;
 use App\Services\SignInIdentifierService;
 use App\Services\WebhookDispatcherService;
 use Illuminate\Console\Scheduling\Schedule;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
@@ -36,7 +35,6 @@ use Illuminate\Validation\ValidationException;
 use Laravel\Passport\Passport;
 use LdapRecord\Laravel\Testing\DirectoryEmulator;
 use Qiick\Access\EffectivePermissionResolver;
-use Qiick\Audit\AuditContext;
 use Qiick\Audit\Data\ErasureSubjectData;
 use Qiick\Audit\Data\MorphReferenceData;
 use Qiick\Audit\Models\Activity;
@@ -165,12 +163,13 @@ it('deletes the OAuth tokens and OIDC sessions and scrubs failed logins under th
     DB::table('oauth_refresh_tokens')->insert(['id' => 'refresh-1', 'access_token_id' => 'token-1', 'revoked' => false, 'expires_at' => now()->addDay()]);
     // Attempts in the second the account got its email are ambiguous.
     $this->travel(1)->minutes();
-    AuditContext::rememberHttpRequest(Request::create('/login', 'POST', server: ['REMOTE_ADDR' => '203.0.113.5', 'HTTP_USER_AGENT' => 'Test browser']));
-    activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier' => 'Erase-Me@example.test'])->log('Failed login attempt');
-    activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier' => 'someone@example.test'])->log('Failed login attempt');
-    // New attempts have a pseudonym, which only the retention removes.
     $identifierHash = app(SignInIdentifierService::class)->hash('erase-me@example.test');
-    activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier_hash' => $identifierHash])->log('Failed login attempt');
+    recordAuditHttpRequest($this, ['REMOTE_ADDR' => '203.0.113.5', 'HTTP_USER_AGENT' => 'Test browser'], function () use ($identifierHash): void {
+        activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier' => 'Erase-Me@example.test'])->log('Failed login attempt');
+        activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier' => 'someone@example.test'])->log('Failed login attempt');
+        // New attempts have a pseudonym, which only the retention removes.
+        activity()->causedByAnonymous()->useLog('auth')->event('failed')->withProperties(['identifier_hash' => $identifierHash])->log('Failed login attempt');
+    });
 
     app(DeleteUserAction::class)->execute($user);
 
@@ -195,9 +194,11 @@ it('preserves failed sign-ins for values outside the verified login email', func
         'last_name' => null,
         'last_login_ip' => '203.0.113.5',
     ])->save();
-    AuditContext::rememberHttpRequest(Request::create('/login', 'POST', server: ['REMOTE_ADDR' => '203.0.113.8']));
-    $failedSignIn = fn (string $identifier) => activity('auth')->causedByAnonymous()->event('failed')
-        ->withProperties(['identifier' => $identifier])->log('Failed login attempt');
+    $failedSignIn = fn (string $identifier) => recordAuditHttpRequest(
+        $this,
+        ['REMOTE_ADDR' => '203.0.113.8'],
+        fn () => activity('auth')->causedByAnonymous()->event('failed')->withProperties(['identifier' => $identifier])->log('Failed login attempt'),
+    );
     $this->travel(1)->minutes();
     $beforeVerification = $failedSignIn($user->email);
 
@@ -462,15 +463,14 @@ it('scrubs the email from the invitations the person accepted, and from no other
     Notification::fake();
     $organisation = Organisation::factory()->create();
     $inviter = User::factory()->instanceAdmin()->create();
-    $invite = function () use ($organisation, $inviter): OrganisationInvitation {
+    $invite = fn (): OrganisationInvitation => recordAuditHttpRequest($this, ['REMOTE_ADDR' => '203.0.113.8'], function () use ($organisation, $inviter): OrganisationInvitation {
         $invitation = app(InviteOrganisationMemberAction::class)->execute($organisation, 'erase-me@example.test', [OrganisationRoleEnum::Member->value], $inviter);
         $invitation->forceFill(['token_hash' => hash('sha256', $invitation->public_id)])->save();
 
         return $invitation;
-    };
+    });
     $accept = fn (OrganisationInvitation $invitation, User $user) => app(AcceptOrganisationInvitationAction::class)->execute($invitation->public_id, $user);
     $entry = fn (OrganisationInvitation $invitation): Activity => Activity::query()->where('event', 'organisation_invitation_created')->where('properties->invitation_id', $invitation->public_id)->sole();
-    AuditContext::rememberHttpRequest(Request::create('/invite', 'POST', server: ['REMOTE_ADDR' => '203.0.113.8']));
 
     // The previous owner of the address accepted one, then moved to another address and stays.
     $previousOwner = User::factory()->create(['email' => 'erase-me@example.test']);
