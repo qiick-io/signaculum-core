@@ -9,6 +9,7 @@ use App\Enums\ApiKeyScopeEnum;
 use App\Models\User;
 use App\Notifications\ApiKeyExpiringNotification;
 use App\Notifications\SecondFactorChangedNotification;
+use App\Services\UserNotificationsService;
 use Carbon\CarbonImmutable;
 
 test('a signed-in user can list and mark notifications', function () {
@@ -40,6 +41,31 @@ test('a signed-in user can list and mark notifications', function () {
         ->postJson(route('notifications.unread'), ['ids' => [$id]])
         ->assertOk()
         ->assertJsonPath('unread_count', 1);
+});
+
+test('notifications with tied timestamps are ordered by descending id across pages', function () {
+    $this->freezeSecond();
+    $user = User::factory()->instanceAdmin()->create();
+    $pageSize = UserNotificationsService::PER_PAGE;
+    $notificationIds = [];
+
+    foreach (range(1, $pageSize + 1) as $sequence) {
+        $notification = new SecondFactorChangedNotification(ActivityEventEnum::TwoFactorConfirmed);
+        $notification->id = sprintf('00000000-0000-4000-8000-%012d', $sequence);
+        $user->notifyNow($notification);
+        $notificationIds[] = $notification->id;
+    }
+
+    $expectedOrder = array_reverse($notificationIds);
+
+    $this->actingAs($user)
+        ->getJson(route('notifications.index', ['page' => 1]))
+        ->assertOk()
+        ->assertJsonPath('data.*.id', array_slice($expectedOrder, 0, $pageSize));
+
+    $this->getJson(route('notifications.index', ['page' => 2]))
+        ->assertOk()
+        ->assertJsonPath('data.*.id', array_slice($expectedOrder, $pageSize));
 });
 
 test('a signed-in user can mark every unread notification read', function () {

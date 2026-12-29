@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Settings;
 
+use App\Database\StablePaginationScope;
 use App\Http\Controllers\Controller;
 use App\Models\Organisation;
 use App\Models\Role;
@@ -24,6 +25,7 @@ final class RolesSettingsController extends Controller
         $roles = Role::query()
             ->with(['permissions' => static fn ($permissionQuery) => $permissionQuery->select(['permissions.id', 'permissions.name'])->orderBy('name')])
             ->orderBy('name')
+            ->tap(new StablePaginationScope)
             ->paginate(perPage: $this->perPage($request))
             ->withQueryString();
 

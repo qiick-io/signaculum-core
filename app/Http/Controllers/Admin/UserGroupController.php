@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Database\StablePaginationScope;
 use App\Enums\InstanceAdminDemotionReasonEnum;
 use App\Enums\RoleEnum;
 use App\Http\Controllers\Controller;
@@ -81,6 +82,7 @@ class UserGroupController extends Controller
 
         $paginator = $query
             ->orderBy($sort, $direction)
+            ->tap(new StablePaginationScope($direction))
             ->paginate($this->validatedListPerPage($request))
             ->withQueryString();
 
