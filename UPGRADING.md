@@ -7,6 +7,7 @@ See the [Signaculum upgrade guide](docs/upgrade.md) for the standard steps and e
 The standard upgrade installs OIDC rc.11, HTTP Basics rc.8, Outbound rc.8, Excubia Core rc.5, Settings rc.8 and API Keys rc.11. These updates add no database migrations to the previous Signaculum lockfile.
 
 - If you push Excubia reports through a firewall or proxy, allow `/api/v1/reports`, `/api/v1/runtime` and `/api/v1/exceptions`. See the [Excubia upgrade notes](https://github.com/qiick-io/excubia-core/blob/v1.0.0-rc.5/UPGRADING.md#push-endpoints-336).
+- Excubia Core rc.4 changed the default schedule for `excubia:heartbeat` and, when runtime or exception monitoring is enabled, `excubia:push-runtime` to every 15 minutes. Keep Laravel's scheduler running every minute. Set `EXCUBIA_PUSH_INTERVAL_MINUTES` on the receiving Excubia app to at least the longest configured push interval, or keep the one-minute schedule until the receiver supports that setting. See the [Excubia schedule upgrade notes](https://github.com/qiick-io/excubia-core/blob/v1.0.0-rc.5/UPGRADING.md#heartbeat-push-cadence-and-buffers-335).
 - Remove trailing dots from any hosts in `HTTP_BASICS_OUTBOUND_HOSTS` before restarting. Run `php artisan http-basics:check` to validate the configuration. See the [HTTP Basics upgrade notes](https://github.com/qiick-io/laravel-http-basics/blob/v1.0.0-rc.8/UPGRADING.md#100-rc6).
 - Review the [API Keys rc.11 upgrade notes](https://github.com/qiick-io/laravel-api-keys/blob/v1.0.0-rc.11/UPGRADING.md#100-rc11) for exposed keys and trusted proxies.
 
