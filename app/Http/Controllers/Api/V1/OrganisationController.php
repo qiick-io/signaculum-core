@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\CreateOrganisationAction;
 use App\Data\OrganisationData;
+use App\Database\StablePaginationScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Concerns\ValidatesSearchQueryTrait;
 use App\Http\Resources\Api\V1\OrganisationResource;
@@ -46,11 +47,15 @@ final class OrganisationController extends Controller
 
         /** @var User $actor */
         $actor = $request->user();
-        $query = $perimeter->organisations($actor)->orderBy('name');
+        $query = $perimeter->organisations($actor);
 
         LiteralSearch::apply($query, ['name', 'slug'], $this->validatedSearch($request));
 
-        $organisations = $query->paginate($perPage)->withQueryString();
+        $organisations = $query
+            ->orderBy('name')
+            ->tap(new StablePaginationScope)
+            ->paginate($perPage)
+            ->withQueryString();
 
         return PaginationLinkHeaderBuilder::addTo(OrganisationResource::collection($organisations)->response(), $organisations, config()->string('app.url'), self::LIST_QUERY_PARAMETERS);
     }
