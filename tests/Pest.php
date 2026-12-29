@@ -25,6 +25,7 @@ use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Laravel\Passport\Client;
@@ -42,8 +43,10 @@ use Lcobucci\JWT\Validation\Validator;
 use LdapRecord\Laravel\Testing\DirectoryEmulator;
 use Qiick\Access\EffectivePermissionResolver;
 use Qiick\Outbound\Contracts\HostResolverContract;
+use Qiick\Outbound\Contracts\MetadataPolicyContract;
 use Qiick\Outbound\Delivery\WebhookDeliveryCoordinator;
 use Qiick\Outbound\Http\OutboundHttpLimits;
+use Qiick\Outbound\Http\OutboundHttpStackData;
 use Qiick\Outbound\Http\PinnedHttpClient;
 use Qiick\Outbound\Models\WebhookEndpoint;
 use Qiick\Outbound\Ssrf\RemoteUrlGuard;
@@ -615,20 +618,46 @@ function existingWebhook(array $attributes = []): WebhookEndpoint
  */
 function fakeWebhookNetwork(array $hosts = ['hooks.example.com' => ['93.184.216.34']], array|Closure|null $response = null): HttpFactory
 {
-    $resolver = new FakeHostResolver;
-
-    foreach ($hosts as $host => $addresses) {
-        $resolver = $resolver->with($host, $addresses);
-    }
+    $resolver = new FakeHostResolver($hosts);
+    $factory = FakeOutboundHttpFactory::fake($response ?? ['*' => HttpFactory::response('', 204)]);
+    $stack = OutboundHttpStackData::make(
+        $resolver,
+        allowPrivateHosts: config()->boolean('outbound.ssrf.allow_private_hosts'),
+        httpsOnly: config()->boolean('outbound.ssrf.https_only'),
+        limits: app(OutboundHttpLimits::class),
+        httpFactory: $factory,
+        metadataPolicy: app()->bound(MetadataPolicyContract::class) ? app(MetadataPolicyContract::class) : null,
+    );
 
     app()->instance(HostResolverContract::class, $resolver);
-    app()->forgetInstance(RemoteUrlGuard::class);
-
-    $factory = FakeOutboundHttpFactory::fake($response ?? ['*' => HttpFactory::response('', 204)]);
-    app()->instance(PinnedHttpClient::class, new PinnedHttpClient($factory, app(RemoteUrlGuard::class), app(OutboundHttpLimits::class)));
+    app()->instance(RemoteUrlGuard::class, $stack->guard);
+    app()->instance(PinnedHttpClient::class, $stack->client);
     app()->forgetInstance(WebhookDeliveryCoordinator::class);
 
     return $factory;
+}
+
+/**
+ * Record through an HTTP route so Audit captures the request's IP and user agent.
+ *
+ * @template TResult
+ *
+ * @param  array<string, string>  $server
+ * @param  Closure(): TResult  $record
+ * @return TResult
+ */
+function recordAuditHttpRequest(TestCase $test, array $server, Closure $record): mixed
+{
+    $result = null;
+    Route::post('/_test/audit-record', static function () use ($record, &$result) {
+        $result = $record();
+
+        return response()->noContent();
+    });
+
+    $test->call('POST', '/_test/audit-record', server: $server)->assertNoContent();
+
+    return $result;
 }
 
 /**
