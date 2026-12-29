@@ -43,7 +43,11 @@ test('the package API guard reports internal methods called on public classes', 
     $fixture = new SplFileInfo(dirname(__DIR__, 2).'/'.PACKAGE_API_NEGATIVE_CONTROL);
 
     expect(findInternalPackageApiUses([$fixture]))->toEqualCanonicalizing([
+        PACKAGE_API_NEGATIVE_CONTROL.' uses Qiick\\Access\\EffectivePermissionResolver::cachedVerdictCount',
         PACKAGE_API_NEGATIVE_CONTROL.' uses Qiick\\Access\\EffectivePermissionResolver::flushIfResolved',
+        PACKAGE_API_NEGATIVE_CONTROL.' uses Qiick\\Access\\EffectivePermissionResolver::hasEffectiveSuperAdminAssignment',
+        PACKAGE_API_NEGATIVE_CONTROL.' uses Qiick\\Access\\EffectivePermissionResolver::isAccountActive',
+        PACKAGE_API_NEGATIVE_CONTROL.' uses Qiick\\Oidc\\Services\\SsoLoginAuthorizationService::pullCallbackLogin',
         PACKAGE_API_NEGATIVE_CONTROL.' uses Qiick\\Oidc\\Services\\SsoLoginAuthorizationService::pullSecondFactor',
         PACKAGE_API_NEGATIVE_CONTROL.' uses Qiick\\Oidc\\Services\\SsoLoginAuthorizationService::recordCallbackLogin',
         PACKAGE_API_NEGATIVE_CONTROL.' uses Qiick\\Oidc\\Services\\StepUpAuthenticationService::__construct',
@@ -129,7 +133,7 @@ function findInternalPackageApiUses(iterable $files): array
     if ($candidateFiles !== []) {
         $analysis = (new ContainerFactory($root))->create(
             sys_get_temp_dir().'/signaculum-package-api-phpstan-'.hash('sha256', $root),
-            [],
+            [__DIR__.'/package-api-phpstan.neon'],
             $candidateFiles,
             composerAutoloaderProjectPaths: [$root],
         );
