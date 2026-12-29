@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Database\StablePaginationScope;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Notifications\DatabaseNotification;
@@ -22,7 +23,9 @@ final class UserNotificationsService
      */
     public function page(User $user): array
     {
-        $paginator = $this->visibleTo($user)->paginate(self::PER_PAGE);
+        $paginator = $this->visibleTo($user)
+            ->tap(new StablePaginationScope('desc'))
+            ->paginate(self::PER_PAGE);
 
         return [
             'data' => array_values($paginator->getCollection()->map(static fn (DatabaseNotification $notification): array => [

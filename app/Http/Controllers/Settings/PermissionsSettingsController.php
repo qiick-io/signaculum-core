@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Settings;
 
+use App\Database\StablePaginationScope;
 use App\Enums\PermissionEnum;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
@@ -27,6 +28,7 @@ final class PermissionsSettingsController extends Controller
         $permissions = Permission::query()
             ->with('roles:id,name')
             ->orderBy('name')
+            ->tap(new StablePaginationScope)
             ->paginate(perPage: $this->perPage($request))
             ->withQueryString()
             ->through(static function (Permission $permission) use ($knownPermissions): array {

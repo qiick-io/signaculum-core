@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Data\UserDirectoryEntryData;
 use App\Data\UserFilterData;
+use App\Database\StablePaginationScope;
 use App\Models\User;
 use App\Services\Access\OrganisationPerimeterService;
 use Illuminate\Database\Eloquent\Builder;
@@ -94,7 +95,7 @@ final class UserQueryService
         }
 
         return $query
-            ->orderByDesc('id')
+            ->tap(new StablePaginationScope($filters->direction))
             ->paginate($filters->perPage)
             ->withQueryString();
     }

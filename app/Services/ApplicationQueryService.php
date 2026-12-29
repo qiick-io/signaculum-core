@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Data\ApplicationFilterData;
+use App\Database\StablePaginationScope;
 use App\Models\Client;
 use App\Models\ClientRegistration;
 use App\Support\LiteralSearch;
@@ -35,10 +36,10 @@ final class ApplicationQueryService
         LiteralSearch::apply($query, ['name'], $filters->search);
 
         $direction = $filters->direction === 'asc' ? 'asc' : 'desc';
-        $query->orderBy($filters->sort, $direction);
 
         return $query
-            ->orderByDesc('id')
+            ->orderBy($filters->sort, $direction)
+            ->tap(new StablePaginationScope($direction))
             ->paginate($filters->perPage)
             ->withQueryString();
     }
