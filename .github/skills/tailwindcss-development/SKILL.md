@@ -27,7 +27,7 @@ Use `search-docs` for detailed Tailwind CSS v4 patterns and documentation.
 
 In Tailwind v4, you configure Tailwind in CSS with the `@theme` directive. You don't need a separate `tailwind.config.js` file:
 
-<!-- CSS-First Config -->
+_CSS-First Config_
 ```css
 @theme {
   --color-brand: oklch(0.72 0.11 178);
@@ -38,7 +38,7 @@ In Tailwind v4, you configure Tailwind in CSS with the `@theme` directive. You d
 
 In Tailwind v4, import Tailwind with a regular CSS `@import` statement instead of the `@tailwind` directives used in v3:
 
-<!-- v4 Import Syntax -->
+_v4 Import Syntax_
 ```diff
 - @tailwind base;
 - @tailwind components;
@@ -68,7 +68,7 @@ Tailwind v4 removed deprecated utilities. Use the replacements shown below. For 
 
 Use `gap` utilities instead of margins for spacing between siblings:
 
-<!-- Gap Utilities -->
+_Gap Utilities_
 ```html
 <div class="flex gap-8">
     <div>Item 1</div>
@@ -80,7 +80,7 @@ Use `gap` utilities instead of margins for spacing between siblings:
 
 If existing pages and components support dark mode, new pages and components must support it the same way, typically using the `dark:` variant:
 
-<!-- Dark Mode -->
+_Dark Mode_
 ```html
 <div class="bg-white dark:bg-gray-900 text-gray-900 dark:text-white">
     Content adapts to color scheme

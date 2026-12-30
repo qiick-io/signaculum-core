@@ -30,7 +30,7 @@ React page components should be placed in the `resources/js/pages` directory.
 
 ### Page Component Structure
 
-<!-- Basic React Page Component -->
+_Basic React Page Component_
 ```react
 export default function UsersIndex({ users }) {
     return (
@@ -50,7 +50,7 @@ export default function UsersIndex({ users }) {
 
 Use `<Link>` for client-side navigation instead of traditional `<a>` tags:
 
-<!-- Inertia React Navigation -->
+_Inertia React Navigation_
 ```react
 import { Link, router } from '@inertiajs/react'
 
@@ -61,7 +61,7 @@ import { Link, router } from '@inertiajs/react'
 
 ### Link with Method
 
-<!-- Link with POST Method -->
+_Link with POST Method_
 ```react
 import { Link } from '@inertiajs/react'
 
@@ -74,7 +74,7 @@ import { Link } from '@inertiajs/react'
 
 Prefetch pages to improve perceived performance:
 
-<!-- Prefetch on Hover -->
+_Prefetch on Hover_
 ```react
 import { Link } from '@inertiajs/react'
 
@@ -85,7 +85,7 @@ import { Link } from '@inertiajs/react'
 
 ### Programmatic Navigation
 
-<!-- Router Visit -->
+_Router Visit_
 ```react
 import { router } from '@inertiajs/react'
 
@@ -107,7 +107,7 @@ router.visit('/users', {
 
 The recommended way to build forms is with the `<Form>` component:
 
-<!-- Form Component Example -->
+_Form Component Example_
 ```react
 import { Form } from '@inertiajs/react'
 
@@ -136,7 +136,7 @@ export default function CreateUser() {
 
 ### Form Component With All Props
 
-<!-- Form Component Full Example -->
+_Form Component Full Example_
 ```react
 import { Form } from '@inertiajs/react'
 
@@ -185,7 +185,7 @@ The `<Form>` component supports automatic resetting:
 
 Use the `search-docs` tool with a query of `form component resetting` for detailed guidance.
 
-<!-- Form with Reset Props -->
+_Form with Reset Props_
 ```react
 import { Form } from '@inertiajs/react'
 
@@ -214,7 +214,7 @@ Forms can also be built using the `useForm` helper for more programmatic control
 
 For more programmatic control or to follow existing conventions, use the `useForm` hook:
 
-<!-- useForm Hook Example -->
+_useForm Hook Example_
 ```react
 import { useForm } from '@inertiajs/react'
 
@@ -269,7 +269,7 @@ export default function CreateUser() {
 
 Use the `useHttp` hook for standalone HTTP requests that do not trigger Inertia page visits. It provides the same developer experience as `useForm`, but for plain JSON endpoints.
 
-<!-- useHttp Example -->
+_useHttp Example_
 ```react
 import { useHttp } from '@inertiajs/react'
 
@@ -300,7 +300,7 @@ export default function Search() {
 
 Apply data changes instantly before the server responds, with automatic rollback on failure:
 
-<!-- Optimistic Update with Router -->
+_Optimistic Update with Router_
 ```react
 import { router } from '@inertiajs/react'
 
@@ -316,7 +316,7 @@ function like(post) {
 
 Optimistic updates also work with `useForm` and the `<Form>` component:
 
-<!-- Optimistic Update with Form Component -->
+_Optimistic Update with Form Component_
 ```react
 import { Form } from '@inertiajs/react'
 
@@ -336,7 +336,7 @@ import { Form } from '@inertiajs/react'
 
 Navigate to a new page immediately without waiting for the server response. The target component renders right away with shared props, while page-specific props load in the background.
 
-<!-- Instant Visit with Link -->
+_Instant Visit with Link_
 ```react
 import { Link } from '@inertiajs/react'
 
@@ -355,7 +355,7 @@ import { Link } from '@inertiajs/react'
 
 Share dynamic data between pages and persistent layouts:
 
-<!-- Layout Props in Layout -->
+_Layout Props in Layout_
 ```react
 export default function Layout({ title = 'My App', showSidebar = true, children }) {
     return (
@@ -368,7 +368,7 @@ export default function Layout({ title = 'My App', showSidebar = true, children 
 }
 ```
 
-<!-- Setting Layout Props from Page -->
+_Setting Layout Props from Page_
 ```react
 import { setLayoutProps } from '@inertiajs/react'
 
@@ -386,7 +386,7 @@ export default function Dashboard() {
 
 Use deferred props to load data after initial page render:
 
-<!-- Deferred Props with Empty State -->
+_Deferred Props with Empty State_
 ```react
 export default function UsersIndex({ users }) {
     return (
@@ -413,7 +413,7 @@ export default function UsersIndex({ users }) {
 
 Use the `usePoll` hook to automatically refresh data at intervals. It handles cleanup on unmount and throttles polling when the tab is inactive.
 
-<!-- Basic Polling -->
+_Basic Polling_
 ```react
 import { usePoll } from '@inertiajs/react'
 
@@ -429,7 +429,7 @@ export default function Dashboard({ stats }) {
 }
 ```
 
-<!-- Polling With Request Options and Manual Control -->
+_Polling With Request Options and Manual Control_
 ```react
 import { usePoll } from '@inertiajs/react'
 
@@ -465,7 +465,7 @@ export default function Dashboard({ stats }) {
 
 Lazy-load a prop when an element scrolls into view. Useful for deferring expensive data that sits below the fold:
 
-<!-- WhenVisible Example -->
+_WhenVisible Example_
 ```react
 import { WhenVisible } from '@inertiajs/react'
 
@@ -492,7 +492,7 @@ export default function Dashboard({ stats }) {
 
 Automatically load additional pages of paginated data as users scroll:
 
-<!-- InfiniteScroll Example -->
+_InfiniteScroll Example_
 ```react
 import { InfiniteScroll } from '@inertiajs/react'
 

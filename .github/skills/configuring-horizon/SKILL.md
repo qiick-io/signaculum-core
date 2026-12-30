@@ -31,7 +31,7 @@ php artisan horizon:install
 
 Define supervisors in `config/horizon.php`. The `environments` array merges into `defaults` and does not replace the whole supervisor block:
 
-<!-- Supervisor Config -->
+_Supervisor Config_
 ```php
 'defaults' => [
     'supervisor-1' => [
@@ -58,7 +58,7 @@ Define supervisors in `config/horizon.php`. The `environments` array merges into
 
 Restrict access in `App\Providers\HorizonServiceProvider`:
 
-<!-- Dashboard Gate -->
+_Dashboard Gate_
 ```php
 protected function gate(): void
 {
