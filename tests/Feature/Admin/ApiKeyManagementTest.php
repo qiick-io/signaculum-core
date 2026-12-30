@@ -121,8 +121,8 @@ it('refuses to rotate a revoked or expired key', function (array $keyState): voi
 
     expect($issuedApiKey->apiKey->fresh()?->key_hash)->toBe($keyHashBefore);
 })->with([
-    'revoked' => [['revoked_at' => now()->subMinute()]],
-    'expired' => [['expires_at' => now()->subMinute()]],
+    'revoked' => fn (): array => ['revoked_at' => now()->subMinute()],
+    'expired' => fn (): array => ['expires_at' => now()->subMinute()],
 ]);
 
 it('lets any instance admin rotate or revoke an instance_service key', function (): void {
