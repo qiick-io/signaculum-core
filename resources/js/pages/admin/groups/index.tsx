@@ -73,6 +73,26 @@ function isGroupSortField(value: string): value is GroupSortField {
     return (GROUP_SORT_FIELDS as string[]).includes(value);
 }
 
+/** Keep the group drawer's shareable link in sync with the current list filters. */
+function syncEditLink(group: AdminGroupRow | null): void {
+    const url = new URL(window.location.href);
+
+    if (group) {
+        url.searchParams.set('edit', group.id);
+    } else {
+        url.searchParams.delete('edit');
+    }
+
+    if (url.href !== window.location.href) {
+        router.replace({
+            url: url.href,
+            props: (props) => ({ ...props, editingGroup: group }),
+            preserveScroll: true,
+            preserveState: true,
+        });
+    }
+}
+
 type Filters = {
     search?: string;
     trashed?: boolean;
@@ -86,12 +106,14 @@ type Filters = {
  */
 export default function AdminGroupsIndex({
     groups: groupsProp,
+    editingGroup = null,
     filters = {},
     roles = [],
     organisations = [],
     hasInstanceAccess = false,
 }: {
     groups: LaravelPaginated<AdminGroupRow> | Paginated<AdminGroupRow>;
+    editingGroup?: AdminGroupRow | null;
     filters?: Filters;
     roles?: AdminRoleOption[];
     organisations?: OrganisationOption[];
@@ -118,8 +140,8 @@ export default function AdminGroupsIndex({
     const [direction, setDirection] = useState<GroupSortDirection>(
         filters.direction ?? 'asc',
     );
-    const [drawerOpen, setDrawerOpen] = useState(false);
-    const [editing, setEditing] = useState<AdminGroupRow | null>(null);
+    const [drawerOpen, setDrawerOpen] = useState(editingGroup !== null);
+    const [editing, setEditing] = useState(editingGroup);
     const [pendingAction, setPendingAction] =
         useState<PendingGroupAction>(null);
     const [pendingBulkAction, setPendingBulkAction] =
@@ -127,14 +149,11 @@ export default function AdminGroupsIndex({
     const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
     const [isConfirming, setIsConfirming] = useState(false);
     const [confirmError, setConfirmError] = useState<string | null>(null);
-    const [pendingBulkForceIds, setPendingBulkForceIds] = useState<number[]>(
+    const [pendingBulkForceIds, setPendingBulkForceIds] = useState<string[]>(
         [],
     );
     const selectedIds = useMemo(
-        () =>
-            Object.keys(rowSelection)
-                .filter((id) => rowSelection[id])
-                .map(Number),
+        () => Object.keys(rowSelection).filter((id) => rowSelection[id]),
         [rowSelection],
     );
 
@@ -211,6 +230,7 @@ export default function AdminGroupsIndex({
     const openCreate = (): void => {
         setEditing(null);
         setDrawerOpen(true);
+        syncEditLink(null);
     };
 
     const openEdit = (group: AdminGroupRow): void => {
@@ -220,6 +240,7 @@ export default function AdminGroupsIndex({
 
         setEditing(group);
         setDrawerOpen(true);
+        syncEditLink(group);
     };
 
     const handleDrawerOpenChange = (open: boolean): void => {
@@ -231,6 +252,7 @@ export default function AdminGroupsIndex({
 
         setDrawerOpen(false);
         setEditing(null);
+        syncEditLink(null);
     };
 
     const hasActiveFilters = search.trim() !== '' || isTrashed;
@@ -591,7 +613,7 @@ export default function AdminGroupsIndex({
                         <DataTable
                             columns={columns}
                             data={groups.data}
-                            getRowId={(group) => String(group.id)}
+                            getRowId={(group) => group.id}
                             sort={{ id: sort, direction }}
                             onSortChange={changeSort}
                             pagination={groups}
@@ -612,10 +634,7 @@ export default function AdminGroupsIndex({
                     organisations={organisations}
                     hasInstanceAccess={hasInstanceAccess}
                     onCancel={() => handleDrawerOpenChange(false)}
-                    onSuccess={() => {
-                        setDrawerOpen(false);
-                        setEditing(null);
-                    }}
+                    onSuccess={() => handleDrawerOpenChange(false)}
                 />
             </Drawer>
 

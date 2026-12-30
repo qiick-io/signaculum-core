@@ -164,7 +164,7 @@ final class SignaculumStepUpActionService
         $group = $request->route('group');
 
         if ($request->routeIs('admin.groups.restore') && is_string($group)) {
-            return UserGroup::onlyTrashed()->useWritePdo()->find($group);
+            return UserGroup::onlyTrashed()->useWritePdo()->where('public_id', $group)->first();
         }
 
         return $group instanceof UserGroup ? $group : null;

@@ -21,6 +21,7 @@ use App\Http\Middleware\ResolvePushedAuthorizationRequestMiddleware;
 use App\Models\ApiKey;
 use App\Models\Client;
 use App\Models\User;
+use App\Models\UserGroup;
 use App\Oidc\IdTokenResponse;
 use App\Oidc\OidcAccessToken;
 use App\Oidc\OidcAccessTokenValidator;
@@ -876,13 +877,19 @@ class AppServiceProvider extends ServiceProvider
 
         Activity::beforeLogging(function (ActivityModel $activity): void {
             $properties = collect($activity->properties ?? []);
+            $subject = $activity->subject;
             $organisationId = app(ActivityOrganisationResolverService::class)->resolve(
-                $activity->subject,
+                $subject,
                 $properties->all(),
             );
 
             if ($organisationId !== null && $activity->organisation_id === null) {
                 $activity->organisation_id = $organisationId;
+            }
+
+            if ($subject instanceof UserGroup) {
+                // Keep the public identifier available after the group is permanently deleted.
+                $properties->put('group_id', $subject->public_id);
             }
 
             $activity->properties = $properties->except('organisation_id');

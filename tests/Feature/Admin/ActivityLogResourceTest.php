@@ -42,7 +42,7 @@ it('shows a user causer, the subject and every recorded field', function (): voi
     $row = activityLogRow(Activity::query()->latest('id')->firstOrFail());
 
     expect($row['causer'])->toBe(['id' => $admin->id, 'name' => 'Ada Admin', 'email' => 'ada@example.test'])
-        ->and($row['subject'])->toBe(['type' => 'UserGroup', 'id' => $group->id, 'label' => 'Operators'])
+        ->and($row['subject'])->toBe(['type' => 'UserGroup', 'id' => $group->public_id, 'label' => 'Operators'])
         ->and($row['event'])->toBe('updated')
         ->and($row['description'])->toBe('Group updated')
         ->and($row['log_name'])->toBe('default')
@@ -50,7 +50,19 @@ it('shows a user causer, the subject and every recorded field', function (): voi
         ->and($row['changes'])->toBe([])
         ->and($row['properties']['ip'])->toBe('203.0.113.12')
         ->and($row['properties']['user_agent'])->toBe('Audit fixture')
-        ->and($row['properties']['meta'])->toBe(['reason' => 'audit', 'actor_kind' => 'unattended']);
+        ->and($row['properties']['meta'])->toEqual(['reason' => 'audit', 'group_id' => $group->public_id, 'actor_kind' => 'unattended']);
+});
+
+it('reads a historical group subject recorded with its numeric morph key', function (): void {
+    $group = UserGroup::factory()->create(['name' => 'Operators']);
+    $activity = Activity::query()->create([
+        'description' => 'Historical group entry',
+        'subject_type' => $group->getMorphClass(),
+        'subject_id' => (string) $group->id,
+    ]);
+
+    expect($activity->refresh()->properties?->get('group_id'))->toBeNull()
+        ->and(activityLogRow($activity)['subject'])->toBe(['type' => 'UserGroup', 'id' => $group->public_id, 'label' => 'Operators']);
 });
 
 it('shows the Admin API service account as the causer, without an email', function (): void {
@@ -70,11 +82,14 @@ it('shows no causer for a causer that is neither a user nor the service account'
 
 it('shows the attribute changes a model event recorded', function (): void {
     $group = UserGroup::factory()->create(['name' => 'Before']);
+    $created = Activity::query()->where('event', 'created')->forSubject($group)->sole();
     $group->update(['name' => 'After']);
 
     $changes = activityLogRow(Activity::query()->where('event', 'updated')->latest('id')->firstOrFail())['changes'];
 
-    expect($changes['attributes']['name'] ?? null)->toBe('After')
+    expect($created->properties?->get('group_id'))->toBe($group->public_id)
+        ->and($created->attribute_changes?->get('attributes'))->not->toHaveKey('id')
+        ->and($changes['attributes']['name'] ?? null)->toBe('After')
         ->and($changes['old']['name'] ?? null)->toBe('Before');
 });
 
@@ -91,10 +106,11 @@ it('gives a bare system entry a timestamp and leaves request and model propertie
 });
 
 it('labels a subject by its trimmed name or url, and by its id when that is empty', function (): void {
+    $group = UserGroup::factory()->create();
     expect(subjectLabelOf((new Principal)->forceFill(['name' => 'Agent'])))->toBe('Agent')
         ->and(subjectLabelOf((new UserGroup)->forceFill(['id' => 5, 'name' => '  Operators  '])))->toBe('Operators')
-        ->and(subjectLabelOf((new UserGroup)->forceFill(['id' => 5, 'name' => '   '])))->toBe('#5')
-        ->and(subjectLabelOf((new UserGroup)->forceFill(['id' => 6, 'name' => null])))->toBe('#6')
+        ->and(subjectLabelOf($group->forceFill(['name' => '   '])))->toBe('#'.$group->public_id)
+        ->and(subjectLabelOf($group->forceFill(['name' => null])))->toBe('#'.$group->public_id)
         ->and(subjectLabelOf((new WebhookEndpoint)->forceFill(['id' => 7, 'url' => ' https://hooks.example.test/in '])))->toBe('https://hooks.example.test/in')
         ->and(subjectLabelOf((new WebhookEndpoint)->forceFill(['id' => 8, 'url' => null])))->toBe('#8');
 });

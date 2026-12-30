@@ -28,7 +28,7 @@ export type AdminUserRow = {
     can_update: boolean;
     can_impersonate: boolean;
     roles: { id: number; name: string }[];
-    groups: { id: number; name: string }[];
+    groups: { id: string; name: string }[];
 };
 
 /** One row of `App\Http\Resources\ActivityLogResource`. */
@@ -58,7 +58,7 @@ export type AdminUserRef = {
 
 /** One row of `App\Http\Resources\UserGroupResource`. */
 export type AdminGroupRow = {
-    id: number;
+    id: string;
     name: string;
     description: string | null;
     users_count: number;

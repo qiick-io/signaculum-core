@@ -53,6 +53,6 @@ final class ForceDeleteUserGroupRequest extends FormRequest
 
     public function userGroup(): UserGroup
     {
-        return UserGroup::onlyTrashed()->findOrFail((int) $this->route('group'));
+        return UserGroup::onlyTrashed()->where('public_id', $this->route('group'))->firstOrFail();
     }
 }

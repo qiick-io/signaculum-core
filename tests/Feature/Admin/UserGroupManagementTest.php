@@ -7,6 +7,7 @@ use App\Enums\RoleEnum;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\UserGroup;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia;
 use Qiick\Access\EffectivePermissionResolver;
 use Spatie\Permission\Models\Permission;
@@ -99,8 +100,8 @@ it('sorts the groups index by name, created_at and updated_at', function (): voi
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->component('admin/groups/index')
-            ->where('groups.data.0.id', $alpha->id)
-            ->where('groups.data.1.id', $zebra->id)
+            ->where('groups.data.0.id', $alpha->public_id)
+            ->where('groups.data.1.id', $zebra->public_id)
             ->where('filters.sort', 'name')
             ->where('filters.direction', 'asc'));
 
@@ -110,7 +111,7 @@ it('sorts the groups index by name, created_at and updated_at', function (): voi
     ]))
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('groups.data.0.id', $alpha->id)
+            ->where('groups.data.0.id', $alpha->public_id)
             ->where('filters.sort', 'updated_at')
             ->where('filters.direction', 'desc'));
 });
@@ -282,7 +283,7 @@ it('returns json for group multi-select pickers', function (): void {
 
     $this->getJson(route('admin.groups.index', ['search' => 'Picker Group', 'per_page' => 20]))
         ->assertOk()
-        ->assertJsonPath('data.0.id', $group->id)
+        ->assertJsonPath('data.0.id', $group->public_id)
         ->assertJsonPath('data.0.name', 'Picker Group');
 });
 
@@ -340,13 +341,19 @@ it('refuses a delegated group manager deleting a group that grants super-admin',
     expect($owners->fresh()->trashed())->toBeFalse();
 });
 
-it('answers 404 for a group id that is not a number', function (): void {
+it('answers 404 for a group route without a UUID', function (): void {
     $this->actingAs(instanceAdmin());
+    $group = UserGroup::factory()->create();
 
-    $this->post('/admin/groups/abc/restore')->assertNotFound();
-    $this->delete('/admin/groups/abc/force')->assertNotFound();
-    $this->put('/admin/groups/abc', ['name' => 'Renamed'])->assertNotFound();
-    $this->delete('/admin/groups/abc')->assertNotFound();
+    foreach (['abc', $group->id] as $groupId) {
+        $this->post(route('admin.groups.restore', $groupId))->assertNotFound();
+        $this->delete(route('admin.groups.force-destroy', $groupId))->assertNotFound();
+        $this->put(route('admin.groups.update', $groupId), ['name' => 'Renamed'])->assertNotFound();
+        $this->delete(route('admin.groups.destroy', $groupId))->assertNotFound();
+    }
+
+    $this->postJson(route('admin.groups.bulk'), ['action' => 'force_delete', 'ids' => [$group->id]])
+        ->assertJsonValidationErrors('ids.0');
 });
 
 it('refuses restore and force-delete before looking the group up', function (): void {
@@ -356,7 +363,7 @@ it('refuses restore and force-delete before looking the group up', function (): 
     $trashed = UserGroup::factory()->create();
     accessFixtureWrite($trashed, $trashed->delete(...));
 
-    foreach ([$trashed->getKey(), $trashed->getKey() + 1000] as $groupId) {
+    foreach ([$trashed->public_id, Str::uuid7()->toString()] as $groupId) {
         $this->post(route('admin.groups.restore', $groupId))->assertForbidden();
         $this->delete(route('admin.groups.force-destroy', $groupId))->assertForbidden();
     }
@@ -375,7 +382,7 @@ it('authorizes every group of a bulk action before confirmation or touching any'
     accessFixtureWrite($owners, $owners->delete(...));
     app(EffectivePermissionResolver::class)->forget();
 
-    $ids = [$plain->getKey(), $owners->getKey()];
+    $ids = [$plain->public_id, $owners->public_id];
     $confirmationPayloads = [
         ['confirmation' => __('confirm_destructive.bulk_force_phrase', ['count' => 2])],
         [],
@@ -392,7 +399,7 @@ it('authorizes every group of a bulk action before confirmation or touching any'
             ->assertForbidden();
     }
 
-    expect(UserGroup::onlyTrashed()->whereKey($ids)->count())->toBe(2);
+    expect(UserGroup::onlyTrashed()->whereIn('public_id', $ids)->count())->toBe(2);
 });
 
 it('force-deletes in bulk with the force-delete permission alone', function (): void {
@@ -405,7 +412,7 @@ it('force-deletes in bulk with the force-delete permission alone', function (): 
     $this->actingAs($actor)
         ->post(route('admin.groups.bulk'), [
             'action' => 'force_delete',
-            'ids' => $groups->modelKeys(),
+            'ids' => $groups->pluck('public_id')->all(),
             'confirmation' => __('confirm_destructive.bulk_force_phrase', ['count' => 2]),
         ])
         ->assertRedirect(route('admin.groups.index', ['trashed' => 1]));
@@ -428,7 +435,7 @@ it('rolls a bulk action back when one group fails half way', function (): void {
 
     expect(fn () => $this->post(route('admin.groups.bulk'), [
         'action' => 'force_delete',
-        'ids' => [$first->getKey(), $second->getKey()],
+        'ids' => [$first->public_id, $second->public_id],
         'confirmation' => __('confirm_destructive.bulk_force_phrase', ['count' => 2]),
     ]))
         ->toThrow(RuntimeException::class);

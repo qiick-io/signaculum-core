@@ -193,7 +193,7 @@ beforeEach(function (): void {
         'settingsPage' => fn (): string => 'sidebar',
     ];
     $this->payloadsByRouteName = [
-        'admin.groups.bulk' => ['action' => 'force_delete', 'ids' => [$this->group->getKey()]],
+        'admin.groups.bulk' => ['action' => 'force_delete', 'ids' => [$this->group->public_id]],
     ];
 });
 

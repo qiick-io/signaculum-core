@@ -10,9 +10,10 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Carbon;
 use Qiick\Access\Groups\UserGroup as AccessUserGroup;
+use Spatie\Activitylog\Support\LogOptions;
 
 /**
- * Signaculum's shared group model with activity logging and existing numeric admin routes.
+ * Signaculum's shared group model with activity logging.
  *
  * @property int $id
  * @property string $public_id
@@ -42,9 +43,10 @@ class UserGroup extends AccessUserGroup
      */
     protected $attributes = ['is_instance' => true];
 
-    public function getRouteKeyName(): string
+    /** The audit entry records the public UUID, so attribute changes omit the internal key. */
+    public function getActivitylogOptions(): LogOptions
     {
-        return 'id';
+        return $this->applicationActivityLogOptions()->logExcept(['id']);
     }
 
     /**
