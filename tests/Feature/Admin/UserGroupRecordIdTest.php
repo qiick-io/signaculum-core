@@ -113,22 +113,38 @@ it('answers malformed ids for a group that grants super-admin with a field error
     'scalar text' => [fn (int $id): mixed => 'all', ''],
 ]);
 
-it('refuses a whitespace-only value in place of a list instead of clearing it', function (string $field): void {
+it('refuses an empty or whitespace-only value in place of a list instead of clearing it', function (string $field): void {
     $id = $field === 'user_ids' ? $this->member->id : $this->role->id;
     accessFixtureWrite($this->group, fn () => $field === 'user_ids'
         ? $this->group->users()->attach($id)
         : $this->group->roles()->attach($id));
 
-    sendRecordIdJson('PUT', route('admin.groups.update', $this->group), ['name' => $this->group->name, $field => '   '])
-        ->assertStatus(422)->assertJsonValidationErrors($field);
-    sendRecordIdJson('POST', route('admin.groups.store'), ['name' => 'Owners', $field => '   '])
-        ->assertStatus(422)->assertJsonValidationErrors($field);
+    foreach (['   ', ''] as $blank) {
+        sendRecordIdJson('PUT', route('admin.groups.update', $this->group), ['name' => $this->group->name, $field => $blank])
+            ->assertStatus(422)->assertJsonValidationErrors($field);
+        sendRecordIdJson('POST', route('admin.groups.store'), ['name' => 'Owners', $field => $blank])
+            ->assertStatus(422)->assertJsonValidationErrors($field);
+    }
 
     $relation = $field === 'user_ids' ? $this->group->users() : $this->group->roles();
 
     expect($relation->count())->toBe(1)
         ->and(UserGroup::query()->where('name', 'Owners')->exists())->toBeFalse();
 })->with(['user_ids', 'role_ids']);
+
+it('clears a list sent as an empty array or null', function (string $field, mixed $clear): void {
+    $id = $field === 'user_ids' ? $this->member->id : $this->role->id;
+    accessFixtureWrite($this->group, fn () => $field === 'user_ids'
+        ? $this->group->users()->attach($id)
+        : $this->group->roles()->attach($id));
+
+    sendRecordIdJson('PUT', route('admin.groups.update', $this->group), ['name' => $this->group->name, $field => $clear])
+        ->assertRedirect();
+
+    $relation = $field === 'user_ids' ? $this->group->users() : $this->group->roles();
+
+    expect($relation->count())->toBe(0);
+})->with(['user_ids', 'role_ids'])->with(['empty array' => [[]], 'null' => [null]]);
 
 it('still asks for confirmation to restore a super-admin group whatever form fields come along', function (array $formFields): void {
     $superAdminId = Role::findByName(RoleEnum::SuperAdmin->value, 'web')->id;

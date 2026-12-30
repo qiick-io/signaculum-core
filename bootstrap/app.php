@@ -6,6 +6,7 @@ use App\Enums\ApiErrorCodeEnum;
 use App\Http\Middleware\AcceptFormBodyAccessTokenMiddleware;
 use App\Http\Middleware\AuthenticateApiKeyMiddleware;
 use App\Http\Middleware\CaptureOrganisationBrandingMiddleware;
+use App\Http\Middleware\ConvertEmptyStringsToNullMiddleware;
 use App\Http\Middleware\EnsureApiKeyScopeMiddleware;
 use App\Http\Middleware\EnsureOrganisationMfaIsSatisfiedMiddleware;
 use App\Http\Middleware\EnsureUserIsActiveMiddleware;
@@ -32,6 +33,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Bootstrap\RegisterProviders;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
@@ -79,6 +81,7 @@ $application = Application::configure(basePath: dirname(__DIR__))
         $middleware->prepend(AssignRequestIdMiddleware::class);
 
         $middleware->append(StripBidirectionalControlsMiddleware::class);
+        $middleware->replace(ConvertEmptyStringsToNull::class, ConvertEmptyStringsToNullMiddleware::class);
 
         $middleware->alias([
             'permission' => EnsureUserHasPermissionMiddleware::class,
