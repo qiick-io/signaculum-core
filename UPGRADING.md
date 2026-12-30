@@ -2,6 +2,10 @@
 
 See the [Signaculum upgrade guide](docs/upgrade.md) for the standard steps and earlier releases.
 
+## Trusted proxies: no catch-all
+
+Signaculum now refuses to boot when `TRUSTED_PROXIES` holds `*`, `**`, `0.0.0.0/0` or `::/0`. Every request and Artisan command fails with a message naming the entry. Before you upgrade, replace a catch-all with the addresses of your reverse proxies as the app sees them, for example `127.0.0.1` for a proxy on the same host. On Laravel Cloud, leave `TRUSTED_PROXIES` empty. See [Deploy](docs/runbooks/deploy.md).
+
 ## Excubia Core 1.0.0-rc.7
 
 - For optional report pushes, set `EXCUBIA_APP_URL` in the same process environment as `EXCUBIA_APP_TOKEN`. A missing or blank environment URL now makes `php artisan excubia:push` exit with code `2` before sending.

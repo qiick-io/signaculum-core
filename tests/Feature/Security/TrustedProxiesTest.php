@@ -53,9 +53,15 @@ test('a configured proxy chain yields the first untrusted address', function ():
 test('forwarded scheme and host are honoured from a trusted proxy', function (string $trustedProxies): void {
     bootWithTrustedProxies($trustedProxies);
 
+    // The test client connects from 127.0.0.1.
     $this->get('http://localhost/_test/forwarded-scheme', ['X-Forwarded-Proto' => 'https', 'X-Forwarded-Host' => 'idp.example'])
         ->assertJson(['is_secure' => true, 'host' => 'idp.example']);
-})->with(['*', ' * ']);
+})->with(['127.0.0.1', ' 127.0.0.1 ', '10.0.0.1, 127.0.0.0/8']);
+
+test('a catch-all trusted proxy entry stops the boot with a clear message', function (string $trustedProxies): void {
+    expect(fn () => bootWithTrustedProxies($trustedProxies))
+        ->toThrow(RuntimeException::class, 'TRUSTED_PROXIES must list the reverse proxy addresses');
+})->with(['*', ' * ', '**', '10.0.0.1, *', '0.0.0.0/0', '::/0']);
 
 test('a proxy outside the trusted list is not honoured', function (): void {
     bootWithTrustedProxies('10.0.0.1, 10.0.0.2');

@@ -35,7 +35,7 @@ Requirements: Docker Compose, PHP 8.4, Composer, Node 26, Java 21 (suite build),
     ```env
     APP_URL=https://signaculum-proxy:8443
     OIDC_ISSUER=https://signaculum-proxy:8443
-    TRUSTED_PROXIES=*
+    TRUSTED_PROXIES=127.0.0.1,172.16.0.0/12
     DB_CONNECTION=sqlite
     ```
 

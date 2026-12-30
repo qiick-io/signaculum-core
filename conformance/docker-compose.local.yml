@@ -29,7 +29,8 @@ services:
             SIGNACULUM_CONFORMANCE_ALLOW_LEGACY_CODE_FLOW: '1'
             OIDC_TOKEN_ENCRYPTION_KEY: 'test-only-local-conformance-token-secret'
             PASSKEYS_USER_HANDLE_SECRET: 'test-only-local-conformance-passkey-secret'
-            TRUSTED_PROXIES: '*'
+            # The suite proxy's address on the Compose network (Docker's default bridge pools).
+            TRUSTED_PROXIES: '172.16.0.0/12'
             DB_CONNECTION: sqlite
             DB_DATABASE: /app/database/database.sqlite
             QUEUE_CONNECTION: sync
