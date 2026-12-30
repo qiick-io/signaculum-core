@@ -149,12 +149,18 @@ final class SignaculumStepUpActionService
 
     private function isSuperAdminGroupWrite(Request $request): bool
     {
-        // Malformed id lists are no change at all: the form request answers them with a field
-        // error before anything is written, so they never get an identity challenge first.
-        $roleIds = $this->submittedRecordIds($request, 'role_ids');
+        $roleIds = [];
 
-        if ($roleIds === null || $this->submittedRecordIds($request, 'user_ids') === null) {
-            return false;
+        // Only create and edit take member and role lists. There a malformed list is no change at
+        // all: the form request answers it with a field error before anything is written, so it
+        // never gets an identity challenge first. Restore ignores these fields, so they never
+        // affect its confirmation.
+        if ($request->routeIs('admin.groups.store', 'admin.groups.update')) {
+            $roleIds = $this->submittedRecordIds($request, 'role_ids');
+
+            if ($roleIds === null || $this->submittedRecordIds($request, 'user_ids') === null) {
+                return false;
+            }
         }
 
         $guard = app(SuperAdminGuardService::class);

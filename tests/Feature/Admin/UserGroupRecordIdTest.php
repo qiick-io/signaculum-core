@@ -113,6 +113,41 @@ it('answers malformed ids for a group that grants super-admin with a field error
     'scalar text' => [fn (int $id): mixed => 'all', ''],
 ]);
 
+it('refuses a whitespace-only value in place of a list instead of clearing it', function (string $field): void {
+    $id = $field === 'user_ids' ? $this->member->id : $this->role->id;
+    accessFixtureWrite($this->group, fn () => $field === 'user_ids'
+        ? $this->group->users()->attach($id)
+        : $this->group->roles()->attach($id));
+
+    sendRecordIdJson('PUT', route('admin.groups.update', $this->group), ['name' => $this->group->name, $field => '   '])
+        ->assertStatus(422)->assertJsonValidationErrors($field);
+    sendRecordIdJson('POST', route('admin.groups.store'), ['name' => 'Owners', $field => '   '])
+        ->assertStatus(422)->assertJsonValidationErrors($field);
+
+    $relation = $field === 'user_ids' ? $this->group->users() : $this->group->roles();
+
+    expect($relation->count())->toBe(1)
+        ->and(UserGroup::query()->where('name', 'Owners')->exists())->toBeFalse();
+})->with(['user_ids', 'role_ids']);
+
+it('still asks for confirmation to restore a super-admin group whatever form fields come along', function (array $formFields): void {
+    $superAdminId = Role::findByName(RoleEnum::SuperAdmin->value, 'web')->id;
+    $this->delete(route('admin.groups.destroy', $this->group))->assertRedirect();
+    accessFixtureWrite($this->group, fn () => $this->group->roles()->attach($superAdminId));
+
+    sendRecordIdJson('POST', route('admin.groups.restore', $this->group), $formFields)
+        ->assertStatus(423)->assertJsonPath('purpose', 'admin.groups.restore');
+    sendRecordIdJson('POST', route('admin.groups.bulk'), ['action' => 'restore', 'ids' => [$this->group->public_id], ...$formFields])
+        ->assertStatus(423)->assertJsonPath('purpose', 'admin.groups.bulk');
+
+    expect($this->group->fresh()->trashed())->toBeTrue();
+})->with([
+    'no form fields' => [[]],
+    'malformed role list' => [['role_ids' => ['1.0']]],
+    'scalar member list' => [['user_ids' => 'all']],
+    'blank role entry' => [['role_ids' => ['   ']]],
+]);
+
 it('refuses an unreadable user id when adding an organisation member', function (Closure $form): void {
     $owner = User::factory()->create();
     $candidate = User::factory()->create();

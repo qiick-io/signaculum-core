@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use Closure;
+use Illuminate\Contracts\Validation\ValidationRule;
 
 /**
  * Reads submitted record ids, so the access check, identity confirmation and the write all
@@ -56,6 +57,25 @@ final class RecordIdParserService
         return static function (string $attribute, mixed $value, Closure $fail): void {
             if (self::parse($value) === null) {
                 $fail('validation.integer')->translate();
+            }
+        };
+    }
+
+    /**
+     * The validation rule for a submitted id list: absent, null or an array. Implicit, because
+     * Laravel skips ordinary rules for a whitespace-only string and would accept it as empty.
+     */
+    public static function listRule(): ValidationRule
+    {
+        return new class implements ValidationRule
+        {
+            public bool $implicit = true;
+
+            public function validate(string $attribute, mixed $value, Closure $fail): void
+            {
+                if ($value !== null && ! is_array($value)) {
+                    $fail('validation.array')->translate();
+                }
             }
         };
     }

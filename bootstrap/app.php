@@ -102,12 +102,15 @@ $application = Application::configure(basePath: dirname(__DIR__))
 
         // Typed destructive confirmations compare the literal input (including surrounding
         // spaces) after authorization; TrimStrings would otherwise collapse them.
-        // Submitted record ids must arrive as sent, so RecordIdParserService refuses padded ones.
+        // Submitted record ids and id lists must arrive as sent, so a padded id or a blank
+        // value in place of a list gets a field error instead of being trimmed to a valid one.
         $middleware->trimStrings(except: [
             'confirmation',
             'typed_name',
             'user_id',
+            'user_ids',
             'user_ids.*',
+            'role_ids',
             'role_ids.*',
         ]);
 
