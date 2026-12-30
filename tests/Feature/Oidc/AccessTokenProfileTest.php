@@ -154,8 +154,8 @@ test('userinfo rejects a token with the wrong typ, iss, aud or claim shapes', fu
     'aud as an object' => ['at+jwt', ['aud' => ['resource' => 'https://id.example.test/oauth/userinfo']]],
     'aud with a non-string' => ['at+jwt', ['aud' => ['https://id.example.test/oauth/userinfo', 7]]],
     'aud as an object with list keys' => ['at+jwt', ['aud' => (object) ['https://id.example.test/oauth/userinfo']]],
-    'exp as a numeric string' => ['at+jwt', ['exp' => (string) (time() + 600)]],
-    'iat as a numeric string' => ['at+jwt', ['iat' => (string) time()]],
+    'exp as a numeric string' => ['at+jwt', fn (): array => ['exp' => (string) (time() + 600)]],
+    'iat as a numeric string' => ['at+jwt', fn (): array => ['iat' => (string) time()]],
 ]);
 
 test('introspection refuses a token outside its signed validity window while the row is live', function (array $claimOverrides) {
@@ -167,9 +167,9 @@ test('introspection refuses a token outside its signed validity window while the
         'client_secret' => $this->client->plainSecret,
     ])->assertOk()->assertExactJson(['active' => false]);
 })->with([
-    'signed exp passed' => [['exp' => time() - 60]],
-    'nbf in the future' => [['nbf' => time() + 600]],
-    'iat in the future' => [['iat' => time() + 600]],
+    'signed exp passed' => fn (): array => ['exp' => time() - 60],
+    'nbf in the future' => fn (): array => ['nbf' => time() + 600],
+    'iat in the future' => fn (): array => ['iat' => time() + 600],
 ]);
 
 test('userinfo rejects a token whose stored row has expired', function () {
