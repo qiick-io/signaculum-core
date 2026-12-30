@@ -148,11 +148,11 @@ final class SignaculumStepUpActionService
 
     private function isSuperAdminGroupWrite(Request $request): bool
     {
-        $roleIds = collect($request->array('role_ids'))->filter(fn (mixed $id): bool => is_numeric($id))->map(fn (mixed $id): int => (int) $id)->values()->all();
+        // Unfiltered: the guard counts an unreadable id as super-admin, so confirmation is never skipped for it.
         $guard = app(SuperAdminGuardService::class);
         $group = $this->group($request);
 
-        if ($guard->hasSuperAdminRole($roleIds) || ($group instanceof UserGroup && $guard->hasSuperAdminRole($group->roles()->pluck('roles.id')->all()))) {
+        if ($guard->hasSuperAdminRole($request->array('role_ids')) || ($group instanceof UserGroup && $guard->hasSuperAdminRole($group->roles()->pluck('roles.id')->all()))) {
             return true;
         }
 

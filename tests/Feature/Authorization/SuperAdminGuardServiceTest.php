@@ -40,6 +40,17 @@ it('reports super-admin role names and users through groups', function (): void 
         ->and($guard->hasSuperAdminGroup([]))->toBeFalse();
 });
 
+it('never leaves an unreadable id out of the super-admin checks', function (mixed $id): void {
+    $guard = app(SuperAdminGuardService::class);
+    $adminRole = Role::findByName(RoleEnum::Admin->value);
+
+    expect($guard->hasSuperAdminRole([$adminRole->id, $id]))->toBeTrue()
+        ->and($guard->hasSuperAdminGroup([$id]))->toBeTrue()
+        ->and($guard->hasSuperAdminUser([$id]))->toBeTrue()
+        ->and($guard->wouldRemoveLastActiveSuperAdminViaGroups([$id]))->toBeTrue()
+        ->and($guard->hasSuperAdminRole([(string) $adminRole->id]))->toBeFalse();
+})->with(['true' => [true], 'decimal string' => ['1.0'], 'nested array' => [[1]], 'null' => [null], 'zero' => [0]]);
+
 it('detects when removing a group would drop the last active super-admin path', function (): void {
     $guard = app(SuperAdminGuardService::class);
     $superAdminRole = Role::findByName(RoleEnum::SuperAdmin->value);

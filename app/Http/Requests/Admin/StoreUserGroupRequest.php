@@ -35,9 +35,9 @@ class StoreUserGroupRequest extends FormRequest
                 ->where('organisation_id', $this->organisationBoundary())->withoutTrashed()],
             'description' => ['nullable', 'string', 'max:2000'],
             'user_ids' => ['nullable', 'array'],
-            'user_ids.*' => ['integer', 'exists:users,id'],
+            'user_ids.*' => ['integer', 'regex:'.SuperAdminGuardService::RECORD_ID_PATTERN, 'exists:users,id'],
             'role_ids' => ['nullable', 'array'],
-            'role_ids.*' => ['integer', Rule::exists('roles', 'id')->where('is_assignable', true)],
+            'role_ids.*' => ['integer', 'regex:'.SuperAdminGuardService::RECORD_ID_PATTERN, Rule::exists('roles', 'id')->where('is_assignable', true)],
         ];
     }
 
