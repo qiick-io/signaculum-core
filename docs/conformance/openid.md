@@ -45,7 +45,7 @@ Two runs: the nightly CI run ([run 45986044504](https://github.com/qiick-io/sign
 
 Prerequisites: Docker, a Flock (or Herd / Valet) site serving this checkout over HTTPS, PHP 8.4. Use your own worktree's database only.
 
-1. In `.env` set `DB_DATABASE` to this checkout's `database/database.sqlite`, plus `TRUSTED_PROXIES=*` and `MAIL_MAILER=array`. Revert these lines afterwards. The regular site requires S256 PKCE and an OpenID Connect nonce.
+1. In `.env` set `DB_DATABASE` to this checkout's `database/database.sqlite`, plus `TRUSTED_PROXIES=127.0.0.1,172.16.0.0/12` (the loopback and Docker's default bridge networks, from which the suite containers connect) and `MAIL_MAILER=array`. Revert these lines afterwards. The regular site requires S256 PKCE and an OpenID Connect nonce.
 2. `php artisan migrate --force && php artisan passport:keys --force`, then seed the user and clients with `CONFORMANCE_ALIAS`, `CONFORMANCE_SUITE_PUBLIC_URL=https://nginx:8443` and `CONFORMANCE_BACKCHANNEL_BASE_URL=https://localhost:8443` exported (`php conformance/seed.php`; the values are in the workflow's `env`). The front-channel plan needs one more client whose `frontchannel_logout_uri` is `https://nginx:8443/test/a/<alias>-frontchannel/frontchannel_logout`.
 3. Clone the suite at the tag in the workflow and build it in a container, with a named volume for the Maven cache:
    `docker run --rm -v oidf-m2:/root/.m2 -v "$PWD":/src -w /src maven:3-eclipse-temurin-21 mvn -B -q -DskipTests package`.

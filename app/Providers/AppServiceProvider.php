@@ -148,6 +148,7 @@ use Qiick\Oidc\Contracts\SsoSettingsContract;
 use Qiick\Outbound\Contracts\WebhookEndpointNoticeRecipientsContract;
 use Qiick\Settings\Contracts\SettingsActorResolverContract;
 use Qiick\Settings\Contracts\SettingsSchemaContract;
+use RuntimeException;
 use Spatie\Activitylog\Facades\Activity;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -685,6 +686,8 @@ class AppServiceProvider extends ServiceProvider
      * there. Config is loaded from `.env` after Dotenv, so this boot hook is the
      * reliable place for local Docker conformance and CI `artisan serve`. An
      * empty override leaves Laravel Cloud's managed proxy detection in effect.
+     *
+     * @throws RuntimeException at boot when the list holds a catch-all entry
      */
     protected function configureTrustedProxies(): void
     {
@@ -701,14 +704,16 @@ class AppServiceProvider extends ServiceProvider
             return;
         }
 
-        TrustProxies::at(
-            $trustedProxies === '*'
-                ? '*'
-                : array_values(array_filter(array_map(
-                    trim(...),
-                    explode(',', $trustedProxies),
-                ))),
-        );
+        $proxies = array_values(array_filter(array_map(trim(...), explode(',', $trustedProxies))));
+
+        // A catch-all lets any client that reaches the app port forge its IP, scheme and host.
+        foreach ($proxies as $proxy) {
+            if (in_array($proxy, ['*', '**'], true) || str_ends_with($proxy, '/0')) {
+                throw new RuntimeException("TRUSTED_PROXIES must list the reverse proxy addresses or CIDRs as the app sees them. Remove the catch-all entry \"{$proxy}\". On Laravel Cloud leave TRUSTED_PROXIES empty.");
+            }
+        }
+
+        TrustProxies::at($proxies);
         TrustProxies::withHeaders(
             Request::HEADER_X_FORWARDED_FOR
             | Request::HEADER_X_FORWARDED_HOST
@@ -728,7 +733,7 @@ class AppServiceProvider extends ServiceProvider
             $key = config('oidc.token_encryption_key');
 
             if (! is_string($key) || strlen($key) < 32) {
-                throw new \RuntimeException('Configure an independent OIDC_TOKEN_ENCRYPTION_KEY before serving OAuth tokens.');
+                throw new RuntimeException('Configure an independent OIDC_TOKEN_ENCRYPTION_KEY before serving OAuth tokens.');
             }
 
             return $key;

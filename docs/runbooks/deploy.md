@@ -43,7 +43,11 @@ To send reports to your Excubia app, set `EXCUBIA_APP_URL` to its HTTPS base URL
 
 For a first deployment, configure `APP_KEY`, `OIDC_TOKEN_ENCRYPTION_KEY`, `PASSKEYS_USER_HANDLE_SECRET`, `APP_URL` and the database through the host environment. Generate any missing Passport keys with `php artisan passport:keys` and the initial signing key with `php artisan signaculum:rotate-signing-key`. Once the app is reachable, run `php artisan signaculum:setup-link` in the runtime environment and complete [First run](../install.md#first-run).
 
-For a self-hosted reverse proxy, set `TRUSTED_PROXIES` to the comma-separated IP addresses or CIDRs of the trusted hops that supply `X-Forwarded-For`. Use `*` only if a trusted proxy sanitizes the forwarding headers and is the sole path to the origin. Leave the setting empty on Laravel Cloud to use Laravel's managed proxy detection. Include Cloudflare's published ranges when it is part of the self-hosted chain. [Cloudflare IP ranges](https://www.cloudflare.com/ips/)
+For a self-hosted reverse proxy, set `TRUSTED_PROXIES` to the comma-separated IP addresses, or CIDRs dedicated to your proxies, of the trusted hops that supply `X-Forwarded-For`, as the app sees them. A proxy on the same host is `127.0.0.1`. A proxy in another Docker container connects from its address on the shared Docker network, and a proxy on the Docker host reaches a container from the bridge gateway (often `172.17.0.1`). Include Cloudflare's published ranges when it is part of the self-hosted chain. [Cloudflare IP ranges](https://www.cloudflare.com/ips/)
+
+Signaculum refuses to boot when `TRUSTED_PROXIES` holds a catch-all entry (`*`, `**`, `0.0.0.0/0` or `::/0`): with one, any client that reaches the app port could forge its IP address, scheme and host. Keep the app port private and have the edge proxy replace client-supplied forwarding headers with its own.
+
+On Laravel Cloud leave `TRUSTED_PROXIES` empty: Laravel detects Cloud's load balancer itself. When the app is served directly, without a proxy, leave it empty too.
 
 On production HTTPS, Signaculum sends `Strict-Transport-Security: max-age=31536000`. If the proxy already sends HSTS, use the same value or set `SECURITY_HSTS_MAX_AGE_SECONDS=0` to let the proxy send the only header. A trusted proxy that terminates TLS must forward `X-Forwarded-Proto: https`.
 
