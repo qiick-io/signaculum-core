@@ -36,9 +36,9 @@ class StoreUserGroupRequest extends FormRequest
                 ->where('organisation_id', $this->organisationBoundary())->withoutTrashed()],
             'description' => ['nullable', 'string', 'max:2000'],
             'user_ids' => ['nullable', 'array'],
-            'user_ids.*' => ['bail', RecordIdParserService::rule(), 'exists:users,id'],
+            'user_ids.*' => ['bail', 'required', RecordIdParserService::rule(), 'exists:users,id'],
             'role_ids' => ['nullable', 'array'],
-            'role_ids.*' => ['bail', RecordIdParserService::rule(), Rule::exists('roles', 'id')->where('is_assignable', true)],
+            'role_ids.*' => ['bail', 'required', RecordIdParserService::rule(), Rule::exists('roles', 'id')->where('is_assignable', true)],
         ];
     }
 

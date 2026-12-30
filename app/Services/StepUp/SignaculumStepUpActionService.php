@@ -149,9 +149,14 @@ final class SignaculumStepUpActionService
 
     private function isSuperAdminGroupWrite(Request $request): bool
     {
-        // The same parser as the form request and the write. An unreadable id is no role change:
-        // the form request refuses it before anything is written.
-        $roleIds = RecordIdParserService::parseList($request->array('role_ids')) ?? [];
+        // Malformed id lists are no change at all: the form request answers them with a field
+        // error before anything is written, so they never get an identity challenge first.
+        $roleIds = $this->submittedRecordIds($request, 'role_ids');
+
+        if ($roleIds === null || $this->submittedRecordIds($request, 'user_ids') === null) {
+            return false;
+        }
+
         $guard = app(SuperAdminGuardService::class);
         $group = $this->group($request);
 
@@ -160,6 +165,23 @@ final class SignaculumStepUpActionService
         }
 
         return $request->routeIs('admin.groups.bulk') && $request->input('action') === 'restore';
+    }
+
+    /**
+     * The ids of a submitted list, read by the parser the form request and the write use, without
+     * Laravel's coercion of a scalar into a list. An absent or null field is an empty list.
+     *
+     * @return list<int>|null null when the field is not a list of record ids
+     */
+    private function submittedRecordIds(Request $request, string $field): ?array
+    {
+        $value = $request->input($field);
+
+        if ($value === null) {
+            return [];
+        }
+
+        return is_array($value) ? RecordIdParserService::parseList($value) : null;
     }
 
     private function group(Request $request): ?UserGroup

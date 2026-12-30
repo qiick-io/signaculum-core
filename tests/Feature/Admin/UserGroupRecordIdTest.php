@@ -36,6 +36,9 @@ dataset('unreadable record ids', [
     'nested array' => [fn (int $id): mixed => [$id]],
     'zero' => [fn (int $id): mixed => 0],
     'negative' => [fn (int $id): mixed => -$id],
+    'whitespace only' => [fn (int $id): mixed => '   '],
+    'empty string' => [fn (int $id): mixed => ''],
+    'null' => [fn (int $id): mixed => null],
 ]);
 
 beforeEach(function (): void {
@@ -85,6 +88,30 @@ it('asks for identity confirmation only for a readable super-admin role id', fun
 
     expect($this->group->roles()->count())->toBe(0);
 });
+
+it('answers malformed ids for a group that grants super-admin with a field error, not a challenge', function (string $field, Closure $payload, string $errorSuffix): void {
+    $superAdminId = Role::findByName(RoleEnum::SuperAdmin->value, 'web')->id;
+    accessFixtureWrite($this->group, fn () => $this->group->roles()->attach($superAdminId));
+    $id = $field === 'user_ids' ? $this->member->id : $superAdminId;
+
+    sendRecordIdJson('PUT', route('admin.groups.update', $this->group), ['name' => $this->group->name, $field => $payload($id)])
+        ->assertStatus(422)->assertJsonValidationErrors($field.$errorSuffix);
+    sendRecordIdJson('POST', route('admin.groups.store'), ['name' => 'Owners', $field => $payload($id)])
+        ->assertStatus(422)->assertJsonValidationErrors($field.$errorSuffix);
+
+    // A valid change to that group still needs confirmation.
+    sendRecordIdJson('PUT', route('admin.groups.update', $this->group), ['name' => $this->group->name, $field => [$id]])
+        ->assertStatus(423)->assertJsonPath('purpose', 'admin.groups.update');
+
+    expect($this->group->roles()->pluck('roles.id')->all())->toBe([$superAdminId])
+        ->and($this->group->users()->count())->toBe(0);
+})->with(['user_ids', 'role_ids'])->with([
+    'decimal entry' => [fn (int $id): mixed => ["{$id}.0"], '.0'],
+    'whitespace entry' => [fn (int $id): mixed => ['   '], '.0'],
+    'scalar digits' => [fn (int $id): mixed => (string) $id, ''],
+    'scalar int' => [fn (int $id): mixed => $id, ''],
+    'scalar text' => [fn (int $id): mixed => 'all', ''],
+]);
 
 it('refuses an unreadable user id when adding an organisation member', function (Closure $form): void {
     $owner = User::factory()->create();

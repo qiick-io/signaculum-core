@@ -37,9 +37,9 @@ class UpdateUserGroupRequest extends FormRequest
             'name' => ['required', 'string', 'max:255', Rule::unique(UserGroup::class, 'name')->where('organisation_id', $group->organisation_id)->withoutTrashed()->ignore($group->id)],
             'description' => ['nullable', 'string', 'max:2000'],
             'user_ids' => ['sometimes', 'nullable', 'array'],
-            'user_ids.*' => ['bail', RecordIdParserService::rule(), 'exists:users,id'],
+            'user_ids.*' => ['bail', 'required', RecordIdParserService::rule(), 'exists:users,id'],
             'role_ids' => ['sometimes', 'nullable', 'array'],
-            'role_ids.*' => ['bail', RecordIdParserService::rule(), Rule::exists('roles', 'id')->where('is_assignable', true)],
+            'role_ids.*' => ['bail', 'required', RecordIdParserService::rule(), Rule::exists('roles', 'id')->where('is_assignable', true)],
         ];
     }
 
