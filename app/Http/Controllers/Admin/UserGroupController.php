@@ -126,11 +126,13 @@ class UserGroupController extends Controller
     {
         $validated = $request->validated();
         $organisationId = $request->organisationBoundary();
+        $userIds = $request->recordIds('user_ids') ?? [];
+        $roleIds = $request->recordIds('role_ids') ?? [];
 
         app(SuperAdminGuardService::class)->guardRoleWrite(
-            app(SuperAdminGuardService::class)->usersByIds($validated['user_ids'] ?? []),
-            function () use ($validated, $organisationId, $request): void {
-                $this->verifyAssignments($organisationId, $validated['user_ids'] ?? [], $validated['role_ids'] ?? []);
+            app(SuperAdminGuardService::class)->usersByIds($userIds),
+            function () use ($validated, $organisationId, $request, $userIds, $roleIds): void {
+                $this->verifyAssignments($organisationId, $userIds, $roleIds);
                 $group = new UserGroup([
                     'name' => $validated['name'],
                     'description' => $validated['description'] ?? null,
@@ -140,8 +142,8 @@ class UserGroupController extends Controller
 
                 app(ResourceAccessGovernanceService::class)->writeGroup($group, $request->user(), ['group-role-sync', 'group-membership'], fn () => app(WriteResourceGroupAction::class)->syncMembershipAndRoles(
                     $group,
-                    array_values($validated['user_ids'] ?? []),
-                    array_values(array_map('intval', $validated['role_ids'] ?? [])),
+                    $userIds,
+                    $roleIds,
                 ));
             },
             $request->user(),
@@ -158,12 +160,8 @@ class UserGroupController extends Controller
         $validated = $request->validated();
         $guard = app(SuperAdminGuardService::class);
 
-        $nextUserIds = array_key_exists('user_ids', $validated)
-            ? array_values(array_map('intval', $validated['user_ids'] ?? []))
-            : null;
-        $nextRoleIds = array_key_exists('role_ids', $validated)
-            ? array_values(array_map('intval', $validated['role_ids'] ?? []))
-            : null;
+        $nextUserIds = $request->recordIds('user_ids');
+        $nextRoleIds = $request->recordIds('role_ids');
 
         if ($guard->wouldLeaveNoActiveSuperAdminAfterGroupUpdate($group, $nextUserIds, $nextRoleIds)) {
             $errorKey = $nextRoleIds !== null && ! $guard->hasSuperAdminRole($nextRoleIds)

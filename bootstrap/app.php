@@ -6,6 +6,7 @@ use App\Enums\ApiErrorCodeEnum;
 use App\Http\Middleware\AcceptFormBodyAccessTokenMiddleware;
 use App\Http\Middleware\AuthenticateApiKeyMiddleware;
 use App\Http\Middleware\CaptureOrganisationBrandingMiddleware;
+use App\Http\Middleware\ConvertEmptyStringsToNullMiddleware;
 use App\Http\Middleware\EnsureApiKeyScopeMiddleware;
 use App\Http\Middleware\EnsureOrganisationMfaIsSatisfiedMiddleware;
 use App\Http\Middleware\EnsureUserIsActiveMiddleware;
@@ -32,6 +33,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Bootstrap\RegisterProviders;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
@@ -79,6 +81,7 @@ $application = Application::configure(basePath: dirname(__DIR__))
         $middleware->prepend(AssignRequestIdMiddleware::class);
 
         $middleware->append(StripBidirectionalControlsMiddleware::class);
+        $middleware->replace(ConvertEmptyStringsToNull::class, ConvertEmptyStringsToNullMiddleware::class);
 
         $middleware->alias([
             'permission' => EnsureUserHasPermissionMiddleware::class,
@@ -102,9 +105,16 @@ $application = Application::configure(basePath: dirname(__DIR__))
 
         // Typed destructive confirmations compare the literal input (including surrounding
         // spaces) after authorization; TrimStrings would otherwise collapse them.
+        // Submitted record ids and id lists must arrive as sent, so a padded id or a blank
+        // value in place of a list gets a field error instead of being trimmed to a valid one.
         $middleware->trimStrings(except: [
             'confirmation',
             'typed_name',
+            'user_id',
+            'user_ids',
+            'user_ids.*',
+            'role_ids',
+            'role_ids.*',
         ]);
 
         // RPs POST to end-session without a Signaculum CSRF cookie (OIDC RP-Initiated Logout §2).

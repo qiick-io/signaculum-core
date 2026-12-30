@@ -10,6 +10,7 @@ use App\Models\OrganisationInvitation;
 use App\Models\User;
 use App\Models\UserGroup;
 use App\Services\Authorization\SuperAdminGuardService;
+use App\Services\RecordIdParserService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -148,7 +149,20 @@ final class SignaculumStepUpActionService
 
     private function isSuperAdminGroupWrite(Request $request): bool
     {
-        $roleIds = collect($request->array('role_ids'))->filter(fn (mixed $id): bool => is_numeric($id))->map(fn (mixed $id): int => (int) $id)->values()->all();
+        $roleIds = [];
+
+        // Only create and edit take member and role lists. There a malformed list is no change at
+        // all: the form request answers it with a field error before anything is written, so it
+        // never gets an identity challenge first. Restore ignores these fields, so they never
+        // affect its confirmation.
+        if ($request->routeIs('admin.groups.store', 'admin.groups.update')) {
+            $roleIds = $this->submittedRecordIds($request, 'role_ids');
+
+            if ($roleIds === null || $this->submittedRecordIds($request, 'user_ids') === null) {
+                return false;
+            }
+        }
+
         $guard = app(SuperAdminGuardService::class);
         $group = $this->group($request);
 
@@ -157,6 +171,23 @@ final class SignaculumStepUpActionService
         }
 
         return $request->routeIs('admin.groups.bulk') && $request->input('action') === 'restore';
+    }
+
+    /**
+     * The ids of a submitted list, read by the parser the form request and the write use, without
+     * Laravel's coercion of a scalar into a list. An absent or null field is an empty list.
+     *
+     * @return list<int>|null null when the field is not a list of record ids
+     */
+    private function submittedRecordIds(Request $request, string $field): ?array
+    {
+        $value = $request->input($field);
+
+        if ($value === null) {
+            return [];
+        }
+
+        return is_array($value) ? RecordIdParserService::parseList($value) : null;
     }
 
     private function group(Request $request): ?UserGroup

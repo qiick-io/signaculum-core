@@ -6,6 +6,7 @@ namespace App\Http\Requests\Organisations;
 
 use App\Enums\OrganisationRoleEnum;
 use App\Models\Organisation;
+use App\Services\RecordIdParserService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -28,10 +29,16 @@ final class StoreOrganisationMemberRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'user_id' => ['required', 'integer', 'min:1'],
+            'user_id' => ['required', RecordIdParserService::rule()],
             'roles' => ['required', 'array', 'min:1'],
             'roles.*' => ['required', 'string', Rule::in(OrganisationRoleEnum::values())],
         ];
+    }
+
+    /** The validated user id, read by the same parser as the validation rule. */
+    public function userId(): int
+    {
+        return RecordIdParserService::parse($this->validated('user_id')) ?? 0;
     }
 
     /**

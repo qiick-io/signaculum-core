@@ -6,6 +6,7 @@ namespace App\Http\Requests\Admin;
 
 use App\Models\UserGroup;
 use App\Services\Authorization\SuperAdminGuardService;
+use App\Services\RecordIdParserService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -35,10 +36,10 @@ class UpdateUserGroupRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255', Rule::unique(UserGroup::class, 'name')->where('organisation_id', $group->organisation_id)->withoutTrashed()->ignore($group->id)],
             'description' => ['nullable', 'string', 'max:2000'],
-            'user_ids' => ['sometimes', 'nullable', 'array'],
-            'user_ids.*' => ['integer', 'exists:users,id'],
-            'role_ids' => ['sometimes', 'nullable', 'array'],
-            'role_ids.*' => ['integer', Rule::exists('roles', 'id')->where('is_assignable', true)],
+            'user_ids' => ['sometimes', 'nullable', RecordIdParserService::listRule()],
+            'user_ids.*' => ['bail', 'required', RecordIdParserService::rule(), 'exists:users,id'],
+            'role_ids' => ['sometimes', 'nullable', RecordIdParserService::listRule()],
+            'role_ids.*' => ['bail', 'required', RecordIdParserService::rule(), Rule::exists('roles', 'id')->where('is_assignable', true)],
         ];
     }
 
@@ -68,5 +69,18 @@ class UpdateUserGroupRequest extends FormRequest
                 $validator->errors()->add('role_ids', $message);
             }
         });
+    }
+
+    /**
+     * The validated ids of `user_ids` or `role_ids`, read by the same parser as the
+     * super-admin guard and identity confirmation; null when the field was not sent.
+     *
+     * @return list<int>|null
+     */
+    public function recordIds(string $field): ?array
+    {
+        $validated = $this->validated();
+
+        return array_key_exists($field, $validated) ? RecordIdParserService::parseList($validated[$field] ?? []) : null;
     }
 }

@@ -7,12 +7,14 @@ namespace App\Services\Authorization;
 use App\Enums\RoleEnum;
 use App\Models\User;
 use App\Models\UserGroup;
+use App\Services\RecordIdParserService;
 use Carbon\CarbonInterface;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use Qiick\Access\Contracts\ActorResolverContract;
 use Qiick\Access\EffectivePermissionResolver;
 use Qiick\Access\ExclusiveSuperAdmin;
@@ -31,6 +33,9 @@ use Spatie\Permission\Models\Role;
  *
  * Copied from externa-core (app-ui roles-and-permissions / #206) and extended for
  * active last-super-admin counting (direct ∪ group).
+ *
+ * A list with an unreadable id counts as one that touches super-admin access, so a check
+ * never covers fewer records than the write.
  */
 class SuperAdminGuardService
 {
@@ -92,7 +97,8 @@ class SuperAdminGuardService
      */
     public function exclusiveRoleErrors(array $roleIds): array
     {
-        $roleNames = Role::query()->whereIn('id', $this->integerIds($roleIds))->pluck('name')->all();
+        // An unreadable id already fails the request's RecordIdParserService rule.
+        $roleNames = Role::query()->whereIn('id', $this->integerIds($roleIds) ?? [])->pluck('name')->all();
 
         return array_values(Validator::make(['roles' => $roleNames], ['roles' => ['array', new ExclusiveSuperAdminRoleRule]])->errors()->all());
     }
@@ -105,7 +111,8 @@ class SuperAdminGuardService
      */
     public function usersByIds(array $userIds): array
     {
-        $userIds = array_values(array_unique($this->integerIds($userIds)));
+        $userIds = array_values(array_unique($this->integerIds($userIds)
+            ?? throw new InvalidArgumentException('Affected user ids must be validated record ids.')));
 
         return $userIds === [] ? [] : array_values(User::query()->whereKey($userIds)->get()->all());
     }
@@ -245,6 +252,10 @@ class SuperAdminGuardService
     {
         $groupIds = $this->integerIds($groupIds);
 
+        if ($groupIds === null) {
+            return true;
+        }
+
         if ($groupIds === [] || ! $this->hasSuperAdminGroup($groupIds)) {
             return false;
         }
@@ -333,8 +344,10 @@ class SuperAdminGuardService
      */
     public function hasSuperAdminRole(array $roleIds): bool
     {
-        return Role::query()
-            ->whereIn('id', $this->integerIds($roleIds))
+        $ids = $this->integerIds($roleIds);
+
+        return $ids === null || Role::query()
+            ->whereIn('id', $ids)
             ->where('name', RoleEnum::SuperAdmin->value)
             ->exists();
     }
@@ -356,8 +369,10 @@ class SuperAdminGuardService
      */
     public function hasSuperAdminGroup(array $groupIds): bool
     {
-        return UserGroup::withTrashed()
-            ->whereIn('id', $this->integerIds($groupIds))
+        $ids = $this->integerIds($groupIds);
+
+        return $ids === null || UserGroup::withTrashed()
+            ->whereIn('id', $ids)
             ->whereHas('roles', fn (Builder $roleQuery) => $roleQuery->where('name', RoleEnum::SuperAdmin->value))
             ->exists();
     }
@@ -370,9 +385,10 @@ class SuperAdminGuardService
     public function hasSuperAdminUser(array $userIds): bool
     {
         $instant = now();
+        $ids = $this->integerIds($userIds);
 
-        return User::query()
-            ->whereIn('id', $this->integerIds($userIds))
+        return $ids === null || User::query()
+            ->whereIn('id', $ids)
             ->where(fn (Builder $userQuery) => $userQuery
                 ->whereHas('roles', fn (Builder $roleQuery) => $roleQuery->where('name', RoleEnum::SuperAdmin->value))
                 ->orWhereHas('groups', fn (Builder $groupQuery) => $this->grantingSuperAdmin($groupQuery, $instant)))
@@ -381,10 +397,10 @@ class SuperAdminGuardService
 
     /**
      * @param  array<int, mixed>  $ids
-     * @return list<int>
+     * @return list<int>|null null when an id is unreadable
      */
-    private function integerIds(array $ids): array
+    private function integerIds(array $ids): ?array
     {
-        return array_values(array_map('intval', array_filter($ids, 'is_numeric')));
+        return RecordIdParserService::parseList($ids);
     }
 }
