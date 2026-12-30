@@ -2,6 +2,12 @@
 
 See the [Signaculum upgrade guide](docs/upgrade.md) for the standard steps and earlier releases.
 
+## Excubia Core 1.0.0-rc.7
+
+- For optional report pushes, set `EXCUBIA_APP_URL` in the same process environment as `EXCUBIA_APP_TOKEN`. A missing or blank environment URL now makes `php artisan excubia:push` exit with code `2` before sending.
+- The exit codes keep their meanings. Rejected inputs can now return `2`, and additional upstream failures can return `3` for strict checks or failed push deliveries.
+- If you collect runtime or exception data, review saved filters and searches. Cache keys now group by their first segment, and exception messages and SQL are masked more broadly. See the [Excubia upgrade notes](https://github.com/qiick-io/excubia-core/blob/v1.0.0-rc.7/UPGRADING.md#100-rc6-to-100-rc7).
+
 ## 28 December release candidates
 
 The standard upgrade installs OIDC rc.11, HTTP Basics rc.8, Outbound rc.8, Excubia Core rc.5, Settings rc.8 and API Keys rc.11. These updates add no database migrations to the previous Signaculum lockfile.
