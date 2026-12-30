@@ -37,6 +37,19 @@ Signaculum is the optional, open-source (MIT), self-hosted **OpenID Connect iden
 - `routes/oidc.php`: discovery, JWKS, userinfo. Passport registers `/oauth/authorize` and `/oauth/token`.
 - Instance administration (settings UI): Spatie roles (`super-admin` / `admin`) via `PermissionEnum`, `signaculum:sync-permissions`, `signaculum:make-admin`, and policies gated on effective permissions. Ordinary end users use the account area only. Spatie teams keep instance role assignments in the reserved platform team. Organisation roles stay on memberships and their live Laravel Access grants.
 
+## Fleet `@qiick/roles-page` registry consumers
+
+The registry item is documented in [roles-and-permissions](https://github.com/qiick-io/app-ui/blob/develop/docs/roles-and-permissions.md#roles-page). Products that ship the shared editable Roles screen wire a local `resources/js/components/admin/roles-page.tsx` (product policy supplies row actions) and mount it from the Access → Roles route. Reference migrations on `develop`:
+
+| Product         | Shared editable Roles screen | Evidence on `develop`                                                                                                                                                                                          |
+| --------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| externa-core    | yes                          | [PR #1156](https://github.com/qiick-io/externa-core/pull/1156) (closes [#922](https://github.com/qiick-io/externa-core/issues/922))                                                                            |
+| instituta-core  | yes                          | [PR #979](https://github.com/qiick-io/instituta-core/pull/979)                                                                                                                                                 |
+| excubia-app     | yes                          | `resources/js/components/admin/roles-page.tsx` and `resources/js/pages/admin/roles/index.tsx` (blueprint from [PR #666](https://github.com/qiick-io/excubia-app/pull/666))                                     |
+| signaculum-core | **no** (intentional)         | Read-only catalogues at `resources/js/pages/settings/roles.tsx` and `permissions.tsx`; assignment on organisation membership, Users and Groups. Recorded in `qiick-standards.json` → `divergences.roles-page`. |
+
+Cross-product: only Signaculum keeps this divergence. Externa and Instituta removed their former `roles-page` divergences in the PRs above.
+
 ## Implementation rules
 
 - OAuth 2.0 mechanics come from Passport (`league/oauth2-server`). The OIDC layer in `app/Oidc` adds only what OpenID Connect needs on top. Never reimplement what Passport already does. Passport extension points keep their role nouns (`*Grant`, `*Repository`, `*Response`) and are listed in `tests/Arch/naming-architecture.php`.
