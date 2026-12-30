@@ -23,10 +23,10 @@ use Qiick\Access\Groups\WriteResourceGroupAction;
  */
 class UserGroupTrashController extends Controller
 {
-    public function restore(int $group): RedirectResponse
+    public function restore(string $group): RedirectResponse
     {
         Gate::authorize('restoreAny', UserGroup::class);
-        $userGroup = UserGroup::onlyTrashed()->findOrFail($group);
+        $userGroup = UserGroup::onlyTrashed()->where('public_id', $group)->firstOrFail();
         Gate::authorize('restore', $userGroup);
         // A restored group grants its roles again: the same rules as any other role write.
         $this->restoreOrRejectNameConflict(fn () => app(SuperAdminGuardService::class)->guardRoleWrite(
@@ -64,11 +64,10 @@ class UserGroupTrashController extends Controller
 
     public function bulk(BulkUserGroupActionRequest $request): RedirectResponse
     {
-        $ids = $request->input('ids', []);
         $action = $request->string('action')->toString();
-        $groups = UserGroup::onlyTrashed()->whereIn('id', $ids)->get();
+        $groups = UserGroup::onlyTrashed()->whereIn('public_id', $request->validated('ids'))->orderBy('id')->get();
 
-        if ($action !== 'restore' && app(SuperAdminGuardService::class)->wouldRemoveLastActiveSuperAdminViaGroups($ids)) {
+        if ($action !== 'restore' && app(SuperAdminGuardService::class)->wouldRemoveLastActiveSuperAdminViaGroups($groups->modelKeys())) {
             throw ValidationException::withMessages([
                 'ids' => __('Cannot permanently delete the group that is the last super-admin path.'),
             ]);

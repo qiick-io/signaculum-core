@@ -50,10 +50,10 @@ Route::middleware(['auth', 'verified'])->prefix('admin')->name('admin.')->whereU
     Route::get('groups', [UserGroupController::class, 'index'])->name('groups.index');
     Route::get('groups/member-options', GroupMemberOptionsController::class)->name('groups.member-options');
     Route::post('groups', [UserGroupController::class, 'store'])->name('groups.store');
-    Route::put('groups/{group}', [UserGroupController::class, 'update'])->name('groups.update')->middleware('permission:'.PermissionEnum::CanEditGroups->value)->whereNumber('group');
-    Route::delete('groups/{group}', [UserGroupController::class, 'destroy'])->name('groups.destroy')->middleware('permission:'.PermissionEnum::CanDeleteGroups->value)->whereNumber('group');
-    Route::post('groups/{group}/restore', [UserGroupTrashController::class, 'restore'])->name('groups.restore')->withTrashed()->whereNumber('group');
-    Route::delete('groups/{group}/force', [UserGroupTrashController::class, 'forceDestroy'])->name('groups.force-destroy')->withTrashed()->whereNumber('group');
+    Route::put('groups/{group}', [UserGroupController::class, 'update'])->name('groups.update')->middleware('permission:'.PermissionEnum::CanEditGroups->value)->whereUuid('group');
+    Route::delete('groups/{group}', [UserGroupController::class, 'destroy'])->name('groups.destroy')->middleware('permission:'.PermissionEnum::CanDeleteGroups->value)->whereUuid('group');
+    Route::post('groups/{group}/restore', [UserGroupTrashController::class, 'restore'])->name('groups.restore')->whereUuid('group');
+    Route::delete('groups/{group}/force', [UserGroupTrashController::class, 'forceDestroy'])->name('groups.force-destroy')->whereUuid('group');
     Route::post('groups/bulk', [UserGroupTrashController::class, 'bulk'])->name('groups.bulk');
 
     Route::get('api-keys', [ApiKeyController::class, 'index'])->name('api-keys.index');

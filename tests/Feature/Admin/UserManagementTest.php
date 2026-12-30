@@ -74,6 +74,7 @@ test('directory queries stay bounded for members of a group without roles', func
         $this->get(route('admin.users.index', ['search' => 'Directory']))
             ->assertInertia(fn (Assert $page) => $page
                 ->has('users.data', 12)
+                ->where('users.data.0.groups.0.id', $group->public_id)
                 ->where('users.data.0.groups.0.name', $group->name)
                 ->where('users.data.0.is_instance_admin', false)
                 ->where('users.data.0.can_impersonate', true));

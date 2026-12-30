@@ -9,6 +9,26 @@ use Spatie\Permission\Models\Role;
 
 require_once __DIR__.'/BrowserSeedHelpers.php';
 
+it('shares a group edit link using its public UUID and opens numeric bookmarks as a list', function (string $mode): void {
+    $this->actingAs(instanceAdmin());
+    $group = UserGroup::factory()->create(['name' => 'Support team']);
+    $list = ['search' => $group->name];
+
+    visitA11y(route('admin.groups.index', $list, absolute: false), $mode)
+        ->click('Support team')
+        ->assertValue('#group_name', $group->name)
+        ->assertQueryStringHas('edit', $group->public_id)
+        ->assertQueryStringHas('search', $group->name);
+
+    visitA11y(route('admin.groups.index', ['search' => 'No matches', 'edit' => $group->public_id], absolute: false), $mode)
+        ->assertValue('#group_name', $group->name)
+        ->assertNoJavaScriptErrors();
+
+    visitA11y(route('admin.groups.index', [...$list, 'edit' => $group->id], absolute: false), $mode)
+        ->assertSee($group->name)
+        ->assertNotPresent('#group_name');
+})->with(['light', 'dark']);
+
 it('keeps super-admin exclusive in the group form', function (): void {
     $this->actingAs(instanceAdmin());
 

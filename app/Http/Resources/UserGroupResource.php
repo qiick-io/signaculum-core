@@ -44,7 +44,7 @@ final class UserGroupResource extends JsonResource
             : [];
 
         return [
-            'id' => $group->id,
+            'id' => $group->public_id,
             'name' => $group->name,
             'description' => $group->description,
             'users_count' => $group->users_count ?? $group->users->count(),

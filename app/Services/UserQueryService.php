@@ -36,7 +36,7 @@ final class UserQueryService
     public function paginateDirectory(UserFilterData $filters, User $actor): LengthAwarePaginator
     {
         $query = $this->perimeter->webDirectoryUsers($actor)->with([
-            'groups:id,name',
+            'groups:id,public_id,name',
             'roles:id,name',
         ]);
         $user = $query->getModel();

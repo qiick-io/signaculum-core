@@ -42,7 +42,7 @@ class BulkUserGroupActionRequest extends FormRequest
         return [
             'action' => ['required', 'string', Rule::in(['restore', 'force_delete'])],
             'ids' => ['required', 'array', 'min:1'],
-            'ids.*' => ['integer', 'exists:user_groups,id'],
+            'ids.*' => ['bail', 'required', 'uuid', 'distinct:ignore_case', 'exists:user_groups,public_id'],
             'confirmation' => [
                 Rule::requiredIf(fn (): bool => $this->input('action') === 'force_delete'),
                 'nullable',
@@ -62,9 +62,9 @@ class BulkUserGroupActionRequest extends FormRequest
                 return;
             }
 
-            /** @var list<int|string> $ids */
+            /** @var list<string> $ids */
             $ids = $this->input('ids', []);
-            $groups = UserGroup::withTrashed()->whereIn('id', $ids)->get();
+            $groups = UserGroup::withTrashed()->whereIn('public_id', $ids)->get();
 
             // Per-target policy before stale-target or typed-confirmation checks, so a mixed
             // batch answers 403 even when confirmation is missing or wrong.

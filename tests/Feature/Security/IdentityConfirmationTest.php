@@ -173,7 +173,7 @@ it('requires identity confirmation for sensitive administrator configuration', f
     accessFixtureWrite($group, fn () => $group->roles()->attach($roleId));
     $this->postJson(route('admin.groups.restore', $group))
         ->assertStatus(423)->assertJsonPath('purpose', 'admin.groups.restore');
-    $this->postJson(route('admin.groups.bulk'), ['action' => 'restore', 'ids' => [$group->id]])
+    $this->postJson(route('admin.groups.bulk'), ['action' => 'restore', 'ids' => [$group->public_id]])
         ->assertStatus(423)->assertJsonPath('purpose', 'admin.groups.bulk');
     expect($group->fresh()->trashed())->toBeTrue();
 });

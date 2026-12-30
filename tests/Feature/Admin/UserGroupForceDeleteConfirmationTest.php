@@ -32,7 +32,7 @@ it('refuses bulk permanent delete without the localized phrase for the live targ
 
     $this->post(route('admin.groups.bulk'), [
         'action' => 'force_delete',
-        'ids' => $groups->modelKeys(),
+        'ids' => $groups->pluck('public_id')->all(),
         'confirmation' => 'delete 1 permanently',
     ])->assertSessionHasErrors('confirmation');
 
@@ -49,7 +49,7 @@ it('refuses bulk permanent delete when the phrase has surrounding whitespace', f
 
     $this->post(route('admin.groups.bulk'), [
         'action' => 'force_delete',
-        'ids' => $groups->modelKeys(),
+        'ids' => $groups->pluck('public_id')->all(),
         'confirmation' => $confirmation,
     ])->assertSessionHasErrors('confirmation');
 
@@ -67,7 +67,7 @@ it('refuses bulk permanent delete when a selected id is no longer trashed', func
 
     $this->post(route('admin.groups.bulk'), [
         'action' => 'force_delete',
-        'ids' => [$trashed->id, $active->id],
+        'ids' => [$trashed->public_id, $active->public_id],
         'confirmation' => __('confirm_destructive.bulk_force_phrase', ['count' => 2]),
     ])->assertSessionHasErrors('ids');
 

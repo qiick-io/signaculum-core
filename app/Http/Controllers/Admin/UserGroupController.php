@@ -30,6 +30,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -63,15 +64,23 @@ class UserGroupController extends Controller
         /** @var User $actor */
         $actor = $request->user();
 
-        if (! $perimeter->hasInstanceAccess($actor)) {
+        $hasInstanceAccess = $perimeter->hasInstanceAccess($actor);
+        if (! $hasInstanceAccess) {
             $query->whereIn('organisation_id', $perimeter->organisations($actor, 'manage')->select('organisations.id'));
         }
 
+        $editingGroup = null;
         if (! $wantsJson) {
             $query->with([
                 'roles:id,name',
                 'users:id,first_name,last_name,email',
             ]);
+
+            // Look up a shared edit link even when its group is off the current list page.
+            $edit = RequestText::from($request, 'edit');
+            if (! $request->boolean('trashed') && Str::isUuid($edit)) {
+                $editingGroup = (clone $query)->where('public_id', $edit)->first();
+            }
         }
 
         if ($request->boolean('trashed')) {
@@ -98,7 +107,10 @@ class UserGroupController extends Controller
 
         return Inertia::render('admin/groups/index', [
             'groups' => $paginator,
-            'hasInstanceAccess' => $perimeter->hasInstanceAccess($actor),
+            'editingGroup' => $editingGroup !== null && Gate::allows('update', $editingGroup)
+                ? (new UserGroupResource($editingGroup))->toArray($request)
+                : null,
+            'hasInstanceAccess' => $hasInstanceAccess,
             'organisations' => $perimeter->organisations($actor, 'manage')->orderBy('name')->get(['id', 'name']),
             'filters' => [
                 'search' => $search,

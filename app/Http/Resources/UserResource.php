@@ -33,7 +33,7 @@ final class UserResource extends JsonResource
      *     can_update: bool,
      *     can_impersonate: bool,
      *     roles: list<array{id: int, name: string}>,
-     *     groups: list<array{id: int, name: string}>
+     *     groups: list<array{id: string, name: string}>
      * }
      */
     public function toArray(Request $request): array
@@ -54,13 +54,13 @@ final class UserResource extends JsonResource
             }
         }
 
-        /** @var list<array{id: int, name: string}> $groups */
+        /** @var list<array{id: string, name: string}> $groups */
         $groups = [];
 
         if ($user->relationLoaded('groups')) {
             foreach ($user->groups as $group) {
                 $groups[] = [
-                    'id' => (int) $group->getKey(),
+                    'id' => (string) $group->getAttribute('public_id'),
                     'name' => (string) $group->getAttribute('name'),
                 ];
             }

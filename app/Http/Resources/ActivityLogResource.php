@@ -65,8 +65,7 @@ final class ActivityLogResource extends JsonResource
             }),
             'subject' => $this->whenLoaded('subject', fn () => $activity->subject !== null ? [
                 'type' => class_basename($activity->subject),
-                // The model's own key type (integer or UUID), not the string column.
-                'id' => $activity->subject->getKey(),
+                'id' => $activity->subject instanceof UserGroup ? $activity->subject->public_id : $activity->subject->getKey(),
                 'label' => $this->subjectLabel($activity->subject),
             ] : null),
             'changes' => $activity->attribute_changes?->toArray() ?? [],
@@ -104,6 +103,6 @@ final class ActivityLogResource extends JsonResource
             ),
         };
 
-        return $label !== '' ? $label : '#'.$subject->getKey();
+        return $label !== '' ? $label : '#'.($subject instanceof UserGroup ? $subject->public_id : $subject->getKey());
     }
 }
