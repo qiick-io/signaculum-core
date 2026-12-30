@@ -10,6 +10,7 @@ use App\Models\OrganisationInvitation;
 use App\Models\User;
 use App\Models\UserGroup;
 use App\Services\Authorization\SuperAdminGuardService;
+use App\Services\RecordIdParserService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -148,11 +149,13 @@ final class SignaculumStepUpActionService
 
     private function isSuperAdminGroupWrite(Request $request): bool
     {
-        // Unfiltered: the guard counts an unreadable id as super-admin, so confirmation is never skipped for it.
+        // The same parser as the form request and the write. An unreadable id is no role change:
+        // the form request refuses it before anything is written.
+        $roleIds = RecordIdParserService::parseList($request->array('role_ids')) ?? [];
         $guard = app(SuperAdminGuardService::class);
         $group = $this->group($request);
 
-        if ($guard->hasSuperAdminRole($request->array('role_ids')) || ($group instanceof UserGroup && $guard->hasSuperAdminRole($group->roles()->pluck('roles.id')->all()))) {
+        if ($guard->hasSuperAdminRole($roleIds) || ($group instanceof UserGroup && $guard->hasSuperAdminRole($group->roles()->pluck('roles.id')->all()))) {
             return true;
         }
 

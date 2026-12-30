@@ -102,9 +102,13 @@ $application = Application::configure(basePath: dirname(__DIR__))
 
         // Typed destructive confirmations compare the literal input (including surrounding
         // spaces) after authorization; TrimStrings would otherwise collapse them.
+        // Submitted record ids must arrive as sent, so RecordIdParserService refuses padded ones.
         $middleware->trimStrings(except: [
             'confirmation',
             'typed_name',
+            'user_id',
+            'user_ids.*',
+            'role_ids.*',
         ]);
 
         // RPs POST to end-session without a Signaculum CSRF cookie (OIDC RP-Initiated Logout §2).

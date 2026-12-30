@@ -7,6 +7,7 @@ namespace App\Services\Authorization;
 use App\Enums\RoleEnum;
 use App\Models\User;
 use App\Models\UserGroup;
+use App\Services\RecordIdParserService;
 use Carbon\CarbonInterface;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
@@ -38,9 +39,6 @@ use Spatie\Permission\Models\Role;
  */
 class SuperAdminGuardService
 {
-    /** A submitted record id: a positive integer, or its digits as a browser form sends them. */
-    public const string RECORD_ID_PATTERN = '/^[1-9][0-9]*$/';
-
     public function __construct(
         private EffectivePermissionResolver $permissionResolver,
         private ActorResolverContract $actorResolver,
@@ -99,7 +97,7 @@ class SuperAdminGuardService
      */
     public function exclusiveRoleErrors(array $roleIds): array
     {
-        // An unreadable id already fails the request's RECORD_ID_PATTERN rule.
+        // An unreadable id already fails the request's RecordIdParserService rule.
         $roleNames = Role::query()->whereIn('id', $this->integerIds($roleIds) ?? [])->pluck('name')->all();
 
         return array_values(Validator::make(['roles' => $roleNames], ['roles' => ['array', new ExclusiveSuperAdminRoleRule]])->errors()->all());
@@ -403,10 +401,6 @@ class SuperAdminGuardService
      */
     private function integerIds(array $ids): ?array
     {
-        $readableIds = array_filter($ids, static fn (mixed $id): bool => is_int($id)
-            ? $id > 0
-            : is_string($id) && preg_match(self::RECORD_ID_PATTERN, $id) === 1);
-
-        return count($readableIds) === count($ids) ? array_values(array_map(intval(...), $readableIds)) : null;
+        return RecordIdParserService::parseList($ids);
     }
 }

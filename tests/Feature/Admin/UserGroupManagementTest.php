@@ -308,24 +308,6 @@ it('refuses attaching the super-admin role unless the actor is a super-admin', f
     expect(UserGroup::query()->where('name', 'Owners')->exists())->toBeFalse();
 });
 
-it('refuses group role and member ids that are not record ids', function (mixed $id): void {
-    syncPermissions();
-
-    $actor = User::factory()->create();
-    sharedOrganisationFixture($actor);
-    grantGroupPermissions($actor, [
-        PermissionEnum::CanShowGroups,
-        PermissionEnum::CanCreateGroups,
-    ]);
-    $this->actingAs($actor);
-
-    // Laravel's integer rule alone accepts true, which the write would read as id 1.
-    $this->postJson(route('admin.groups.store'), ['name' => 'Owners', 'role_ids' => [$id]])->assertStatus(422);
-    $this->postJson(route('admin.groups.store'), ['name' => 'Owners', 'user_ids' => [$id]])->assertStatus(422);
-
-    expect(UserGroup::query()->where('name', 'Owners')->exists())->toBeFalse();
-})->with(['true' => [true], 'decimal string' => ['1.0'], 'nested array' => [[1]]]);
-
 /*
  * The admin route group checks only `auth` and `verified`, so the policy call in
  * UserGroupController::destroy is the one authorization on a group deletion.

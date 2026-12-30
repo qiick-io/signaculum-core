@@ -49,7 +49,7 @@ it('never leaves an unreadable id out of the super-admin checks', function (mixe
         ->and($guard->hasSuperAdminUser([$id]))->toBeTrue()
         ->and($guard->wouldRemoveLastActiveSuperAdminViaGroups([$id]))->toBeTrue()
         ->and($guard->hasSuperAdminRole([(string) $adminRole->id]))->toBeFalse();
-})->with(['true' => [true], 'decimal string' => ['1.0'], 'nested array' => [[1]], 'null' => [null], 'zero' => [0]]);
+})->with(['true' => [true], 'decimal string' => ['1.0'], 'nested array' => [[1]], 'null' => [null], 'zero' => [0], 'whole float' => [1.0], 'padded string' => [' 1'], 'trailing newline' => ["1\n"], 'leading zero' => ['01']]);
 
 it('detects when removing a group would drop the last active super-admin path', function (): void {
     $guard = app(SuperAdminGuardService::class);
