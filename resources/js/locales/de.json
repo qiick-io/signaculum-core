@@ -979,6 +979,8 @@
             "erasure_completed": "Benutzer gelöscht",
             "activity_exported": "Aktivitätsprotokoll exportiert",
             "activity_purged": "Aktivitätsprotokoll bereinigt",
+            "chain-evidence-initialised": "Nachweise der Audit-Kette initialisiert",
+            "chain-initialisation-acknowledged": "Initialisierung der Audit-Kettennachweise geprüft",
             "historical-gaps-acknowledged": "Historische Lücken im Aktivitätsprotokoll geprüft",
             "anonymised": "Aktivität anonymisiert",
             "restored": "Wiederhergestellt",

@@ -979,6 +979,8 @@
             "erasure_completed": "User erased",
             "activity_exported": "Activity log exported",
             "activity_purged": "Activity log purged",
+            "chain-evidence-initialised": "Audit chain evidence initialised",
+            "chain-initialisation-acknowledged": "Audit chain evidence initialisation reviewed",
             "historical-gaps-acknowledged": "Historical activity log gaps reviewed",
             "anonymised": "Activity anonymised",
             "restored": "Restored",

@@ -10,6 +10,7 @@ use App\Services\SettingsRepositoryService;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\WithConsoleEvents;
 use Illuminate\Support\Env;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -29,6 +30,30 @@ beforeEach(function (): void {
     // The purge requires a cache store with shared locks, as in production.
     config(['cache.default' => 'database']);
 });
+
+/** Review the evidence produced when a fixture seals imported historical activity. */
+function reviewRetentionFixtureInitialisations(): void
+{
+    $exitCode = Artisan::call('audit:verify', ['--json' => true]);
+    $report = json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR);
+
+    expect($report['breaks'])->toBe([])->and($report['reviews'])->toBe([]);
+
+    if ($exitCode === 0) {
+        return;
+    }
+
+    expect($exitCode)->toBe(2);
+    $reviewer = User::factory()->createQuietly();
+
+    foreach ($report['initialisations'] as $records) {
+        foreach ($records as $record) {
+            if (! $record['is_acknowledged']) {
+                Audit::acknowledgeChainInitialisation($record['organisation_id'], $record['sequence'], 'Compared with the historical activity fixture.', $reviewer);
+            }
+        }
+    }
+}
 
 /**
  * @param  array<string, mixed>  $overrides
@@ -127,6 +152,7 @@ it('removes the visitor details of expired entries it keeps in every log, never 
     DB::table('activity_log')->where('description', 'held')->update(['retain_until' => now('UTC')->addDay()]);
     DB::table('activity_log')->where('description', 'hold ended')->update(['retain_until' => now('UTC')->subDay()]);
     $this->artisan('audit:seal')->assertSuccessful();
+    reviewRetentionFixtureInitialisations();
     $context = fn (string $description): array => array_values(array_intersect(
         ['ip', 'user_agent', 'identifier', 'identifier_hash', 'reason'],
         Activity::query()->where('description', $description)->sole()->properties->keys()->all(),
@@ -149,6 +175,8 @@ it('removes the visitor details of expired entries it keeps in every log, never 
     expect($erasureRecords())->toBe(1);
     $this->travel(10)->minutes();
     $this->artisan('audit:seal')->assertSuccessful();
+
+    reviewRetentionFixtureInitialisations();
     $this->artisan('audit:verify')->assertSuccessful();
 })->with(['security minimum' => [365, 731], 'longer maximum age' => [1000, 1001]]);
 
@@ -189,6 +217,7 @@ it('clears the invited email of expired invitations it keeps, never under a lega
         ]);
     }
     $this->artisan('audit:seal')->assertSuccessful();
+    reviewRetentionFixtureInitialisations();
 
     app(PurgeActivityLogAction::class)->execute();
 

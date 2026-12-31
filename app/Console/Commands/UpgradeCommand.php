@@ -55,6 +55,9 @@ final class UpgradeCommand extends Command
     /** Verifying every chain of a large audit log can take minutes; Laravel's 60-second default is too short. */
     public const int AUDIT_VERIFY_TIMEOUT_SECONDS = 1800;
 
+    /** audit:verify exits 2 when only evidence initialisations await review. */
+    private const int AUDIT_PENDING_INITIALISATION_EXIT_CODE = 2;
+
     /** Brief wait so a finishing upgrade can release the lock before the next run starts. */
     public const int LOCK_WAIT_SECONDS = 5;
 
@@ -402,7 +405,7 @@ final class UpgradeCommand extends Command
 
     /**
      * Breaks fail the upgrade. Historical gaps from purges before laravel-audit 1.0.0-rc.14 only await
-     * a trusted review, so the upgrade completes and prints that step instead.
+     * a trusted review, as do evidence initialisations. The upgrade completes and prints those steps.
      */
     private function verifyAudit(): int
     {
@@ -456,19 +459,29 @@ final class UpgradeCommand extends Command
             return null;
         }
 
-        $hasFindings = $report['breaks'] !== [] || $report['reviews'] !== [];
+        $initialisations = $report['initialisations'] ?? [];
+        if (! is_array($initialisations)) {
+            return null;
+        }
 
-        // audit:verify exits 0 with no findings and 1 with some: any other pairing is not a report to trust.
-        if ($code !== ($hasFindings ? self::FAILURE : self::SUCCESS)) {
+        $hasFindings = $report['breaks'] !== [] || $report['reviews'] !== [];
+        $hasPendingInitialisations = collect($initialisations)
+            ->collapse()
+            ->contains(static fn (mixed $record): bool => is_array($record)
+                && is_int($record['sequence'] ?? null)
+                && ($record['is_acknowledged'] ?? null) === false);
+        $expectedCode = match (true) {
+            $hasFindings => self::FAILURE,
+            $hasPendingInitialisations => self::AUDIT_PENDING_INITIALISATION_EXIT_CODE,
+            default => self::SUCCESS,
+        };
+
+        if ($code !== $expectedCode) {
             return null;
         }
 
         foreach ($report['warnings'] as $warning) {
             $this->components->warn('Audit: '.$warning);
-        }
-
-        if (! $hasFindings) {
-            return self::SUCCESS;
         }
 
         foreach ($report['breaks'] as $chainName => $break) {
@@ -477,6 +490,14 @@ final class UpgradeCommand extends Command
 
         if ($report['breaks'] !== []) {
             return self::FAILURE;
+        }
+
+        if ($hasPendingInitialisations) {
+            $this->components->info('Run php artisan audit:verify --json and compare the pending evidence initialisations with the pre-upgrade backup. Record each review with Qiick\Audit\Audit::acknowledgeChainInitialisation using the organisation ID, sequence, reason and stored reviewer.');
+        }
+
+        if ($report['reviews'] === []) {
+            return self::SUCCESS;
         }
 
         $this->components->warn('The audit log has historical gaps from purges before this release. They await review:');
