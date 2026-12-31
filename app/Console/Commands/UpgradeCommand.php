@@ -55,6 +55,9 @@ final class UpgradeCommand extends Command
     /** Verifying every chain of a large audit log can take minutes; Laravel's 60-second default is too short. */
     public const int AUDIT_VERIFY_TIMEOUT_SECONDS = 1800;
 
+    /** The exit code of `audit:verify` (laravel-audit 1.0.0-rc.17) when the chains verify but an initialisation awaits review. */
+    public const int AUDIT_PENDING_INITIALISATION = 2;
+
     /** Brief wait so a finishing upgrade can release the lock before the next run starts. */
     public const int LOCK_WAIT_SECONDS = 5;
 
@@ -401,8 +404,9 @@ final class UpgradeCommand extends Command
     }
 
     /**
-     * Breaks fail the upgrade. Historical gaps from purges before laravel-audit 1.0.0-rc.14 only await
-     * a trusted review, so the upgrade completes and prints that step instead.
+     * Breaks fail the upgrade. Historical gaps from purges before laravel-audit 1.0.0-rc.14 and chain
+     * evidence initialisations (laravel-audit 1.0.0-rc.17) only await a trusted review, so the upgrade
+     * completes and prints that step instead.
      */
     private function verifyAudit(): int
     {
@@ -457,18 +461,17 @@ final class UpgradeCommand extends Command
         }
 
         $hasFindings = $report['breaks'] !== [] || $report['reviews'] !== [];
+        $pendingInitialisations = self::pendingAuditInitialisations($report['initialisations'] ?? []);
 
-        // audit:verify exits 0 with no findings and 1 with some: any other pairing is not a report to trust.
-        if ($code !== ($hasFindings ? self::FAILURE : self::SUCCESS)) {
+        // audit:verify exits 1 with findings, else 2 while an initialisation awaits review, else 0:
+        // any other pairing is not a report to trust.
+        $expectedCode = $hasFindings ? self::FAILURE : ($pendingInitialisations !== [] ? self::AUDIT_PENDING_INITIALISATION : self::SUCCESS);
+        if ($code !== $expectedCode) {
             return null;
         }
 
         foreach ($report['warnings'] as $warning) {
             $this->components->warn('Audit: '.$warning);
-        }
-
-        if (! $hasFindings) {
-            return self::SUCCESS;
         }
 
         foreach ($report['breaks'] as $chainName => $break) {
@@ -479,9 +482,47 @@ final class UpgradeCommand extends Command
             return self::FAILURE;
         }
 
+        if ($report['reviews'] !== []) {
+            $this->reportHistoricalGaps($report['reviews']);
+        }
+
+        if ($pendingInitialisations !== []) {
+            $this->reportPendingInitialisations($pendingInitialisations);
+        }
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * @param  mixed  $initialisations  the `initialisations` of the report, by chain
+     * @return list<array{chain: string, organisation_id: ?string, sequence: int, created_at: string}>
+     */
+    private static function pendingAuditInitialisations(mixed $initialisations): array
+    {
+        $pending = [];
+
+        foreach (is_array($initialisations) ? $initialisations : [] as $chainName => $records) {
+            foreach (is_array($records) ? $records : [] as $record) {
+                if (is_array($record) && ($record['is_acknowledged'] ?? null) === false) {
+                    $pending[] = [
+                        'chain' => (string) $chainName,
+                        'organisation_id' => isset($record['organisation_id']) ? (string) $record['organisation_id'] : null,
+                        'sequence' => (int) ($record['sequence'] ?? 0),
+                        'created_at' => (string) ($record['created_at'] ?? ''),
+                    ];
+                }
+            }
+        }
+
+        return $pending;
+    }
+
+    /** @param array<array-key, mixed> $reviews */
+    private function reportHistoricalGaps(array $reviews): void
+    {
         $this->components->warn('The audit log has historical gaps from purges before this release. They await review:');
 
-        foreach ($report['reviews'] as $chainName => $gaps) {
+        foreach ($reviews as $chainName => $gaps) {
             foreach ($gaps as $gap) {
                 $this->components->bulletList(["chain {$chainName}: seal positions {$gap['first_position']}-{$gap['last_position']}"]);
             }
@@ -493,8 +534,21 @@ final class UpgradeCommand extends Command
         }
 
         $this->components->info('Compare each range with the backup or export taken before the upgrade. Then, in php artisan tinker, set $reviewer to the stored user who reviewed it, write the reason of the review between the empty quotes and run the call. Run php artisan audit:verify again afterwards. See docs/upgrade.md#historical-audit-gaps.');
+    }
 
-        return self::SUCCESS;
+    /** @param list<array{chain: string, organisation_id: ?string, sequence: int, created_at: string}> $initialisations */
+    private function reportPendingInitialisations(array $initialisations): void
+    {
+        $this->components->warn('The audit chain evidence was initialised. Each initialisation awaits review:');
+
+        foreach ($initialisations as $initialisation) {
+            $this->components->bulletList(["chain {$initialisation['chain']}: initialised at {$initialisation['created_at']} (sequence {$initialisation['sequence']})"]);
+            $organisation = $initialisation['organisation_id'] === null ? 'null' : var_export($initialisation['organisation_id'], true);
+            // Empty reason on purpose, as for the gaps: the package refuses it until the reviewer writes one.
+            $this->line("  Qiick\\Audit\\Audit::acknowledgeChainInitialisation({$organisation}, {$initialisation['sequence']}, '', \$reviewer);");
+        }
+
+        $this->components->info('Acknowledge only initialisations dated at this upgrade, after you compared the chain with the backup or export taken before it. Any other one means the chain was signed again: treat it as an incident. Run php artisan audit:verify again afterwards. See docs/upgrade.md#audit-chain-initialisations.');
     }
 
     private function syncFromUpstream(string $tag, bool $isDryRun, bool $force): int

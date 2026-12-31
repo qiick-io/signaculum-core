@@ -181,7 +181,9 @@ test('upgrade migrates sealed activity from before the evidence table without lo
     expect($before)->toHaveCount(4)->and($before[0])->not->toHaveKey('retention_digest');
 
     $this->artisan(UpgradeCommand::class, ['--force' => true])
-        ->doesntExpectOutputToContain('await review')
+        ->doesntExpectOutputToContain('They await review')
+        ->expectsOutputToContain('Each initialisation awaits review')
+        ->expectsOutputToContain("Qiick\\Audit\\Audit::acknowledgeChainInitialisation(null, 1, '', \$reviewer);")
         ->expectsOutputToContain('Upgrade complete.')
         ->assertSuccessful();
 
@@ -191,8 +193,13 @@ test('upgrade migrates sealed activity from before the evidence table without lo
     expect(array_map(fn (array $row): array => array_diff_key($row, ['retention_digest' => true]), $after))->toBe($before)
         ->and(array_filter(array_column($after, 'retention_digest'), fn (mixed $digest): bool => is_string($digest) && $digest !== ''))->toHaveCount(4)
         ->and(DB::table('audit_chain_evidence')->where('activity_table', 'activity_log')->where('chain_partition', '')->exists())->toBeTrue()
-        ->and(Artisan::call('audit:verify', ['--json' => true]))->toBe(Command::SUCCESS)
-        ->and(json_decode(Artisan::output(), true))->toMatchArray(['verified' => 4, 'breaks' => [], 'reviews' => [], 'historical_gaps' => 0, 'warnings' => []]);
+        ->and(Artisan::call('audit:verify', ['--json' => true]))->toBe(UpgradeCommand::AUDIT_PENDING_INITIALISATION)
+        ->and(json_decode(Artisan::output(), true)['initialisations']['instance'][0])->toMatchArray(['sequence' => 1, 'is_acknowledged' => false]);
+
+    Audit::acknowledgeChainInitialisation(null, 1, 'Compared with the backup taken before the upgrade.', User::factory()->create());
+
+    expect(Artisan::call('audit:verify', ['--json' => true]))->toBe(Command::SUCCESS)
+        ->and(json_decode(Artisan::output(), true))->toMatchArray(['breaks' => [], 'reviews' => [], 'historical_gaps' => 0, 'warnings' => []]);
 });
 
 test('upgrade completes with a review step for a purge gap from before laravel-audit 1.0.0-rc.14', function () {
@@ -214,6 +221,7 @@ test('upgrade completes with a review step for a purge gap from before laravel-a
     expect(fn () => Audit::acknowledgeHistoricalGaps(null, [1], '', $reviewer))->toThrow(InvalidArgumentException::class);
 
     Audit::acknowledgeHistoricalGaps(null, [1], 'Compared with the backup taken before the upgrade.', $reviewer);
+    Audit::acknowledgeChainInitialisation(null, 1, 'Compared with the backup taken before the upgrade.', $reviewer);
 
     expect(Artisan::call('audit:verify', ['--json' => true]))->toBe(Command::SUCCESS)
         ->and(json_decode(Artisan::output(), true))->toMatchArray(['breaks' => [], 'reviews' => [], 'historical_gaps' => 1]);
@@ -361,6 +369,27 @@ test('a cached upgrade shows the audit review step and warnings that its silent 
     Process::assertRan(fn (PendingProcess $process): bool => upgradeIsChildCommand($process, 'audit:verify'));
 });
 
+test('a cached upgrade completes with exit 2 and prints the review step of a pending chain initialisation', function () {
+    $cachePath = upgradeFixtureConfigCachePath();
+    file_put_contents($cachePath, "<?php return ['app' => ['env' => 'production']];\n");
+    upgradePointConfigCacheAt($cachePath);
+    $this->app->instance('config_loaded_from_cache', true);
+    fakeUpgradeProcesses(auditReport: Process::result(
+        '{"verified":2,"gaps":0,"historical_gaps":0,"breaks":{},"reviews":{},"initialisations":{"instance":[{"organisation_id":null,"sequence":1,"created_at":"2026-12-31T10:00:00Z","is_acknowledged":false}],"org-1":[{"organisation_id":"org-1","sequence":1,"created_at":"2026-12-30T10:00:00Z","is_acknowledged":true}]},"starts":{},"warnings":["chain instance: chain evidence initialised at 2026-12-31T10:00:00Z (sequence 1) awaits review"]}',
+        exitCode: 2,
+    ));
+
+    try {
+        $this->artisan(UpgradeCommand::class, ['--force' => true, '--no-migrate' => true])
+            ->expectsOutputToContain('Audit: chain instance: chain evidence initialised at 2026-12-31T10:00:00Z (sequence 1) awaits review')
+            ->expectsOutputToContain("Qiick\\Audit\\Audit::acknowledgeChainInitialisation(null, 1, '', \$reviewer);")
+            ->doesntExpectOutputToContain("acknowledgeChainInitialisation('org-1'")
+            ->assertSuccessful();
+    } finally {
+        upgradeForgetConfigCachePath($cachePath);
+    }
+});
+
 test('a cached upgrade fails when the follow-up audit verification finds a break', function () {
     $cachePath = upgradeFixtureConfigCachePath();
     file_put_contents($cachePath, "<?php return ['app' => ['env' => 'production']];\n");
@@ -470,7 +499,7 @@ test('the follow-up audit verification boots from the configuration files, never
     });
 });
 
-test('a cached upgrade accepts a review-only audit report only with exit 1 and a clean report only with exit 0', function (int $exitCode, string $report) {
+test('a cached upgrade accepts a review-only audit report only with exit 1, a pending initialisation only with exit 2 and a clean report only with exit 0', function (int $exitCode, string $report) {
     $cachePath = upgradeFixtureConfigCachePath();
     file_put_contents($cachePath, "<?php return ['app' => ['env' => 'production']];\n");
     upgradePointConfigCacheAt($cachePath);
@@ -490,6 +519,8 @@ test('a cached upgrade accepts a review-only audit report only with exit 1 and a
     'reviews with exit 2' => [2, '{"verified":2,"gaps":0,"historical_gaps":1,"breaks":{},"reviews":{"instance":[{"organisation_id":null,"first_position":1,"last_position":2,"predates_retention_floors":false}]},"warnings":[]}'],
     'breaks with exit 0' => [0, '{"verified":3,"gaps":0,"historical_gaps":0,"breaks":{"instance":"content hash mismatch"},"reviews":{},"warnings":[]}'],
     'no findings with exit 1' => [1, '{"verified":3,"gaps":0,"historical_gaps":0,"breaks":{},"reviews":{},"warnings":[]}'],
+    'no findings with exit 2' => [2, '{"verified":3,"gaps":0,"historical_gaps":0,"breaks":{},"reviews":{},"initialisations":{},"warnings":[]}'],
+    'pending initialisation with exit 0' => [0, '{"verified":3,"gaps":0,"historical_gaps":0,"breaks":{},"reviews":{},"initialisations":{"instance":[{"organisation_id":null,"sequence":1,"created_at":"2026-12-31T10:00:00Z","is_acknowledged":false}]},"warnings":[]}'],
 ]);
 
 test('a cached-config --sync-upstream upgrade re-runs in an interactive process so preview and confirmation stay on the terminal', function () {

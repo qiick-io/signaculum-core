@@ -149,6 +149,8 @@ it('removes the visitor details of expired entries it keeps in every log, never 
     expect($erasureRecords())->toBe(1);
     $this->travel(10)->minutes();
     $this->artisan('audit:seal')->assertSuccessful();
+    // The first seal signs entries older than 65 minutes, so laravel-audit awaits a review of the chain start.
+    acknowledgeAuditInitialisations();
     $this->artisan('audit:verify')->assertSuccessful();
 })->with(['security minimum' => [365, 731], 'longer maximum age' => [1000, 1001]]);
 

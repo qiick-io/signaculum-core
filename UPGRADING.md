@@ -6,6 +6,24 @@ See the [Signaculum upgrade guide](docs/upgrade.md) for the standard steps and e
 
 Signaculum now refuses to boot when `TRUSTED_PROXIES` holds `*`, `**`, `0.0.0.0/0` or `::/0`. Every request and Artisan command fails with a message naming the entry. Before you upgrade, replace a catch-all with the addresses of your reverse proxies as the app sees them, for example `127.0.0.1` for a proxy on the same host. On Laravel Cloud, leave `TRUSTED_PROXIES` empty. See [Deploy](docs/runbooks/deploy.md).
 
+## 31 December release candidates
+
+The standard upgrade installs Access rc.15, OIDC rc.14, API Keys rc.12, Outbound rc.9, Audit rc.17, HTTP Basics rc.10, Settings rc.9, MCP OAuth rc.12 and Excubia Core rc.9. Outbound adds the table `webhook_worker_time`. The other packages add no migration.
+
+1. Back up the database, including the audit tables, and keep `AUDIT_CHAIN_KEY` and `AUDIT_CHAIN_PREVIOUS_KEYS` available. Stop the queue workers and the scheduler.
+2. If you published `config/cors.php`, rename every camelCase key to its snake_case form (`allowedOrigins` to `allowed_origins`, and so on). The app no longer boots with one. Signaculum ships no `config/cors.php`.
+3. Deploy and run `php artisan signaculum:upgrade --force`.
+4. Run `php artisan audit:verify --json`. Exit `2` means the audit chains verify, but a chain evidence initialisation awaits review. An install whose audit log predates Audit 1.0.0-rc.14 gets one per chain with sealed rows, and so does the first seal of a chain whose oldest entry is more than 65 minutes old. `signaculum:upgrade` completes in that case and prints one call per initialisation. Follow [Audit chain initialisations](docs/upgrade.md#audit-chain-initialisations). Exit `1` still means breaks or historical gaps.
+5. Restart the queue workers and the scheduler. Until each initialisation is acknowledged, the activity log purge leaves that chain alone and reports its run as failed.
+
+What else changes:
+
+- **API keys of a deactivated or recovered person.** Deactivating a person now revokes the API keys they own for good with reason `admin`, or `system` for LDAP sync and account deletion. Reactivation does not restore them. Replacing a lost second factor with a recovery code revokes them with reason `security`, together with the person's OIDC grants and other browser sessions. An admin reset of two-factor authentication revokes them with reason `two_factor_reset`. Organisation, service, agent and instance keys stay valid.
+- **Audit break acknowledgement.** `Audit::acknowledgeHistoricalBreak()` now needs a reason and the stored reviewer: `Audit::acknowledgeHistoricalBreak($organisationId, $position, $reason, $reviewer)`.
+- **Monitoring.** If a monitor runs `audit:verify`, treat exit `2` as a pending review, not as a break.
+- **`AUDIT_CHAIN_PREVIOUS_KEYS`.** An entry can carry the date the key stopped signing: `base64:<old key>@2026-12-31T12:00:00Z`. Boot refuses a malformed entry. See the [Audit upgrade notes](https://github.com/qiick-io/laravel-audit/blob/v1.0.0-rc.17/UPGRADING.md#from-100-rc16-to-100-rc17).
+- **Webhook endpoint headers** can no longer set `Content-Length`, `Transfer-Encoding`, `Connection`, `Expect`, `TE`, `Upgrade` or `Proxy-Authorization`. Outbound keeps needing `proc_open` and a PHP CLI on the `PATH`. The Docker image already allows both.
+
 ## Excubia Core 1.0.0-rc.7
 
 - For optional report pushes, set `EXCUBIA_APP_URL` in the same process environment as `EXCUBIA_APP_TOKEN`. A missing or blank environment URL now makes `php artisan excubia:push` exit with code `2` before sending.

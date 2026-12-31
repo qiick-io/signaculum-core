@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace App\Listeners;
 
-use App\Models\ApiKey;
+use App\Actions\RevokeUserOwnApiKeysAction;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Date;
 use Qiick\Access\Events\PrincipalDeactivatedEvent;
 use Qiick\ApiKeys\Enums\ApiKeyRevocationReasonEnum;
 
@@ -16,39 +15,24 @@ use Qiick\ApiKeys\Enums\ApiKeyRevocationReasonEnum;
  * "revoke their API keys in a listener", api-keys reason `owner`): the principal's own keys and
  * those of every principal it owns, active or not.
  *
- * Side effects: sets `revoked_at` and `revocation_reason` (`owner`) and writes a `revoked` entry in the
- * `api-keys` activity log per key, caused by the signed-in user when there is one.
+ * Keys a user deactivation already revoked with `admin` or `system` keep that reason.
+ *
+ * Side effects: see {@see RevokeUserOwnApiKeysAction}, with reason `owner` and the signed-in user.
  */
 final class RevokeDeactivatedPrincipalApiKeysListener
 {
+    public function __construct(
+        private readonly RevokeUserOwnApiKeysAction $revokeUserOwnApiKeysAction,
+    ) {}
+
     public function handle(PrincipalDeactivatedEvent $event): void
     {
-        $principalIds = [$event->principal->publicId, ...$event->ownedIds];
         $actor = Auth::user();
 
-        $apiKeys = ApiKey::query()
-            ->whereIn('owner_principal_id', $principalIds)
-            ->whereNull('revoked_at')
-            ->get();
-
-        foreach ($apiKeys as $apiKey) {
-            $apiKey->forceFill([
-                'revoked_at' => Date::now(),
-                'revocation_reason' => ApiKeyRevocationReasonEnum::Owner->value,
-                'previous_key_hash' => null,
-                'previous_key_valid_until' => null,
-            ])->save();
-
-            $activity = activity('api-keys')
-                ->performedOn($apiKey)
-                ->event('revoked')
-                ->withProperties(['name' => $apiKey->name, 'scopes' => $apiKey->scopes, 'reason' => ApiKeyRevocationReasonEnum::Owner->value]);
-
-            if ($actor instanceof User) {
-                $activity->causedBy($actor);
-            }
-
-            $activity->log('API key revoked');
-        }
+        $this->revokeUserOwnApiKeysAction->executeForPrincipals(
+            [$event->principal->publicId, ...$event->ownedIds],
+            ApiKeyRevocationReasonEnum::Owner,
+            $actor instanceof User ? $actor : null,
+        );
     }
 }

@@ -16,6 +16,7 @@ use Illuminate\Validation\ValidationException;
 use Laravel\Passport\Passport;
 use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\Enums\DeactivationReasonEnum;
+use Qiick\ApiKeys\Enums\ApiKeyRevocationReasonEnum;
 
 /**
  * Deactivate an IdP account: refuse further login, revoke Passport tokens and codes, clear
@@ -31,10 +32,12 @@ final class DeactivateUserAction
         private readonly SuperAdminGuardService $superAdminGuard,
         private readonly InstanceAdminDemotionService $instanceAdminDemotionService,
         private readonly PrincipalDirectoryContract $principalDirectory,
+        private readonly RevokeUserOwnApiKeysAction $revokeUserOwnApiKeysAction,
     ) {}
 
     /**
-     * Side effects: token revocation, session row deletes, queued back-channel jobs, and
+     * Side effects: revokes the person's own API keys for good (`admin`, or `system` without an
+     * actor), token revocation, session row deletes, queued back-channel jobs, and
      * InstanceAdminDemotedEvent (`deactivated`) when the user was an instance admin. Their
      * Admin API keys stay valid.
      *
@@ -59,18 +62,25 @@ final class DeactivateUserAction
         $this->instanceAdminDemotionService->track(
             [$user->getKey()],
             InstanceAdminDemotionReasonEnum::Deactivated,
-            fn () => $this->deactivate($user),
+            fn () => $this->deactivate($user, $actor),
         );
     }
 
-    private function deactivate(User $user): void
+    private function deactivate(User $user, ?User $actor): void
     {
-        DB::transaction(function () use ($user): void {
+        DB::transaction(function () use ($user, $actor): void {
             // The lock a new membership's principal reads the account state under. Every write
             // goes to the locked row, never to the caller's copy, which may already read `false`
             // and make Eloquent skip the write.
             $lockedUser = User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
             $lockedUser->forceFill(['is_active' => false])->save();
+
+            // Before the principals, so the person's own keys carry the deactivation reason, not `owner`.
+            $this->revokeUserOwnApiKeysAction->execute(
+                $lockedUser,
+                $actor === null ? ApiKeyRevocationReasonEnum::System : ApiKeyRevocationReasonEnum::Admin,
+                $actor,
+            );
 
             // Through the directory, so owned principals follow and PrincipalDeactivatedEvent revokes keys.
             Principal::query()
