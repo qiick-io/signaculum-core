@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Listeners;
 
 use App\Enums\ActivityEventEnum;
+use App\Http\Middleware\RequireIdentityConfirmationMiddleware;
 use App\Models\User;
 use App\Notifications\SecondFactorChangedNotification;
 use Illuminate\Support\Facades\Auth;
@@ -18,7 +19,7 @@ use Laravel\Passkeys\Events\PasskeyRegistered;
 
 /**
  * Make every second-factor change visible: an `auth` activity entry and a mail to the account
- * owner, for TOTP enable / confirm / disable, recovery-code regeneration, and passkey
+ * owner, for TOTP enable / confirm / replace / disable, recovery-code regeneration, and passkey
  * registration / deletion (#168).
  *
  * The console admin is the causer for forced resets. On the Admin API the activity
@@ -46,7 +47,8 @@ final class RecordSecondFactorChangeListener
 
         $secondFactorChange = match (true) {
             $event instanceof TwoFactorAuthenticationEnabled => ActivityEventEnum::TwoFactorEnabled,
-            $event instanceof TwoFactorAuthenticationConfirmed => ActivityEventEnum::TwoFactorConfirmed,
+            $event instanceof TwoFactorAuthenticationConfirmed => request()->attributes->get(RequireIdentityConfirmationMiddleware::TOTP_REPLACEMENT) === true
+                ? ActivityEventEnum::TwoFactorReplaced : ActivityEventEnum::TwoFactorConfirmed,
             $event instanceof TwoFactorAuthenticationDisabled => ActivityEventEnum::TwoFactorDisabled,
             $event instanceof RecoveryCodesGenerated => ActivityEventEnum::RecoveryCodesRegenerated,
             $event instanceof PasskeyRegistered => ActivityEventEnum::PasskeyRegistered,

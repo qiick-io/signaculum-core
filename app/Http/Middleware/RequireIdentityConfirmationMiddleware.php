@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Actions\RevokeOtherBrowserSessionsAction;
 use App\Models\User;
 use App\Services\StepUp\FactorRecoveryService;
 use App\Services\StepUp\SignaculumStepUpActionService;
 use Closure;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
+use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
+use Laravel\Fortify\Fortify;
 use Qiick\Access\Contracts\StepUpProductContract;
 use Qiick\Access\Data\StepUpConfirmationData;
 use Qiick\Access\StepUp\StepUpProtectionService;
@@ -23,6 +26,9 @@ final readonly class RequireIdentityConfirmationMiddleware
     private const string PASSKEY_ENROLLMENT = 'identity_confirmation.passkey_enrollment';
 
     private const string TOTP_ENROLLMENT = 'identity_confirmation.totp_enrollment';
+
+    /** Set while Fortify confirms a pending replacement, so the change is recorded as a replacement. */
+    public const string TOTP_REPLACEMENT = 'identity_confirmation.totp_replacement';
 
     public const array TOTP_SETUP_ROUTES = ['two-factor.qr-code', 'two-factor.secret-key', 'two-factor.confirm'];
 
@@ -46,17 +52,23 @@ final readonly class RequireIdentityConfirmationMiddleware
 
         if ($request->routeIs(...self::TOTP_SETUP_ROUTES)) {
             return $this->withLockedCredentialOwner($user, function () use ($request, $next, $user): Response {
-                abort_if($user->hasEnabledTwoFactorAuthentication(), 403);
                 $enrollment = $request->session()->get(self::TOTP_ENROLLMENT);
+                $replacement = is_array($enrollment) ? ($enrollment['secret'] ?? null) : null;
+                abort_if($user->hasEnabledTwoFactorAuthentication() && ! is_string($replacement), 403);
                 $factors = $this->product->factors($request, $user);
                 abort_unless($this->product->allowsBrowserSession($request) && $factors->totpGeneration !== null
                     && is_array($enrollment) && ($enrollment['user'] ?? null) === $user->id
                     && ($enrollment['expires'] ?? 0) > now()->getTimestamp()
-                    && ($enrollment['credential_version'] ?? null) === $factors->credentialVersion, 423);
+                    && ($enrollment['credential_version'] ?? null) === $factors->credentialVersion
+                    && $factors->hasTotp === is_string($replacement), 423);
+
+                if (is_string($replacement)) {
+                    return $this->replaceTotp($request, $next, $user, $replacement);
+                }
 
                 $response = $next($request);
                 if ($request->routeIs('two-factor.confirm') && $user->refresh()->hasEnabledTwoFactorAuthentication()) {
-                    $this->recovery->restored($request);
+                    $this->totpConfirmed($request, $user);
                 }
 
                 return $response;
@@ -145,14 +157,67 @@ final readonly class RequireIdentityConfirmationMiddleware
         }
 
         if ($request->routeIs('two-factor.enable') && ($response->isSuccessful() || $response->isRedirection())) {
+            $factors = $this->product->factors($request, $user);
             $request->session()->put(self::TOTP_ENROLLMENT, [
                 'user' => $user->id,
-                'credential_version' => $this->product->factors($request, $user)->credentialVersion,
+                'credential_version' => $factors->credentialVersion,
                 'expires' => $expires,
+                // EnableTotpAction keeps an active authenticator. Its replacement waits here until its code is verified.
+                ...($factors->hasTotp && $request->boolean('force') ? ['secret' => Fortify::currentEncrypter()->encrypt(
+                    app(TwoFactorAuthenticationProvider::class)->generateSecretKey(
+                        (int) config('fortify-options.two-factor-authentication.secret-length', 16),
+                    ),
+                )] : []),
             ]);
         }
 
         return $response;
+    }
+
+    /**
+     * Serve the pending replacement seed, or switch to it once its code verifies. The active
+     * authenticator stays in the database until then.
+     *
+     * @param  Closure(Request): Response  $next
+     */
+    private function replaceTotp(Request $request, Closure $next, User $user, string $replacement): Response
+    {
+        $candidate = (clone $user)->forceFill(['two_factor_secret' => $replacement]);
+        if ($request->routeIs('two-factor.qr-code', 'two-factor.secret-key')) {
+            return response()->json($request->routeIs('two-factor.qr-code')
+                ? ['svg' => $candidate->twoFactorQrCodeSvg(), 'url' => $candidate->twoFactorQrCodeUrl()]
+                : ['secretKey' => Fortify::currentEncrypter()->decrypt($replacement)], 200, ['Cache-Control' => 'no-store']);
+        }
+
+        // Fortify confirms the user it resolves: verify against the pending seed and save it only on success.
+        $request->setUserResolver(static fn (): User => $candidate);
+        $request->attributes->set(self::TOTP_REPLACEMENT, true);
+
+        try {
+            $response = $next($request);
+        } finally {
+            $request->setUserResolver(static fn (): User => $user);
+        }
+
+        if ($user->refresh()->two_factor_secret === $replacement) {
+            app(RevokeOtherBrowserSessionsAction::class)->execute($user, $request->session()->getId());
+            $this->totpConfirmed($request, $user);
+        }
+
+        return $response;
+    }
+
+    /** Forget the pending enrollment and claim its code, so it cannot also be the TOTP half of a step-up. */
+    private function totpConfirmed(Request $request, User $user): void
+    {
+        $request->session()->forget(self::TOTP_ENROLLMENT);
+        $this->recovery->restored($request);
+        $code = $request->input('code');
+        if (is_int($code) || is_string($code)) {
+            $code = (string) $code;
+            // Step-up takes its account state lock before the user row lock held here.
+            $user->getConnection()->afterCommit(fn () => $this->stepUp->verifySignInTotp($request, $user, $code));
+        }
     }
 
     /** @param Closure(Request): Response $next */

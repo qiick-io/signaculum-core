@@ -7,7 +7,10 @@ namespace App\Actions\Fortify;
 use App\Models\User;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 
-/** Keep the codes issued with a passkey when Fortify starts TOTP enrollment. */
+/**
+ * Keep the codes issued with a passkey when Fortify starts TOTP enrollment. A confirmed authenticator is
+ * never replaced in place: identity confirmation stages its replacement until the new code is verified.
+ */
 final class EnableTotpAction extends EnableTwoFactorAuthentication
 {
     public function __invoke($user, $force = false): void
@@ -20,6 +23,10 @@ final class EnableTotpAction extends EnableTwoFactorAuthentication
 
         $user->getConnection()->transaction(function () use ($user, $force): void {
             $live = User::query()->lockForUpdate()->findOrFail($user->id);
+            if ($live->hasEnabledTwoFactorAuthentication()) {
+                return;
+            }
+
             $codes = $live->hasPasskeysEnabled() ? $live->two_factor_recovery_codes : null;
             parent::__invoke($live, $force);
 

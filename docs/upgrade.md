@@ -89,6 +89,8 @@ the Laravel Access identity-confirmation table. Use a server-side session driver
 and align any custom CSP with the application’s per-request script nonce.
 See the [browser trust boundary](browser-trust-boundary.md) for what the controls protect.
 
+A forced two-factor enable (`force=true`) for an account with a confirmed authenticator app no longer replaces the seed in place. It starts a [replacement](two-factor-setup.md#replace-an-authenticator-app) that takes effect only after the new app's code is verified, and then signs out the account's other browsers. Integrations that relied on the immediate swap must call the confirmation endpoint with a code from the new app.
+
 ### qiick package release candidates
 
 The current `develop` schema upgrades in place. The migration widens webhook signing columns while retaining existing endpoints and delivery history. Audit and settings already have the required columns and indexes on this baseline. Back up the database, stop HTTP traffic, workers and the scheduler, and keep the old `APP_KEY` and any `APP_PREVIOUS_KEYS` available. Verify the backup before proceeding.

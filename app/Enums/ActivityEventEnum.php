@@ -27,6 +27,7 @@ enum ActivityEventEnum: string
     case Unlocked = 'unlocked';
     case TwoFactorEnabled = 'two_factor_enabled';
     case TwoFactorConfirmed = 'two_factor_confirmed';
+    case TwoFactorReplaced = 'two_factor_replaced';
     case TwoFactorDisabled = 'two_factor_disabled';
     case RecoveryCodesRegenerated = 'recovery_codes_regenerated';
     case PasskeyRegistered = 'passkey_registered';

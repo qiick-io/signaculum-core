@@ -18,6 +18,7 @@ const API_KEY_EXPIRING_TYPE = 'App\\Notifications\\ApiKeyExpiringNotification';
 const SECOND_FACTOR_CHANGES = new Set([
     'two_factor_enabled',
     'two_factor_confirmed',
+    'two_factor_replaced',
     'two_factor_disabled',
     'recovery_codes_regenerated',
     'passkey_registered',

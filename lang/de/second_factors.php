@@ -18,6 +18,7 @@ return [
     'changes' => [
         'two_factor_enabled' => 'Die Einrichtung der Zwei-Faktor-Authentifizierung wurde gestartet: Ein neues Authenticator-Geheimnis wurde erstellt.',
         'two_factor_confirmed' => 'Eine Authenticator-App wurde als zweiter Faktor bestätigt.',
+        'two_factor_replaced' => 'Die Authenticator-App wurde ersetzt. Die bisherige App funktioniert nicht mehr, und Ihre anderen Browser wurden abgemeldet.',
         'two_factor_disabled' => 'Die Zwei-Faktor-Authentifizierung per Authenticator-App wurde deaktiviert.',
         'recovery_codes_regenerated' => 'Neue Wiederherstellungscodes wurden erstellt. Die bisherigen Codes funktionieren nicht mehr.',
         'passkey_registered' => 'Ein Passkey wurde hinzugefügt.',
