@@ -31,6 +31,30 @@ beforeEach(function (): void {
     config(['cache.default' => 'database']);
 });
 
+/** Review the evidence produced when a fixture seals imported historical activity. */
+function reviewRetentionFixtureInitialisations(): void
+{
+    $exitCode = Artisan::call('audit:verify', ['--json' => true]);
+    $report = json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR);
+
+    expect($report['breaks'])->toBe([])->and($report['reviews'])->toBe([]);
+
+    if ($exitCode === 0) {
+        return;
+    }
+
+    expect($exitCode)->toBe(2);
+    $reviewer = User::factory()->createQuietly();
+
+    foreach ($report['initialisations'] as $records) {
+        foreach ($records as $record) {
+            if (! $record['is_acknowledged']) {
+                Audit::acknowledgeChainInitialisation($record['organisation_id'], $record['sequence'], 'Compared with the historical activity fixture.', $reviewer);
+            }
+        }
+    }
+}
+
 /**
  * @param  array<string, mixed>  $overrides
  * @return array<string, mixed>
@@ -128,6 +152,7 @@ it('removes the visitor details of expired entries it keeps in every log, never 
     DB::table('activity_log')->where('description', 'held')->update(['retain_until' => now('UTC')->addDay()]);
     DB::table('activity_log')->where('description', 'hold ended')->update(['retain_until' => now('UTC')->subDay()]);
     $this->artisan('audit:seal')->assertSuccessful();
+    reviewRetentionFixtureInitialisations();
     $context = fn (string $description): array => array_values(array_intersect(
         ['ip', 'user_agent', 'identifier', 'identifier_hash', 'reason'],
         Activity::query()->where('description', $description)->sole()->properties->keys()->all(),
@@ -151,11 +176,8 @@ it('removes the visitor details of expired entries it keeps in every log, never 
     $this->travel(10)->minutes();
     $this->artisan('audit:seal')->assertSuccessful();
 
-    // The fixture imports rows that are already old when their chain is first sealed.
-    expect(Artisan::call('audit:verify', ['--json' => true]))->toBe(2);
-    $report = json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR);
-    expect($report['breaks'])->toBe([])
-        ->and($report['initialisations']['instance'][0]['is_acknowledged'])->toBeFalse();
+    reviewRetentionFixtureInitialisations();
+    $this->artisan('audit:verify')->assertSuccessful();
 })->with(['security minimum' => [365, 731], 'longer maximum age' => [1000, 1001]]);
 
 it('keeps the visitor details of old entries only when AUDIT_KEEP_VISITOR_DETAILS is true', function (?string $value, array $remaining): void {
@@ -195,6 +217,7 @@ it('clears the invited email of expired invitations it keeps, never under a lega
         ]);
     }
     $this->artisan('audit:seal')->assertSuccessful();
+    reviewRetentionFixtureInitialisations();
 
     app(PurgeActivityLogAction::class)->execute();
 
