@@ -2,6 +2,7 @@
 
 - **API keys of a deactivated or recovered person.** Deactivating a person revokes the API keys they own for good (`admin`, or `system` for LDAP sync and account deletion). Replacing a lost second factor with a recovery code revokes them with `security`, together with the person's OIDC grants and other browser sessions. An admin reset of two-factor authentication revokes them with `two_factor_reset`. Organisation, service, agent and instance keys stay valid.
 - Updated Access to 1.0.0-rc.15, OIDC to 1.0.0-rc.14, API Keys to 1.0.0-rc.12, Outbound to 1.0.0-rc.9, Audit to 1.0.0-rc.17, HTTP Basics to 1.0.0-rc.10, Settings to 1.0.0-rc.9, MCP OAuth to 1.0.0-rc.12 and Excubia Core to 1.0.0-rc.9.
+- Updated spomky-labs/cbor-php to 3.5.2 to address PKSA-mrw2-86qh-r9n4 (GHSA-g5f9-xc77-6mhq): deeply nested CBOR maps made passkey decoding slow and memory-hungry.
 
 ### Changed
 
