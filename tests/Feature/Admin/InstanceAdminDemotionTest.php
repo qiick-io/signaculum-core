@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Actions\CreateApiKeyAction;
 use App\Actions\DeactivateUserAction;
 use App\Actions\DeleteUserAction;
+use App\Actions\ReactivateUserAction;
 use App\Actions\SetInstanceAdminAction;
 use App\Data\ApiKeyData;
 use App\Enums\ApiKeyScopeEnum;
@@ -31,7 +32,8 @@ mutates(InstanceAdminDemotionService::class, NotifyAdminsOfDemotedApiKeyCreatorL
 /**
  * When an Admin API key's creator stops being an instance admin, on any path, the other active
  * instance admins hear about every key of theirs that still works, and the key is not revoked
- * (decision 2026-11-22). A deletion is the exception: it revokes the keys, and the mail says so.
+ * (decision 2026-11-22). Deletion and deactivation are the exceptions: they revoke the keys, and
+ * the mail says so (rule api-auth/deactivated-person-keys).
  */
 beforeEach(function (): void {
     syncPermissions();
@@ -263,7 +265,7 @@ describe('the other instance admins are told about the keys', function (): void 
     it('names the key and its creator, and links to the console to revoke it', function (): void {
         [$apiKey] = keysCreatedBy($this->creator);
 
-        app(DeactivateUserAction::class)->execute($this->creator);
+        app(SetInstanceAdminAction::class)->execute($this->creator, false, $this->actingSuperAdmin);
 
         Notification::assertSentTo(
             $this->actingSuperAdmin,
@@ -368,7 +370,7 @@ describe('the other instance admins are told about the keys', function (): void 
         $italianAdmin = User::factory()->instanceAdmin()->create(['locale' => 'it']);
         keysCreatedBy($this->creator);
 
-        app(DeactivateUserAction::class)->execute($this->creator);
+        app(SetInstanceAdminAction::class)->execute($this->creator, false, $this->actingSuperAdmin);
 
         Notification::assertSentTo(
             $italianAdmin,
@@ -383,7 +385,7 @@ describe('the other instance admins are told about the keys', function (): void 
         $adminWithoutLocale = User::factory()->instanceAdmin()->create(['locale' => null]);
         keysCreatedBy($this->creator);
 
-        app(DeactivateUserAction::class)->execute($this->creator);
+        app(SetInstanceAdminAction::class)->execute($this->creator, false, $this->actingSuperAdmin);
 
         Notification::assertSentTo(
             $adminWithoutLocale,
@@ -391,6 +393,49 @@ describe('the other instance admins are told about the keys', function (): void 
             static fn (ApiKeyCreatorDemotedNotification $notification): bool => $notification->toMail($adminWithoutLocale)->subject
                 === 'API-Schlüssel Sync key 1: Ersteller ist kein Instanz-Admin mehr',
         );
+    });
+
+    it('revokes the keys a deactivated admin created for good and tells the admins which', function (): void {
+        [$workingKey, $alreadyRevokedKey, $expiredKey] = keysCreatedBy($this->creator, 3);
+        $alreadyRevokedKey->forceFill(['revoked_at' => now()->subMinute()])->save();
+        $expiredKey->forceFill(['expires_at' => now()->subDay()])->save();
+        [$otherAdminKey] = keysCreatedBy($this->actingSuperAdmin);
+
+        app(DeactivateUserAction::class)->execute($this->creator, $this->actingSuperAdmin);
+        app(ReactivateUserAction::class)->execute($this->creator->fresh() ?? $this->creator);
+
+        $workingKey = $workingKey->fresh();
+        expect($workingKey?->isRevoked())->toBeTrue()
+            ->and($workingKey?->revocation_reason)->toBe('admin')
+            ->and($workingKey?->revoked_by)->toBe($this->actingSuperAdmin->getKey())
+            ->and($expiredKey->fresh()?->isRevoked())->toBeTrue()
+            ->and($otherAdminKey->fresh()?->isRevoked())->toBeFalse();
+
+        Notification::assertSentToTimes($this->actingSuperAdmin, ApiKeyCreatorDemotedNotification::class, 1);
+        Notification::assertSentTo(
+            $this->actingSuperAdmin,
+            ApiKeyCreatorDemotedNotification::class,
+            function (ApiKeyCreatorDemotedNotification $notification) use ($workingKey): bool {
+                $mail = $notification->toMail($this->actingSuperAdmin);
+
+                expect($notification->apiKey->is($workingKey))->toBeTrue()
+                    ->and($mail->subject)->toBe('API key Sync key 1 was revoked')
+                    ->and($mail->introLines[0])->toBe(
+                        "The API key Sync key 1 ({$workingKey?->key_prefix}) on Signaculum was revoked because its creator Ada Keys ({$this->creator->subject}) was deactivated.",
+                    );
+
+                return true;
+            },
+        );
+    });
+
+    it('uses the system reason when the LDAP sync or another process deactivates the creator', function (): void {
+        [$apiKey] = keysCreatedBy($this->creator);
+
+        app(DeactivateUserAction::class)->execute($this->creator);
+
+        expect($apiKey->fresh()?->revocation_reason)->toBe('system')
+            ->and($apiKey->fresh()?->revoked_by)->toBeNull();
     });
 
     it('stays silent when the demoted admin created no working key', function (): void {
