@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Fortify;
+use Laravel\Passport\Passport;
 use PragmaRX\Google2FA\Google2FA;
 use Spatie\Activitylog\Models\Activity;
 
@@ -59,6 +60,11 @@ it('keeps the active authenticator until the replacement code is verified', func
         ['id' => 'other-browser', 'user_id' => $this->user->id, 'payload' => '', 'last_activity' => time()],
     ]);
     $previous = $this->user->refresh()->only(['two_factor_secret', 'two_factor_recovery_codes', 'two_factor_confirmed_at']);
+    $token = Passport::token()->forceFill([
+        'id' => 'replacement-grant', 'user_id' => $this->user->id, 'client_id' => createOidcClient()->getKey(),
+        'scopes' => [], 'revoked' => false, 'expires_at' => now()->addHour(),
+    ]);
+    $token->save();
 
     $newSecret = startTotpReplacement();
     $this->getJson(route('two-factor.qr-code'))->assertOk()->assertJsonStructure(['svg', 'url']);
@@ -69,6 +75,7 @@ it('keeps the active authenticator until the replacement code is verified', func
     $this->postJson(route('two-factor.confirm'), ['code' => $this->engine->oathTotp($this->oldSecret, $this->step)])->assertUnprocessable();
     expect($this->user->refresh()->two_factor_secret)->toBe($previous['two_factor_secret']);
     $this->assertDatabaseHas('sessions', ['id' => 'other-browser']);
+    expect($token->refresh()->revoked)->toBeFalse();
     Notification::assertNothingSent();
 
     $this->postJson(route('two-factor.confirm'), ['code' => $this->engine->oathTotp($newSecret, $this->step)])->assertOk();
@@ -78,6 +85,7 @@ it('keeps the active authenticator until the replacement code is verified', func
         ->and($this->user->hasEnabledTwoFactorAuthentication())->toBeTrue();
     $this->assertDatabaseHas('sessions', ['id' => session()->getId()]);
     $this->assertDatabaseMissing('sessions', ['id' => 'other-browser']);
+    expect($token->refresh()->revoked)->toBeTrue();
     expect(Activity::query()->where('event', ActivityEventEnum::TwoFactorReplaced->value)->where('subject_id', $this->user->id)->count())->toBe(1)
         ->and(Activity::query()->whereIn('event', [ActivityEventEnum::TwoFactorEnabled->value, ActivityEventEnum::TwoFactorConfirmed->value])->exists())->toBeFalse();
     Notification::assertSentToTimes($this->user, SecondFactorChangedNotification::class, 1);

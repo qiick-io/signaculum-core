@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use App\Actions\RevokeOtherBrowserSessionsAction;
+use App\Actions\RevokeUserOidcGrantsAction;
 use App\Models\User;
 use App\Services\StepUp\FactorRecoveryService;
 use App\Services\StepUp\SignaculumStepUpActionService;
@@ -200,6 +201,8 @@ final readonly class RequireIdentityConfirmationMiddleware
         }
 
         if ($user->refresh()->two_factor_secret === $replacement) {
+            // Same revocation as a self-service password change, which keeps only the current browser.
+            app(RevokeUserOidcGrantsAction::class)->execute($user);
             app(RevokeOtherBrowserSessionsAction::class)->execute($user, $request->session()->getId());
             $this->totpConfirmed($request, $user);
         }

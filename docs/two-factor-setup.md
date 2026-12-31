@@ -15,6 +15,7 @@ Once the new code is verified:
 
 - the old app stops working, and Signaculum forgets the pending seed;
 - every other browser session of the account is signed out, and the browser that verified the new app stays signed in;
+- the account's OIDC access tokens, refresh tokens and authorization codes are revoked, as after a password change;
 - the activity log records `two_factor_replaced`, and the account owner gets a security notice;
 - the code used to verify the new app cannot also confirm a later sensitive action;
 - recovery codes stay the same.
