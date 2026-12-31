@@ -52,6 +52,8 @@ final readonly class RequireIdentityConfirmationMiddleware
         }
 
         if ($request->routeIs(...self::TOTP_SETUP_ROUTES)) {
+            // Step-up takes its account state lock before the user row lock. Taking it first here lets the
+            // confirm code be claimed in the same transaction that makes the new authenticator visible.
             return $this->withLockedCredentialOwner($user, function () use ($request, $next, $user): Response {
                 $enrollment = $request->session()->get(self::TOTP_ENROLLMENT);
                 $replacement = is_array($enrollment) ? ($enrollment['secret'] ?? null) : null;
@@ -73,7 +75,7 @@ final readonly class RequireIdentityConfirmationMiddleware
                 }
 
                 return $response;
-            });
+            }, lockAccountState: true);
         }
 
         if (! $this->actions->requiresConfirmation($request, $user)) {
@@ -218,8 +220,8 @@ final readonly class RequireIdentityConfirmationMiddleware
         $code = $request->input('code');
         if (is_int($code) || is_string($code)) {
             $code = (string) $code;
-            // Step-up takes its account state lock before the user row lock held here.
-            $user->getConnection()->afterCommit(fn () => $this->stepUp->verifySignInTotp($request, $user, $code));
+            // The account state lock is already held, so the claim commits with the switch.
+            $this->stepUp->verifySignInTotp($request, $user, $code);
         }
     }
 
@@ -264,9 +266,13 @@ final readonly class RequireIdentityConfirmationMiddleware
     }
 
     /** @param Closure(): Response $operation */
-    private function withLockedCredentialOwner(User $user, Closure $operation): Response
+    private function withLockedCredentialOwner(User $user, Closure $operation, bool $lockAccountState = false): Response
     {
-        return $user->getConnection()->transaction(function () use ($user, $operation): Response {
+        return $user->getConnection()->transaction(function () use ($user, $operation, $lockAccountState): Response {
+            if ($lockAccountState) {
+                $this->stepUp->lockAccountState((string) $user->id);
+            }
+
             $live = User::query()->lockForUpdate()->findOrFail($user->id);
             abort_unless($live->is_active, 403);
             $user->setRawAttributes($live->getAttributes(), true);
