@@ -16,7 +16,6 @@ Commands in order, and what success looks like after each one (fleet convention 
     npm run build
     ```
 
-
 3. Run the upgrade command:
 
     ```bash
