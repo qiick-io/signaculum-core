@@ -181,7 +181,7 @@ test('upgrade migrates sealed activity from before the evidence table without lo
     expect($before)->toHaveCount(4)->and($before[0])->not->toHaveKey('retention_digest');
 
     $this->artisan(UpgradeCommand::class, ['--force' => true])
-        ->doesntExpectOutputToContain('await review')
+        ->expectsOutputToContain('Audit::acknowledgeChainInitialisation')
         ->expectsOutputToContain('Upgrade complete.')
         ->assertSuccessful();
 
@@ -191,8 +191,10 @@ test('upgrade migrates sealed activity from before the evidence table without lo
     expect(array_map(fn (array $row): array => array_diff_key($row, ['retention_digest' => true]), $after))->toBe($before)
         ->and(array_filter(array_column($after, 'retention_digest'), fn (mixed $digest): bool => is_string($digest) && $digest !== ''))->toHaveCount(4)
         ->and(DB::table('audit_chain_evidence')->where('activity_table', 'activity_log')->where('chain_partition', '')->exists())->toBeTrue()
-        ->and(Artisan::call('audit:verify', ['--json' => true]))->toBe(Command::SUCCESS)
-        ->and(json_decode(Artisan::output(), true))->toMatchArray(['verified' => 4, 'breaks' => [], 'reviews' => [], 'historical_gaps' => 0, 'warnings' => []]);
+        ->and(Artisan::call('audit:verify', ['--json' => true]))->toBe(2);
+    $report = json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR);
+    expect($report)->toMatchArray(['breaks' => [], 'reviews' => [], 'historical_gaps' => 0])
+        ->and($report['initialisations']['instance'][0]['is_acknowledged'])->toBeFalse();
 });
 
 test('upgrade completes with a review step for a purge gap from before laravel-audit 1.0.0-rc.14', function () {
@@ -213,7 +215,12 @@ test('upgrade completes with a review step for a purge gap from before laravel-a
     // The printed call keeps an empty reason, which the package refuses until the reviewer writes one.
     expect(fn () => Audit::acknowledgeHistoricalGaps(null, [1], '', $reviewer))->toThrow(InvalidArgumentException::class);
 
-    Audit::acknowledgeHistoricalGaps(null, [1], 'Compared with the backup taken before the upgrade.', $reviewer);
+    $reason = 'Compared with the backup taken before the upgrade.';
+    Audit::acknowledgeHistoricalGaps(null, [1], $reason, $reviewer);
+
+    expect(Artisan::call('audit:verify', ['--json' => true]))->toBe(2);
+    $report = json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR);
+    Audit::acknowledgeChainInitialisation(null, $report['initialisations']['instance'][0]['sequence'], $reason, $reviewer);
 
     expect(Artisan::call('audit:verify', ['--json' => true]))->toBe(Command::SUCCESS)
         ->and(json_decode(Artisan::output(), true))->toMatchArray(['breaks' => [], 'reviews' => [], 'historical_gaps' => 1]);

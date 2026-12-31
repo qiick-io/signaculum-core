@@ -618,6 +618,8 @@ it('finishes the erasure of held activity when the hold ends, without touching a
 
     // The email is free again: its new owner mistypes a password in the very same second.
     $laterSignIn = $failedSignIn();
+    $this->travel(10)->minutes();
+    $this->artisan('audit:seal')->assertSuccessful();
     $this->travel(2)->months();
     app(EraseActivityAction::class)->resume();
 

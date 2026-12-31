@@ -10,6 +10,7 @@ use App\Services\SettingsRepositoryService;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\WithConsoleEvents;
 use Illuminate\Support\Env;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -149,7 +150,12 @@ it('removes the visitor details of expired entries it keeps in every log, never 
     expect($erasureRecords())->toBe(1);
     $this->travel(10)->minutes();
     $this->artisan('audit:seal')->assertSuccessful();
-    $this->artisan('audit:verify')->assertSuccessful();
+
+    // The fixture imports rows that are already old when their chain is first sealed.
+    expect(Artisan::call('audit:verify', ['--json' => true]))->toBe(2);
+    $report = json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR);
+    expect($report['breaks'])->toBe([])
+        ->and($report['initialisations']['instance'][0]['is_acknowledged'])->toBeFalse();
 })->with(['security minimum' => [365, 731], 'longer maximum age' => [1000, 1001]]);
 
 it('keeps the visitor details of old entries only when AUDIT_KEEP_VISITOR_DETAILS is true', function (?string $value, array $remaining): void {

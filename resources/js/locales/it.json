@@ -988,6 +988,8 @@
             "erasure_completed": "Utente cancellato",
             "activity_exported": "Registro attività esportato",
             "activity_purged": "Registro attività ripulito",
+            "chain-evidence-initialised": "Evidenze della catena di audit inizializzate",
+            "chain-initialisation-acknowledged": "Inizializzazione delle evidenze della catena di audit verificata",
             "historical-gaps-acknowledged": "Lacune storiche del registro attività verificate",
             "anonymised": "Attività anonimizzata",
             "restored": "Ripristinato",

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "37a65834ad3d70be34f5833cf2236279",
+    "content-hash": "4fffcce2cf30070575d72ee0ba5ffc41",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -5295,16 +5295,16 @@
         },
         {
             "name": "qiick/laravel-audit",
-            "version": "v1.0.0-rc.16",
+            "version": "v1.0.0-rc.17",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-audit.git",
-                "reference": "0ce3e791a2a175aaca1d58ac74a79d5626af8dd7"
+                "reference": "1f6cdcef28b3091533e7f44e2b9f31313cd23278"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-audit/zipball/0ce3e791a2a175aaca1d58ac74a79d5626af8dd7",
-                "reference": "0ce3e791a2a175aaca1d58ac74a79d5626af8dd7",
+                "url": "https://api.github.com/repos/qiick-io/laravel-audit/zipball/1f6cdcef28b3091533e7f44e2b9f31313cd23278",
+                "reference": "1f6cdcef28b3091533e7f44e2b9f31313cd23278",
                 "shasum": ""
             },
             "require": {
@@ -5369,8 +5369,8 @@
                 "issues": "https://github.com/qiick-io/laravel-audit/issues",
                 "source": "https://github.com/qiick-io/laravel-audit"
             },
-            "time": "2026-12-28T08:48:31+00:00",
-            "published-time": "2026-12-28T08:49:49+00:00"
+            "time": "2026-12-31T20:05:42+00:00",
+            "published-time": "2026-12-31T20:05:50+00:00"
         },
         {
             "name": "qiick/laravel-http-basics",
@@ -5623,16 +5623,16 @@
         },
         {
             "name": "qiick/laravel-outbound",
-            "version": "1.0.0-rc.8",
+            "version": "1.0.0-rc.9",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-outbound.git",
-                "reference": "7c2bf7a51f5cc77a21f9082cab19d86561fea757"
+                "reference": "2538eebbd0528b9c0c4ee31cf38299e95c467e2a"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-outbound/zipball/7c2bf7a51f5cc77a21f9082cab19d86561fea757",
-                "reference": "7c2bf7a51f5cc77a21f9082cab19d86561fea757",
+                "url": "https://api.github.com/repos/qiick-io/laravel-outbound/zipball/2538eebbd0528b9c0c4ee31cf38299e95c467e2a",
+                "reference": "2538eebbd0528b9c0c4ee31cf38299e95c467e2a",
                 "shasum": ""
             },
             "require": {
@@ -5703,8 +5703,8 @@
                 "issues": "https://github.com/qiick-io/laravel-outbound/issues",
                 "source": "https://github.com/qiick-io/laravel-outbound"
             },
-            "time": "2026-12-28T16:39:18+00:00",
-            "published-time": "2026-12-28T16:40:29+00:00"
+            "time": "2026-12-31T18:58:18+00:00",
+            "published-time": "2026-12-31T18:58:27+00:00"
         },
         {
             "name": "qiick/laravel-settings",
@@ -6236,16 +6236,16 @@
         },
         {
             "name": "spomky-labs/cbor-php",
-            "version": "3.5.0",
+            "version": "3.5.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Spomky-Labs/cbor-php.git",
-                "reference": "bd9637e9dc31115c1616a419582425864a12e630"
+                "reference": "803cc0592deae69340e0f1834fc60a5b1252ddc0"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Spomky-Labs/cbor-php/zipball/bd9637e9dc31115c1616a419582425864a12e630",
-                "reference": "bd9637e9dc31115c1616a419582425864a12e630",
+                "url": "https://api.github.com/repos/Spomky-Labs/cbor-php/zipball/803cc0592deae69340e0f1834fc60a5b1252ddc0",
+                "reference": "803cc0592deae69340e0f1834fc60a5b1252ddc0",
                 "shasum": ""
             },
             "require": {
@@ -6256,7 +6256,6 @@
             },
             "require-dev": {
                 "ext-json": "*",
-                "roave/security-advisories": "dev-latest",
                 "symfony/error-handler": "^6.4|^7.1|^8.0",
                 "symfony/var-dumper": "^6.4|^7.1|^8.0"
             },
@@ -6292,7 +6291,7 @@
             ],
             "support": {
                 "issues": "https://github.com/Spomky-Labs/cbor-php/issues",
-                "source": "https://github.com/Spomky-Labs/cbor-php/tree/3.5.0"
+                "source": "https://github.com/Spomky-Labs/cbor-php/tree/3.5.2"
             },
             "funding": [
                 {
@@ -6304,7 +6303,8 @@
                     "type": "patreon"
                 }
             ],
-            "time": "2026-12-05T22:33:32+00:00"
+            "time": "2026-12-31T16:23:27+00:00",
+            "published-time": "2026-12-31T16:27:47+00:00"
         },
         {
             "name": "spomky-labs/pki-framework",
