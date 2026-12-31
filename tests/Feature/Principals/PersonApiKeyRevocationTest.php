@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Actions\CreateApiKeyAction;
 use App\Actions\DeactivateUserAction;
 use App\Actions\ReactivateUserAction;
 use App\Actions\ResetUserTwoFactorAction;
+use App\Data\ApiKeyData;
+use App\Enums\ApiKeyScopeEnum;
 use App\Models\ApiKey;
 use App\Models\Principal;
 use App\Models\User;
@@ -36,6 +39,28 @@ it('revokes the own keys of a deactivated person for good, with the admin as rea
         ->and($ownKey->revocation_reason)->toBe('admin')
         ->and($ownKey->revoked_by)->toBe($admin->getKey())
         ->and(ApiKey::query()->findOrFail($instanceKey->getKey())->revoked_at)->toBeNull();
+});
+
+it('revokes, in one deactivation, the own keys and the instance keys of the same admin', function (): void {
+    $person = User::factory()->instanceAdmin()->create();
+    [$ownKey, $otherAdminInstanceKey] = personAndInstanceApiKeys($person);
+    $createdInstanceKey = app(CreateApiKeyAction::class)->execute(
+        $person,
+        new ApiKeyData('Created by the person', [ApiKeyScopeEnum::UsersRead->value], expiresAt: apiKeyExpiry()),
+    )->apiKey;
+    $admin = User::factory()->instanceAdmin()->create();
+
+    app(DeactivateUserAction::class)->execute($person, $admin);
+    app(ReactivateUserAction::class)->execute($person->fresh() ?? $person);
+
+    foreach ([$ownKey, $createdInstanceKey] as $revokedKey) {
+        $revokedKey = ApiKey::query()->findOrFail($revokedKey->getKey());
+        expect($revokedKey->revoked_at)->not->toBeNull()
+            ->and($revokedKey->revocation_reason)->toBe('admin')
+            ->and($revokedKey->revoked_by)->toBe($admin->getKey());
+    }
+
+    expect(ApiKey::query()->findOrFail($otherAdminInstanceKey->getKey())->revoked_at)->toBeNull();
 });
 
 it('uses the system reason when no person deactivates', function (): void {
