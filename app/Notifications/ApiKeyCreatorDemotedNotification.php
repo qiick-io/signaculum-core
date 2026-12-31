@@ -25,12 +25,17 @@ final class ApiKeyCreatorDemotedNotification extends Notification implements Sho
 {
     use Queueable;
 
+    /** Not readonly, so mails queued before this flag existed restore it as false instead of failing. */
+    public bool $isCreatorDeactivated = false;
+
     public function __construct(
         public readonly ApiKey $apiKey,
         public readonly string $creatorLabel,
         public readonly bool $isRevoked,
-        public readonly bool $isCreatorDeactivated = false,
-    ) {}
+        bool $isCreatorDeactivated = false,
+    ) {
+        $this->isCreatorDeactivated = $isCreatorDeactivated;
+    }
 
     /**
      * @return list<string>

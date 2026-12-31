@@ -21,7 +21,9 @@ use App\Models\UserGroup;
 use App\Notifications\ApiKeyCreatorDemotedNotification;
 use App\Services\InstanceAdminDemotionService;
 use App\Services\LdapUserSyncService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use LdapRecord\Laravel\Testing\DirectoryEmulator;
@@ -427,6 +429,31 @@ describe('the other instance admins are told about the keys', function (): void 
                 return true;
             },
         );
+    });
+
+    it('refuses a key whose creator is deactivated between its authorization and its write', function (): void {
+        // The deactivation commits right after the issuance passed its policy check.
+        Gate::after(function (User $user, string $ability) {
+            if ($ability === 'create' && $user->is($this->creator) && $this->creator->fresh()?->is_active) {
+                app(DeactivateUserAction::class)->execute($this->creator, $this->actingSuperAdmin);
+            }
+        });
+
+        expect(fn () => keysCreatedBy($this->creator))->toThrow(AuthorizationException::class, 'The issuer is no longer active.')
+            ->and(ApiKey::query()->where('created_by', $this->creator->getKey())->count())->toBe(0);
+    });
+
+    it('restores a mail queued before the deactivation copy existed as the deletion copy', function (): void {
+        [$apiKey] = keysCreatedBy($this->creator);
+        $values = (new ApiKeyCreatorDemotedNotification($apiKey, (string) $this->creator->subject, true))->__serialize();
+        unset($values['isCreatorDeactivated']);
+
+        $restored = (new ReflectionClass(ApiKeyCreatorDemotedNotification::class))->newInstanceWithoutConstructor();
+        $restored->__unserialize($values);
+
+        expect($restored->isCreatorDeactivated)->toBeFalse()
+            ->and($restored->toMail($this->actingSuperAdmin)->subject)->toBe('API key Sync key 1 was revoked')
+            ->and($restored->toMail($this->actingSuperAdmin)->introLines[0])->toContain('was deleted.');
     });
 
     it('uses the system reason when the LDAP sync or another process deactivates the creator', function (): void {
