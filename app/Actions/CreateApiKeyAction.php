@@ -63,6 +63,11 @@ final class CreateApiKeyAction
 
         $secret = $this->tokenCodec->issue();
         $apiKey = DB::transaction(function () use ($issuer, $apiKeyData, $grantedScopes, $secret, $expiresAt): ApiKey {
+            // The lock DeactivateUserAction takes: a deactivation either sees this key and revokes it, or runs first and is refused here.
+            if (! User::query()->whereKey($issuer->getKey())->lockForUpdate()->value('is_active')) {
+                throw new AuthorizationException('The issuer is no longer active.');
+            }
+
             $owner = $this->credentialOwner($issuer, $apiKeyData->organisationId);
             $instanceCeiling = $owner->organisation_id === null
                 ? Principal::query()->where('type', 'ceiling')->whereNull('organisation_id')->firstOrFail()

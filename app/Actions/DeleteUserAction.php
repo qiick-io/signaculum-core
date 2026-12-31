@@ -100,8 +100,6 @@ final class DeleteUserAction
                 Auth::logout();
             }
 
-            $this->deactivateUserAction->execute($user);
-
             $apiKeys = ApiKey::query()
                 ->where('created_by', $user->getKey())
                 ->whereNull('revoked_at')
@@ -121,6 +119,9 @@ final class DeleteUserAction
                     ->withProperties(['key_name' => $apiKey->name, 'scopes' => $apiKey->scopes, 'reason' => 'user_deleted'])
                     ->log('API key revoked on account deletion');
             }
+
+            // After the revocation above, so the deactivation finds no key left to announce as its own.
+            $this->deactivateUserAction->execute($user);
 
             return [
                 array_values($apiKeys

@@ -21,6 +21,12 @@ return [
         'action' => 'Review API keys',
     ],
 
+    'creator_deactivated' => [
+        'subject' => 'API key :name was revoked',
+        'intro' => 'The API key :name (:prefix) on :app was revoked because its creator :creator was deactivated.',
+        'advice' => 'Integrations that used it no longer work, and reactivating the creator does not restore it. Create a new key if they still need access.',
+        'action' => 'Review API keys',
+    ],
     'creator_deleted' => [
         'subject' => 'API key :name was revoked',
         'intro' => 'The API key :name (:prefix) on :app was revoked because its creator :creator was deleted.',

@@ -25,11 +25,17 @@ final class ApiKeyCreatorDemotedNotification extends Notification implements Sho
 {
     use Queueable;
 
+    /** Not readonly, so mails queued before this flag existed restore it as false instead of failing. */
+    public bool $isCreatorDeactivated = false;
+
     public function __construct(
         public readonly ApiKey $apiKey,
         public readonly string $creatorLabel,
         public readonly bool $isRevoked,
-    ) {}
+        bool $isCreatorDeactivated = false,
+    ) {
+        $this->isCreatorDeactivated = $isCreatorDeactivated;
+    }
 
     /**
      * @return list<string>
@@ -44,7 +50,11 @@ final class ApiKeyCreatorDemotedNotification extends Notification implements Sho
         $recipientLocale = data_get($notifiable, 'locale');
         $locale = is_string($recipientLocale) ? $recipientLocale : config()->string('app.locale');
 
-        $copy = $this->isRevoked ? 'api_keys.creator_deleted' : 'api_keys.creator_demoted';
+        $copy = match (true) {
+            ! $this->isRevoked => 'api_keys.creator_demoted',
+            $this->isCreatorDeactivated => 'api_keys.creator_deactivated',
+            default => 'api_keys.creator_deleted',
+        };
         $replacements = [
             'name' => $this->apiKey->name,
             'prefix' => $this->apiKey->key_prefix,

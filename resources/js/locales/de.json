@@ -959,6 +959,7 @@
             "group-delete": "Gruppe gelöscht",
             "group-force-delete": "Gruppe endgültig gelöscht",
             "group-grant-removal": "Gruppenzugriff entfernt",
+            "instance-super-admin-bootstrap": "Erster Instanz-Superadmin eingerichtet",
             "unlocked": "Konto entsperrt",
             "organisation_created": "Organisation erstellt",
             "organisation_updated": "Organisation aktualisiert",
@@ -980,6 +981,9 @@
             "activity_exported": "Aktivitätsprotokoll exportiert",
             "activity_purged": "Aktivitätsprotokoll bereinigt",
             "historical-gaps-acknowledged": "Historische Lücken im Aktivitätsprotokoll geprüft",
+            "historical-break-acknowledged": "Historischer Bruch im Aktivitätsprotokoll geprüft",
+            "chain-evidence-initialised": "Nachweise des Aktivitätsprotokolls initialisiert",
+            "chain-initialisation-acknowledged": "Initialisierung des Aktivitätsprotokolls geprüft",
             "anonymised": "Aktivität anonymisiert",
             "restored": "Wiederhergestellt",
             "cleared": "Einstellung zurückgesetzt"

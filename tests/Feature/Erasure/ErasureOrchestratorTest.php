@@ -633,6 +633,8 @@ it('finishes the erasure of held activity when the hold ends, without touching a
         ->and($laterSignIn->refresh()->properties['identifier'])->toBe($email)
         ->and(HeldActivityErasure::query()->count())->toBe(0);
     $this->artisan('audit:seal')->assertSuccessful();
+    // The first seal signs entries older than 65 minutes, so laravel-audit awaits a review of the chain start.
+    acknowledgeAuditInitialisations();
     $this->artisan('audit:verify')->assertSuccessful();
 });
 

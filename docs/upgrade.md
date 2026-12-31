@@ -117,7 +117,7 @@ What else changes:
 
 - **Webhook timeouts.** Every webhook POST now times out after at most 15 seconds, including endpoints that stored a longer timeout. Signaculum fixes this cap in `config/outbound.php` (`outbound.webhooks.timeout_seconds`). It does not read `OUTBOUND_WEBHOOK_TIMEOUT_SECONDS`, which is a [retired variable](./runbooks/deploy.md#laravel-cloud-variables-to-remove).
 - **Identity confirmation.** More than 60 confirmation attempts per account in one minute get `429 Too Many Requests`.
-- **Audit chain breaks.** If `audit:verify` reports a break in an existing chain, compare it with a protected backup or export. Once you have preserved and reviewed the damaged entries, a trusted maintenance process can record the review with `Audit::acknowledgeHistoricalBreak()`, as the [Audit upgrade guide](https://github.com/qiick-io/laravel-audit/blob/v1.0.0-rc.16/UPGRADING.md#from-100-rc13-to-100-rc14) describes. A break stops sealing of its chain until it is acknowledged.
+- **Audit chain breaks.** If `audit:verify` reports a break in an existing chain, compare it with a protected backup or export. Once you have preserved and reviewed the damaged entries, a trusted maintenance process can record the review with `Audit::acknowledgeHistoricalBreak($organisationId, $position, $reason, $reviewer)`, as the [Audit upgrade guide](https://github.com/qiick-io/laravel-audit/blob/v1.0.0-rc.17/UPGRADING.md#from-100-rc16-to-100-rc17) describes. A break stops sealing of its chain until it is acknowledged.
 - **Interrupted audit migration.** If the upgrade stops after the evidence backfill has committed, run `php artisan signaculum:upgrade --force` again. The migration then checks the existing evidence the same way `audit:verify` does and completes without changes. The signed historical gaps and breaks that the backfill recorded are allowed there. The ordinary `audit:verify` that the upgrade runs next still reports them until you acknowledge them. The upgrade completes and prints the review step for gaps (see [Historical audit gaps](#historical-audit-gaps)). An unacknowledged break stops `signaculum:upgrade` after the migration has completed. In both cases the retry succeeded: the findings come from the existing chain and are not a failed migration. If it stops with “Audit chain evidence is already initialised but does not verify against the activity rows”, run `php artisan audit:verify --json` and investigate before you migrate again.
 - **Activity log purge.** A chain that fails verification or awaits a review keeps its rows. The purge still cleans the healthy chains, then reports the run as failed on Settings → General and in the application log. `audit:prune` and `activitylog:clean` exit `1` in that case.
 - **Legal holds.** Signaculum does not set legal holds. A hold written straight to `activity_log.retain_until` of a sealed entry no longer matches its signature, so set holds with `Audit::placeLegalHold()`.
@@ -143,6 +143,27 @@ An installation that purged activity on an audit release before 1.0.0-rc.14 has 
     `signaculum:upgrade` prints this call for each chain with its positions and an empty reason. The call refuses a blank reason, so it runs only after you have written one. It logs the review with the reviewer as causer. Pass only positions from the report you reviewed, so a gap that appears later needs its own review.
 
 4. Run `php artisan audit:verify --json` again. It exits `0` when `reviews` and `breaks` are empty.
+
+##### Audit chain initialisations
+
+From Audit 1.0.0-rc.17, the evidence migration records a signed initialisation for each chain it signs, and the first seal of a chain records one when its oldest entry is more than 65 minutes old. `php artisan audit:verify --json` lists them under `initialisations`, with the chain, `organisation_id`, `sequence`, `created_at` and `is_acknowledged`. While one awaits review and nothing else fails, it exits `2`. `signaculum:upgrade` accepts that report, completes and prints one call per initialisation. It counts the report only when it matches the exit code: findings with `1`, a pending initialisation with `2`, neither with `0`.
+
+1. List the initialisations with `php artisan audit:verify --json`.
+2. Acknowledge only records dated at this upgrade. Compare each chain with the backup or export taken before the upgrade. Any other record means the chain was signed again: treat it as an incident, check the deploy log and the `migrations` table, and do not acknowledge it before that.
+3. Record one acknowledgement per record with a reason and a stored reviewer, for example an instance admin, in `php artisan tinker`:
+
+    ```php
+    Qiick\Audit\Audit::acknowledgeChainInitialisation(
+        null, // the instance chain; use the organisation ID for its chain
+        1, // the sequence from the report
+        '', // write the reason of your review here: a blank reason is refused
+        App\Models\User::query()->where('email', 'admin@example.com')->sole(),
+    );
+    ```
+
+    The call writes a `chain-initialisation-acknowledged` entry with the reviewer as causer.
+
+4. Run `php artisan audit:verify --json` again. It exits `0` when `breaks` and `reviews` are empty and every initialisation is acknowledged.
 
 #### 26 December release candidates
 

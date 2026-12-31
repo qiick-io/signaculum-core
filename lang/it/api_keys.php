@@ -21,6 +21,12 @@ return [
         'action' => 'Rivedi chiavi API',
     ],
 
+    'creator_deactivated' => [
+        'subject' => 'La chiave API :name è stata revocata',
+        'intro' => 'La chiave API :name (:prefix) su :app è stata revocata perché il suo creatore :creator è stato disattivato.',
+        'advice' => 'Le integrazioni che la usavano non funzionano più, e riattivare il creatore non la ripristina. Crea una nuova chiave se serve ancora l’accesso.',
+        'action' => 'Rivedi chiavi API',
+    ],
     'creator_deleted' => [
         'subject' => 'La chiave API :name è stata revocata',
         'intro' => 'La chiave API :name (:prefix) su :app è stata revocata perché il suo creatore :creator è stato cancellato.',

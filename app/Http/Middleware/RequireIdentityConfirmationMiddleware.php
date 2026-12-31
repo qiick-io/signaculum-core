@@ -6,6 +6,7 @@ namespace App\Http\Middleware;
 
 use App\Actions\RevokeOtherBrowserSessionsAction;
 use App\Actions\RevokeUserOidcGrantsAction;
+use App\Actions\RevokeUserOwnApiKeysAction;
 use App\Models\User;
 use App\Services\StepUp\FactorRecoveryService;
 use App\Services\StepUp\SignaculumStepUpActionService;
@@ -18,6 +19,7 @@ use Qiick\Access\Contracts\StepUpProductContract;
 use Qiick\Access\Data\StepUpConfirmationData;
 use Qiick\Access\StepUp\StepUpProtectionService;
 use Qiick\Access\StepUp\StepUpService;
+use Qiick\ApiKeys\Enums\ApiKeyRevocationReasonEnum;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -102,7 +104,14 @@ final readonly class RequireIdentityConfirmationMiddleware
             });
         };
         if ($this->recovery->isReplacementAction($action)) {
-            $recovered = $this->stepUp->consumeFactorRecovery($request, $action, $execute);
+            $recovered = $this->stepUp->consumeFactorRecovery($request, $action, function (StepUpConfirmationData $confirmation) use ($request, $user, $execute): Response {
+                $response = $execute($confirmation);
+                if ($response->isSuccessful() || $response->isRedirection()) {
+                    $this->revokeAfterRecovery($request, $user);
+                }
+
+                return $response;
+            });
             if ($recovered !== null) {
                 return $recovered;
             }
@@ -210,6 +219,17 @@ final readonly class RequireIdentityConfirmationMiddleware
         }
 
         return $response;
+    }
+
+    /**
+     * A recovered account may be in someone else's hands: end what the lost factor protected
+     * (qiick/laravel-access recovery guide). Organisation, service and agent keys stay valid.
+     */
+    private function revokeAfterRecovery(Request $request, User $user): void
+    {
+        app(RevokeUserOwnApiKeysAction::class)->execute($user, ApiKeyRevocationReasonEnum::Security, $user);
+        app(RevokeUserOidcGrantsAction::class)->execute($user);
+        app(RevokeOtherBrowserSessionsAction::class)->execute($user, $request->session()->getId());
     }
 
     /** Forget the pending enrollment and claim its code, so it cannot also be the TOTP half of a step-up. */

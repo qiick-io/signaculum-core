@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Actions\CreateApiKeyAction;
 use App\Actions\EnsureOrganisationMembershipPrincipalAction;
 use App\Actions\UpdateLdapSettingsAction;
+use App\Console\Commands\UpgradeCommand;
 use App\Data\ApiKeyData;
 use App\Data\LdapSettingsData;
 use App\Enums\ApiKeyScopeEnum;
@@ -24,6 +25,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory as HttpFactory;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
@@ -42,6 +44,7 @@ use Lcobucci\JWT\Validation\Constraint\SignedWith;
 use Lcobucci\JWT\Validation\Validator;
 use LdapRecord\Laravel\Testing\DirectoryEmulator;
 use Qiick\Access\EffectivePermissionResolver;
+use Qiick\Audit\Audit;
 use Qiick\Outbound\Contracts\HostResolverContract;
 use Qiick\Outbound\Contracts\MetadataPolicyContract;
 use Qiick\Outbound\Delivery\WebhookDeliveryCoordinator;
@@ -531,6 +534,25 @@ function adminApiKey(array $scopes = [ApiKeyScopeEnum::UsersWrite->value], ?ApiK
 | test files it runs, so a helper declared in another file is undefined there (#144).
 |
 */
+
+/**
+ * Acknowledges every chain initialisation that `audit:verify` lists as pending, as an operator does
+ * after reviewing them: tests that backdate entries before the first seal create one per chain.
+ */
+function acknowledgeAuditInitialisations(): void
+{
+    test()->artisan('audit:verify')->assertExitCode(UpgradeCommand::AUDIT_PENDING_INITIALISATION);
+    Artisan::call('audit:verify', ['--json' => true]);
+    $reviewer = User::factory()->create();
+
+    foreach (json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR)['initialisations'] as $records) {
+        foreach ($records as $record) {
+            if (! $record['is_acknowledged']) {
+                Audit::acknowledgeChainInitialisation($record['organisation_id'], $record['sequence'], 'Backdated test entries.', $reviewer);
+            }
+        }
+    }
+}
 
 /**
  * Idempotent permission + built-in role sync for a fresh RefreshDatabase schema.

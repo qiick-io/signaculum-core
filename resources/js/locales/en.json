@@ -959,6 +959,7 @@
             "group-delete": "Group deleted",
             "group-force-delete": "Group deleted for good",
             "group-grant-removal": "Group access removed",
+            "instance-super-admin-bootstrap": "First instance super-admin set up",
             "unlocked": "Account unlocked",
             "organisation_created": "Organisation created",
             "organisation_updated": "Organisation updated",
@@ -980,6 +981,9 @@
             "activity_exported": "Activity log exported",
             "activity_purged": "Activity log purged",
             "historical-gaps-acknowledged": "Historical activity log gaps reviewed",
+            "historical-break-acknowledged": "Historical activity log break reviewed",
+            "chain-evidence-initialised": "Activity log evidence initialised",
+            "chain-initialisation-acknowledged": "Activity log initialisation reviewed",
             "anonymised": "Activity anonymised",
             "restored": "Restored",
             "cleared": "Setting cleared"

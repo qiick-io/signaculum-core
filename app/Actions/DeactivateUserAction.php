@@ -5,17 +5,22 @@ declare(strict_types=1);
 namespace App\Actions;
 
 use App\Enums\InstanceAdminDemotionReasonEnum;
+use App\Enums\PrincipalTypeEnum;
+use App\Events\ApiKeyCreatorDeactivatedEvent;
+use App\Models\ApiKey;
 use App\Models\OidcSession;
 use App\Models\Principal;
 use App\Models\User;
 use App\Services\Authorization\SuperAdminGuardService;
 use App\Services\InstanceAdminDemotionService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Passport\Passport;
 use Qiick\Access\Contracts\PrincipalDirectoryContract;
 use Qiick\Access\Enums\DeactivationReasonEnum;
+use Qiick\ApiKeys\Enums\ApiKeyRevocationReasonEnum;
 
 /**
  * Deactivate an IdP account: refuse further login, revoke Passport tokens and codes, clear
@@ -31,12 +36,15 @@ final class DeactivateUserAction
         private readonly SuperAdminGuardService $superAdminGuard,
         private readonly InstanceAdminDemotionService $instanceAdminDemotionService,
         private readonly PrincipalDirectoryContract $principalDirectory,
+        private readonly RevokeUserOwnApiKeysAction $revokeUserOwnApiKeysAction,
     ) {}
 
     /**
-     * Side effects: token revocation, session row deletes, queued back-channel jobs, and
-     * InstanceAdminDemotedEvent (`deactivated`) when the user was an instance admin. Their
-     * Admin API keys stay valid.
+     * Side effects: revokes the person's own API keys and the Admin API keys they created for
+     * good (`admin`, or `system` without an actor), token revocation, session row deletes, queued
+     * back-channel jobs, InstanceAdminDemotedEvent (`deactivated`) when the user was an instance
+     * admin, and ApiKeyCreatorDeactivatedEvent naming the created keys that still worked.
+     * Reactivation restores no key.
      *
      * @param  User|null  $actor  the person who asks for it; null for system work and account deletion
      *
@@ -59,18 +67,25 @@ final class DeactivateUserAction
         $this->instanceAdminDemotionService->track(
             [$user->getKey()],
             InstanceAdminDemotionReasonEnum::Deactivated,
-            fn () => $this->deactivate($user),
+            fn () => $this->deactivate($user, $actor),
         );
     }
 
-    private function deactivate(User $user): void
+    private function deactivate(User $user, ?User $actor): void
     {
-        DB::transaction(function () use ($user): void {
+        $revokedApiKeyPublicIds = DB::transaction(function () use ($user, $actor): array {
             // The lock a new membership's principal reads the account state under. Every write
             // goes to the locked row, never to the caller's copy, which may already read `false`
             // and make Eloquent skip the write.
             $lockedUser = User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
             $lockedUser->forceFill(['is_active' => false])->save();
+
+            // Before the principals, so the person's own keys carry the deactivation reason, not `owner`.
+            $this->revokeUserOwnApiKeysAction->execute(
+                $lockedUser,
+                $actor === null ? ApiKeyRevocationReasonEnum::System : ApiKeyRevocationReasonEnum::Admin,
+                $actor,
+            );
 
             // Through the directory, so owned principals follow and PrincipalDeactivatedEvent revokes keys.
             Principal::query()
@@ -110,8 +125,55 @@ final class DeactivateUserAction
                 ->where('user_id', $user->getKey())
                 ->whereNull('ended_at')
                 ->update(['ended_at' => now()]);
+
+            return $this->revokeCreatedInstanceApiKeys($lockedUser, $actor);
         });
 
+        if ($revokedApiKeyPublicIds !== []) {
+            ApiKeyCreatorDeactivatedEvent::dispatch($user->subject, $revokedApiKeyPublicIds);
+        }
+
         $user->refresh();
+    }
+
+    /**
+     * Instance keys belong to the instance service, but a deactivated admin's keys must not come
+     * back with a reactivation (rule api-auth/deactivated-person-keys). Like a deletion, expired
+     * keys are revoked too and left out of the announcement.
+     *
+     * @return list<string> the public IDs of the revoked keys that still worked
+     */
+    private function revokeCreatedInstanceApiKeys(User $user, ?User $actor): array
+    {
+        $reason = $actor === null ? ApiKeyRevocationReasonEnum::System : ApiKeyRevocationReasonEnum::Admin;
+        $apiKeys = ApiKey::query()
+            ->where('created_by', $user->getKey())
+            ->whereHas('ownerPrincipal', static fn (Builder $principals) => $principals->where('type', PrincipalTypeEnum::InstanceService->value))
+            ->whereNull('revoked_at')
+            ->get();
+
+        foreach ($apiKeys as $apiKey) {
+            $apiKey->forceFill([
+                'revoked_at' => now(),
+                'revoked_by' => $actor?->getKey(),
+                'revocation_reason' => $reason->value,
+                'previous_key_hash' => null,
+                'previous_key_valid_until' => null,
+            ])->save();
+
+            $activity = activity('api-keys')
+                ->performedOn($apiKey)
+                ->event('revoked')
+                ->withProperties(['name' => $apiKey->name, 'scopes' => $apiKey->scopes, 'reason' => $reason->value]);
+            if ($actor !== null) {
+                $activity->causedBy($actor);
+            }
+            $activity->log('API key revoked on creator deactivation');
+        }
+
+        return array_values($apiKeys
+            ->reject(static fn (ApiKey $apiKey): bool => $apiKey->isExpired())
+            ->map(static fn (ApiKey $apiKey): string => $apiKey->public_id)
+            ->all());
     }
 }
