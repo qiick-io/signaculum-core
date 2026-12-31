@@ -126,7 +126,11 @@ it('removes the visitor details of expired entries it keeps in every log, never 
     $signIn('other log', $expiredAge, 'default');
     DB::table('activity_log')->where('description', 'held')->update(['retain_until' => now('UTC')->addDay()]);
     DB::table('activity_log')->where('description', 'hold ended')->update(['retain_until' => now('UTC')->subDay()]);
+    // Past the seal delay, so the first seal covers the backdated rows and laravel-audit awaits a
+    // review of the chain start; the purge leaves a chain alone until then.
+    $this->travel(10)->minutes();
     $this->artisan('audit:seal')->assertSuccessful();
+    acknowledgeAuditInitialisations();
     $context = fn (string $description): array => array_values(array_intersect(
         ['ip', 'user_agent', 'identifier', 'identifier_hash', 'reason'],
         Activity::query()->where('description', $description)->sole()->properties->keys()->all(),
@@ -149,8 +153,6 @@ it('removes the visitor details of expired entries it keeps in every log, never 
     expect($erasureRecords())->toBe(1);
     $this->travel(10)->minutes();
     $this->artisan('audit:seal')->assertSuccessful();
-    // The first seal signs entries older than 65 minutes, so laravel-audit awaits a review of the chain start.
-    acknowledgeAuditInitialisations();
     $this->artisan('audit:verify')->assertSuccessful();
 })->with(['security minimum' => [365, 731], 'longer maximum age' => [1000, 1001]]);
 
@@ -190,7 +192,11 @@ it('clears the invited email of expired invitations it keeps, never under a lega
             'retain_until' => $description === 'held' ? now('UTC')->addDay() : null,
         ]);
     }
+    // Past the seal delay, so the first seal covers the backdated rows and laravel-audit awaits a
+    // review of the chain start; the purge leaves a chain alone until then.
+    $this->travel(10)->minutes();
     $this->artisan('audit:seal')->assertSuccessful();
+    acknowledgeAuditInitialisations();
 
     app(PurgeActivityLogAction::class)->execute();
 
