@@ -18,6 +18,7 @@ return [
     'changes' => [
         'two_factor_enabled' => 'Two-factor authentication setup was started: a new authenticator secret was created.',
         'two_factor_confirmed' => 'An authenticator app was confirmed as a second factor.',
+        'two_factor_replaced' => 'The authenticator app was replaced. The previous app no longer works, and your other browsers were signed out.',
         'two_factor_disabled' => 'Two-factor authentication with an authenticator app was turned off.',
         'recovery_codes_regenerated' => 'New recovery codes were generated. The previous codes no longer work.',
         'passkey_registered' => 'A passkey was added.',

@@ -18,6 +18,7 @@ return [
     'changes' => [
         'two_factor_enabled' => 'È stata avviata la configurazione dell\'autenticazione a due fattori: è stato creato un nuovo segreto per l\'app di autenticazione.',
         'two_factor_confirmed' => 'Un\'app di autenticazione è stata confermata come secondo fattore.',
+        'two_factor_replaced' => 'L\'app di autenticazione è stata sostituita. L\'app precedente non funziona più e gli altri tuoi browser sono stati disconnessi.',
         'two_factor_disabled' => 'L\'autenticazione a due fattori con un\'app di autenticazione è stata disattivata.',
         'recovery_codes_regenerated' => 'Sono stati generati nuovi codici di recupero. I codici precedenti non funzionano più.',
         'passkey_registered' => 'È stata aggiunta una passkey.',
