@@ -16,7 +16,6 @@ Commands in order, and what success looks like after each one (fleet convention 
     npm run build
     ```
 
-    When the release bumps `qiick/laravel-oidc` to 1.0.0-rc.13 or later, flush caches and queues that may still hold a serialized `ProviderConfigurationData` from an earlier package version and drain workers **before** you restart traffic. See [UPGRADING.md](../../UPGRADING.md).
 
 3. Run the upgrade command:
 

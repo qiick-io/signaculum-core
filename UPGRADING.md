@@ -2,14 +2,6 @@
 
 See the [Signaculum upgrade guide](docs/upgrade.md) for the standard steps and earlier releases.
 
-## qiick/laravel-oidc 1.0.0-rc.13 and qiick/excubia-core 1.0.0-rc.8
-
-Run `composer update qiick/laravel-oidc qiick/excubia-core`. No database migration.
-
-**Before you deploy** (Signaculum as an upstream OIDC client for operator sign-in), flush any cache or queue that may still hold a `ProviderConfigurationData` instance from an earlier `laravel-oidc` release: change the cache key or empty the store, and drain queue workers so no job deserializes an old payload. Then run `php artisan oidc:check` when upstream SSO routes are enabled. See the [laravel-oidc rc.13 upgrade notes](https://github.com/qiick-io/laravel-oidc/blob/v1.0.0-rc.13/UPGRADING.md#100-rc13-from-100-rc12).
-
-Excubia Core rc.8 masks `file:` URLs and standalone absolute paths in exception messages before they are buffered or pushed. Review saved Excubia searches or dashboards that matched the previous text. See the [excubia-core rc.8 upgrade notes](https://github.com/qiick-io/excubia-core/blob/v1.0.0-rc.8/UPGRADING.md#100-rc7-to-100-rc8).
-
 ## Trusted proxies: no catch-all
 
 Signaculum now refuses to boot when `TRUSTED_PROXIES` holds `*`, `**`, `0.0.0.0/0` or `::/0`. Every request and Artisan command fails with a message naming the entry. Before you upgrade, replace a catch-all with the addresses of your reverse proxies as the app sees them, for example `127.0.0.1` for a proxy on the same host. On Laravel Cloud, leave `TRUSTED_PROXIES` empty. See [Deploy](docs/runbooks/deploy.md).
