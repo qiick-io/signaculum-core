@@ -5066,16 +5066,16 @@
         },
         {
             "name": "qiick/excubia-core",
-            "version": "v1.0.0-rc.7",
+            "version": "v1.0.0-rc.8",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/excubia-core.git",
-                "reference": "8ab6c58e46c85be9d334380aeed9cd735c2c4d29"
+                "reference": "a299abd941bfd579b15ef5a76c8d9e68fd1adda0"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/excubia-core/zipball/8ab6c58e46c85be9d334380aeed9cd735c2c4d29",
-                "reference": "8ab6c58e46c85be9d334380aeed9cd735c2c4d29",
+                "url": "https://api.github.com/repos/qiick-io/excubia-core/zipball/a299abd941bfd579b15ef5a76c8d9e68fd1adda0",
+                "reference": "a299abd941bfd579b15ef5a76c8d9e68fd1adda0",
                 "shasum": ""
             },
             "require": {
@@ -5141,8 +5141,8 @@
                 "issues": "https://github.com/qiick-io/excubia-core/issues",
                 "source": "https://github.com/qiick-io/excubia-core"
             },
-            "time": "2026-12-30T09:27:55+00:00",
-            "published-time": "2026-12-30T09:28:04+00:00"
+            "time": "2026-12-31T09:27:11+00:00",
+            "published-time": "2026-12-31T09:27:19+00:00"
         },
         {
             "name": "qiick/laravel-access",
@@ -5541,16 +5541,16 @@
         },
         {
             "name": "qiick/laravel-oidc",
-            "version": "v1.0.0-rc.11",
+            "version": "v1.0.0-rc.13",
             "source": {
                 "type": "git",
                 "url": "https://github.com/qiick-io/laravel-oidc.git",
-                "reference": "b17a7a84fd6e648d6b9861a6e855d90bd29385d9"
+                "reference": "a2b0b39813e6ed37b735c41b108e1b76ffa14a02"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/qiick-io/laravel-oidc/zipball/b17a7a84fd6e648d6b9861a6e855d90bd29385d9",
-                "reference": "b17a7a84fd6e648d6b9861a6e855d90bd29385d9",
+                "url": "https://api.github.com/repos/qiick-io/laravel-oidc/zipball/a2b0b39813e6ed37b735c41b108e1b76ffa14a02",
+                "reference": "a2b0b39813e6ed37b735c41b108e1b76ffa14a02",
                 "shasum": ""
             },
             "require": {
@@ -5618,8 +5618,8 @@
                 "issues": "https://github.com/qiick-io/laravel-oidc/issues",
                 "source": "https://github.com/qiick-io/laravel-oidc"
             },
-            "time": "2026-12-28T17:07:43+00:00",
-            "published-time": "2026-12-28T17:08:46+00:00"
+            "time": "2026-12-31T09:58:51+00:00",
+            "published-time": "2026-12-31T09:59:02+00:00"
         },
         {
             "name": "qiick/laravel-outbound",
