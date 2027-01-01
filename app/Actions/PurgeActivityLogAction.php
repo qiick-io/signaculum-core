@@ -6,6 +6,7 @@ namespace App\Actions;
 
 use App\Enums\ActivityEventEnum;
 use App\Services\ActivityRetentionService;
+use App\Support\DatabaseFailureLogService;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Log;
 use Qiick\Audit\Audit;
@@ -72,7 +73,8 @@ final readonly class PurgeActivityLogAction
                 ->withProperties($outcome)
                 ->log('Activity log purged'));
         } catch (Throwable $recordFailure) {
-            rescue(static fn () => Log::error('The outcome of the activity log purge could not be recorded.', [...$outcome, 'exception' => $recordFailure]), report: false);
+            $context = DatabaseFailureLogService::context($recordFailure) ?? [...$outcome, 'exception' => $recordFailure];
+            rescue(static fn () => Log::error('The outcome of the activity log purge could not be recorded.', $context), report: false);
         }
     }
 }

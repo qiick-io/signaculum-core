@@ -18,9 +18,11 @@ use App\Services\LoginLockoutService;
 use App\Services\OidcReauthenticationService;
 use App\Services\SettingsRepositoryService;
 use App\Services\SetupTokenService;
+use Illuminate\Auth\EloquentUserProvider;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Auth\PasswordBroker;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -57,6 +59,11 @@ class FortifyServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(LogoutResponseContract::class, LogoutResponse::class);
+        // The broker may issue and redeem a reset token only for a verified current address.
+        Auth::provider('verified-email', static fn ($app, array $config): EloquentUserProvider => (
+            new EloquentUserProvider($app['hash'], $config['model'])
+        )->withQuery(static fn ($query) => $query->useWritePdo()->whereNotNull('email_verified_at')));
+
         // An unknown email, or one that asked a moment ago, gets the answer of a sent link, so the
         // form does not reveal who has an account.
         $this->app->bind(FailedPasswordResetLinkRequestResponse::class, fn (): SuccessfulPasswordResetLinkRequestResponse => $this->app->make(

@@ -32,10 +32,12 @@ it('reveals the first-owner form only for a valid fragment and completes setup',
         ->type('password', 'A-random-Password42!')
         ->type('password_confirmation', 'A-random-Password42!')
         ->press('Create organisation and owner')
-        ->waitForText('Signed-in browsers')
-        ->assertPathIs(route('dashboard', absolute: false))
+        ->waitForText('Resend verification email')
+        ->assertPathIs(route('verification.notice', absolute: false))
         ->assertNoJavaScriptErrors();
 
-    expect(User::query()->sole()->email)->toBe('ada@example.test')
+    $owner = User::query()->sole();
+    expect($owner->email)->toBe('ada@example.test')
+        ->and($owner->hasVerifiedEmail())->toBeFalse()
         ->and(Organisation::query()->sole()->name)->toBe('First Studio');
 })->with(['light', 'dark']);

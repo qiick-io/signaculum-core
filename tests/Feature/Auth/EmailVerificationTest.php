@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Auth;
 
+use App\Actions\UpdateUserAction;
 use App\Models\User;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -77,6 +78,18 @@ class EmailVerificationTest extends TestCase
 
         Event::assertNotDispatched(Verified::class);
         $this->assertFalse($user->fresh()->hasVerifiedEmail());
+    }
+
+    public function test_a_stale_account_cannot_verify_a_replacement_address(): void
+    {
+        $user = User::factory()->unverified()->create();
+        $changed = $user->fresh();
+        app(UpdateUserAction::class)->execute(
+            $changed, $user->first_name, $user->last_name, 'changed@example.test', null,
+        );
+
+        $this->assertFalse($user->markEmailAsVerified());
+        $this->assertFalse($changed->refresh()->hasVerifiedEmail());
     }
 
     public function test_email_is_not_verified_with_invalid_user_id(): void

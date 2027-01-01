@@ -89,10 +89,6 @@ final readonly class RequireIdentityConfirmationMiddleware
         $action = $this->actions->forRequest($request, $user);
         abort_if($action === null, 403);
 
-        if (! $action->needsProof() && $this->protection->hasRecentConfirmation($request)) {
-            return $this->runConfirmed($request, $next);
-        }
-
         $execute = function (StepUpConfirmationData $confirmation) use ($request, $next, $user): Response {
             if (! $request->routeIs('passkey.*', 'two-factor.*')) {
                 return $this->executeConfirmed($request, $next, $user, $confirmation);
@@ -112,7 +108,7 @@ final readonly class RequireIdentityConfirmationMiddleware
         }
 
         $proof = $request->header('X-Step-Up-Proof');
-        if ($action->needsProof() && is_string($proof) && $proof !== '') {
+        if (is_string($proof) && $proof !== '') {
             try {
                 return $this->protection->consume($request, $proof, $execute);
             } catch (HttpException $exception) {

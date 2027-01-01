@@ -306,7 +306,6 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->booted(function (): void {
             $protected = [
-                ...SignaculumStepUpActionService::RECENT,
                 ...SignaculumStepUpActionService::PROOF,
                 ...RequireIdentityConfirmationMiddleware::TOTP_SETUP_ROUTES,
                 'passkey.store',

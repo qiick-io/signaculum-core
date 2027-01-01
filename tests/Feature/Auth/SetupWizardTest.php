@@ -9,11 +9,13 @@ use App\Enums\OrganisationRoleEnum;
 use App\Models\Organisation;
 use App\Models\User;
 use App\Services\SetupTokenService;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Testing\AssertableInertia;
 use Qiick\Settings\Contracts\SettingsContract;
@@ -143,6 +145,7 @@ it('checks the instance password policy and keeps the token out of flashed input
 });
 
 it('creates and signs in the first owner then permanently consumes the link', function (array $organisationInput, string $expectedName, string $expectedSlug): void {
+    Notification::fake();
     config(['app.name' => 'Signaculum']);
     syncPermissions();
     $token = app(SetupTokenService::class)->issue();
@@ -162,7 +165,7 @@ it('creates and signs in the first owner then permanently consumes the link', fu
     $organisation = Organisation::query()->sole();
     $this->assertAuthenticatedAs($owner);
     expect($owner->email)->toBe('owner@example.test')
-        ->and($owner->email_verified_at)->not->toBeNull()
+        ->and($owner->hasVerifiedEmail())->toBeFalse()
         ->and(Hash::check($payload['password'], $owner->password))->toBeTrue()
         ->and($owner->isSuperAdmin())->toBeTrue()
         ->and($organisation->name)->toBe($expectedName)
@@ -170,6 +173,8 @@ it('creates and signs in the first owner then permanently consumes the link', fu
         ->and($owner->principals()->sole()->organisation_id)->toBe($organisation->id)
         ->and($owner->organisationMemberships()->sole()->roles)->toBe([OrganisationRoleEnum::Owner->value])
         ->and(app(SetupTokenService::class)->isClosed())->toBeTrue();
+    Notification::assertSentToTimes($owner, VerifyEmail::class, 1);
+    $this->get(route('dashboard'))->assertRedirect(route('verification.notice'));
 
     $this->assertDatabaseCount('api_keys', 0);
     $this->postJson(route('setup.validate'), ['setup_token' => $token])->assertForbidden();

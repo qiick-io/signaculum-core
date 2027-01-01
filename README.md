@@ -72,7 +72,7 @@ php artisan signaculum:install
 php artisan signaculum:setup-link
 ```
 
-`create-project` copies `.env` and generates `APP_KEY`. The local installer migrates and prepares keys and permissions. Open the link printed by `signaculum:setup-link` within one hour to create your organisation and first owner.
+`create-project` copies `.env` and generates `APP_KEY`. The local installer migrates and prepares keys and permissions. Configure a delivery mailer, then open the link printed by `signaculum:setup-link` within one hour to create your organisation and first owner. Verify the owner's email while signed in to finish setup.
 
 > **Install only — not the update channel.** After the first tree exists, put the new code in place and run `php artisan signaculum:upgrade`. Do not run `create-project` again. Details: [Upgrade](./docs/upgrade.md).
 

@@ -129,7 +129,7 @@ it('refuses a weak password on create and on update', function (): void {
     expect(User::query()->where('email', 'new-weak@example.test')->exists())->toBeFalse();
 });
 
-it('never lets a users write key grant instance admin or reactivate an account', function (): void {
+it('creates an unverified user without letting a users write key grant instance admin or reactivate an account', function (): void {
     ['plain' => $plain] = adminApiKey([ApiKeyScopeEnum::UsersWrite->value]);
 
     $this->withToken($plain)
@@ -141,6 +141,7 @@ it('never lets a users write key grant instance admin or reactivate an account',
             'is_instance_admin' => true,
         ])
         ->assertCreated()
+        ->assertJsonPath('data.email_verified_at', null)
         ->assertJsonPath('data.is_instance_admin', false);
 
     $created = User::query()->where('email', 'escalate@example.test')->firstOrFail();

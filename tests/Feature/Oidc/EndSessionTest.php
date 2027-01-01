@@ -41,7 +41,7 @@ function issueIdTokenForCurrentUser($client, array $pkce): array
     ];
 }
 
-test('end-session with a valid id_token_hint ends the session and redirects', function () {
+test('end-session with a valid id_token_hint ends the session before continuing', function () {
     $this->post('/login', ['email' => 'ada@example.test', 'password' => 'password'])->assertRedirect();
     $issued = issueIdTokenForCurrentUser($this->client, $this->pkce);
 
@@ -50,7 +50,8 @@ test('end-session with a valid id_token_hint ends the session and redirects', fu
         'client_id' => $this->client->getKey(),
         'post_logout_redirect_uri' => TEST_POST_LOGOUT_URI,
         'state' => 'logout-state',
-    ]))->assertRedirect(TEST_POST_LOGOUT_URI.'?state=logout-state');
+    ]))->assertInertia(fn ($page) => $page->component('oauth/frontchannel-logout')
+        ->where('continueUrl', TEST_POST_LOGOUT_URI.'?state=logout-state'));
 
     expect(Auth::guard('web')->check())->toBeFalse();
 });
@@ -121,7 +122,8 @@ test('confirming logout ends the local session', function () {
         'client_id' => $this->client->getKey(),
         'post_logout_redirect_uri' => TEST_POST_LOGOUT_URI,
         'state' => 'after-confirm',
-    ])->assertRedirect(TEST_POST_LOGOUT_URI.'?state=after-confirm');
+    ])->assertInertia(fn ($page) => $page->component('oauth/frontchannel-logout')
+        ->where('continueUrl', TEST_POST_LOGOUT_URI.'?state=after-confirm'));
 
     expect(Auth::guard('web')->check())->toBeFalse();
 });
@@ -138,7 +140,8 @@ test('an expired id_token_hint is still accepted when the signature is valid', f
         'id_token_hint' => $issued['id_token'],
         'client_id' => $this->client->getKey(),
         'post_logout_redirect_uri' => TEST_POST_LOGOUT_URI,
-    ]))->assertRedirect(TEST_POST_LOGOUT_URI);
+    ]))->assertInertia(fn ($page) => $page->component('oauth/frontchannel-logout')
+        ->where('continueUrl', TEST_POST_LOGOUT_URI));
 });
 
 test('an old logout hint still targets its sid after an algorithm change and JWKS expiry', function () {
@@ -165,7 +168,8 @@ test('an old logout hint still targets its sid after an algorithm change and JWK
         'id_token_hint' => $issued['id_token'],
         'client_id' => $this->client->getKey(),
         'post_logout_redirect_uri' => TEST_POST_LOGOUT_URI,
-    ]))->assertRedirect(TEST_POST_LOGOUT_URI);
+    ]))->assertInertia(fn ($page) => $page->component('oauth/frontchannel-logout')
+        ->where('continueUrl', TEST_POST_LOGOUT_URI));
 
     expect(ClientSession::query()->where('oidc_session_id', $issued['sid'])->value('ended_at'))->not->toBeNull();
 });

@@ -12,13 +12,12 @@ use Qiick\Access\Passwords\PasswordPolicyService;
 use SensitiveParameter;
 
 /**
- * Creates an IdP user from the admin drawer. The email counts as verified because an
- * instance admin created the account. New users start active; deactivation is a later action.
+ * Creates an active IdP user whose address still needs mailbox verification.
  *
  * Every caller (drawer, API, setup, console) validates the password too; the action hashes it
  * through the shared policy so the `hashed` cast never stores a caller's value as it is.
  *
- * Side effects: queues `user.created` webhooks when endpoints are subscribed.
+ * Side effects: sends a verification link after commit and queues `user.created` webhooks.
  */
 final class CreateUserAction
 {
@@ -39,7 +38,6 @@ final class CreateUserAction
             'username' => $username,
             'password' => $this->passwordPolicy->validatedHash($password, User::passwordOwner($firstName, $lastName, $email, $username)),
             'is_active' => true,
-            'email_verified_at' => now(),
         ]);
         $user->save();
 
@@ -48,6 +46,8 @@ final class CreateUserAction
             'email' => $user->email,
             'name' => $user->name,
         ]);
+
+        $user->getConnection()->afterCommit(fn () => rescue(fn () => $user->sendEmailVerificationNotification()));
 
         return $user;
     }

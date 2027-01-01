@@ -6,6 +6,7 @@ namespace App\Jobs;
 
 use App\Services\LdapSettingsService;
 use App\Services\LdapUserSyncService;
+use App\Support\DatabaseFailureLogService;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -42,7 +43,7 @@ final class SyncLdapUsersJob implements ShouldQueue
 
     public function failed(?Throwable $exception): void
     {
-        Log::warning('LDAP user sync job failed', [
+        Log::warning('LDAP user sync job failed', DatabaseFailureLogService::context($exception) ?? [
             'message' => $exception?->getMessage(),
         ]);
     }

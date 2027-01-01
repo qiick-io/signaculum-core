@@ -23,6 +23,7 @@ use App\Http\Middleware\VerifyCsrfTokenMiddleware;
 use App\Http\Responses\RenderHttpErrorResponse;
 use App\Services\InstallEnvironmentGuardService;
 use App\Services\Upgrade\LegacyMcpOAuthEnvironmentService;
+use App\Support\DatabaseFailureLogService;
 use App\Support\DuplicateValueError;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
@@ -40,6 +41,7 @@ use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Support\Env;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Qiick\Access\Http\Middleware\EnsureTwoFactorIsEnabledMiddleware;
@@ -156,6 +158,18 @@ $application = Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(fn (UniqueConstraintViolationException $violation, Request $request): ?Response => DuplicateValueError::isConcurrentPasswordReset($violation)
             ? app(SuccessfulPasswordResetLinkRequestResponse::class, ['status' => PasswordBroker::RESET_LINK_SENT])->toResponse($request)
             : null);
+
+        $exceptions->report(function (Throwable $exception): ?bool {
+            $context = DatabaseFailureLogService::context($exception);
+
+            if ($context === null) {
+                return null;
+            }
+
+            Log::error('Database operation failed.', $context);
+
+            return false;
+        });
 
         // The framework's message names the model class.
         $exceptions->map(fn (ModelNotFoundException $exception): NotFoundHttpException => new NotFoundHttpException(__('api_errors.not_found'), $exception));

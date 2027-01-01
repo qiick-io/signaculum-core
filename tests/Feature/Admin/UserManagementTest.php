@@ -134,7 +134,8 @@ test('the users list searches sorts filters and paginates', function () {
         ->assertInertia(fn (Assert $page) => $page->where('users.meta.per_page', 20));
 });
 
-test('an instance admin creates a verified active user', function () {
+test('an instance admin creates an active user who must verify their address', function () {
+    Notification::fake();
     $admin = instanceAdminUser();
 
     $this->actingAs($admin)
@@ -145,9 +146,28 @@ test('an instance admin creates a verified active user', function () {
 
     expect($user->first_name)->toBe('Grace')
         ->and($user->last_name)->toBe('Hopper')
-        ->and($user->hasVerifiedEmail())->toBeTrue()
+        ->and($user->hasVerifiedEmail())->toBeFalse()
         ->and($user->is_active)->toBeTrue()
         ->and($user->isSuperAdmin())->toBeFalse();
+    Notification::assertSentToTimes($user, VerifyEmail::class, 1);
+});
+
+test('an instance admin can restore sign-in while the account still needs email verification', function () {
+    Notification::fake();
+    $user = User::factory()->unverified()->create();
+    $password = 'a securely delivered password';
+
+    $this->actingAs(instanceAdminUser())->put(route('admin.users.update', $user), userFormPayload([
+        'email' => $user->email,
+        'password' => $password,
+    ]))->assertSessionHasNoErrors()->assertRedirect(route('admin.users.index'));
+
+    $this->post(route('logout'))->assertRedirect();
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => $password])->assertRedirect();
+    $this->assertAuthenticatedAs($user);
+    $this->get(route('dashboard'))->assertRedirect(route('verification.notice'));
+    $this->post(route('verification.send'))->assertRedirect();
+    Notification::assertSentToTimes($user, VerifyEmail::class, 1);
 });
 
 test('creating a user validates email uniqueness and password', function () {

@@ -50,13 +50,13 @@ Start a queue worker after install (Compose samples already run one; bare metal:
 
 ## First run
 
-Set `APP_URL` to your public Signaculum URL. After migrating, preparing keys and syncing permissions, run this command on the server:
+Set `APP_URL` to your public Signaculum URL and configure a delivery mailer through the runtime environment so the first owner can receive their verification link. After migrating, preparing keys and syncing permissions, run this command on the server:
 
 ```bash
 php artisan signaculum:setup-link
 ```
 
-Open the printed `/setup#token=…` link within one hour. Enter the organisation name and the first owner's account details. Signaculum creates the organisation and its owner, grants the owner instance super-admin access, and signs them in. Create scoped API keys later under Settings → Account → API keys.
+Open the printed `/setup#token=…` link within one hour. Enter the organisation name and the first owner's account details. Signaculum creates the organisation and its owner, grants the owner instance super-admin access, and signs them in. Open the verification link from the owner's inbox in the signed-in browser to access administration. Create scoped API keys later under Settings → Account → API keys.
 
 Each link works once. Running the command again replaces the previous link. Setup closes permanently as soon as the instance has a user.
 

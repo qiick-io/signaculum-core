@@ -147,10 +147,7 @@ test('confirming logout renders front-channel iframes when registered', function
     expect(Auth::guard('web')->check())->toBeFalse();
 });
 
-/**
- * Clients without a front-channel URI keep the direct post-logout redirect.
- */
-test('end-session without a front-channel uri still redirects directly', function () {
+test('end-session clears history before continuing without front-channel iframes', function () {
     $this->client->forceFill(['frontchannel_logout_uri' => null])->save();
 
     $this->post('/login', ['email' => 'ada@example.test', 'password' => 'password'])->assertRedirect();
@@ -161,7 +158,13 @@ test('end-session without a front-channel uri still redirects directly', functio
         'client_id' => $this->client->getKey(),
         'post_logout_redirect_uri' => FRONTCHANNEL_POST_LOGOUT_URI,
         'state' => 'direct',
-    ]))->assertRedirect(FRONTCHANNEL_POST_LOGOUT_URI.'?state=direct');
+    ]))->assertOk()->assertInertia(function (Assert $page): void {
+        $page->component('oauth/frontchannel-logout')
+            ->where('iframeUrls', [])
+            ->where('continueUrl', FRONTCHANNEL_POST_LOGOUT_URI.'?state=direct');
+
+        expect($page->toArray())->toHaveKey('clearHistory', true);
+    });
 });
 
 /**

@@ -6,6 +6,7 @@ namespace App\Console\Commands;
 
 use App\Services\LdapSettingsService;
 use App\Services\LdapUserSyncService;
+use App\Support\DatabaseFailureLogService;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -31,7 +32,11 @@ final class LdapSyncCommand extends Command
         try {
             $result = $ldapUserSync->sync();
         } catch (Throwable $exception) {
-            $this->components->error('LDAP sync failed: '.$exception->getMessage());
+            $context = DatabaseFailureLogService::context($exception);
+            $detail = $context === null
+                ? $exception->getMessage()
+                : $context['exception_class'].' ('.$context['exception_code'].')';
+            $this->components->error('LDAP sync failed: '.$detail);
 
             return self::FAILURE;
         }

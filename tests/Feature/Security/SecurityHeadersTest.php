@@ -128,9 +128,16 @@ test('the browser may not store the pages of a signed-in person', function (): v
     expect($this->get('/login')->headers->get('Cache-Control'))->not->toContain('no-store');
 
     foreach (['/dashboard', '/settings/profile', '/organisations'] as $path) {
-        $this->actingAs($user)->get($path)->assertOk()
+        $response = $this->actingAs($user)->get($path)->assertOk()
             ->assertHeaderContains('Cache-Control', 'no-store')
             ->assertInertia(fn (AssertableInertia $page) => expect($page->toArray())->toHaveKey('encryptHistory', true)->not->toHaveKey('clearHistory'));
+
+        $this->get($path, [
+            'X-Inertia' => 'true',
+            'X-Inertia-Version' => $response->inertiaPage()['version'],
+        ])->assertOk()
+            ->assertHeader('X-Inertia', 'true')
+            ->assertHeader('Cache-Control', 'no-store, private');
     }
 
     $this->actingAs($user)->post(route('logout'))->assertHeaderContains('Cache-Control', 'no-store');

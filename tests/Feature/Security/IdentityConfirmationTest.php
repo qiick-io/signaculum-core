@@ -18,8 +18,8 @@ use LdapRecord\Testing\LdapFake;
 use ParagonIE\ConstantTime\Base64UrlSafe;
 
 /** Exercise the shared browser workflow through real, session-bound HTTP requests. */
-it('requires recent identity for a personal export and expires it after five minutes', function (): void {
-    $account = User::factory()->create();
+it('binds export confirmation to one route and its filters and consumes it once', function (): void {
+    $account = instanceAdmin();
     $this->actingAs($account)->withSession([Auth::guard('web')->getName() => $account->id]);
     $this->withCredentials()->withCookie(config('session.cookie'), session()->getId());
     $this->get(route('profile.export'), ['Accept' => 'text/html'])
@@ -40,14 +40,49 @@ it('requires recent identity for a personal export and expires it after five min
         'context' => $context,
         'method' => 'password',
     ])->assertOk()->json('attempt');
-    $this->postJson(route('access.step-up.verify'), [
+    $proof = $this->postJson(route('access.step-up.verify'), [
         'attempt' => $attempt,
         'password' => 'password',
-    ])->assertOk()->assertJsonMissingPath('proof')->assertSessionMissing('auth.password_confirmed_at');
+    ])->assertOk()->assertSessionMissing('auth.password_confirmed_at')->json('proof');
 
-    $this->getJson(route('profile.export'))->assertOk();
-    $this->travel(301)->seconds();
+    $headers = ['X-Step-Up-Proof' => $proof];
+    $activityUrl = route('admin.activity-logs.export', ['format' => 'json', 'search' => 'reviewed']);
+    $differentFilters = route('admin.activity-logs.export', ['format' => 'json', 'search' => 'different']);
     $this->getJson(route('profile.export'))->assertStatus(423);
+    $this->getJson($activityUrl, $headers)->assertStatus(423);
+    $this->getJson(route('profile.export'), $headers)->assertOk();
+    $this->getJson(route('profile.export'), $headers)->assertStatus(423);
+
+    $context = $this->getJson($activityUrl)->assertStatus(423)->json('context');
+    $attempt = $this->postJson(route('access.step-up.begin'), [
+        'context' => $context,
+        'method' => 'password',
+    ])->assertOk()->json('attempt');
+    $proof = $this->postJson(route('access.step-up.verify'), [
+        'attempt' => $attempt,
+        'password' => 'password',
+    ])->assertOk()->json('proof');
+
+    $this->getJson($differentFilters, ['X-Step-Up-Proof' => $proof])->assertStatus(423);
+    $this->getJson($activityUrl, ['X-Step-Up-Proof' => $proof])->assertOk();
+});
+
+it('expires unused export confirmation after five minutes', function (): void {
+    $account = User::factory()->create();
+    $this->actingAs($account)->withSession([Auth::guard('web')->getName() => $account->id]);
+    $this->withCredentials()->withCookie(config('session.cookie'), session()->getId());
+    $context = $this->getJson(route('profile.export'))->assertStatus(423)->json('context');
+    $attempt = $this->postJson(route('access.step-up.begin'), [
+        'context' => $context,
+        'method' => 'password',
+    ])->assertOk()->json('attempt');
+    $proof = $this->postJson(route('access.step-up.verify'), [
+        'attempt' => $attempt,
+        'password' => 'password',
+    ])->assertOk()->json('proof');
+
+    $this->travel(5)->minutes();
+    $this->getJson(route('profile.export'), ['X-Step-Up-Proof' => $proof])->assertStatus(423);
 });
 
 it('requires a strong method for passkey owners managing factors', function (): void {
@@ -141,11 +176,11 @@ it('confirms an LDAP account through a fresh directory bind', function (): void 
         'method' => 'password',
     ])->assertOk()->json('attempt');
 
-    $this->postJson(route('access.step-up.verify'), [
+    $proof = $this->postJson(route('access.step-up.verify'), [
         'attempt' => $attempt,
         'password' => 'test-directory-password',
-    ])->assertOk();
-    $this->getJson(route('profile.export'))->assertOk();
+    ])->assertOk()->json('proof');
+    $this->getJson(route('profile.export'), ['X-Step-Up-Proof' => $proof])->assertOk();
 });
 
 it('requires identity confirmation for sensitive administrator configuration', function (): void {
