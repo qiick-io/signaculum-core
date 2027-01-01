@@ -14,6 +14,7 @@ use App\Http\Resources\UserResource;
 use App\Models\User;
 use App\Services\UserQueryService;
 use App\Support\InertiaFlashToast;
+use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -68,7 +69,7 @@ final class UserController extends Controller
     /**
      * Updates name, email and optional password from the drawer.
      */
-    public function update(UpdateUserRequest $request, User $user, UpdateUserAction $updateUserAction): RedirectResponse
+    public function update(UpdateUserRequest $request, User $user, #[CurrentUser] User $actor, UpdateUserAction $updateUserAction): RedirectResponse
     {
         $updateUserAction->execute(
             $user,
@@ -78,6 +79,7 @@ final class UserController extends Controller
             $request->filled('password') ? $request->string('password')->toString() : null,
             username: $request->input('username'),
             hasUsername: $request->exists('username'),
+            actor: $actor,
         );
 
         InertiaFlashToast::flash('success', __('User updated.'));

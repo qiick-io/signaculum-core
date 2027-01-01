@@ -39,7 +39,7 @@ final class RevokeUserOwnApiKeysAction
     /** @param Builder<ApiKey> $apiKeys */
     private function revoke(Builder $apiKeys, ApiKeyRevocationReasonEnum $reason, ?User $actor): void
     {
-        foreach ($apiKeys->whereNull('revoked_at')->get() as $apiKey) {
+        foreach ($apiKeys->whereNull('revoked_at')->lockForUpdate()->get() as $apiKey) {
             $apiKey->forceFill([
                 'revoked_at' => Date::now(),
                 'revoked_by' => $actor?->getKey(),
@@ -53,11 +53,7 @@ final class RevokeUserOwnApiKeysAction
                 ->event('revoked')
                 ->withProperties(['name' => $apiKey->name, 'scopes' => $apiKey->scopes, 'reason' => $reason->value]);
 
-            if ($actor !== null) {
-                $activity->causedBy($actor);
-            }
-
-            $activity->log('API key revoked');
+            ($actor === null ? $activity->causedByAnonymous() : $activity->causedBy($actor))->log('API key revoked');
         }
     }
 }

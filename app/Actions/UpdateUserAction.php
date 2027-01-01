@@ -22,7 +22,7 @@ use SensitiveParameter;
  *
  * Side effects: queues `user.updated` webhooks when endpoints are subscribed. A
  * changed email sends a verification link to the new address and a notice to the old one. Setting a
- * new password also revokes OAuth grants and ends every browser / OIDC session (#163).
+ * new password also revokes personal API keys and OAuth grants and ends every browser / OIDC session.
  */
 final class UpdateUserAction
 {
@@ -44,6 +44,7 @@ final class UpdateUserAction
         ?string $timezone = null,
         ?string $username = null,
         bool $hasUsername = false,
+        ?User $actor = null,
     ): User {
         if ($user->isLdapSourced() && $password !== null) {
             throw ValidationException::withMessages([
@@ -57,7 +58,7 @@ final class UpdateUserAction
 
         // Under the user lock, refused once the account's erasure began (#220): a webhook queued
         // after the outbound step would keep the person's email past the erasure.
-        DB::transaction(function () use ($user, $firstName, $lastName, $email, $passwordHash, $timezone, $username, $hasUsername): void {
+        DB::transaction(function () use ($user, $firstName, $lastName, $email, $passwordHash, $timezone, $username, $hasUsername, $actor): void {
             app(ErasureOrchestratorService::class)->lockLiveUser($user);
             $storedEmail = User::query()->useWritePdo()->whereKey($user->id)->value('email');
 
@@ -100,7 +101,7 @@ final class UpdateUserAction
             }
 
             if ($didChangePassword) {
-                $this->revokeOnPasswordChangeAction->execute($user);
+                $this->revokeOnPasswordChangeAction->execute($user, actor: $actor);
             }
 
             $this->webhookDispatcher->dispatch(WebhookEventEnum::UserUpdated, [
