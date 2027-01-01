@@ -9,10 +9,13 @@ import { initializeTheme } from '@/hooks/use-appearance';
 import AuthLayout from '@/layouts/auth-layout';
 import { initI18n } from '@/lib/i18n';
 import { installIdentityConfirmation } from '@/lib/identity-confirmation';
+import { installPrivateInertiaHistoryGuard } from '@/lib/private-inertia-history';
 import { routeProgress } from '@/lib/route-progress';
 import { applyThemeCss } from '@/lib/theme-css';
 
 const defaultAppName = import.meta.env.VITE_APP_NAME || 'Laravel';
+
+installPrivateInertiaHistoryGuard(() => router.clearHistory());
 
 // Signed-in pages wrap themselves in AppLayout, as in externa-core; the guest pages
 // (login, consent screen) keep the starter kit's layout resolver.

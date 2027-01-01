@@ -2,6 +2,26 @@
 
 See the [Signaculum upgrade guide](docs/upgrade.md) for the standard steps and earlier releases.
 
+## Password recovery after an email change
+
+Password reset links work only for a verified current address. Local accounts with an unfinished email change or pending initial verification are affected. The forgot-password form still shows the usual confirmation when it sends no link. LDAP accounts continue to recover their passwords through the directory.
+
+Before upgrading, run this read-only query on the Signaculum database to identify accounts with a pending verification. Look up the returned email addresses under **Administration → Users**.
+
+```sql
+SELECT subject, email
+FROM users
+WHERE email_verified_at IS NULL
+  AND deleted_at IS NULL
+  AND (ldap_guid IS NULL OR ldap_guid = '');
+```
+
+People who can sign in can use **Resend verification email** on the verification prompt and open the link while signed in. If they cannot sign in, an instance administrator with permission to edit users can set a new password from **Administration → Users** and share it through a trusted channel. Setting the password revokes the person's existing sessions and grants. They can then sign in and verify their address.
+
+Newly provisioned local users, including the first owner, also verify their addresses before using verified-only pages. Configure a delivery mailer in the runtime environment before first-run setup so the owner can receive the link.
+
+Activity log and personal data exports now require separate identity confirmation for each download. A bookmark can still open the confirmation prompt. Scripts relying on an existing browser session must use the interactive download flow.
+
 ## Trusted proxies: no catch-all
 
 Signaculum now refuses to boot when `TRUSTED_PROXIES` holds `*`, `**`, `0.0.0.0/0` or `::/0`. Every request and Artisan command fails with a message naming the entry. Before you upgrade, replace a catch-all with the addresses of your reverse proxies as the app sees them, for example `127.0.0.1` for a proxy on the same host. On Laravel Cloud, leave `TRUSTED_PROXIES` empty. See [Deploy](docs/runbooks/deploy.md).

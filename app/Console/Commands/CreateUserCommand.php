@@ -25,8 +25,7 @@ use function Laravel\Prompts\select;
 use function Laravel\Prompts\text;
 
 /**
- * Creates an IdP user from the CLI. The way in when mail is not configured: there is no
- * public sign-up. The email is marked verified because the operator created the account.
+ * Creates an IdP user from the CLI. The user verifies their address after signing in.
  * The first owner is created through the browser setup flow.
  */
 #[Signature('signaculum:create-user
