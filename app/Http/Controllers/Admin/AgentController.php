@@ -14,6 +14,7 @@ use App\Http\Resources\AgentResource;
 use App\Models\Principal;
 use App\Models\User;
 use App\Services\Access\OrganisationPerimeterService;
+use App\Support\BoundedCountService;
 use App\Support\InertiaFlashToast;
 use App\Support\LiteralSearch;
 use App\Support\RequestText;
@@ -36,8 +37,6 @@ final class AgentController extends Controller
     private const int PAGE_SIZE = 20;
 
     private const int ORGANISATION_OPTION_LIMIT = 20;
-
-    private const int ORGANISATION_COUNT_LIMIT = 1000;
 
     public function index(Request $request, OrganisationPerimeterService $perimeter): Response
     {
@@ -67,7 +66,7 @@ final class AgentController extends Controller
             'pagination' => [
                 'previous' => $page->previousPageUrl(),
                 'next' => $page->nextPageUrl(),
-                'total' => $agents->count(),
+                ...BoundedCountService::forQuery($agents->select('id')->toBase()),
             ],
             'types' => PrincipalTypeEnum::agentValues(),
             'issuedCredentials' => $request->session()->pull('issued_agent_credentials'),
@@ -83,13 +82,11 @@ final class AgentController extends Controller
         $actor = $request->user();
         $organisations = $perimeter->organisations($actor, 'manage');
         LiteralSearch::apply($organisations, ['name', 'slug'], $this->validatedSearch($request));
-        $countQuery = (clone $organisations)->select('organisations.id')->limit(self::ORGANISATION_COUNT_LIMIT + 1)->toBase();
-        $total = $countQuery->newQuery()->fromSub($countQuery, 'matching_organisations')->count();
+        $count = BoundedCountService::forQuery((clone $organisations)->select('organisations.id')->toBase());
 
         return response()->json([
             'data' => $organisations->orderBy('name')->orderBy('id')->limit(self::ORGANISATION_OPTION_LIMIT)->get(['id', 'name']),
-            'total' => min($total, self::ORGANISATION_COUNT_LIMIT),
-            'is_total_capped' => $total > self::ORGANISATION_COUNT_LIMIT,
+            ...$count,
         ]);
     }
 

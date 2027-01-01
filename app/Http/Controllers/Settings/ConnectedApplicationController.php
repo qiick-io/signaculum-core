@@ -42,7 +42,7 @@ final class ConnectedApplicationController extends Controller
             'pagination' => [
                 'previous' => $page->previousPageUrl(),
                 'next' => $page->nextPageUrl(),
-                'total' => $connectedApplicationService->countFor($user),
+                ...$connectedApplicationService->countFor($user),
             ],
         ]);
     }

@@ -23,6 +23,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Passport\Client;
 use Laravel\Passport\Passport;
@@ -226,9 +227,29 @@ test('deleting an organisation revokes its members oauth grants and fans out bac
 
 // The same integration surface as removing one member: organisation.membership_changed with
 // action `removed`, once per member.
-test('deleting an organisation sends a membership removed webhook for every member', function () {
+test('deleting an organisation offboards members and sends one removal webhook each across batches', function () {
     ['organisation' => $organisation, 'owner' => $owner, 'member' => $member] = offboardingOrganisation();
+    $additionalMembers = User::factory()->count(999)->create();
+    $organisationId = $organisation->getKey();
+
+    foreach ($additionalMembers->chunk(100) as $members) {
+        DB::table('organisation_user')->insert($members->map(fn (User $user): array => [
+            'organisation_id' => $organisationId,
+            'user_id' => $user->getKey(),
+            'public_id' => (string) Str::uuid(),
+            'roles' => json_encode([OrganisationRoleEnum::Member->value], JSON_THROW_ON_ERROR),
+        ])->all());
+        DB::table('principals')->insert($members->map(fn (User $user): array => [
+            'id' => (string) Str::uuid(),
+            'organisation_id' => $organisationId,
+            'user_id' => $user->getKey(),
+            'type' => PrincipalTypeEnum::User->value,
+            'name' => $user->name,
+        ])->all());
+    }
+
     existingWebhook(['events' => [WebhookEventEnum::OrganisationMembershipChanged->value]]);
+    Queue::fake();
 
     $this->actingAs($owner)->delete(route('organisations.destroy', $organisation))->assertRedirect();
 
@@ -236,15 +257,15 @@ test('deleting an organisation sends a membership removed webhook for every memb
         ->where('event_type', WebhookEventEnum::OrganisationMembershipChanged->value)
         ->get()
         ->map(fn (WebhookDelivery $delivery): array => json_decode((string) $delivery->payload, true, flags: JSON_THROW_ON_ERROR)['data']);
+    $expectedSubjects = [$owner->subject, $member->subject, ...$additionalMembers->pluck('subject')->all()];
+    $principals = Principal::query()->where('organisation_id', $organisationId);
 
-    expect($bodies)->toHaveCount(2);
-
-    foreach ([$owner, $member] as $removedUser) {
-        expect($bodies->contains(fn (array $data): bool => $data['organisation_id'] === $organisation->getKey()
-            && $data['organisation_slug'] === $organisation->slug
-            && $data['user_id'] === $removedUser->subject
-            && $data['action'] === 'removed'))->toBeTrue();
-    }
+    expect($bodies->pluck('user_id')->all())->toEqualCanonicalizing($expectedSubjects)
+        ->and($bodies->every(fn (array $data): bool => $data['organisation_id'] === $organisationId
+            && $data['organisation_slug'] === $organisation->slug && $data['action'] === 'removed'))->toBeTrue()
+        ->and($principals->count())->toBe(1001)
+        ->and($principals->whereNotNull('deactivated_at')->where('deactivation_reason', DeactivationReasonEnum::Offboarded->value)->count())->toBe(1001)
+        ->and(OrganisationMembership::query()->where('organisation_id', $organisationId)->exists())->toBeFalse();
 });
 
 // The deliveries are stored in the offboarding transaction (an outbox): a failure while storing

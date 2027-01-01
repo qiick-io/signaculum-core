@@ -24,8 +24,10 @@ import type { BreadcrumbItem, ConnectedApplication } from '@/types';
 
 type HomeProps = {
     activeSessionCount: number;
+    isActiveSessionCountCapped: boolean;
     connectedApplications: ConnectedApplication[];
     connectedApplicationCount: number;
+    isConnectedApplicationCountCapped: boolean;
     hasTwoFactor: boolean;
     passkeyCount: number;
     instanceHealth?: InstanceHealthSnapshot | null;
@@ -38,8 +40,10 @@ type HomeProps = {
  */
 export default function Dashboard({
     activeSessionCount,
+    isActiveSessionCountCapped,
     connectedApplications,
     connectedApplicationCount,
+    isConnectedApplicationCountCapped,
     hasTwoFactor,
     passkeyCount,
     instanceHealth,
@@ -62,12 +66,20 @@ export default function Dashboard({
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                         <KpiTile
                             label={t('home.stats.sessions')}
-                            value={activeSessionCount}
+                            value={
+                                isActiveSessionCountCapped
+                                    ? `${formatNumber(activeSessionCount)}+`
+                                    : formatNumber(activeSessionCount)
+                            }
                             href={sessionsIndex.url()}
                         />
                         <KpiTile
                             label={t('home.stats.applications')}
-                            value={connectedApplicationCount}
+                            value={
+                                isConnectedApplicationCountCapped
+                                    ? `${formatNumber(connectedApplicationCount)}+`
+                                    : formatNumber(connectedApplicationCount)
+                            }
                             href={connectedApplicationsIndex.url()}
                         />
                         <KpiTile
@@ -132,14 +144,19 @@ export default function Dashboard({
                             {connectedApplications.length <
                                 connectedApplicationCount && (
                                 <p className="mt-3 text-sm text-muted-foreground">
-                                    {t('common.showingCount', {
-                                        shown: formatNumber(
-                                            connectedApplications.length,
-                                        ),
-                                        total: formatNumber(
-                                            connectedApplicationCount,
-                                        ),
-                                    })}
+                                    {t(
+                                        isConnectedApplicationCountCapped
+                                            ? 'common.showingCappedCount'
+                                            : 'common.showingCount',
+                                        {
+                                            shown: formatNumber(
+                                                connectedApplications.length,
+                                            ),
+                                            total: formatNumber(
+                                                connectedApplicationCount,
+                                            ),
+                                        },
+                                    )}
                                 </p>
                             )}
                             {connectedApplications.length > 0 ? (

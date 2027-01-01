@@ -7,6 +7,7 @@ export type CursorPaginationState = {
     previous: string | null;
     next: string | null;
     total: number;
+    is_total_capped: boolean;
 };
 
 /** Counts the bounded rows shown and links to the adjacent keyset pages. */
@@ -29,10 +30,15 @@ export function CursorPaginationFooter({
                 className="text-sm text-muted-foreground"
                 data-test="pagination-range"
             >
-                {t('common.showingCount', {
-                    shown: formatNumber(count),
-                    total: formatNumber(pagination.total),
-                })}
+                {t(
+                    pagination.is_total_capped
+                        ? 'common.showingCappedCount'
+                        : 'common.showingCount',
+                    {
+                        shown: formatNumber(count),
+                        total: formatNumber(pagination.total),
+                    },
+                )}
             </p>
             <div className="flex gap-2">
                 {pagination.previous && (

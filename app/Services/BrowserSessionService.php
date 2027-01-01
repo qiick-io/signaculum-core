@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Data\BrowserSessionData;
 use App\Models\User;
+use App\Support\BoundedCountService;
 use Generator;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Date;
@@ -23,6 +24,8 @@ final class BrowserSessionService
     private const int EXPORT_BATCH_SIZE = 100;
 
     /**
+     * shortcut: the settings page renders all sessions, paginate when the session list is addressed.
+     *
      * @return list<BrowserSessionData> most recently active first
      */
     public function sessionsFor(User $user, string $currentSessionId): array
@@ -30,9 +33,14 @@ final class BrowserSessionService
         return iterator_to_array($this->streamFor($user, $currentSessionId), preserve_keys: false);
     }
 
-    public function countFor(User $user): int
+    /** @return array{total: int, is_total_capped: bool} */
+    public function countFor(User $user): array
     {
-        return config('session.driver') === 'database' ? $this->activeSessions($user)->count() : 0;
+        if (config('session.driver') !== 'database') {
+            return ['total' => 0, 'is_total_capped' => false];
+        }
+
+        return BoundedCountService::forQuery($this->activeSessions($user)->select('id'));
     }
 
     /** @return Generator<int, BrowserSessionData> */

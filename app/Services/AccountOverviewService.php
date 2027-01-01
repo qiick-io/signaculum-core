@@ -23,21 +23,28 @@ final class AccountOverviewService
     /**
      * @return array{
      *     activeSessionCount: int,
+     *     isActiveSessionCountCapped: bool,
      *     connectedApplications: list<ConnectedApplicationData>,
      *     connectedApplicationCount: int,
+     *     isConnectedApplicationCountCapped: bool,
      *     hasTwoFactor: bool,
      *     passkeyCount: int,
      * }
      */
     public function overviewFor(User $user): array
     {
+        $sessions = $this->browserSessionService->countFor($user);
+        $applications = $this->connectedApplicationService->countFor($user);
+
         return [
-            'activeSessionCount' => max(1, $this->browserSessionService->countFor($user)),
+            'activeSessionCount' => max(1, $sessions['total']),
+            'isActiveSessionCountCapped' => $sessions['is_total_capped'],
             'connectedApplications' => $this->connectedApplicationService->applicationsForPage(
                 $user,
                 $this->connectedApplicationService->pageFor($user, self::APPLICATION_PREVIEW_SIZE),
             ),
-            'connectedApplicationCount' => $this->connectedApplicationService->countFor($user),
+            'connectedApplicationCount' => $applications['total'],
+            'isConnectedApplicationCountCapped' => $applications['is_total_capped'],
             'hasTwoFactor' => $user->hasEnabledTwoFactorAuthentication(),
             'passkeyCount' => $user->passkeys()->count(),
         ];

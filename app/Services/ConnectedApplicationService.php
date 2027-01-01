@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Data\ConnectedApplicationData;
 use App\Models\User;
+use App\Support\BoundedCountService;
 use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -37,9 +38,10 @@ final class ConnectedApplicationService
             ->cursorPaginate($pageSize, cursor: $cursor);
     }
 
-    public function countFor(User $user): int
+    /** @return array{total: int, is_total_capped: bool} */
+    public function countFor(User $user): array
     {
-        return $this->liveTokensQuery($user)->toBase()->distinct()->count('client_id');
+        return BoundedCountService::forQuery($this->liveTokensQuery($user)->toBase()->select('client_id')->distinct());
     }
 
     /**
