@@ -7,13 +7,13 @@ namespace App\Actions;
 use App\Models\User;
 use App\Services\OidcSessionService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use RuntimeException;
 
 /**
- * Sign one of the user's other browsers out by deleting its session row and
- * fanning out back-channel logout for that browser's `sid`.
- *
- * ponytail: a browser with a remember-me cookie signs back in silently; cycling the
- * remember token is left to "sign out all other browsers", which affects every device.
+ * Sign one of the user's other browsers out and fan out back-channel logout for its `sid`.
+ * Laravel shares one remember token per user, so every remaining browser, including
+ * the one requesting the sign-out, needs to sign in again when its session expires.
  */
 final class RevokeBrowserSessionAction
 {
@@ -25,6 +25,10 @@ final class RevokeBrowserSessionAction
     public function execute(User $user, string $sessionId): void
     {
         $oidcSessionId = $this->oidcSessionService->oidcSessionIdForLaravelSession($sessionId);
+
+        // A remember cookie can outlive its session row, so always rotate the token.
+        $user->setRememberToken(Str::random(60));
+        throw_unless($user->save(), RuntimeException::class, 'Unable to rotate the remember token.');
 
         DB::connection(config('session.connection'))
             ->table((string) config('session.table'))

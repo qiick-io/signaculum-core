@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use App\Models\User;
 use App\Services\BrowserSessionService;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
 
 /**
  * Insert a session row as the database session driver would.
@@ -61,6 +63,57 @@ test('a user signs out one of their other browsers', function () {
         ->assertRedirect(route('sessions.index'));
 
     expect(DB::table('sessions')->where('id', 'other-session-id')->exists())->toBeFalse();
+});
+
+test('a signed-out browser cannot resume using its remember-me cookie and another active browser stays signed in', function () {
+    $recallerName = Auth::guard('web')->getRecallerName();
+    $sessionCookieName = config()->string('session.cookie');
+    $signInRememberedBrowser = function () use ($recallerName): TestResponse {
+        Auth::forgetGuards();
+        $this->flushSession();
+
+        return $this->post(route('login.store'), [
+            'email' => $this->user->email,
+            'password' => 'password',
+            'remember' => true,
+        ])->assertRedirect(route('dashboard', absolute: false))->assertCookie($recallerName);
+    };
+
+    $revokedBrowserLogin = $signInRememberedBrowser();
+    $revokedSessionId = session()->getId();
+    $otherBrowserLogin = $signInRememberedBrowser();
+
+    Auth::forgetGuards();
+    $this->flushSession();
+    $this->actingAs($this->user->refresh())->withSession(['auth.password_confirmed_at' => time()]);
+    $this->delete(route('sessions.destroy', hash('sha256', $revokedSessionId)))
+        ->assertRedirect(route('sessions.index'));
+
+    Auth::forgetGuards();
+    $this->flushSession();
+    $this->call('GET', route('profile.edit'), cookies: [
+        $sessionCookieName => $revokedBrowserLogin->getCookie($sessionCookieName, decrypt: false)->getValue(),
+        $recallerName => $revokedBrowserLogin->getCookie($recallerName, decrypt: false)->getValue(),
+    ])->assertRedirect(route('login'));
+
+    $this->assertGuest();
+
+    Auth::forgetGuards();
+    $this->flushSession();
+    $this->call('GET', route('profile.edit'), cookies: [
+        $sessionCookieName => $otherBrowserLogin->getCookie($sessionCookieName, decrypt: false)->getValue(),
+    ])->assertOk();
+
+    $this->assertAuthenticatedAs($this->user);
+});
+
+test('browser sign-out fails if the remember token cannot be saved', function () {
+    insertSessionRow($this->user, 'other-session-id', 'Firefox/130.0', time());
+    User::saving(static fn (User $user): ?bool => $user->isDirty($user->getRememberTokenName()) ? false : null);
+
+    $this->delete(route('sessions.destroy', hash('sha256', 'other-session-id')))->assertServerError();
+
+    expect(DB::table('sessions')->where('id', 'other-session-id')->exists())->toBeTrue();
 });
 
 test('a user cannot sign out a browser of another user', function () {
