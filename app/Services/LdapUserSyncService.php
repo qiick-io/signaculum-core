@@ -12,6 +12,7 @@ use App\Enums\ActivityEventEnum;
 use App\Enums\WebhookEventEnum;
 use App\Ldap\DirectoryUser;
 use App\Models\User;
+use Illuminate\Database\Query\Builder as DatabaseBuilder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -34,6 +35,8 @@ use Throwable;
  */
 final class LdapUserSyncService
 {
+    private const int PAGE_SIZE = 200;
+
     public function __construct(
         private readonly LdapSettingsService $ldapSettings,
         private readonly LdapConnectionService $ldapConnection,
@@ -57,110 +60,42 @@ final class LdapUserSyncService
 
         $this->ldapConnection->applyFromSettings($settingsData);
 
-        $directoryUsers = $this->queryDirectoryUsers($settingsData);
-        $seenGuids = [];
-        $created = 0;
-        $updated = 0;
-        $conflicts = 0;
-        $skipped = 0;
+        $runId = (string) Str::uuid();
+        $startedAt = now();
+        // A terminated process leaves only staging rows. The next sync can safely discard old runs.
+        DB::table('ldap_sync_seen_users')->where('seen_at', '<', $startedAt->copy()->subDay())->delete();
+        $lastExistingUserId = User::query()->max('id') ?? 0;
+        $counts = ['created' => 0, 'updated' => 0, 'conflicts' => 0, 'skipped' => 0];
 
-        foreach ($directoryUsers as $directoryUser) {
-            $guid = $this->resolveGuid($directoryUser, $settingsData->attributeGuid);
+        try {
+            $this->directoryQuery($settingsData)->chunk(self::PAGE_SIZE, function (Collection $directoryUsers) use ($settingsData, $runId, $startedAt, &$counts): void {
+                $seenGuids = [];
 
-            if ($guid === null) {
-                $skipped++;
+                foreach ($directoryUsers as $directoryUser) {
+                    $guid = $this->resolveGuid($directoryUser, $settingsData->attributeGuid);
 
-                continue;
-            }
+                    if ($guid === null) {
+                        $counts['skipped']++;
 
-            $seenGuids[] = $guid;
-            $email = $this->firstAttribute($directoryUser, $settingsData->attributeMail);
+                        continue;
+                    }
 
-            if ($email === null || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                $skipped++;
-
-                continue;
-            }
-
-            $email = Str::lower($email);
-            $directoryUsername = $this->firstAttribute($directoryUser, $settingsData->attributeUsername);
-            $firstName = $this->firstAttribute($directoryUser, $settingsData->attributeGivenName)
-                ?? $this->firstAttribute($directoryUser, $settingsData->attributeDisplayName)
-                ?? $this->firstAttribute($directoryUser, $settingsData->attributeUsername)
-                ?? 'User';
-            $lastName = $this->firstAttribute($directoryUser, $settingsData->attributeFamilyName);
-            $distinguishedName = $directoryUser->getDn();
-            $isDirectoryAccountDisabled = $directoryUser instanceof DirectoryUser
-                ? $directoryUser->isDirectoryAccountDisabled()
-                : $this->isAccountControlDisabled($directoryUser);
-
-            // Include soft-deleted rows: a recreated local user would violate unique ldap_guid.
-            // Soft-deleted LDAP accounts are never restored — the directory owns lifecycle (2026-11-22).
-            $linkedUser = User::withTrashed()->where('ldap_guid', $guid)->first();
-
-            if ($linkedUser !== null) {
-                if ($linkedUser->trashed()) {
-                    Log::warning('LDAP sync skipped soft-deleted user; directory owns lifecycle', [
-                        'user_subject' => $linkedUser->subject,
-                        'ldap_guid' => $guid,
-                    ]);
-                    $skipped++;
-
-                    continue;
+                    // Even an entry with an invalid email proves this directory user is present.
+                    $seenGuids[] = $guid;
+                    $counts[$this->syncDirectoryUser($directoryUser, $settingsData, $guid)]++;
                 }
 
-                $isUpdated = $this->updateLinkedUser(
-                    $linkedUser,
-                    $firstName,
-                    $lastName,
-                    $email,
-                    $directoryUsername,
-                    $distinguishedName,
-                    $isDirectoryAccountDisabled,
-                );
+                $seenUsers = User::query()->whereIn('ldap_guid', $seenGuids)
+                    ->selectRaw('?, id, ?', [$runId, $startedAt])->sharedLock()->toBase();
+                DB::table('ldap_sync_seen_users')->insertOrIgnoreUsing(['run_id', 'user_id', 'seen_at'], $seenUsers);
+            }, isCritical: true);
 
-                if ($isUpdated === null) {
-                    $skipped++;
-                } elseif ($isUpdated) {
-                    $updated++;
-                } else {
-                    $conflicts++;
-                }
-
-                continue;
-            }
-
-            // Soft-deleted emails stay taken until erasure (#220 / C17).
-            $emailOwner = User::withTrashed()->where('email', $email)->first();
-
-            if ($emailOwner !== null) {
-                if ($emailOwner->ldap_guid !== null) {
-                    $skipped++;
-
-                    continue;
-                }
-
-                $this->logConflict($emailOwner, $guid, $email);
-                $conflicts++;
-
-                continue;
-            }
-
-            $this->createLinkedUser(
-                $firstName,
-                $lastName,
-                $email,
-                $guid,
-                $directoryUsername,
-                $distinguishedName,
-                $isDirectoryAccountDisabled,
-            );
-            $created++;
+            $deactivated = $this->deactivateMissing($runId, (int) $lastExistingUserId);
+        } finally {
+            DB::table('ldap_sync_seen_users')->where('run_id', $runId)->delete();
         }
 
-        $deactivated = $this->deactivateMissing($seenGuids);
-
-        $result = new LdapSyncResultData($created, $updated, $deactivated, $conflicts, $skipped);
+        $result = new LdapSyncResultData($counts['created'], $counts['updated'], $deactivated, $counts['conflicts'], $counts['skipped']);
 
         $this->ldapSettings->markSyncedAt(now()->toIso8601String());
         $this->logSyncRun($result);
@@ -168,13 +103,87 @@ final class LdapUserSyncService
         return $result;
     }
 
-    /**
-     * @return Collection<int, LdapModel>
-     */
-    private function queryDirectoryUsers(LdapSettingsData $settingsData)
+    /** @return 'created'|'updated'|'conflicts'|'skipped' */
+    private function syncDirectoryUser(LdapModel $directoryUser, LdapSettingsData $settingsData, string $guid): string
     {
-        // Do not project attributes: DirectoryEmulator attribute names are case-sensitive
-        // and a narrow select drops givenName/sn values created under different casing.
+        $email = $this->firstAttribute($directoryUser, $settingsData->attributeMail);
+
+        if ($email === null || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return 'skipped';
+        }
+
+        $email = Str::lower($email);
+        $directoryUsername = $this->firstAttribute($directoryUser, $settingsData->attributeUsername);
+        $firstName = $this->firstAttribute($directoryUser, $settingsData->attributeGivenName)
+            ?? $this->firstAttribute($directoryUser, $settingsData->attributeDisplayName)
+            ?? $this->firstAttribute($directoryUser, $settingsData->attributeUsername)
+            ?? 'User';
+        $lastName = $this->firstAttribute($directoryUser, $settingsData->attributeFamilyName);
+        $distinguishedName = $directoryUser->getDn();
+        $isDirectoryAccountDisabled = $directoryUser instanceof DirectoryUser
+            ? $directoryUser->isDirectoryAccountDisabled()
+            : $this->isAccountControlDisabled($directoryUser);
+
+        // Include soft-deleted rows: a recreated local user would violate unique ldap_guid.
+        // Soft-deleted LDAP accounts are never restored — the directory owns lifecycle (2026-11-22).
+        $linkedUser = User::withTrashed()->where('ldap_guid', $guid)->first();
+
+        if ($linkedUser !== null) {
+            if ($linkedUser->trashed()) {
+                Log::warning('LDAP sync skipped soft-deleted user; directory owns lifecycle', [
+                    'user_subject' => $linkedUser->subject,
+                    'ldap_guid' => $guid,
+                ]);
+
+                return 'skipped';
+            }
+
+            $isUpdated = $this->updateLinkedUser(
+                $linkedUser,
+                $firstName,
+                $lastName,
+                $email,
+                $directoryUsername,
+                $distinguishedName,
+                $isDirectoryAccountDisabled,
+            );
+
+            return match ($isUpdated) {
+                null => 'skipped',
+                true => 'updated',
+                false => 'conflicts',
+            };
+        }
+
+        // Soft-deleted emails stay taken until erasure (#220 / C17).
+        $emailOwner = User::withTrashed()->where('email', $email)->first();
+
+        if ($emailOwner !== null) {
+            if ($emailOwner->ldap_guid !== null) {
+                return 'skipped';
+            }
+
+            $this->logConflict($emailOwner, $guid, $email);
+
+            return 'conflicts';
+        }
+
+        $this->createLinkedUser(
+            $firstName,
+            $lastName,
+            $email,
+            $guid,
+            $directoryUsername,
+            $distinguishedName,
+            $isDirectoryAccountDisabled,
+        );
+
+        return 'created';
+    }
+
+    private function directoryQuery(LdapSettingsData $settingsData): Builder
+    {
+        // Keep the directory model defaults, including its virtual GUID attribute.
         $query = DirectoryUser::query();
 
         $filter = trim($settingsData->userFilter);
@@ -183,15 +192,11 @@ final class LdapUserSyncService
             $this->applyUserFilter($query, $filter);
         }
 
-        return $query->get();
+        return $query;
     }
 
-    /**
-     * Prefer a simple equality filter so DirectoryEmulator tests work; fall back to rawFilter.
-     *
-     * @param  Builder  $query
-     */
-    private function applyUserFilter($query, string $filter): void
+    /** Prefer a simple equality filter so DirectoryEmulator tests work; fall back to rawFilter. */
+    private function applyUserFilter(Builder $query, string $filter): void
     {
         if (preg_match('/^\(\s*([a-zA-Z0-9_-]+)\s*=\s*(.+?)\s*\)$/', $filter, $matches) === 1) {
             $query->where($matches[1], '=', $matches[2]);
@@ -405,22 +410,19 @@ final class LdapUserSyncService
         return ((int) $control & 0x2) === 0x2;
     }
 
-    /**
-     * @param  list<string>  $seenGuids
-     */
-    private function deactivateMissing(array $seenGuids): int
+    /** The staged IDs are complete only after the paged search has returned successfully. */
+    private function deactivateMissing(string $runId, int $lastExistingUserId): int
     {
         $query = User::query()
+            ->where('id', '<=', $lastExistingUserId)
             ->whereNotNull('ldap_guid')
-            ->where('is_active', true);
-
-        if ($seenGuids !== []) {
-            $query->whereNotIn('ldap_guid', $seenGuids);
-        }
+            ->where('is_active', true)
+            ->whereNotExists(static fn (DatabaseBuilder $seen) => $seen->from('ldap_sync_seen_users')
+                ->where('run_id', $runId)->whereColumn('user_id', 'users.id'));
 
         $deactivated = 0;
 
-        foreach ($query->get() as $user) {
+        foreach ($query->lazyById(self::PAGE_SIZE) as $user) {
             try {
                 $this->deactivateUserAction->execute($user);
                 $deactivated++;

@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\LdapSettingsService;
 use App\Services\LdapUserSyncService;
 use App\Services\SettingsRepositoryService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use LdapRecord\Container;
@@ -84,6 +85,42 @@ test('the command exits non-zero and says why when the directory call fails', fu
         ->assertFailed();
 
     expect(app(LdapSettingsService::class)->lastSyncedAt())->toBeNull();
+});
+
+test('a later LDAP page failure leaves unseen accounts active and clears staging', function () {
+    enableLdapSettings();
+    $present = User::factory()->create(['ldap_guid' => (string) Str::uuid(), 'is_active' => true]);
+    $unseen = User::factory()->create(['ldap_guid' => (string) Str::uuid(), 'is_active' => true]);
+    DirectoryEmulator::tearDown();
+
+    $connection = ConnectionFake::make([
+        'hosts' => ['127.0.0.1'],
+        'base_dn' => 'dc=local,dc=com',
+        'use_tls' => true,
+    ])->shouldBeConnected();
+    $connection->getLdapConnection()->expect([
+        LdapFake::operation('search')->once()->andReturn([
+            'count' => 1,
+            ['dn' => 'cn=Present,dc=local,dc=com', 'objectguid' => [0 => $present->ldap_guid]],
+        ]),
+        LdapFake::operation('search')->once()->andReturn(['count' => 0]),
+        LdapFake::operation('parseResult')->twice()->andReturnResponse(controls: [
+            LDAP_CONTROL_PAGEDRESULTS => ['value' => ['cookie' => 'next-page']],
+        ]),
+        LdapFake::operation('parseResult')->twice()->andReturnResponse(errorCode: 4, controls: [
+            LDAP_CONTROL_PAGEDRESULTS => ['value' => ['cookie' => '']],
+        ]),
+    ]);
+    Container::getInstance()->addConnection($connection, 'default');
+
+    expect(fn () => app(LdapUserSyncService::class)->sync())
+        ->toThrow(LdapRecordException::class, 'LDAP directory page did not return a successful paging response.');
+    $connection->tearDown();
+
+    expect($present->fresh()->is_active)->toBeTrue()
+        ->and($unseen->fresh()->is_active)->toBeTrue()
+        ->and(DB::table('ldap_sync_seen_users')->count())->toBe(0)
+        ->and(app(LdapSettingsService::class)->lastSyncedAt())->toBeNull();
 });
 
 test('the command says the connector is off instead of claiming a successful run', function () {

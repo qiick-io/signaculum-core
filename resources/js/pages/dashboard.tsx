@@ -14,6 +14,7 @@ import {
     CardTitle,
 } from '@/components/ui/card';
 import AppLayout from '@/layouts/app-layout';
+import { formatNumber } from '@/lib/format';
 import { formatRelativeTime } from '@/lib/relative-time';
 import { dashboard } from '@/routes';
 import { index as connectedApplicationsIndex } from '@/routes/connected-applications';
@@ -24,6 +25,7 @@ import type { BreadcrumbItem, ConnectedApplication } from '@/types';
 type HomeProps = {
     activeSessionCount: number;
     connectedApplications: ConnectedApplication[];
+    connectedApplicationCount: number;
     hasTwoFactor: boolean;
     passkeyCount: number;
     instanceHealth?: InstanceHealthSnapshot | null;
@@ -37,6 +39,7 @@ type HomeProps = {
 export default function Dashboard({
     activeSessionCount,
     connectedApplications,
+    connectedApplicationCount,
     hasTwoFactor,
     passkeyCount,
     instanceHealth,
@@ -64,7 +67,7 @@ export default function Dashboard({
                         />
                         <KpiTile
                             label={t('home.stats.applications')}
-                            value={connectedApplications.length}
+                            value={connectedApplicationCount}
                             href={connectedApplicationsIndex.url()}
                         />
                         <KpiTile
@@ -125,6 +128,19 @@ export default function Dashboard({
                                         ),
                                     )}
                                 </ul>
+                            )}
+                            {connectedApplications.length <
+                                connectedApplicationCount && (
+                                <p className="mt-3 text-sm text-muted-foreground">
+                                    {t('common.showingCount', {
+                                        shown: formatNumber(
+                                            connectedApplications.length,
+                                        ),
+                                        total: formatNumber(
+                                            connectedApplicationCount,
+                                        ),
+                                    })}
+                                </p>
                             )}
                             {connectedApplications.length > 0 ? (
                                 <Link

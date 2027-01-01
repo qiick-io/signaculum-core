@@ -28,6 +28,8 @@ For the cookies, browser-storage keys and third-party origins the browser contac
 | `erasure_requests.subject`                                                              | encrypted snapshot of the person's ids and identifiers                                            | resumable erasure                                        | the erasure completes (the snapshot is then dropped)                                                                                                                                                                                                                                                               |
 | `held_activity_erasures.subject`                                                        | encrypted ids and identifiers of an erased person                                                 | finishing the erasure of activity under legal hold       | the person's last legal hold ends (daily task)                                                                                                                                                                                                                                                                     |
 
+LDAP sync temporarily records the internal account IDs seen during each directory scan in `ldap_sync_seen_users`. Signaculum clears these rows when a scan finishes or an account is erased. A later sync clears abandoned rows more than a day old.
+
 ## Processors and outbound destinations
 
 | Destination                            | Receives                                                                                                             | Configured by                           |

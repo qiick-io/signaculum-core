@@ -13,6 +13,8 @@ use App\Models\User;
  */
 final class AccountOverviewService
 {
+    private const int APPLICATION_PREVIEW_SIZE = 5;
+
     public function __construct(
         private readonly BrowserSessionService $browserSessionService,
         private readonly ConnectedApplicationService $connectedApplicationService,
@@ -22,15 +24,20 @@ final class AccountOverviewService
      * @return array{
      *     activeSessionCount: int,
      *     connectedApplications: list<ConnectedApplicationData>,
+     *     connectedApplicationCount: int,
      *     hasTwoFactor: bool,
      *     passkeyCount: int,
      * }
      */
-    public function overviewFor(User $user, string $currentSessionId): array
+    public function overviewFor(User $user): array
     {
         return [
-            'activeSessionCount' => max(1, count($this->browserSessionService->sessionsFor($user, $currentSessionId))),
-            'connectedApplications' => $this->connectedApplicationService->applicationsFor($user),
+            'activeSessionCount' => max(1, $this->browserSessionService->countFor($user)),
+            'connectedApplications' => $this->connectedApplicationService->applicationsForPage(
+                $user,
+                $this->connectedApplicationService->pageFor($user, self::APPLICATION_PREVIEW_SIZE),
+            ),
+            'connectedApplicationCount' => $this->connectedApplicationService->countFor($user),
             'hasTwoFactor' => $user->hasEnabledTwoFactorAuthentication(),
             'passkeyCount' => $user->passkeys()->count(),
         ];

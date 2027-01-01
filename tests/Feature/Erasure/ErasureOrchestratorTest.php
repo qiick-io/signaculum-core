@@ -528,17 +528,19 @@ it('scrubs anonymous login references without breaking the audit chain and respe
     $this->artisan('audit:verify')->assertSuccessful();
 });
 
-it('removes the memberships and survives a taken tombstone value', function (): void {
+it('removes memberships and LDAP staging and survives a taken tombstone value', function (): void {
     $user = erasableUser();
     $organisation = Organisation::factory()->create();
     app(AddOrganisationMemberAction::class)->execute($organisation, $user, [OrganisationRoleEnum::Owner->value]);
     User::factory()->create(['email' => 'deleted+'.$user->subject.'@example.invalid', 'username' => 'deleted_'.str_replace('-', '', $user->subject)]);
+    DB::table('ldap_sync_seen_users')->insert(['run_id' => (string) Str::uuid(), 'user_id' => $user->id, 'seen_at' => now()]);
 
     expect(app(DeleteUserAction::class)->execute($user))->toBeTrue();
 
     $tombstone = User::withTrashed()->findOrFail($user->id);
 
     expect(OrganisationMembership::query()->where('user_id', $user->id)->count())->toBe(0)
+        ->and(DB::table('ldap_sync_seen_users')->where('user_id', $user->id)->exists())->toBeFalse()
         ->and($tombstone->email)->toStartWith('deleted+'.$user->subject.'.')
         ->and($tombstone->email)->toEndWith('@example.invalid')
         ->and($tombstone->username)->toStartWith('deleted_'.str_replace('-', '', $user->subject).'_');

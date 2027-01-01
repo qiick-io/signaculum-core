@@ -6,11 +6,14 @@ namespace App\Services;
 
 use App\Data\ConnectedApplicationData;
 use App\Models\User;
+use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Collection;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Pagination\Cursor;
 use Illuminate\Support\Facades\Date;
 use Laravel\Passport\Passport;
 use Laravel\Passport\Token;
+use stdClass;
 
 /**
  * The applications a user has authorized and that can still act for them: a client
@@ -19,35 +22,88 @@ use Laravel\Passport\Token;
  */
 final class ConnectedApplicationService
 {
-    /**
-     * @return list<ConnectedApplicationData> most recently authorized first
-     */
-    public function applicationsFor(User $user): array
+    public const int PAGE_SIZE = 20;
+
+    private const int TOKEN_BATCH_SIZE = 200;
+
+    /** @return CursorPaginator<int, stdClass> */
+    public function pageFor(User $user, int $pageSize = self::PAGE_SIZE, Cursor|string $cursor = ''): CursorPaginator
     {
-        /** @var \Illuminate\Database\Eloquent\Collection<int, Token> $liveTokens */
-        $liveTokens = $this->liveTokensQuery($user)->with('client')->get();
+        return $this->clientGroups($user)
+            ->leftJoin(Passport::client()->getTable().' as clients', 'clients.id', '=', 'applications.client_id')
+            ->select(['applications.client_id as client_id', 'first_authorized_at', 'last_authorized_at', 'clients.name'])
+            ->orderByDesc('last_authorized_at')
+            ->orderBy('client_id')
+            ->cursorPaginate($pageSize, cursor: $cursor);
+    }
 
-        return array_values($liveTokens
-            ->groupBy('client_id')
-            ->map(function ($clientTokens): ?ConnectedApplicationData {
-                /** @var Collection<int, Token> $clientTokens */
-                $firstToken = $clientTokens->first();
+    public function countFor(User $user): int
+    {
+        return $this->liveTokensQuery($user)->toBase()->distinct()->count('client_id');
+    }
 
-                if ($firstToken === null) {
-                    return null;
-                }
+    /**
+     * @param  CursorPaginator<int, stdClass>  $page
+     * @return list<ConnectedApplicationData>
+     */
+    public function applicationsForPage(User $user, CursorPaginator $page): array
+    {
+        if ($page->isEmpty()) {
+            return [];
+        }
 
-                return new ConnectedApplicationData(
-                    clientId: (string) $firstToken->client_id,
-                    name: (string) ($firstToken->client->name ?? $firstToken->client_id),
-                    scopes: array_values($clientTokens->pluck('scopes')->flatten()->unique()->sort()->values()->all()),
-                    firstAuthorizedAt: (int) $clientTokens->min(fn (Token $token): int => (int) $token->created_at?->getTimestamp()),
-                    lastAuthorizedAt: (int) $clientTokens->max(fn (Token $token): int => (int) $token->created_at?->getTimestamp()),
-                );
-            })
-            ->filter()
-            ->sortByDesc(fn (ConnectedApplicationData $application): int => $application->lastAuthorizedAt)
-            ->all());
+        $clientIds = array_column($page->items(), 'client_id');
+        $scopesByClient = [];
+        $tokens = $this->liveTokensQuery($user)->whereIn('client_id', $clientIds)
+            ->select(['id', 'client_id', 'scopes'])->lazyById(self::TOKEN_BATCH_SIZE);
+
+        foreach ($tokens as $token) {
+            foreach ($token->scopes ?? [] as $scope) {
+                $scopesByClient[$token->client_id][$scope] = $scope;
+            }
+        }
+
+        $applications = [];
+
+        foreach ($page->items() as $client) {
+            $scopes = array_values($scopesByClient[$client->client_id] ?? []);
+            sort($scopes, SORT_STRING);
+            $applications[] = new ConnectedApplicationData(
+                clientId: (string) $client->client_id,
+                name: (string) ($client->name ?? $client->client_id),
+                scopes: $scopes,
+                firstAuthorizedAt: Date::parse($client->first_authorized_at)->getTimestamp(),
+                lastAuthorizedAt: Date::parse($client->last_authorized_at)->getTimestamp(),
+            );
+        }
+
+        return $applications;
+    }
+
+    /** @return \Generator<int, ConnectedApplicationData> */
+    public function streamFor(User $user): \Generator
+    {
+        $cursor = '';
+
+        do {
+            $page = $this->pageFor($user, cursor: $cursor);
+            foreach ($this->applicationsForPage($user, $page) as $application) {
+                yield $application;
+            }
+        } while (($cursor = $page->nextCursor()) !== null);
+    }
+
+    private function clientGroups(User $user): QueryBuilder
+    {
+        $tokens = $this->liveTokensQuery($user)->toBase()
+            ->select('client_id')
+            ->selectRaw('MIN(COALESCE(created_at, ?)) as first_authorized_at, MAX(COALESCE(created_at, ?)) as last_authorized_at', [
+                '1970-01-01 00:00:00',
+                '1970-01-01 00:00:00',
+            ])
+            ->groupBy('client_id');
+
+        return $tokens->newQuery()->fromSub($tokens, 'applications');
     }
 
     /**

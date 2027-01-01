@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Ldap;
 
+use LdapRecord\Connection;
 use LdapRecord\Models\Attributes\AccountControl;
 use LdapRecord\Models\Model;
+use LdapRecord\Query\Builder as QueryBuilder;
+use LdapRecord\Query\Model\Builder;
 
 /**
  * Generic directory person for read-only LDAP sync (#77).
@@ -24,6 +27,20 @@ class DirectoryUser extends Model
         'top',
         'person',
     ];
+
+    /** Preserve specialised query builders supplied by directory emulators. */
+    public function newQueryBuilder(Connection $connection): Builder
+    {
+        $query = $connection->query();
+
+        if ($query::class === QueryBuilder::class) {
+            $query = (new DirectoryUserQueryBuilder($connection))
+                ->setBaseDn($query->getBaseDn())
+                ->setCache($query->getCache());
+        }
+
+        return new Builder($this, $query);
+    }
 
     /**
      * Whether Active Directory marks this entry disabled (userAccountControl ACCOUNTDISABLE 0x2).

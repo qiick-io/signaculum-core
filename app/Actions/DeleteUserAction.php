@@ -14,6 +14,7 @@ use App\Models\OrganisationMembership;
 use App\Models\User;
 use App\Services\ErasureOrchestratorService;
 use App\Services\InstanceAdminDemotionService;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -29,6 +30,8 @@ use Illuminate\Validation\ValidationException;
  */
 final class DeleteUserAction
 {
+    private const int API_KEY_BATCH_SIZE = 100;
+
     public function __construct(
         private readonly DeactivateUserAction $deactivateUserAction,
         private readonly InstanceAdminDemotionService $instanceAdminDemotionService,
@@ -65,17 +68,20 @@ final class DeleteUserAction
         $organisations = Organisation::query()
             ->whereHas('memberships', fn ($memberships) => $memberships
                 ->where('user_id', $user->id)->whereJsonContains('roles', OrganisationRoleEnum::Owner->value))
-            ->orderBy('id')
+            ->select('id')
             ->lockForUpdate()
-            ->pluck('id');
+            ->lazyById();
 
-        foreach ($organisations as $organisationId) {
-            $memberships = OrganisationMembership::query()->where('organisation_id', $organisationId)
-                ->lockForUpdate()->get(['user_id', 'roles']);
-            $others = $memberships->where('user_id', '!=', $user->id);
-            $otherOwnerIds = $others->filter(fn (OrganisationMembership $membership): bool => $membership->hasRole(OrganisationRoleEnum::Owner))->pluck('user_id');
+        foreach ($organisations as $organisation) {
+            $others = OrganisationMembership::query()->where('organisation_id', $organisation->id)
+                ->where('user_id', '!=', $user->id);
+            $hasActiveOtherOwner = (clone $others)
+                ->whereJsonContains('roles', OrganisationRoleEnum::Owner->value)
+                ->whereHas('user', fn ($owners) => $owners->where('is_active', true))
+                ->lockForUpdate()
+                ->first(['id']) !== null;
 
-            if ($others->isNotEmpty() && ! User::query()->useWritePdo()->whereKey($otherOwnerIds->all())->where('is_active', true)->exists()) {
+            if (! $hasActiveOtherOwner && $others->lockForUpdate()->first(['id']) !== null) {
                 throw ValidationException::withMessages([
                     'password' => __('Transfer ownership or delete your organisation before deleting your account.'),
                 ]);
@@ -88,7 +94,7 @@ final class DeleteUserAction
         // One transaction under the user lock: the deactivation, the key revocation and the case
         // commit together, so no crash leaves a locked-out person without a case to resume.
         // The deactivation's after-commit work (back-channel logout jobs) follows that commit.
-        [$revokedApiKeyPublicIds, $erasureRequest] = DB::transaction(function () use ($user, $isSelfDeletion): array {
+        $erasureRequest = DB::transaction(function () use ($user, $isSelfDeletion): ErasureRequest {
             if ($isSelfDeletion) {
                 $this->ensureOrganisationsRetainAnOwner($user);
             }
@@ -100,43 +106,46 @@ final class DeleteUserAction
                 Auth::logout();
             }
 
-            $apiKeys = ApiKey::query()
+            ApiKey::query()
                 ->where('created_by', $user->getKey())
                 ->whereNull('revoked_at')
-                ->get();
-
-            foreach ($apiKeys as $apiKey) {
-                $apiKey->forceFill([
-                    'revoked_at' => now(),
-                    'previous_key_hash' => null,
-                    'previous_key_valid_until' => null,
-                ])->save();
-
-                activity('api-keys')
-                    ->causedBy($user)
-                    ->performedOn($apiKey)
-                    ->event('revoked')
-                    ->withProperties(['key_name' => $apiKey->name, 'scopes' => $apiKey->scopes, 'reason' => 'user_deleted'])
-                    ->log('API key revoked on account deletion');
-            }
+                ->chunkById(self::API_KEY_BATCH_SIZE, fn (Collection $apiKeys) => $this->revokeKeys($user, $apiKeys));
 
             // After the revocation above, so the deactivation finds no key left to announce as its own.
             $this->deactivateUserAction->execute($user);
 
-            return [
-                array_values($apiKeys
-                    ->reject(static fn (ApiKey $apiKey): bool => $apiKey->isExpired())
-                    ->map(static fn (ApiKey $apiKey): string => $apiKey->public_id)
-                    ->all()),
-                $this->erasureOrchestrator->begin($user),
-            ];
+            return $this->erasureOrchestrator->begin($user);
         });
 
-        // Before the erasers run: the listener names the creator to the other admins.
-        if ($revokedApiKeyPublicIds !== []) {
-            ApiKeyCreatorDeletedEvent::dispatch($user->subject, $revokedApiKeyPublicIds);
+        return $this->erasureOrchestrator->run($erasureRequest) && $erasureRequest->status === ErasureRequest::STATUS_COMPLETED;
+    }
+
+    /** @param Collection<int, ApiKey> $apiKeys */
+    private function revokeKeys(User $user, Collection $apiKeys): void
+    {
+        $workingKeyIds = [];
+
+        foreach ($apiKeys as $apiKey) {
+            if (! $apiKey->isExpired()) {
+                $workingKeyIds[] = $apiKey->public_id;
+            }
+
+            $apiKey->forceFill([
+                'revoked_at' => now(),
+                'previous_key_hash' => null,
+                'previous_key_valid_until' => null,
+            ])->save();
+
+            activity('api-keys')
+                ->causedBy($user)
+                ->performedOn($apiKey)
+                ->event('revoked')
+                ->withProperties(['key_name' => $apiKey->name, 'scopes' => $apiKey->scopes, 'reason' => 'user_deleted'])
+                ->log('API key revoked on account deletion');
         }
 
-        return $this->erasureOrchestrator->run($erasureRequest) && $erasureRequest->status === ErasureRequest::STATUS_COMPLETED;
+        if ($workingKeyIds !== []) {
+            ApiKeyCreatorDeletedEvent::dispatch($user->subject, $workingKeyIds);
+        }
     }
 }

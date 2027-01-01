@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia;
 
 beforeEach(function () {
     $this->user = User::factory()->create();
@@ -42,6 +44,50 @@ test('an application with only expired and revoked tokens is not listed', functi
 
     $this->get(route('connected-applications.index'))
         ->assertInertia(fn ($page) => $page->has('applications', 0));
+});
+
+test('pages distinct clients and includes scopes from every token batch', function () {
+    $clients = collect(range(1, 21))->map(fn () => createOidcClient())->sortBy('id')->values();
+    $tokenAttributes = [
+        'user_id' => $this->user->getKey(),
+        'scopes' => '["openid"]',
+        'revoked' => false,
+        'created_at' => now()->startOfSecond(),
+        'expires_at' => now()->addHour(),
+    ];
+
+    foreach ($clients as $client) {
+        DB::table('oauth_access_tokens')->insert($tokenAttributes + ['id' => Str::random(80), 'client_id' => $client->id]);
+    }
+
+    foreach (range(1, 201) as $index) {
+        DB::table('oauth_access_tokens')->insert([
+            ...$tokenAttributes,
+            'id' => str_pad((string) $index, 80, '0', STR_PAD_LEFT),
+            'client_id' => $clients->first()->id,
+            'scopes' => $index === 201 ? '["profile"]' : '["openid"]',
+        ]);
+    }
+
+    $next = null;
+    $this->actingAs($this->user)->get(route('connected-applications.index'))
+        ->assertInertia(function (AssertableInertia $page) use ($clients, &$next): void {
+            $page->has('applications', 20)
+                ->where('applications.0.clientId', $clients->first()->id)
+                ->where('applications.0.scopes', ['openid', 'profile'])
+                ->where('pagination.total', 21);
+            $next = $page->toArray()['props']['pagination']['next'];
+        });
+
+    expect($next)->toBeString();
+    $this->get($next)->assertInertia(fn (AssertableInertia $page) => $page
+        ->has('applications', 1)
+        ->where('applications.0.clientId', $clients->last()->id)
+        ->where('pagination.next', null));
+
+    $this->get(route('dashboard'))->assertInertia(fn (AssertableInertia $page) => $page
+        ->has('connectedApplications', 5)
+        ->where('connectedApplicationCount', 21));
 });
 
 test('removing access revokes the tokens and brings the consent screen back', function () {

@@ -4,5 +4,6 @@
     "resources/js/hooks/use-focus-after-navigation.ts": "Skips the initial Inertia navigate so a fresh page load keeps the skip link as the first Tab stop (#359).",
     "resources/js/components/ui/sidebar.tsx": "Mobile sheet uses the translated Main navigation title, keeps the Close control visible, returns focus to the sidebar trigger, and skips menu-button tooltips so Escape closes the drawer (#359).",
     "resources/js/components/form-footer-actions.tsx": "Product oxfmt expands FormFooterProcessingSlot onto separate lines; the registry ships a single-line union.",
-    "resources/js/components/admin/data-table-content.tsx": "The pinned primary column keeps a minimum width, so it does not collapse over the next column on a phone. Drop when the registry pin includes that change."
+    "resources/js/components/admin/data-table-content.tsx": "The pinned primary column keeps a minimum width, so it does not collapse over the next column on a phone. Drop when the registry pin includes that change.",
+    "resources/js/components/admin/combobox.tsx": "Keeps the search input and selected label consistent when the organisation picker loads capped remote results. Drop when the registry supports controlled remote selections."
 }

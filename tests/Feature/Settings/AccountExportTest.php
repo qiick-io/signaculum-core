@@ -6,8 +6,8 @@ use App\Enums\OrganisationRoleEnum;
 use App\Models\Organisation;
 use App\Models\User;
 use App\Models\UserGroup;
-use App\Services\AccountExportService;
 use App\Services\SignInIdentifierService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 test('a signed-in user downloads a JSON account export without secrets', function () {
@@ -84,11 +84,37 @@ test('the export leaves out what belongs to another person', function () {
     ['admin' => $other] = adminApiKey();
     $other->notifications()->create(['id' => (string) Str::uuid(), 'type' => 'notice', 'data' => ['title' => 'Not yours']]);
 
-    $export = app(AccountExportService::class)->exportFor(User::factory()->create(), 'session');
+    $export = json_decode($this->actingAs(User::factory()->create())->get(route('profile.export'))->assertOk()->streamedContent(), true);
 
     expect($export['api_keys'])->toBe([])
         ->and($export['notifications'])->toBe([])
         ->and($export['passkeys'])->toBe([]);
+});
+
+test('streams all notification pages without reading them before download', function () {
+    $user = User::factory()->create();
+
+    foreach (range(1, 101) as $number) {
+        $user->notifications()->create([
+            'id' => (string) Str::uuid(),
+            'type' => 'notice',
+            'data' => ['number' => $number],
+            'created_at' => now()->addSeconds($number),
+        ]);
+    }
+
+    DB::enableQueryLog();
+    $download = $this->actingAs($user)->get(route('profile.export'))->assertOk();
+    $notificationReads = fn (): array => array_values(array_filter(DB::getQueryLog(), fn (array $statement): bool => str_contains($statement['query'], '"notifications"')
+        || str_contains($statement['query'], '`notifications`')));
+    $readsBeforeDownload = count($notificationReads());
+    $export = json_decode($download->streamedContent(), true, flags: JSON_THROW_ON_ERROR);
+    $downloadReads = array_slice($notificationReads(), $readsBeforeDownload);
+    DB::disableQueryLog();
+
+    expect(array_column(array_column($export['notifications'], 'data'), 'number'))->toBe(range(101, 1))
+        ->and($downloadReads)->toHaveCount(2)
+        ->and($downloadReads[0]['query'])->toContain('limit 101');
 });
 
 test('the export lists failed sign-ins with the email, without the request behind them', function () {
@@ -156,7 +182,9 @@ test('the export lists no failed sign-ins for an email that is not confirmed', f
     activity('auth')->causedByAnonymous()->event('failed')
         ->withProperties(['identifier_hash' => app(SignInIdentifierService::class)->hash('unconfirmed@example.test')])->log('Failed login attempt');
 
-    expect(app(AccountExportService::class)->exportFor($user, 'session')['failed_sign_ins'])->toBe([]);
+    $export = json_decode($this->actingAs($user)->get(route('profile.export'))->assertOk()->streamedContent(), true);
+
+    expect($export['failed_sign_ins'])->toBe([]);
 });
 
 test('guests cannot export account data', function () {
