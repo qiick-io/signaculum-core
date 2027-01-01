@@ -30,7 +30,7 @@ class ResetUserPassword implements ResetsUserPasswords
      *
      * @param  array<string, string>  $input
      *
-     * @throws ValidationException when the account is LDAP-sourced (#187)
+     * @throws ValidationException when the account is directory-managed or the recovery address changed
      */
     public function reset(User $user, array $input): void
     {
@@ -44,9 +44,15 @@ class ResetUserPassword implements ResetsUserPasswords
             'password' => $this->passwordRules($user),
         ])->validate();
 
-        $user->getConnection()->transaction(function () use ($user, $input): void {
+        $recoveryEmail = $user->email;
+        $user->getConnection()->transaction(function () use ($user, $input, $recoveryEmail): void {
             // Key issuance takes the same user lock before it creates a personal key.
             $user->refreshForUpdate();
+
+            if ($user->email !== $recoveryEmail || ! $user->hasVerifiedEmail() || $user->isLdapSourced()) {
+                throw ValidationException::withMessages(['email' => __('passwords.token')]);
+            }
+
             $user->forceFill(['password' => $input['password']])->save();
 
             $this->revokeOnPasswordChangeAction->execute($user, actor: $user);

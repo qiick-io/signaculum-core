@@ -104,9 +104,7 @@ abstract class TestCase extends BaseTestCase
             return false;
         }
 
-        return in_array($route->getName(), [
-            ...SignaculumStepUpActionService::RECENT, ...SignaculumStepUpActionService::PROOF,
-        ], true);
+        return in_array($route->getName(), SignaculumStepUpActionService::PROOF, true);
     }
 
     /** A fixture supplies assurance only when the production route permits the action. */

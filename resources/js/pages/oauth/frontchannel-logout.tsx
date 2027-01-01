@@ -9,9 +9,7 @@ type FrontchannelLogoutProps = {
 };
 
 /**
- * OP logout interstitial with one hidden iframe per RP that registered
- * `frontchannel_logout_uri` (OIDC Front-Channel Logout 1.0 §2), then continues
- * to the post-logout redirect (or Signaculum login).
+ * Clears private Inertia history and notifies any front-channel clients before continuing.
  */
 export default function FrontchannelLogout({
     iframeUrls,
@@ -20,14 +18,17 @@ export default function FrontchannelLogout({
     const { t } = useTranslation();
 
     useEffect(() => {
-        const timer = window.setTimeout(() => {
-            window.location.assign(continueUrl);
-        }, 750);
+        const timer = window.setTimeout(
+            () => {
+                window.location.replace(continueUrl);
+            },
+            iframeUrls.length > 0 ? 750 : 0,
+        );
 
         return () => {
             window.clearTimeout(timer);
         };
-    }, [continueUrl]);
+    }, [continueUrl, iframeUrls.length]);
 
     return (
         <>

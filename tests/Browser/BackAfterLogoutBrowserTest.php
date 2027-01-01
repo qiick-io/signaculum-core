@@ -33,3 +33,34 @@ it('shows the login page instead of the previous page on Back after a logout', f
             ->assertDontSee('Previous');
     }
 });
+
+it('rotates history before continuing from OpenID Connect logout', function (): void {
+    syncPermissions();
+    $user = User::factory()->create(['first_name' => 'Private', 'password' => 'a password long enough']);
+    $page = visit('/login')
+        ->fill('email', $user->email)
+        ->fill('password', 'a password long enough')
+        ->press('[data-test="login-button"]')
+        ->assertPathIs('/dashboard');
+    $page->navigate('/settings/profile')->assertValue('first_name', 'Private');
+
+    $browser = $page->page();
+    $previousKey = $browser->evaluate("() => sessionStorage.getItem('historyKey')");
+    expect($previousKey)->toBeString();
+
+    // The health route stands in for the RP without loading another Inertia page.
+    $continueUrl = $browser->evaluate('() => window.location.origin').'/health/live';
+    $client = createOidcClient();
+    $client->forceFill(['post_logout_redirect_uris' => [$continueUrl]])->save();
+    $page->navigate('/oauth/end-session?'.http_build_query([
+        'id_token_hint' => mintSignedHint($user, $client->getKey()),
+        'post_logout_redirect_uri' => $continueUrl,
+        'state' => 'logout-completed',
+    ]));
+    $browser->getByText('"status":"ok"')->waitFor();
+    expect($browser->url())->toBe($continueUrl.'?state=logout-completed');
+
+    expect($browser->evaluate("() => sessionStorage.getItem('historyKey')"))->not->toBe($previousKey);
+    $page->back()->page()->locator('#email')->waitFor();
+    $page->assertPathIs('/login')->assertDontSee('Private');
+});

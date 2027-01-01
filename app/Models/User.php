@@ -226,6 +226,18 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
         return $this->ldap_guid !== null && $this->ldap_guid !== '';
     }
 
+    /** A verification request may have loaded the account before an administrator changed its address. */
+    public function markEmailAsVerified(): bool
+    {
+        $email = $this->email;
+
+        return $this->getConnection()->transaction(function () use ($email): bool {
+            $this->refreshForUpdate();
+
+            return $this->email === $email && ! $this->hasVerifiedEmail() && parent::markEmailAsVerified();
+        });
+    }
+
     /**
      * Refuse Fortify password-reset mail for directory-managed accounts (#187).
      *

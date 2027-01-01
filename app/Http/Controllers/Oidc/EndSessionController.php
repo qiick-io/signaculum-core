@@ -155,8 +155,7 @@ final class EndSessionController extends Controller
     }
 
     /**
-     * End the session (back-channel via the logout listener), then either render
-     * the front-channel iframe interstitial or continue to the post-logout URI.
+     * End the session and clear the browser history before continuing to a relying party.
      */
     private function endSessionAndRespond(
         Request $request,
@@ -182,19 +181,16 @@ final class EndSessionController extends Controller
         // Read from the container request: FormRequest is a copy, and the logout
         // listener stashes iframe URLs on the singleton (see EndOidcSessionOnLogoutListener).
         $activeRequest = request();
-        $iframeUrls = $activeRequest->attributes->get('oidc.frontchannel_logout_urls');
+        $iframeUrls = $activeRequest->attributes->get('oidc.frontchannel_logout_urls', []);
 
-        if (! is_array($iframeUrls) || $iframeUrls === []) {
-            return $this->redirectAfterLogout($postLogoutRedirectUri, $state);
-        }
-
-        /** @var list<mixed> $iframeUrls */
         $urls = array_values(array_filter(
-            $iframeUrls,
+            is_array($iframeUrls) ? $iframeUrls : [],
             static fn (mixed $url): bool => is_string($url) && $url !== '',
         ));
 
-        if ($urls === []) {
+        Inertia::clearHistory();
+
+        if ($urls === [] && $postLogoutRedirectUri === null) {
             return $this->redirectAfterLogout($postLogoutRedirectUri, $state);
         }
 

@@ -27,12 +27,9 @@ use Qiick\Audit\Models\Activity;
  */
 final class SignaculumStepUpActionService
 {
-    public const array RECENT = [
+    public const array PROOF = [
         'admin.activity-logs.export',
         'profile.export',
-    ];
-
-    public const array PROOF = [
         'admin.applications.update',
         'admin.applications.secret.update',
         'admin.api-keys.store',
@@ -117,15 +114,15 @@ final class SignaculumStepUpActionService
             return null;
         }
 
-        $isRecentRoute = in_array($name, self::RECENT, true);
-
-        if ($isRecentRoute && ! $actor->passkeys()->useWritePdo()->exists()) {
-            return new StepUpActionData('recent', 'recent', Requirement::Recent);
-        }
-
-        if (! $isRecentRoute && ! in_array($name, self::PROOF, true)) {
+        if (! in_array($name, self::PROOF, true)) {
             return null;
         }
+
+        // Keep the available verification methods for exports while requiring their own proof.
+        $requirement = in_array($name, ['admin.activity-logs.export', 'profile.export'], true)
+            && ! $actor->passkeys()->useWritePdo()->exists()
+            ? Requirement::Recent
+            : Requirement::StrongOrPasswordOnly;
 
         $parameters = array_map(static fn (mixed $value): mixed => $value instanceof Model
             ? [$value->getKey(), $value->getRawOriginal('updated_at')]
@@ -137,7 +134,7 @@ final class SignaculumStepUpActionService
         return new StepUpActionData(
             purpose: $name,
             fingerprint: $fingerprint,
-            requirement: Requirement::StrongOrPasswordOnly,
+            requirement: $requirement,
             requiresSingleUse: true,
             typedName: match (true) {
                 $name === 'profile.destroy' => $actor->name,
