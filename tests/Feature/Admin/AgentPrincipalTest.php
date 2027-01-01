@@ -84,6 +84,7 @@ it('creates an owned agent with a client_credentials-only client and shows the s
         ->and($agent['principal']->user_id)->toBeNull()
         ->and($agent['principal']->created_by)->toBe($fixture['admin']->getKey())
         ->and($agent['client']->principal_id)->toBe($agent['principal']->getKey())
+        ->and($agent['client']->provider)->toBe('users')
         ->and($agent['client']->grant_types)->toBe(['client_credentials'])
         ->and($agent['client']->redirect_uris)->toBe([])
         ->and($agent['client']->secret)->not->toBe($agent['secret'])
