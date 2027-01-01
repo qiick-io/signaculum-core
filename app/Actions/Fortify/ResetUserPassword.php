@@ -15,7 +15,7 @@ use Laravel\Fortify\Contracts\ResetsUserPasswords;
  * Fortify action that validates and stores a new password after a reset link.
  * Keeps the upstream Fortify class name; wiring lives in FortifyServiceProvider.
  *
- * Side effects: revokes OAuth grants and ends every browser / OIDC session (#163).
+ * Side effects: revokes personal API keys and OAuth grants and ends every browser / OIDC session.
  */
 class ResetUserPassword implements ResetsUserPasswords
 {
@@ -44,10 +44,12 @@ class ResetUserPassword implements ResetsUserPasswords
             'password' => $this->passwordRules($user),
         ])->validate();
 
-        $user->forceFill([
-            'password' => $input['password'],
-        ])->save();
+        $user->getConnection()->transaction(function () use ($user, $input): void {
+            // Key issuance takes the same user lock before it creates a personal key.
+            $user->refreshForUpdate();
+            $user->forceFill(['password' => $input['password']])->save();
 
-        $this->revokeOnPasswordChangeAction->execute($user);
+            $this->revokeOnPasswordChangeAction->execute($user, actor: $user);
+        });
     }
 }

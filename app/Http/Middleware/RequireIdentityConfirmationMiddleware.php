@@ -17,6 +17,7 @@ use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 use Laravel\Fortify\Fortify;
 use Qiick\Access\Contracts\StepUpProductContract;
 use Qiick\Access\Data\StepUpConfirmationData;
+use Qiick\Access\Enums\StepUpMethodEnum;
 use Qiick\Access\StepUp\StepUpProtectionService;
 use Qiick\Access\StepUp\StepUpService;
 use Qiick\ApiKeys\Enums\ApiKeyRevocationReasonEnum;
@@ -104,14 +105,7 @@ final readonly class RequireIdentityConfirmationMiddleware
             });
         };
         if ($this->recovery->isReplacementAction($action)) {
-            $recovered = $this->stepUp->consumeFactorRecovery($request, $action, function (StepUpConfirmationData $confirmation) use ($request, $user, $execute): Response {
-                $response = $execute($confirmation);
-                if ($response->isSuccessful() || $response->isRedirection()) {
-                    $this->revokeAfterRecovery($request, $user);
-                }
-
-                return $response;
-            });
+            $recovered = $this->stepUp->consumeFactorRecovery($request, $action, $execute);
             if ($recovered !== null) {
                 return $recovered;
             }
@@ -156,8 +150,13 @@ final readonly class RequireIdentityConfirmationMiddleware
     {
         $response = $this->runConfirmed($request, $next);
         $expires = $confirmation->verifiedAt + StepUpService::FRESHNESS;
+        $isRecovery = $confirmation->method === StepUpMethodEnum::RecoveryCode;
 
-        if ($request->routeIs('passkey.registration-options') && $response->isSuccessful()) {
+        if ($request->routeIs('passkey.registration-options')) {
+            if (! $response->isSuccessful()) {
+                return $response;
+            }
+
             $options = $request->session()->get('passkey.registration_options');
             abort_unless(is_string($options), 403);
             $request->session()->put(self::PASSKEY_ENROLLMENT, [
@@ -165,7 +164,18 @@ final readonly class RequireIdentityConfirmationMiddleware
                 'options' => hash('sha256', $options),
                 'credential_version' => $confirmation->version,
                 'expires' => $expires,
+                'is_recovery' => $isRecovery,
             ]);
+
+            return $response;
+        }
+
+        if ($response->isSuccessful() || $response->isRedirection()) {
+            if ($isRecovery) {
+                $this->revokeAfterRecovery($request, $user);
+            } elseif ($request->routeIs('passkey.destroy')) {
+                app(RevokeUserOidcGrantsAction::class)->execute($user);
+            }
         }
 
         if ($request->routeIs('two-factor.enable') && ($response->isSuccessful() || $response->isRedirection())) {
@@ -278,6 +288,9 @@ final readonly class RequireIdentityConfirmationMiddleware
 
             $response = $next($request);
             if ($this->product->factors($request, $user)->credentialVersion !== $version) {
+                if (($enrollment['is_recovery'] ?? false) === true && ($response->isSuccessful() || $response->isRedirection())) {
+                    $this->revokeAfterRecovery($request, $user);
+                }
                 $this->recovery->restored($request);
             }
 

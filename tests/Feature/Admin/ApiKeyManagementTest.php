@@ -68,16 +68,21 @@ it('never writes the plain-text key to the key row, its attributes or the activi
 
 it('logs create, rotate and revoke in the api-keys log with the actor', function (): void {
     $admin = apiKeyIssuingAdmin();
+    $revoker = apiKeyIssuingAdmin();
     $issuedApiKey = app(CreateApiKeyAction::class)->execute($admin, new ApiKeyData('Audited', [ApiKeyScopeEnum::UsersWrite->value], expiresAt: apiKeyExpiry()));
     app(RotateApiKeyAction::class)->execute($issuedApiKey->apiKey, $admin, apiKeyExpiry());
-    app(RevokeApiKeyAction::class)->execute($issuedApiKey->apiKey->fresh() ?? $issuedApiKey->apiKey, $admin);
+    $staleKey = ApiKey::query()->findOrFail($issuedApiKey->apiKey->getKey());
+    app(RevokeApiKeyAction::class)->execute($issuedApiKey->apiKey, $revoker);
+    app(RevokeApiKeyAction::class)->execute($staleKey, $admin);
+
+    expect($issuedApiKey->apiKey->refresh()->revoked_by)->toBe($revoker->getKey());
 
     $entries = Activity::query()->with(['causer', 'subject'])->where('log_name', 'api-keys')->orderBy('id')->get();
 
     expect($entries->pluck('event')->all())->toBe(['created', 'rotated', 'revoked']);
 
     foreach ($entries as $entry) {
-        expect($entry->causer?->is($admin))->toBeTrue()
+        expect($entry->causer?->is($entry->event === 'revoked' ? $revoker : $admin))->toBeTrue()
             ->and($entry->subject?->is($issuedApiKey->apiKey))->toBeTrue()
             ->and($entry->properties?->get('name'))->toBe('Audited')
             ->and($entry->properties?->get('scopes'))->toBe([ApiKeyScopeEnum::UsersWrite->value]);

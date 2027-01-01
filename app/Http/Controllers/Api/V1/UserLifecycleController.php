@@ -26,11 +26,11 @@ final class UserLifecycleController extends Controller
         return new UserResource($user->refresh());
     }
 
-    public function resetTwoFactor(User $user, ResetUserTwoFactorAction $resetUserTwoFactorAction): UserResource
+    public function resetTwoFactor(User $user, #[CurrentUser] User $actor, ResetUserTwoFactorAction $resetUserTwoFactorAction): UserResource
     {
         Gate::authorize('update', $user);
 
-        $resetUserTwoFactorAction->execute($user);
+        $resetUserTwoFactorAction->execute($user, $actor);
 
         return new UserResource($user->refresh());
     }

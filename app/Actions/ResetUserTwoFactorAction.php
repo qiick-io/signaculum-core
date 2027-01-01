@@ -22,9 +22,9 @@ final class ResetUserTwoFactorAction
         private readonly RevokeUserOwnApiKeysAction $revokeOwnApiKeys,
     ) {}
 
-    public function execute(User $user): void
+    public function execute(User $user, ?User $actor = null): void
     {
-        $user->getConnection()->transaction(function () use ($user): void {
+        $user->getConnection()->transaction(function () use ($user, $actor): void {
             $live = User::query()->lockForUpdate()->findOrFail($user->id);
 
             foreach ($live->passkeys()->get() as $passkey) {
@@ -33,7 +33,7 @@ final class ResetUserTwoFactorAction
 
             ($this->disableTwoFactorAuthentication)($live);
             $this->revokeGrants->execute($live);
-            $this->revokeOwnApiKeys->execute($live, ApiKeyRevocationReasonEnum::TwoFactorReset);
+            $this->revokeOwnApiKeys->execute($live, $actor === null ? ApiKeyRevocationReasonEnum::System : ApiKeyRevocationReasonEnum::TwoFactorReset, $actor);
             $this->endBrowserSessions->execute($live);
         });
     }

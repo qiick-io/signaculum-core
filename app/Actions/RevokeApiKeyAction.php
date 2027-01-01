@@ -27,13 +27,14 @@ final class RevokeApiKeyAction
     {
         Gate::forUser($actor)->authorize('delete', $apiKey);
 
-        if ($apiKey->isRevoked()) {
-            return;
-        }
-
         DB::transaction(function () use ($apiKey, $actor): void {
+            if ($apiKey->refreshForUpdate()->isRevoked()) {
+                return;
+            }
+
             $apiKey->forceFill([
                 'revoked_at' => now(),
+                'revoked_by' => $actor->getKey(),
                 'previous_key_hash' => null,
                 'previous_key_valid_until' => null,
             ])->save();

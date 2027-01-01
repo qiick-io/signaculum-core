@@ -12,6 +12,7 @@ use App\Http\Requests\Concerns\ValidatesSearchQueryTrait;
 use App\Http\Resources\Api\V1\UserResource;
 use App\Models\User;
 use App\Services\UserQueryService;
+use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -99,7 +100,7 @@ final class UserController extends Controller
             ->setStatusCode(201);
     }
 
-    public function update(Request $request, User $user, UpdateUserAction $updateUserAction): UserResource
+    public function update(Request $request, User $user, #[CurrentUser] User $actor, UpdateUserAction $updateUserAction): UserResource
     {
         Gate::authorize('update', $user);
 
@@ -118,6 +119,7 @@ final class UserController extends Controller
             $validated['email'],
             $validated['password'] ?? null,
             $validated['timezone'] ?? null,
+            actor: $actor,
         );
 
         return new UserResource($user);

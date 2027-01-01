@@ -15,6 +15,7 @@ use Inertia\Testing\AssertableInertia;
 use Laravel\Fortify\Features;
 use Laravel\Passkeys\Events\PasskeyRegistered;
 use Laravel\Passkeys\Passkey;
+use Laravel\Passport\Passport;
 use PragmaRX\Google2FA\Google2FA;
 use Spatie\Activitylog\Models\Activity;
 
@@ -116,12 +117,18 @@ test('registering a passkey mails the owner and logs its id and name', function 
 
 test('deleting a passkey mails the owner and logs an event', function () {
     $passkey = storedPasskeyFor($this->user);
+    $token = Passport::token()->forceFill([
+        'id' => 'passkey-owner-grant', 'user_id' => $this->user->id, 'client_id' => createOidcClient()->getKey(),
+        'scopes' => [], 'revoked' => false, 'expires_at' => now()->addHour(),
+    ]);
+    $token->save();
 
     $this->actingAs($this->user)
         ->withSession(['auth.password_confirmed_at' => time()])
         ->delete(route('passkey.destroy', $passkey));
 
-    expect(Passkey::query()->whereKey($passkey->getKey())->exists())->toBeFalse();
+    expect(Passkey::query()->whereKey($passkey->getKey())->exists())->toBeFalse()
+        ->and($token->refresh()->revoked)->toBeTrue();
 
     assertSecondFactorChangeRecorded($this->user, ActivityEventEnum::PasskeyDeleted);
 });
