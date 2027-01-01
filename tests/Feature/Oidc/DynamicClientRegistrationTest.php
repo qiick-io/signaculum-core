@@ -63,6 +63,7 @@ test('protected registration creates a public authorization-code client that can
 
     $client = Client::query()->findOrFail($registered->json('client_id'));
     expect($client->is_first_party)->toBeFalse()
+        ->and($client->provider)->toBe('users')
         ->and($client->secret)->toBeNull();
 
     $this->withoutHeader('Authorization')->actingAs(User::factory()->create());

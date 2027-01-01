@@ -26,6 +26,7 @@ use Spatie\Activitylog\Support\LogOptions;
  * @property string $id
  * @property string $name
  * @property string|null $secret
+ * @property string|null $provider
  * @property list<string> $redirect_uris
  * @property list<string> $grant_types
  * @property bool $revoked
@@ -62,6 +63,18 @@ class Client extends PassportClient
         'is_backchannel_logout_session_required' => 'bool',
         'is_frontchannel_logout_session_required' => 'bool',
     ];
+
+    /**
+     * Passport's factories omit the provider for several grant types. Bind both user and
+     * client_credentials clients to the subject provider for credential attribution.
+     * Client credentials still issue tokens without a user.
+     */
+    protected static function booted(): void
+    {
+        static::creating(static function (self $client): void {
+            $client->provider ??= config('mcp-oauth.subject_provider') ?? config()->string('auth.guards.api.provider');
+        });
+    }
 
     /**
      * First-party qiick apps skip the consent screen (Passport extension point).
