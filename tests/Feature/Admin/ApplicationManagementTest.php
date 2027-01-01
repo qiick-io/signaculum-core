@@ -198,6 +198,7 @@ test('an instance admin creates a confidential first-party application', functio
         'https://externa.test/auth/oidc/silent',
     ])
         ->and($client->confidential())->toBeTrue()
+        ->and($client->provider)->toBe('users')
         ->and($client->is_first_party)->toBeTrue()
         ->and($client->skipsAuthorization($admin, []))->toBeTrue()
         ->and($client->hasGrantType('authorization_code'))->toBeTrue()
