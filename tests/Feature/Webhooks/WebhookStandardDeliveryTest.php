@@ -52,7 +52,7 @@ test('a delivery about a person carries the user subject for erasure, an applica
     app(WebhookDispatcherService::class)->dispatch(WebhookEventEnum::OrganisationMembershipChanged, ['user_id' => $user->subject]);
     app(WebhookDispatcherService::class)->dispatch(WebhookEventEnum::ApplicationCreated, ['id' => 'client-1']);
 
-    expect(WebhookDelivery::query()->pluck('subject_public_id', 'event_type')->all())->toBe([
+    expect(WebhookDelivery::query()->orderBy('id')->pluck('subject_public_id', 'event_type')->all())->toBe([
         'user.created' => $user->subject,
         'organisation.membership_changed' => $user->subject,
         'application.created' => null,
