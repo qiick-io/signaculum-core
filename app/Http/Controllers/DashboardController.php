@@ -20,7 +20,7 @@ final class DashboardController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
-        $props = $accountOverviewService->overviewFor($user, $request->session()->getId());
+        $props = $accountOverviewService->overviewFor($user);
 
         if ($user->isSuperAdmin()) {
             $props['instanceHealth'] = fn (): ?array => $instanceHealthService->snapshot();

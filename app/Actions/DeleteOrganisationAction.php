@@ -63,12 +63,11 @@ final class DeleteOrganisationAction
         $authenticatedUser = Auth::user();
         $actor = $authenticatedUser instanceof User ? $authenticatedUser : null;
 
-        /** @var list<string>|null $removedMemberSubjects */
-        $removedMemberSubjects = DB::transaction(function () use ($organisation, $organisationId, $actor): ?array {
+        DB::transaction(function () use ($organisation, $organisationId, $actor): void {
             $isLive = Organisation::query()->whereKey($organisationId)->lockForUpdate()->exists();
 
             if (! $isLive) {
-                return null;
+                return;
             }
 
             if ($actor !== null) {
@@ -79,23 +78,15 @@ final class DeleteOrganisationAction
             $this->revokeOrganisationMemberTokensAction->execute($organisation, $actor);
             $this->dispatchOrganisationMemberBackChannelLogoutAction->execute($organisation, $actor);
 
-            /** @var list<string> $removedMemberSubjects */
-            $removedMemberSubjects = User::query()
-                ->whereIn('id', OrganisationMembership::query()->where('organisation_id', $organisationId)->select('user_id'))
-                ->pluck('subject')
-                ->all();
-
             // Through the directory: principals they own follow, and PrincipalDeactivatedEvent revokes
             // their API keys after commit (RevokeDeactivatedPrincipalApiKeysListener).
             Principal::query()
                 ->where('organisation_id', $organisationId)
                 ->whereNull('deactivated_at')
-                ->get()
-                ->each(fn (Principal $principal) => $this->principalDirectory->deactivate($principal, DeactivationReasonEnum::Offboarded));
+                ->eachById(fn (Principal $principal) => $this->principalDirectory->deactivate($principal, DeactivationReasonEnum::Offboarded));
 
-            OrganisationMembership::query()->where('organisation_id', $organisationId)
-                ->eachById(fn (OrganisationMembership $membership) => $this->enrollment->removeMembership($membership));
-            OrganisationMembership::query()->where('organisation_id', $organisationId)->delete();
+            $memberships = OrganisationMembership::query()->where('organisation_id', $organisationId);
+            (clone $memberships)->eachById(fn (OrganisationMembership $membership) => $this->enrollment->removeMembership($membership));
             OrganisationInvitation::query()->where('organisation_id', $organisationId)->delete();
 
             $this->deleteOrganisationSettings($organisation);
@@ -120,24 +111,23 @@ final class DeleteOrganisationAction
 
             // Stored in this transaction (an outbox): the offboarding and its events commit or
             // roll back together; the first-send job is queued after commit.
-            foreach ($removedMemberSubjects as $removedMemberSubject) {
+            $members = User::query()->whereIn('id', (clone $memberships)->select('user_id'))
+                ->select(['id', 'subject'])->lazyById();
+
+            foreach ($members as $member) {
                 $this->webhookDispatcher->dispatch(WebhookEventEnum::OrganisationMembershipChanged, [
                     'organisation_id' => $organisationId,
                     'organisation_slug' => $organisation->slug,
-                    'user_id' => $removedMemberSubject,
+                    'user_id' => $member->subject,
                     'action' => 'removed',
                     'roles' => [],
                 ]);
             }
 
-            return $removedMemberSubjects;
+            $memberships->delete();
+
+            DB::afterCommit(fn () => $this->brandingStorage->deleteOrganisationFiles($organisationId));
         });
-
-        if ($removedMemberSubjects === null) {
-            return;
-        }
-
-        DB::afterCommit(fn () => $this->brandingStorage->deleteOrganisationFiles($organisationId));
     }
 
     /** The audit keeps the count of removed settings, never their values. */

@@ -9,6 +9,10 @@ import { TruncatedText } from '@/components/admin/truncated-text';
 import { PageEmptyState } from '@/components/admin/page-empty-state';
 import { ConfirmDestructiveDialog } from '@/components/confirm-destructive-dialog';
 import Heading from '@/components/heading';
+import {
+    CursorPaginationFooter,
+    type CursorPaginationState,
+} from '@/components/layout/cursor-pagination-footer';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PermissionEnum } from '@/enums/permission-enum';
@@ -32,8 +36,10 @@ import type { BreadcrumbItem, ConnectedApplication } from '@/types';
  */
 export default function ConnectedApplications({
     applications,
+    pagination,
 }: {
     applications: ConnectedApplication[];
+    pagination: CursorPaginationState;
 }) {
     const { t } = useTranslation();
     const { locale } = usePage().props;
@@ -215,6 +221,10 @@ export default function ConnectedApplications({
                             }}
                         />
                     )}
+                    <CursorPaginationFooter
+                        pagination={pagination}
+                        count={applications.length}
+                    />
                 </div>
 
                 <ConfirmDestructiveDialog

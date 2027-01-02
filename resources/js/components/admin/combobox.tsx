@@ -28,9 +28,12 @@ export type ComboboxOption = {
 export type ComboboxProps = {
     options: readonly ComboboxOption[];
     value: string;
+    /** Keeps a remote selection labelled when it is outside the current search results. */
+    selectedLabel?: string;
     onValueChange: (value: string) => void;
     placeholder?: string;
     searchPlaceholder?: string;
+    searchValue?: string;
     emptyText?: string;
     disabled?: boolean;
     className?: string;
@@ -79,9 +82,11 @@ const FIELD_OPEN_BORDER =
 export function Combobox({
     options,
     value,
+    selectedLabel,
     onValueChange,
     placeholder,
     searchPlaceholder,
+    searchValue,
     emptyText,
     disabled = false,
     className,
@@ -101,7 +106,7 @@ export function Combobox({
     const triggerRef = useRef<HTMLButtonElement>(null);
     const selectedOption = options.find((option) => option.value === value);
     const triggerLabel =
-        selectedOption?.label ?? placeholder ?? t('picker.placeholder');
+        selectedOption?.label ?? selectedLabel ?? placeholder ?? t('picker.placeholder');
     const popupLabel = ariaLabel ?? placeholder ?? t('picker.placeholder');
     const pendingLabel = loadingText ?? t('picker.loading');
 
@@ -145,7 +150,7 @@ export function Combobox({
                             'h-control w-full justify-between overflow-hidden font-normal focus-visible:ring-offset-0',
                             FIELD_FOCUS_RING,
                             FIELD_OPEN_BORDER,
-                            !selectedOption && 'text-muted-foreground',
+                            !selectedOption && !selectedLabel && 'text-muted-foreground',
                             className,
                         )}
                     >
@@ -167,6 +172,7 @@ export function Combobox({
                                 searchPlaceholder ?? t('picker.search')
                             }
                             aria-label={t('a11y.search')}
+                            value={searchValue}
                             onValueChange={onSearchChange}
                         />
                         <CommandList aria-busy={isLoading || undefined}>

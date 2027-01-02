@@ -237,18 +237,28 @@ describe('deleting the creator', function (): void {
             ]);
     });
 
-    it('announces the working keys as a list, even after an expired one', function (): void {
+    it('revokes and audits every key across batches and announces each working key once', function (): void {
         User::factory()->instanceAdmin()->create();
         Event::fake([ApiKeyCreatorDeletedEvent::class]);
-        issuedRuleKey($this->admin)->forceFill(['expires_at' => now()->subDay()])->save();
-        $workingKey = issuedRuleKey($this->admin);
+        $expiredKey = issuedRuleKey($this->admin);
+        $expiredKey->forceFill(['expires_at' => now()->subDay()])->save();
+        $workingKeys = collect(range(1, 101))->map(fn (): ApiKey => issuedRuleKey($this->admin));
 
-        app(DeleteUserAction::class)->execute($this->admin);
+        expect(app(DeleteUserAction::class)->execute($this->admin))->toBeTrue();
 
-        Event::assertDispatched(
-            ApiKeyCreatorDeletedEvent::class,
-            static fn (ApiKeyCreatorDeletedEvent $event): bool => $event->revokedApiKeyPublicIds === [$workingKey->public_id],
-        );
+        // Erasure replaces the public IDs while retaining the stored key and audit subject.
+        $workingPublicIds = $workingKeys->pluck('public_id')->all();
+        $allKeyIds = collect([$expiredKey->getKey(), ...$workingKeys->pluck('id')->all()])
+            ->map(fn (int $id): string => (string) $id);
+        $revokedKeyIds = ApiKey::query()->whereNotNull('revoked_at')->pluck('id')->map(fn (int $id): string => (string) $id);
+        $auditedKeyIds = Activity::query()->where('log_name', 'api-keys')->where('event', 'revoked')->pluck('subject_id');
+        $announcements = Event::dispatched(ApiKeyCreatorDeletedEvent::class)
+            ->map(fn (array $arguments): array => $arguments[0]->revokedApiKeyPublicIds);
+
+        expect($revokedKeyIds->all())->toEqualCanonicalizing($allKeyIds->all())
+            ->and($auditedKeyIds->all())->toEqualCanonicalizing($allKeyIds->all())
+            ->and($announcements)->toHaveCount(2)
+            ->and($announcements->collapse()->all())->toEqualCanonicalizing($workingPublicIds);
     });
 });
 

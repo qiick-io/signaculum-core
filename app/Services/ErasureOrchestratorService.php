@@ -535,7 +535,8 @@ final class ErasureOrchestratorService
         ])->saveQuietly();
         $user->deleteQuietly();
 
-        return 1;
+        // The user lock also fences LDAP staging: no scan can reinsert this ID after unlinking.
+        return 1 + DB::table('ldap_sync_seen_users')->where('user_id', $userId)->delete();
     }
 
     /**

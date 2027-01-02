@@ -605,7 +605,7 @@ function filterSentByTheSync(): string
         'use_tls' => true,
     ])->shouldBeConnected();
 
-    $connection->getLdapConnection()->expect(
+    $connection->getLdapConnection()->expect([
         LdapFake::operation('search')->with([
             fn (string $distinguishedName): bool => true,
             function (string $filter) use (&$sentFilter): bool {
@@ -613,8 +613,11 @@ function filterSentByTheSync(): string
 
                 return true;
             },
-        ])->andReturn([]),
-    );
+        ])->andReturn(['count' => 0]),
+        LdapFake::operation('parseResult')->andReturnResponse(controls: [
+            LDAP_CONTROL_PAGEDRESULTS => ['value' => ['cookie' => '']],
+        ]),
+    ]);
 
     Container::getInstance()->addConnection($connection, 'default');
 

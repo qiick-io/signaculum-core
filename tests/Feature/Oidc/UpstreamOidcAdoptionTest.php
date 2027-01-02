@@ -67,7 +67,7 @@ test('linked identities are case-exact and scoped to their owner for export and 
         'user_id' => $bystander->getKey(),
     ])))->toThrow(UniqueConstraintViolationException::class);
 
-    $export = app(AccountExportService::class)->exportFor($user, 'test-session');
+    $export = iterator_to_array(app(AccountExportService::class)->exportFor($user, 'test-session'));
     expect(array_column($export['upstream_oidc']['user_identities']['rows'], 'public_id'))->toBe([$ownedIdentity->public_id]);
 
     $eraser = app(ErasureOrchestratorService::class);

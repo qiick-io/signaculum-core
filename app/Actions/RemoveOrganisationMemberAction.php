@@ -44,13 +44,13 @@ final class RemoveOrganisationMemberAction
                     app(OrganisationOwnerAuthorizationService::class)->authorize($actor, $organisation);
                 }
 
-                $otherOwners = OrganisationMembership::query()
+                $hasOtherOwner = OrganisationMembership::query()
                     ->where('organisation_id', $organisation->getKey())
                     ->where('user_id', '!=', $member->getKey())
-                    ->get()
-                    ->filter(fn (OrganisationMembership $other): bool => $other->hasRole(OrganisationRoleEnum::Owner));
+                    ->whereJsonContains('roles', OrganisationRoleEnum::Owner->value)
+                    ->exists();
 
-                if ($otherOwners->isEmpty()) {
+                if (! $hasOtherOwner) {
                     throw new LastOrganisationOwnerException;
                 }
             }

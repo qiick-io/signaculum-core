@@ -3,8 +3,13 @@ import { Form, Head, router } from '@inertiajs/react';
 import { Ban, Bot, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AgentOrganisationPicker } from '@/components/admin/agent-organisation-picker';
 import { ConfirmDestructiveDialog } from '@/components/confirm-destructive-dialog';
 import Heading from '@/components/heading';
+import {
+    CursorPaginationFooter,
+    type CursorPaginationState,
+} from '@/components/layout/cursor-pagination-footer';
 import { PageLayout } from '@/components/layout/page-layout';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -32,7 +37,8 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { Combobox } from '@/components/admin/combobox';
+import { PermissionEnum } from '@/enums/permission-enum';
+import { useCan } from '@/hooks/use-can';
 import { useClipboard } from '@/hooks/use-clipboard';
 import AppLayout from '@/layouts/app-layout';
 import {
@@ -54,13 +60,11 @@ type AgentRow = {
     created_at: string | null;
 };
 
-type Organisation = { id: string; name: string };
-
 type IssuedCredentials = { client_id: string; client_secret: string };
 
 type Props = {
     agents: AgentRow[];
-    organisations: Organisation[];
+    pagination: CursorPaginationState;
     types: string[];
     issuedCredentials?: IssuedCredentials | null;
 };
@@ -72,22 +76,15 @@ type Props = {
  */
 export default function AdminAgentsIndex({
     agents,
-    organisations,
+    pagination,
     types,
     issuedCredentials = null,
 }: Props) {
     const { t } = useTranslation();
+    const { can } = useCan();
+    const canManageAgents = can(PermissionEnum.CanManageAgents);
     const defaultAgentType = types[0] ?? '';
     const [agentType, setAgentType] = useState(defaultAgentType);
-    const [agentOrganisationId, setAgentOrganisationId] = useState('');
-    const organisationOptions = useMemo(
-        () =>
-            organisations.map((organisation) => ({
-                value: organisation.id,
-                label: organisation.name,
-            })),
-        [organisations],
-    );
     const [, copy] = useClipboard();
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const [createFormKey, setCreateFormKey] = useState(0);
@@ -97,7 +94,6 @@ export default function AdminAgentsIndex({
     function handleCreateOpenChange(isOpen: boolean) {
         setIsCreateOpen(isOpen);
         setAgentType(defaultAgentType);
-        setAgentOrganisationId('');
 
         if (isOpen) {
             setCreateFormKey((key) => key + 1);
@@ -132,13 +128,15 @@ export default function AdminAgentsIndex({
                             title={t('admin.agents.title')}
                             description={t('admin.agents.description')}
                         />
-                        <Button
-                            type="button"
-                            onClick={() => handleCreateOpenChange(true)}
-                        >
-                            <Plus />
-                            {t('admin.agents.add')}
-                        </Button>
+                        {canManageAgents && (
+                            <Button
+                                type="button"
+                                onClick={() => handleCreateOpenChange(true)}
+                            >
+                                <Plus />
+                                {t('admin.agents.add')}
+                            </Button>
+                        )}
                     </div>
 
                     {issuedCredentials ? (
@@ -250,6 +248,10 @@ export default function AdminAgentsIndex({
                             ))}
                         </ul>
                     )}
+                    <CursorPaginationFooter
+                        pagination={pagination}
+                        count={agents.length}
+                    />
                 </div>
 
                 <ConfirmDestructiveDialog
@@ -365,29 +367,10 @@ export default function AdminAgentsIndex({
                                             <FieldLabel htmlFor="agent-organisation">
                                                 {t('admin.agents.organisation')}
                                             </FieldLabel>
-                                            <Combobox
-                                                id="agent-organisation"
-                                                name="organisation_id"
-                                                required
-                                                placeholder={t(
-                                                    'admin.agents.organisationPlaceholder',
+                                            <AgentOrganisationPicker
+                                                isInvalid={Boolean(
+                                                    errors.organisation_id,
                                                 )}
-                                                options={organisationOptions}
-                                                value={agentOrganisationId}
-                                                onValueChange={
-                                                    setAgentOrganisationId
-                                                }
-                                                aria-invalid={
-                                                    errors.organisation_id
-                                                        ? true
-                                                        : undefined
-                                                }
-                                                aria-describedby={
-                                                    errors.organisation_id
-                                                        ? 'agent-organisation-error'
-                                                        : undefined
-                                                }
-                                                className="w-full"
                                             />
                                             <FieldError id="agent-organisation-error">
                                                 {errors.organisation_id}

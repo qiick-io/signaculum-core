@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Ldap\DirectoryUser;
 use App\Models\User;
+use App\Services\LdapSettingsService;
 use App\Services\LdapUserSyncService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -174,7 +175,7 @@ test('a user deactivated locally is never removed from the directory', function 
 
 /**
  * The emulator answers every operation, so it can only show that nothing changed.
- * This connection answers the search and nothing else: any add, modify, delete or
+ * This connection answers paged searches only: any add, modify, delete or
  * rename the sync attempted would fail the test with "LDAP method [x] was unexpected".
  */
 test('the sync never sends a write operation to the directory', function () {
@@ -200,22 +201,21 @@ test('the sync never sends a write operation to the directory', function () {
         'use_tls' => true,
     ])->shouldBeConnected();
 
-    $connection->getLdapConnection()->expect(
-        LdapFake::operation('search')->andReturn([
-            'count' => 2,
+    $requestCookies = [];
+    $connection->getLdapConnection()->expect([
+        LdapFake::operation('setOption')->with(LDAP_OPT_SERVER_CONTROLS, function (array $controls) use (&$requestCookies): bool {
+            if (isset($controls[LDAP_CONTROL_PAGEDRESULTS])) {
+                $paging = $controls[LDAP_CONTROL_PAGEDRESULTS];
+                expect($paging['isCritical'])->toBeTrue()
+                    ->and($paging['value']['size'])->toBe(200);
+                $requestCookies[] = $paging['value']['cookie'];
+            }
+
+            return true;
+        })->andReturnTrue(),
+        LdapFake::operation('search')->once()->andReturn([
+            'count' => 1,
             0 => [
-                'count' => 4,
-                0 => 'objectguid',
-                'objectguid' => ['count' => 1, 0 => 'KNOWNENTRY'],
-                1 => 'mail',
-                'mail' => ['count' => 1, 0 => 'known@example.com'],
-                2 => 'givenname',
-                'givenname' => ['count' => 1, 0 => 'Known'],
-                3 => 'sn',
-                'sn' => ['count' => 1, 0 => 'Person'],
-                'dn' => 'cn=Known Person,dc=local,dc=com',
-            ],
-            1 => [
                 'count' => 4,
                 0 => 'objectguid',
                 'objectguid' => ['count' => 1, 0 => 'FRESHENTRY'],
@@ -228,17 +228,56 @@ test('the sync never sends a write operation to the directory', function () {
                 'dn' => 'cn=Fresh Person,dc=local,dc=com',
             ],
         ]),
-    );
+        LdapFake::operation('search')->once()->with(function (string $baseDn): bool {
+            expect(User::query()->where('email', 'known@example.com')->value('is_active'))->toBeTrue()
+                ->and(User::query()->where('email', 'vanished@example.com')->value('is_active'))->toBeTrue();
+
+            // This local link starts after the scan's high-water mark and is absent from both pages.
+            User::factory()->create([
+                'email' => 'linked-during-scan@example.com',
+                'ldap_guid' => (string) Str::uuid(),
+                'is_active' => true,
+            ]);
+
+            return $baseDn === 'dc=local,dc=com';
+        })->andReturn([
+            'count' => 1,
+            0 => [
+                'count' => 4,
+                0 => 'objectguid',
+                'objectguid' => ['count' => 1, 0 => 'KNOWNENTRY'],
+                1 => 'mail',
+                'mail' => ['count' => 1, 0 => 'known@example.com'],
+                2 => 'givenname',
+                'givenname' => ['count' => 1, 0 => 'Known'],
+                3 => 'sn',
+                'sn' => ['count' => 1, 0 => 'Person'],
+                'dn' => 'cn=Known Person,dc=local,dc=com',
+            ],
+        ]),
+        LdapFake::operation('parseResult')->twice()->andReturnResponse(controls: [
+            LDAP_CONTROL_PAGEDRESULTS => ['value' => ['cookie' => 'next-page']],
+        ]),
+        LdapFake::operation('parseResult')->twice()->andReturnResponse(controls: [
+            LDAP_CONTROL_PAGEDRESULTS => ['value' => ['cookie' => '']],
+        ]),
+    ]);
 
     Container::getInstance()->addConnection($connection, 'default');
 
     $result = app(LdapUserSyncService::class)->sync();
+    $connection->tearDown();
 
     expect($result->created)->toBe(1)
         ->and($result->updated)->toBe(1)
         ->and($result->deactivated)->toBe(1)
         ->and(User::query()->where('email', 'known@example.com')->value('first_name'))->toBe('Known')
-        ->and(User::query()->where('email', 'vanished@example.com')->value('is_active'))->toBeFalse();
+        ->and(User::query()->where('email', 'known@example.com')->value('is_active'))->toBeTrue()
+        ->and(User::query()->where('email', 'vanished@example.com')->value('is_active'))->toBeFalse()
+        ->and(User::query()->where('email', 'linked-during-scan@example.com')->value('is_active'))->toBeTrue()
+        ->and(array_values(array_unique($requestCookies)))->toBe(['', 'next-page'])
+        ->and(DB::table('ldap_sync_seen_users')->count())->toBe(0)
+        ->and(app(LdapSettingsService::class)->lastSyncedAt())->not->toBeNull();
 
     Container::getInstance()->flush();
 });

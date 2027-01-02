@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Laravel\Passkeys\Passkey;
 
 test('guests are redirected to the login page', function () {
@@ -58,4 +59,43 @@ test('home counts only the viewer\'s own sessions and passkeys', function () {
         ->assertInertia(fn ($page) => $page
             ->where('activeSessionCount', 1)
             ->where('passkeyCount', 1));
+});
+
+test('home caps active sessions and distinct connected apps and exposes both lower bounds', function () {
+    config(['session.driver' => 'database']);
+    $viewer = User::factory()->create();
+    $lastActivity = now()->getTimestamp();
+    $issuedAt = now()->startOfSecond();
+    $expiresAt = $issuedAt->copy()->addHour();
+    $clientIds = array_map(fn (): string => (string) Str::uuid7(), range(1, 1001));
+
+    foreach (array_chunk($clientIds, 100) as $clientBatch) {
+        DB::table('sessions')->insert(array_map(fn (string $clientId): array => [
+            'id' => $clientId,
+            'user_id' => $viewer->id,
+            'payload' => '',
+            'last_activity' => $lastActivity,
+        ], $clientBatch));
+        DB::table('oauth_access_tokens')->insert(array_map(fn (string $clientId): array => [
+            'id' => Str::random(80),
+            'user_id' => $viewer->id,
+            'client_id' => $clientId,
+            'scopes' => '["openid"]',
+            'revoked' => false,
+            'created_at' => $issuedAt,
+            'expires_at' => $expiresAt,
+        ], $clientBatch));
+    }
+
+    $this->actingAs($viewer)->get(route('dashboard'))->assertInertia(fn ($page) => $page
+        ->where('activeSessionCount', 1000)
+        ->where('isActiveSessionCountCapped', true)
+        ->where('connectedApplicationCount', 1000)
+        ->where('isConnectedApplicationCountCapped', true)
+        ->has('connectedApplications', 5));
+
+    $this->get(route('connected-applications.index'))->assertInertia(fn ($page) => $page
+        ->has('applications', 20)
+        ->where('pagination.total', 1000)
+        ->where('pagination.is_total_capped', true));
 });

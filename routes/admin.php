@@ -63,6 +63,7 @@ Route::middleware(['auth', 'verified'])->prefix('admin')->name('admin.')->whereU
     Route::delete('api-keys/{apiKey}', [ApiKeyController::class, 'destroy'])->name('api-keys.destroy')->middleware('permission:'.PermissionEnum::CanManageApiKeys->value);
 
     Route::get('agents', [AgentController::class, 'index'])->name('agents.index')->middleware('permission:'.PermissionEnum::CanShowAgents->value);
+    Route::get('agents/organisation-options', [AgentController::class, 'organisationOptions'])->name('agents.organisation-options')->middleware('permission:'.PermissionEnum::CanManageAgents->value);
     Route::post('agents', [AgentController::class, 'store'])->name('agents.store')->middleware('permission:'.PermissionEnum::CanManageAgents->value);
     Route::delete('agents/{agent}', [AgentController::class, 'destroy'])->name('agents.destroy')->middleware('permission:'.PermissionEnum::CanManageAgents->value)->whereUuid('agent');
 });

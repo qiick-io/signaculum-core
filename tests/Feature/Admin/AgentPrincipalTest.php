@@ -11,7 +11,9 @@ use App\Models\Organisation;
 use App\Models\Principal;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia;
 use Laravel\Passport\Passport;
 use Qiick\Access\Enums\DeactivationReasonEnum;
 use Spatie\Activitylog\Models\Activity;
@@ -99,6 +101,78 @@ it('creates an owned agent with a client_credentials-only client and shows the s
 
     $this->actingAs($fixture['admin'])->get(route('admin.agents.index'))
         ->assertInertia(fn ($page) => $page->where('issuedCredentials', null));
+});
+
+it('pages agents and searches organisation choices beyond the first batch', function (): void {
+    $admin = permissionAdmin();
+    $organisation = createOrganisationWithOwner($admin, ['name' => 'Zebra operations']);
+    $foreign = Organisation::factory()->create(['name' => 'Zebra outside']);
+    foreach (range(1, 20) as $index) {
+        createOrganisationWithOwner($admin, ['name' => "Division {$index}"]);
+    }
+
+    $principalIds = collect(range(1, 21))->map(function (int $index) use ($organisation): string {
+        $id = (string) Str::uuid7();
+        DB::table('principals')->insert([
+            'id' => $id,
+            'organisation_id' => $organisation->id,
+            'type' => PrincipalTypeEnum::Agent->value,
+            'name' => "Agent {$index}",
+        ]);
+
+        return $id;
+    })->sortDesc()->values();
+
+    $next = null;
+    $this->actingAs($admin)->get(route('admin.agents.index'))
+        ->assertInertia(function (AssertableInertia $page) use ($principalIds, &$next): void {
+            $page->has('agents', 20)
+                ->where('agents.0.id', $principalIds->first())
+                ->where('pagination.total', 21)
+                ->missing('organisations');
+            $next = $page->toArray()['props']['pagination']['next'];
+        });
+
+    expect($next)->toBeString();
+    $this->get($next)->assertInertia(fn (AssertableInertia $page) => $page
+        ->has('agents', 1)
+        ->where('agents.0.id', $principalIds->last()));
+
+    $this->getJson(route('admin.agents.organisation-options'))
+        ->assertOk()->assertJsonCount(20, 'data')->assertJsonPath('total', 21)
+        ->assertJsonMissing(['id' => $organisation->id]);
+    $this->getJson(route('admin.agents.organisation-options', ['search' => 'Zebra']))
+        ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $organisation->id)
+        ->assertJsonMissing(['id' => $foreign->id]);
+});
+
+it('caps matching organisation and agent totals while leaving later pages available', function (): void {
+    $admin = instanceAdmin();
+    $organisations = collect(range(1, 1001))->map(fn (int $number): array => [
+        'id' => (string) Str::uuid7(),
+        'name' => "Fleet organisation {$number}",
+        'slug' => "fleet-organisation-{$number}",
+    ]);
+
+    foreach ($organisations->chunk(100) as $batch) {
+        DB::table('organisations')->insert($batch->all());
+        DB::table('principals')->insert($batch->map(fn (array $organisation): array => [
+            'id' => (string) Str::uuid7(),
+            'organisation_id' => $organisation['id'],
+            'type' => PrincipalTypeEnum::Agent->value,
+            'name' => $organisation['name'].' agent',
+        ])->all());
+    }
+
+    $this->actingAs($admin)->getJson(route('admin.agents.organisation-options', ['search' => 'Fleet organisation']))
+        ->assertOk()->assertJsonCount(20, 'data')
+        ->assertJsonPath('total', 1000)
+        ->assertJsonPath('is_total_capped', true);
+    $this->get(route('admin.agents.index'))->assertInertia(fn (AssertableInertia $page) => $page
+        ->has('agents', 20)
+        ->where('pagination.total', 1000)
+        ->where('pagination.is_total_capped', true)
+        ->where('pagination.next', fn (mixed $url): bool => is_string($url)));
 });
 
 it('gives the same agent owner error for an unknown email, a foreign member and an inactive member', function (): void {

@@ -32,7 +32,9 @@ TLS (LDAPS) or StartTLS is **required by default**. Enabling the connector with
 ## Sync behaviour
 
 1. Bind with the service account (when configured).
-2. Search under `base_dn` with the user filter.
+2. Search under `base_dn` with the user filter. Sync requests up to 200 entries per page and
+   requires the directory to support the critical [Simple Paged Results control](https://datatracker.ietf.org/doc/html/rfc2696)
+   (OID `1.2.840.113556.1.4.319`).
 3. For each entry with a stable GUID (`objectGUID` / `entryUUID` / configured attribute)
    and a valid `mail`:
     - **Create** a local user linked by `users.ldap_guid` with **no local password**
@@ -42,8 +44,15 @@ TLS (LDAPS) or StartTLS is **required by default**. Enabling the connector with
       the local user **inactive**, even when the entry still matches the filter (#187).
     - **Conflict**: a local account already owns that email and is not LDAP-linked →
       skip and write an activity-log `ldap_sync_conflict` (never overwrite).
-4. LDAP-linked users missing from this run are **deactivated** (`is_active=false`),
-   not deleted (tokens/sessions revoked via the usual deactivate path).
+4. After the final page succeeds, LDAP-linked users missing from the completed scan are
+   **deactivated** (`is_active=false`). Their accounts remain in Signaculum and the usual
+   deactivation path revokes tokens and sessions.
+
+Enable the paged-results control on the directory for the sync service account. If the
+directory rejects the control or returns a failed or incomplete page, the sync fails,
+skips the missing-user check, and retains the previous successful `last_synced_at` value.
+Updates already processed from successful pages remain applied. Requiring a complete scan
+prevents server search size limits from making later entries appear missing.
 
 Activity log also records `ldap_sync_completed` with create/update/deactivate/conflict
 counts. Bind passwords never appear in logs, activity properties, or `forEdit()`
